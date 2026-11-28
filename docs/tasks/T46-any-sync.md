@@ -1,6 +1,6 @@
 # T46: Any two-way sync, supertags and properties; hide Send to for connections that are off
 
-Brief for one agent (Sonnet), 28 November 2026. After T45 the user asked for three things:
+Brief for one agent (Sonnet), 28 November 2026. **On hold:** if ADR 0017 is accepted, part 1 moves into T47 and parts 2 and 3 into T50 (Any as a plugin). After T45 the user asked for three things:
 
 1. "There shouldn't be send to options for connections that are not active."
 2. "There were no properties exported or supertags applied to the sent Any page. You should give me the option to
