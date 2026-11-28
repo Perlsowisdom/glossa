@@ -21,4 +21,4 @@ Each decision is final until a later record replaces it.
 | [0015](0015-deletion-batches.md) | Deletion batches: a stored id says what was deleted with a folder or collection | Accepted |
 | [0016](0016-updates-on-by-default.md) | Updates are on by default (direct download), with a switch, a Stable/Preview channel and a plain list of what is sent | Accepted |
 | [0017](0017-plugins-and-themes.md) | Connections and device sync become plugins (JavaScript in the core, declared permissions and interface); Any first; the assistant can draft plugins and themes; a reviewed store | Accepted |
-| [0018](0018-readium-annotations.md) | Highlights are exchanged in the Readium Annotations format (W3C-based, BSD-3): quote plus exact selectors, a Glossa verse selector, the six colours and four styles | Proposed |
+| [0018](0018-readium-annotations.md) | Highlights are exchanged in the Readium Annotations format (W3C-based, BSD-3): quote plus exact selectors, a Glossa verse selector, the six colours and four styles | Accepted |

@@ -1,6 +1,6 @@
 # 0018: Highlights are exchanged in the Readium Annotations format
 
-Status: Proposed (28 November 2026). The user chose the format; the details below are the coordinator's. Builds on
+Status: Accepted (approved by the user, 28 November 2026). Builds on
 ADR 0017 (plugins).
 
 ## Context
