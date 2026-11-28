@@ -200,7 +200,7 @@ sent to an address that has not answered the probe, and a key is never logged.
 **Not decided.** Whether to also look for the address in Any's own files or settings (no: that would read another
 program's data). Another port for Any is the person's to type.
 
-## Addendum (Proposed, 28 November 2026): Glossa talks to the Any app's own API, and pairs in Glossa (T45)
+## Addendum (Accepted by the user, 28 November 2026): Glossa talks to the Any app's own API, and pairs in Glossa (T45)
 
 **Why.** The user's Any app is not Anytype. It publishes its own OpenAPI 3.1 description ("Any API 1.0") at
 `GET /v1/openapi.json`. The calls the two earlier addenda were written from (`/v1/spaces` paging with `data` and
