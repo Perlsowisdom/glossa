@@ -80,7 +80,8 @@ phones, and their words go through the same plain-words review.
 - **Remove** deletes the plugin's code, settings and secret. The person chooses whether to keep its links
   (kept by default, so adding it back finds the same pages). Notes it made stay as ordinary notes.
 - **Add back** is under Settings → Plugins → "Included with Glossa", with no download.
-- Zotero stays in the core for now, because citations depend on it. Moving it to a plugin is a later task.
+- **Zotero becomes a plugin too (the user, 28 November 2026)** (T55). The citation engine and styles stay in the core;
+  the plugin supplies sources to it through a `cite` permission, so other reference managers could do the same.
 
 ### The store
 
@@ -157,6 +158,12 @@ The user asked for sync to be a plugin, "so if other folks want to develop a sep
    "Install draft".
 7. **T54: the store.** The `glossa-plugins` repository with its index, its check workflow and a sample theme, plus
    the store screen in Glossa. Creating the repository needs the user's go-ahead.
+
+8. **T55: Zotero as a plugin** (asked for by the user on 28 November): the connection moves out, and citations
+   stay in the core behind the `cite` permission.
+9. **T56: Calibre as a plugin** (asked for by the user on 28 November): books, and highlights in both
+   directions where Calibre allows. It is reached through Calibre's own content server (`net:loopback`) or a
+   library folder; the details go in its brief.
 
 T46 is folded into T48 (part 1) and T49 (parts 2 and 3). Building it in Go first would mean writing it twice.
 
