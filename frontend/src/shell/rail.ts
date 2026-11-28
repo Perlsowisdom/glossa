@@ -236,6 +236,7 @@ function helpContent(hooks: RailHooks): HTMLElement {
     ["Alt+0 or F6", "Go to the rail"],
     ["Ctrl+L", "Type a passage"],
     ["Alt+← and Alt+→", "Previous and next chapter"],
+    ["Alt+↓ on a Bible tab", "Choose the Bible"],
     ["Ctrl+.", "Show or hide the right sidebar"],
     ["Alt+N", "New note"],
     ["Ctrl+,", "Settings"],

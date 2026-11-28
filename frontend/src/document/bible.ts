@@ -7,13 +7,13 @@
 import { Highlight, Message, Module, Ref, run } from "../api";
 import { onBibles } from "../bibles";
 import { bibleBooks as bibleTypedBooks, bookRows, openAt } from "../biblebooks";
-import { chip } from "../controls";
 import { button, clear, h } from "../dom";
 import {
   Book, Column, Verse, alignColumns, markSegments, neighbourChapters, selectionRuns, verseParts, verseRangeText,
 } from "../helpers";
 import { icon } from "../icons";
 import { addToList } from "../listpicker";
+import { bibleTitle, canRemove, pickBible, toggleBible } from "../bibletabwords";
 import { renderMarkup } from "../markup";
 import { chapterOsis, chapterToggle } from "../chapterwords";
 import { closePopover, togglePopover } from "../popover";
@@ -52,16 +52,18 @@ export function bibleDoc(host: DocHost): DocView {
   const text = h("article", { class: "bible-text doc-text", tabindex: "-1", "aria-label": "Bible text" });
   const picker = h("div", { class: "module-picker", role: "group", "aria-label": "Bibles to show" });
   const bookBox = h("div");
-  const biblesBtn = h("button", { type: "button", class: "bibles-btn", "aria-haspopup": "dialog", "aria-expanded": "false", title: "Choose the Bibles to show" }, "Bibles");
-  const openBibles = (anchor: HTMLElement) => togglePopover(anchor, () => h("div", { class: "pop-body" },
-    h("h2", { class: "pop-title" }, "Bibles to show"),
-    h("p", { class: "hint" }, "Choose two or more to read them side by side."),
-    picker, bookBox), { label: "Bibles to show", side: "below" });
+  // The list of Bibles opens from the version part of this pane's tab (document/studygrid.ts).
+  const openBibles = (anchor: HTMLElement) => {
+    void loadBooks();
+    togglePopover(anchor, () => h("div", { class: "pop-body" },
+      h("h2", { class: "pop-title" }, "Bibles to show"),
+      h("p", { class: "hint" }, "Click a Bible to read it. Press ＋ to read it beside the others, and ✓ to take it away again."),
+      picker, bookBox), { label: "Bibles to show", side: "below" });
+  };
   const loadBooks = async () => {
     const bs = await bibleTypedBooks();
     clear(bookBox, bs.length ? bookRows(bs, (b) => { closePopover(); void openAt(b, host.ref(), msg); }) : null);
   };
-  biblesBtn.addEventListener("click", () => { void loadBooks(); openBibles(biblesBtn); });
   const el = h("div", { class: "doc doc-bible" }, msg.el, text);
 
   const words = { onRef: (osis: string) => void go(osis) };
@@ -123,13 +125,12 @@ export function bibleDoc(host: DocHost): DocView {
     selected.clear();
     updateSelbar();
     const names = ids.map((id) => modules.find((m) => m.id === id)?.abbreviation || id);
-    biblesBtn.textContent = names.length ? names.join(", ") : "Bibles";
-    const title = names.length ? `${names.join(", ")} · ${p.display}` : p.display;
+    const title = bibleTitle(names, p.display);
     if (host.tab().title !== title) host.update({ title });
     if (ids.length === 0) {
       shown = [];
       clear(text, h("p", { class: "empty" }, modules.length
-        ? "Choose a Bible to read this passage, from the Bibles button above."
+        ? "Choose a Bible to read this passage: click the Bible name on this tab."
         : "No Bibles are installed yet. Get one in Library → Get Bibles."));
       return;
     }
@@ -477,17 +478,37 @@ export function bibleDoc(host: DocHost): DocView {
     });
   }
 
+  // choose remembers the Bibles for this tab, and as the default for new Bible tabs.
+  function choose(ids: string[]) {
+    setModules(ids);
+    host.update({ modules: ids });
+    renderPicker();
+    void read(host.ref());
+  }
+
+  // One row per installed Bible. A click on the name shows that Bible alone and closes the list; the
+  // ＋ beside it adds the Bible next to the others (✓ when it is one of them, to take it out again).
   function renderPicker() {
-    const on = new Set(chosen());
+    const ids = chosen();
+    const on = new Set(ids);
+    const had = picker.contains(document.activeElement) ? (document.activeElement as HTMLElement) : null;
+    const keep = had ? `.${had.classList.contains("bible-add") ? "bible-add" : "bible-pick"}[data-m="${had.dataset.m}"]` : "";
     clear(picker, modules.length === 0 ? h("span", { class: "hint" }, "No Bibles installed.") : modules.map((m) => {
-      return chip({ label: m.abbreviation || m.id, title: m.name, value: m.id, checked: on.has(m.id), onChange: () => {
-        const ids = [...picker.querySelectorAll<HTMLInputElement>("input:checked")].map((b) => b.value);
-        // The choice is remembered for this tab, and as the default for new Bible tabs.
-        setModules(ids);
-        host.update({ modules: ids });
-        void read(host.ref());
-      } });
+      const abbr = m.abbreviation || m.id;
+      const shown = on.has(m.id);
+      const pick = h("button", { type: "button", class: "bible-pick", "data-m": m.id, "aria-current": shown ? "true" : null, title: `Read ${m.name}` },
+        h("span", { class: "bible-abbr" }, abbr), h("small", { class: "bible-name" }, m.name));
+      pick.addEventListener("click", () => {
+        if (!(shown && ids.length === 1)) choose(pickBible(ids, m.id));
+        closePopover(true);
+      });
+      const add = h("button", { type: "button", class: "bible-add", "data-m": m.id, "aria-pressed": String(shown), disabled: shown && !canRemove(ids),
+        "aria-label": shown ? `Stop showing ${abbr} side by side` : `Show ${abbr} side by side`,
+        title: shown ? (canRemove(ids) ? `Take ${abbr} out of the side by side view` : "At least one Bible stays") : `Read ${abbr} beside the others` }, shown ? "✓" : "＋");
+      add.addEventListener("click", () => choose(toggleBible(ids, m.id, modules.map((x) => x.id))));
+      return h("div", { class: "bible-row" }, pick, add);
     }));
+    if (keep) picker.querySelector<HTMLElement>(keep)?.focus();
   }
 
   function step(dir: "prev" | "next") {
@@ -636,7 +657,6 @@ export function bibleDoc(host: DocHost): DocView {
   return {
     el,
     placeBox,
-    tools: biblesBtn,
     menu,
     refChanged(ref) {
       if (ref !== wanted) void read(ref);

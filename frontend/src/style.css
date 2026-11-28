@@ -361,7 +361,6 @@ td.actions button { margin: 0 2px 2px 0; }
 .find input { width: 14rem; }
 .passage-box { display: flex; align-items: center; gap: 2px; flex: 0 1 20rem; min-width: 12rem; }
 .passage-box input { flex: 1; }
-.bibles-btn { max-width: 14rem; overflow: hidden; text-overflow: ellipsis; }
 .aa-btn { font-family: var(--reading); font-weight: 600; }
 .today-strip { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 4px 12px; margin: 0 0 10px; }
 .today-strip > summary { cursor: pointer; }
@@ -381,7 +380,7 @@ td.actions button { margin: 0 2px 2px 0; }
   border: 1px solid var(--line); border-radius: 8px; background: var(--bg); overflow: hidden; container: pane / inline-size; }
 .grid-pane.selected { border-color: var(--accent); }
 /* The pane's bar is always one slim row: the tabs scroll sideways, the place box shrinks, and in a
-   narrow pane the Bibles button moves into ⋯ (studygrid.ts paneMenu) and the chapter
+   narrow bar the Contents button moves into ⋯ (studygrid.ts paneMenu) and the chapter
    arrows go (Alt+← and Alt+→ still work). */
 .grid-bar { display: flex; flex-wrap: nowrap; align-items: center; gap: 2px; padding: 3px 4px; background: var(--panel);
   border-bottom: 1px solid var(--line); height: 38px; min-width: 0; }
@@ -390,6 +389,15 @@ td.actions button { margin: 0 2px 2px 0; }
 .grid-tabs { display: flex; min-width: 0; }
 .grid-tab { display: inline-flex; align-items: center; border-radius: 6px; max-width: 12rem; flex: 0 0 auto; min-width: 0; }
 .grid-tab.on { background: var(--bg); box-shadow: 0 1px 2px rgb(0 0 0 / .1); }
+.grid-tab-ver { display: inline-flex; align-items: center; gap: 2px; min-width: 0; flex: 0 1 auto; border: 0; background: none; cursor: pointer;
+  min-height: 28px; padding: 2px 2px 2px 8px; font-size: .85rem; color: var(--muted); border-radius: 6px; }
+.grid-tab-ver-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 6rem; min-width: 1.6em; }
+.grid-tab-caret { font-size: .7rem; opacity: .7; padding-right: 2px; }
+.grid-tab-ver:hover, .grid-tab-ver[aria-expanded="true"] { color: var(--fg); background: var(--rail-on); }
+.grid-tab.on .grid-tab-ver { color: var(--fg); font-weight: 600; }
+.grid-tab.has-ver .grid-tab-btn { padding-left: 2px; flex: 1 1 auto; }
+.grid-tab.has-ver .grid-tab-btn::before { content: "·"; margin-right: 6px; color: var(--muted); font-weight: 400; }
+@media (pointer: coarse) { .grid-tab-ver { min-height: 34px; min-width: 34px; } }
 .grid-tab-btn { border: 0; background: none; padding: 3px 4px 3px 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   font-size: .85rem; color: var(--muted); max-width: 10rem; min-width: 0; cursor: pointer; }
 .grid-tab.on .grid-tab-btn { color: var(--fg); font-weight: 600; }
@@ -416,7 +424,6 @@ td.actions button { margin: 0 2px 2px 0; }
 .grid-place input { padding: 2px 8px; height: 28px; }
 .grid-place .icon-btn { padding: 3px; }
 .grid-tools { flex: none; display: flex; }
-.grid-tools .bibles-btn { padding: 2px 8px; font-size: .85rem; max-width: 8rem; height: 28px; min-width: 0; }
 .reader-controls > .icon-btn { flex: none; padding: 4px; border-radius: 6px; }
 .reader-controls .icon { width: 17px; height: 17px; }
 .topbar[data-fit="compact"] .book-unit, .topbar[data-fit="menu"] .book-unit, .topbar[data-fit="wrap"] .book-unit { display: none; }
@@ -460,7 +467,17 @@ td.actions button { margin: 0 2px 2px 0; }
 .study-grid[data-mode="read"] .grid-bar, .study-grid[data-mode="read"] .grid-gutter { display: none; }
 .reader[data-font="sans"] .bible-text { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
 .reader[data-width="wide"] .bible-text { max-width: none; }
-.module-picker { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.module-picker { display: flex; flex-direction: column; gap: 2px; min-width: 16rem; max-height: 18rem; overflow: auto; }
+.bible-row { display: flex; align-items: stretch; gap: 4px; }
+.bible-pick { flex: 1; display: flex; align-items: baseline; gap: 8px; text-align: left; min-height: 32px; padding: 3px 10px; border-color: transparent; background: none; min-width: 0; }
+.bible-pick:hover { background: var(--panel); }
+.bible-pick[aria-current="true"] { background: var(--fill-soft); color: var(--fill-soft-fg); font-weight: 600; }
+.bible-abbr { flex: none; }
+.bible-name { color: var(--muted); font-weight: 400; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bible-add { flex: none; min-width: 32px; min-height: 32px; padding: 0; border-color: transparent; background: none; }
+.bible-add:hover:not(:disabled) { background: var(--panel); }
+.bible-add[aria-pressed="true"] { color: var(--fill-soft-fg); }
+.bible-add:disabled { opacity: .5; }
 .bible-text { font-family: var(--reading); font-size: calc(1.12rem * var(--text-size, 1)); line-height: var(--line-height, 1.75); max-width: 46rem; }
 .bible-text:focus { outline: none; }
 .bible-text .module-name { font-family: system-ui, sans-serif; font-size: .9rem; color: var(--muted); margin: 4px 0; }

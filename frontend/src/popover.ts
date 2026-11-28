@@ -17,12 +17,18 @@ interface Open {
   el: HTMLElement;
   anchor: HTMLElement;
   close: (refocus?: boolean) => void;
+  move: (to: HTMLElement) => void;
 }
 
 let current: Open | null = null;
 
 export function popoverOpen(): boolean {
   return current !== null;
+}
+
+// reanchorPopover follows an anchor that was drawn again: the open popover moves to the new element.
+export function reanchorPopover(from: HTMLElement, to: HTMLElement): void {
+  if (current?.anchor === from) current.move(to);
 }
 
 export function closePopover(refocus = false): void {
@@ -38,8 +44,9 @@ export function togglePopover(anchor: HTMLElement, content: () => Node, o: Popov
   return openPopover(anchor, content(), o);
 }
 
-export function openPopover(anchor: HTMLElement, content: Node, o: PopoverOptions): HTMLElement {
+export function openPopover(anchor0: HTMLElement, content: Node, o: PopoverOptions): HTMLElement {
   current?.close(false);
+  let anchor = anchor0;
   const el = h("div", {
     class: `popover ${o.className ?? ""}`, role: o.menu ? "menu" : "dialog", "aria-label": o.label, tabindex: "-1",
   }, content);
@@ -104,7 +111,16 @@ export function openPopover(anchor: HTMLElement, content: Node, o: PopoverOption
     if (refocus) anchor.focus();
     o.onClose?.();
   }
-  current = { el, anchor, close };
+  current = {
+    el, anchor, close,
+    move(to) {
+      anchor.setAttribute("aria-expanded", "false");
+      anchor = to;
+      current!.anchor = to;
+      to.setAttribute("aria-expanded", "true");
+      place();
+    },
+  };
   // Clicking a menu item does its job and closes the menu.
   if (o.menu) el.addEventListener("click", (e) => { if ((e.target as Element).closest("button")) close(true); });
 

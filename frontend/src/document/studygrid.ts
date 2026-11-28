@@ -9,7 +9,8 @@ import { Ref, run } from "../api";
 import { segmented, segmentedValue } from "../controls";
 import { button, clear, h } from "../dom";
 import { icon } from "../icons";
-import { closePopover, openPopover, togglePopover } from "../popover";
+import { closePopover, openPopover, reanchorPopover, togglePopover } from "../popover";
+import { splitBibleTitle, versionLabel } from "../bibletabwords";
 import { loadPref, navigate, onPassage, savePref, setPassage, state } from "../state";
 import {
   Grid, MAX_PANES, MoveTarget, GridNode, PRESET_COLUMNS, PRESET_ROWS, MAX_SIBLINGS, Split, isSplit, Pane, Tab, TabSpec, Zone, activeTab, applyPreset, closePane, closeTab, dropTab,
@@ -228,7 +229,11 @@ export function studyGrid(o: StudyGridOptions) {
     ui.el.style.flexGrow = String(p.size);
     ui.el.setAttribute("aria-label", `Pane ${paneNumber(p.id)}: ${tabLabel(tab)}`);
 
+    // The tabs are drawn again on every change; the keyboard stays on the one it was on.
+    const f = document.activeElement as HTMLElement | null;
+    const keep = f && ui.tabs.contains(f) ? (f.dataset.ver ? `[data-ver="${f.dataset.ver}"]` : f.dataset.tab ? `[data-tab="${f.dataset.tab}"]` : "") : "";
     clear(ui.tabs, p.tabs.map((t) => tabButton(p, t)));
+    if (keep) ui.tabs.querySelector<HTMLElement>(keep)?.focus();
     const strip = ui.tabs.parentElement!;
     const on = ui.tabs.querySelector<HTMLElement>(".grid-tab.on");
     // Keep the current tab in view when the strip is too narrow for all of them.
@@ -259,14 +264,33 @@ export function studyGrid(o: StudyGridOptions) {
     return panes(g).findIndex((p) => p.id === id) + 1;
   }
 
+  // The version control of each Bible tab as last drawn, so an open list follows it when the tabs are drawn again.
+  const versionBtns = new Map<string, HTMLElement>();
+
+  // openVersions opens a Bible tab's list of Bibles under its version control. A tab that is not
+  // shown yet is selected first, which mounts its view.
+  function openVersions(p: Pane, t: Tab, anchor: HTMLElement) {
+    if (t.id !== p.active) {
+      setGrid(selectTab(g, t.id));
+      anchor = uis.get(p.id)?.tabs.querySelector<HTMLElement>(`[data-ver="${t.id}"]`) ?? anchor;
+    }
+    mounted.get(t.id)?.view.menu?.bibles?.(anchor);
+  }
+
   function tabButton(p: Pane, t: Tab): HTMLElement {
     const on = t.id === p.active;
     const label = tabLabel(t);
+    const parts = t.kind === "bible" ? splitBibleTitle(label) : null;
+    const hint = parts ? `${label}. Alt+↓ changes the Bible.` : label;
     const b = h("button", { type: "button", role: "tab", class: "grid-tab-btn", "aria-selected": String(on), tabindex: on ? "0" : "-1",
-      title: label, draggable: "true", "data-tab": t.id }, h("span", { class: "grid-tab-label" }, label));
-    b.addEventListener("click", () => setGrid(selectTab(g, t.id)));
-    b.addEventListener("auxclick", (e) => { if (e.button === 1) setGrid(closeTab(g, t.id)); });
-    b.addEventListener("keydown", (e) => {
+      title: hint, "aria-label": label, draggable: "true", "data-tab": t.id }, h("span", { class: "grid-tab-label" }, parts ? parts.rest : label));
+    const dragStart = (e: DragEvent) => {
+      setDragging({ tabId: t.id });
+      e.dataTransfer?.setData(DRAG_TYPE, t.id);
+      e.dataTransfer?.setData("text/plain", label);
+      if (e.dataTransfer) e.dataTransfer.effectAllowed = "move";
+    };
+    const keys = (e: KeyboardEvent) => {
       const i = p.tabs.findIndex((x) => x.id === t.id);
       const d = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
       if (d) {
@@ -277,21 +301,43 @@ export function studyGrid(o: StudyGridOptions) {
       } else if (e.key === "Delete") {
         e.preventDefault();
         setGrid(closeTab(g, t.id));
+      } else if (parts && e.altKey && e.key === "ArrowDown") {
+        e.preventDefault();
+        openVersions(p, t, uis.get(p.id)?.tabs.querySelector<HTMLElement>(`[data-ver="${t.id}"]`) ?? b);
       }
-    });
-    b.addEventListener("dragstart", (e) => {
-      setDragging({ tabId: t.id });
-      e.dataTransfer?.setData(DRAG_TYPE, t.id);
-      e.dataTransfer?.setData("text/plain", label);
-      if (e.dataTransfer) e.dataTransfer.effectAllowed = "move";
-    });
+    };
+    b.addEventListener("click", () => setGrid(selectTab(g, t.id)));
+    b.addEventListener("auxclick", (e) => { if (e.button === 1) setGrid(closeTab(g, t.id)); });
+    b.addEventListener("keydown", keys);
+    b.addEventListener("dragstart", dragStart);
     b.addEventListener("dragend", endDrag);
     const x = h("button", { type: "button", class: "grid-tab-close", "aria-label": `Close ${label}`, title: "Close (Delete)", tabindex: "-1" }, icon("close"));
     x.addEventListener("click", (e) => {
       e.stopPropagation();
       setGrid(closeTab(g, t.id));
     });
-    return h("span", { class: `grid-tab${on ? " on" : ""}`, role: "presentation" }, b, x);
+    // A Bible tab: the version is its own button, so the tab is a group of two buttons and the close button.
+    let ver: HTMLElement | null = null;
+    if (parts) {
+      ver = h("button", { type: "button", class: "grid-tab-ver", "aria-haspopup": "dialog", "aria-expanded": "false", tabindex: on ? "0" : "-1",
+        "aria-label": versionLabel(parts.version), title: `${versionLabel(parts.version)} (Alt+↓)`, draggable: "true", "data-ver": t.id },
+      h("span", { class: "grid-tab-ver-text" }, parts.version), h("span", { class: "grid-tab-caret", "aria-hidden": "true" }, "▾"));
+      const vb = ver;
+      vb.addEventListener("click", (e) => {
+        e.stopPropagation();
+        openVersions(p, t, vb);
+      });
+      vb.addEventListener("auxclick", (e) => { if (e.button === 1) setGrid(closeTab(g, t.id)); });
+      vb.addEventListener("keydown", keys);
+      vb.addEventListener("dragstart", dragStart);
+      vb.addEventListener("dragend", endDrag);
+      const old = versionBtns.get(t.id);
+      versionBtns.set(t.id, vb);
+      if (old) reanchorPopover(old, vb);
+    } else {
+      versionBtns.delete(t.id);
+    }
+    return h("span", { class: `grid-tab${on ? " on" : ""}${parts ? " has-ver" : ""}`, role: "presentation" }, ver, b, x);
   }
 
   function paneUI(paneId: string): PaneUI {
@@ -384,7 +430,7 @@ export function studyGrid(o: StudyGridOptions) {
     const menu = viewOf(paneId)?.menu ?? {};
     // A menu item that opens another popover waits for the menu to close first.
     const later = (fn: () => void) => () => setTimeout(fn, 0);
-    // A narrow pane hides its Bibles button (style.css); it is offered here instead.
+    // A narrow top bar folds its Contents button away (style.css); it is offered here instead.
     const ui = uis.get(paneId);
     const folded = (x?: HTMLElement) => !!x && !x.hidden && getComputedStyle(x).display === "none";
     const spec = (): TabSpec | null => (tab ? (({ id: _id, ...rest }) => rest)(tab) : null);
@@ -392,7 +438,6 @@ export function studyGrid(o: StudyGridOptions) {
       search: !!menu.search, print: !!menu.print, link: !!menu.link?.(),
       splitRight: !!tab && insertTab(g, spec()!, paneId, "right") !== null,
       splitDown: !!tab && insertTab(g, spec()!, paneId, "bottom") !== null,
-      bibles: !!menu.bibles && folded(ui?.tools),
       contents: !!menu.contents && folded(ui?.contents),
       ink: menu.ink ? { writing: menu.ink.writing(), shown: menu.ink.shown() } : undefined,
     });
@@ -403,7 +448,6 @@ export function studyGrid(o: StudyGridOptions) {
         const l = menu.link?.();
         if (l) void navigator.clipboard.writeText(`${location.origin}${location.pathname}${l}`).then(() => flash("Link copied."), () => flash("The clipboard is not available here."));
       },
-      bibles: later(() => menu.bibles?.(anchor)),
       contents: later(() => menu.contents?.(anchor)),
       "ink-write": () => menu.ink?.toggleWriting(),
       "ink-show": () => menu.ink?.toggleShown(),
