@@ -75,8 +75,8 @@ phones, and their words go through the same plain-words review.
 
 ### Shipped plugins, removing and adding back
 
-- Readwise, Obsidian and Any ship inside the app as built-in plugins. They are installed on first start and
-  turned off, as they are today.
+- Readwise, Obsidian and Any ship inside the app as built-in plugins, and so does folder sync (as the built-in sync plugin, T52).
+  They are installed on first start, and each stays off until turned on, as today.
 - **Remove** deletes the plugin's code, settings and secret. The person chooses whether to keep its links
   (kept by default, so adding it back finds the same pages). Notes it made stay as ordinary notes.
 - **Add back** is under Settings → Plugins → "Included with Glossa", with no download.
@@ -102,25 +102,63 @@ phones, and their words go through the same plain-words review.
 - **No signing key in v1.** Each download is pinned by the SHA-256 in the reviewed index, which is fetched over
   HTTPS from GitHub. The app's update key is never used for plugins. Signing the index is a later step.
 
+### Device sync is a plugin too (the user, 28 November 2026)
+
+The user asked for sync to be a plugin, "so if other folks want to develop a separate sync system they can".
+
+- A plugin of kind `sync` is a **transport**. It provides the five operations `internal/sync` already uses: `List`,
+  `Read`, `Create`, `Remove` and `RemoveAll`, over whatever it reaches with its permissions: a `folder`, or `net:`
+  hosts.
+- **Glossa's core keeps everything that protects the library:**
+  - the change records (ADR 0004);
+  - the encryption and password (ADR 0013);
+  - the merge rules (ADR 0005);
+  - the bin rules (ADR 0010).
+  A sync plugin only ever sees encrypted files and their names. It cannot read notes, and it needs no `items`
+  permission.
+- **Folder sync** becomes the built-in sync plugin. It can be removed and added back like the others. Another
+  author could write, for example, a WebDAV or any-sync transport.
+- **One sync plugin is active at a time.** Switching transports keeps the library's sync password and history.
+
+### The assistant can write plugins and themes (the user, 28 November 2026)
+
+- The in-app assistant (ADR 0011) gets built-in authoring context. It is loaded when the person asks for a plugin
+  or theme, so ordinary chats aren't made longer. It includes:
+  - `docs/plugins.md` and `docs/themes.md`;
+  - the `glossa` API's type definitions (`glossa.d.ts`);
+  - the list of permissions;
+  - the design tokens;
+  - the built-in plugins' source as examples.
+- It gets one tool that checks a draft: `plugin.json`, the permissions, a trial load in a runtime with no
+  permissions, and a theme's stylesheet against the allowed tokens. The tool doesn't install anything.
+- As with everything the assistant writes (ADR 0011), the result is a **draft**. The person presses "Install
+  draft". That goes through "Install from file" with "Not reviewed" and the permission list, and the person
+  approves it. The assistant never installs, enables or grants permissions itself.
+
 ### Order of work
 
-1. **T47: plugin host.**
+1. **T48: plugin host.**
    - goja runtime, `plugin.json`, the permissions and the `glossa` API;
-   - the declared interface: menus with "shown only when ready" (which also delivers T46 part 1), cards, forms
-     and notices;
+   - the declared interface: menus with "shown only when ready" (this delivers T46 part 1), cards, forms and
+     notices;
    - the shared sync runner and conflict list;
    - Settings → Plugins (installed, included, install from file);
    - theme loading and `docs/themes.md`;
-   - an author guide, `docs/plugins.md`.
-2. **T48: Readwise as a plugin**, the smallest connection, to prove the API. The Go code is removed once the
-   plugin passes the same tests, with existing links moved to the plugin's links table.
-3. **T49: Obsidian as a plugin.**
-4. **T50: Any as a plugin**, with T46 included: the supertag and property mapping, two-way sync, Sync now, and the
-   sync when Glossa opens.
-5. **T51: the store.** The `glossa-plugins` repository with its index, its check workflow and a sample theme, plus
+   - an author guide, `docs/plugins.md`, and `glossa.d.ts`.
+2. **T49: Any as the first plugin**, which the user chose, with T46 included:
+   - the supertag and property mapping;
+   - two-way sync, Sync now, and the sync when Glossa opens.
+   The Go code is removed once the plugin passes the same tests, with `any_links` moved into the plugin's links
+   table.
+3. **T50: Readwise as a plugin.**
+4. **T51: Obsidian as a plugin.**
+5. **T52: device sync as a plugin.** This adds the `sync` kind and turns folder sync into the built-in sync plugin.
+6. **T53: the assistant writes plugins and themes.** This adds the authoring context, the check tool and
+   "Install draft".
+7. **T54: the store.** The `glossa-plugins` repository with its index, its check workflow and a sample theme, plus
    the store screen in Glossa. Creating the repository needs the user's go-ahead.
 
-T46 is folded into T47 (part 1) and T50 (parts 2 and 3). Building it in Go first would mean writing it twice.
+T46 is folded into T48 (part 1) and T49 (parts 2 and 3). Building it in Go first would mean writing it twice.
 
 ## Consequences
 
