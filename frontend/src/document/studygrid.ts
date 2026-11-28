@@ -254,7 +254,15 @@ export function studyGrid(o: StudyGridOptions) {
     }
     setChildren(ui.body, [m.view.el]);
     setChildren(ui.place, m.view.placeBox ? [m.view.placeBox] : []);
-    setChildren(ui.tools, m.view.tools ? [m.view.tools] : []);
+    // Read mode draws no tabs, so a Bible's version control is in the top bar there.
+    const inBar = o.mode() === "read" && tab.kind === "bible" ? splitBibleTitle(tabLabel(tab)) : null;
+    const hadBar = ui.tools.contains(document.activeElement);
+    if (inBar) ui.tools.replaceChildren(versionButton(p, tab, inBar.version, true, "bar"));
+    else {
+      versionBtns.delete(`bar:${tab.id}`);
+      setChildren(ui.tools, m.view.tools ? [m.view.tools] : []);
+    }
+    if (hadBar) ui.tools.querySelector<HTMLElement>(".grid-tab-ver")?.focus();
     ui.link.hidden = !followsPassage(tab) && !p.tabs.some(followsPassage);
     ui.contents.hidden = !m.view.menu?.contents;
     return ui.el;
@@ -275,6 +283,24 @@ export function studyGrid(o: StudyGridOptions) {
       anchor = uis.get(p.id)?.tabs.querySelector<HTMLElement>(`[data-ver="${t.id}"]`) ?? anchor;
     }
     mounted.get(t.id)?.view.menu?.bibles?.(anchor);
+  }
+
+  // versionButton is the "ESV ▾" control. It lives in the Bible's tab, and in Read mode (which draws
+  // no tabs) in the top bar. An open list follows it when it is drawn again.
+  function versionButton(p: Pane, t: Tab, version: string, on: boolean, where: "tab" | "bar"): HTMLElement {
+    const vb = h("button", { type: "button", class: `grid-tab-ver${where === "bar" ? " in-bar" : ""}`, "aria-haspopup": "dialog", "aria-expanded": "false",
+      tabindex: on ? "0" : "-1", "aria-label": versionLabel(version), title: `${versionLabel(version)} (Alt+↓)`, draggable: where === "tab" ? "true" : null,
+      "data-ver": where === "tab" ? t.id : null },
+    h("span", { class: "grid-tab-ver-text" }, version), h("span", { class: "grid-tab-caret", "aria-hidden": "true" }, "▾"));
+    vb.addEventListener("click", (e) => {
+      e.stopPropagation();
+      openVersions(p, t, vb);
+    });
+    const key = `${where}:${t.id}`;
+    const old = versionBtns.get(key);
+    versionBtns.set(key, vb);
+    if (old) reanchorPopover(old, vb);
+    return vb;
   }
 
   function tabButton(p: Pane, t: Tab): HTMLElement {
@@ -317,25 +343,14 @@ export function studyGrid(o: StudyGridOptions) {
       setGrid(closeTab(g, t.id));
     });
     // A Bible tab: the version is its own button, so the tab is a group of two buttons and the close button.
-    let ver: HTMLElement | null = null;
-    if (parts) {
-      ver = h("button", { type: "button", class: "grid-tab-ver", "aria-haspopup": "dialog", "aria-expanded": "false", tabindex: on ? "0" : "-1",
-        "aria-label": versionLabel(parts.version), title: `${versionLabel(parts.version)} (Alt+↓)`, draggable: "true", "data-ver": t.id },
-      h("span", { class: "grid-tab-ver-text" }, parts.version), h("span", { class: "grid-tab-caret", "aria-hidden": "true" }, "▾"));
-      const vb = ver;
-      vb.addEventListener("click", (e) => {
-        e.stopPropagation();
-        openVersions(p, t, vb);
-      });
-      vb.addEventListener("auxclick", (e) => { if (e.button === 1) setGrid(closeTab(g, t.id)); });
-      vb.addEventListener("keydown", keys);
-      vb.addEventListener("dragstart", dragStart);
-      vb.addEventListener("dragend", endDrag);
-      const old = versionBtns.get(t.id);
-      versionBtns.set(t.id, vb);
-      if (old) reanchorPopover(old, vb);
+    const ver = parts ? versionButton(p, t, parts.version, on, "tab") : null;
+    if (ver) {
+      ver.addEventListener("auxclick", (e) => { if (e.button === 1) setGrid(closeTab(g, t.id)); });
+      ver.addEventListener("keydown", keys);
+      ver.addEventListener("dragstart", dragStart);
+      ver.addEventListener("dragend", endDrag);
     } else {
-      versionBtns.delete(t.id);
+      versionBtns.delete(`tab:${t.id}`);
     }
     return h("span", { class: `grid-tab${on ? " on" : ""}${parts ? " has-ver" : ""}`, role: "presentation" }, ver, b, x);
   }
@@ -430,7 +445,7 @@ export function studyGrid(o: StudyGridOptions) {
     const menu = viewOf(paneId)?.menu ?? {};
     // A menu item that opens another popover waits for the menu to close first.
     const later = (fn: () => void) => () => setTimeout(fn, 0);
-    // A narrow top bar folds its Contents button away (style.css); it is offered here instead.
+    // A narrow top bar folds its Contents button and, in Read mode, the Bible's version button away (style.css); they are offered here instead.
     const ui = uis.get(paneId);
     const folded = (x?: HTMLElement) => !!x && !x.hidden && getComputedStyle(x).display === "none";
     const spec = (): TabSpec | null => (tab ? (({ id: _id, ...rest }) => rest)(tab) : null);
@@ -438,6 +453,7 @@ export function studyGrid(o: StudyGridOptions) {
       search: !!menu.search, print: !!menu.print, link: !!menu.link?.(),
       splitRight: !!tab && insertTab(g, spec()!, paneId, "right") !== null,
       splitDown: !!tab && insertTab(g, spec()!, paneId, "bottom") !== null,
+      bibles: !!menu.bibles && folded(ui?.tools),
       contents: !!menu.contents && folded(ui?.contents),
       ink: menu.ink ? { writing: menu.ink.writing(), shown: menu.ink.shown() } : undefined,
     });
@@ -448,6 +464,7 @@ export function studyGrid(o: StudyGridOptions) {
         const l = menu.link?.();
         if (l) void navigator.clipboard.writeText(`${location.origin}${location.pathname}${l}`).then(() => flash("Link copied."), () => flash("The clipboard is not available here."));
       },
+      bibles: later(() => menu.bibles?.(anchor)),
       contents: later(() => menu.contents?.(anchor)),
       "ink-write": () => menu.ink?.toggleWriting(),
       "ink-show": () => menu.ink?.toggleShown(),

@@ -392,11 +392,13 @@ td.actions button { margin: 0 2px 2px 0; }
 .grid-tab-ver { display: inline-flex; align-items: center; gap: 2px; min-width: 0; flex: 0 1 auto; border: 0; background: none; cursor: pointer;
   min-height: 28px; padding: 2px 2px 2px 8px; font-size: .85rem; color: var(--muted); border-radius: 6px; }
 .grid-tab-ver-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 6rem; min-width: 1.6em; }
-.grid-tab-caret { font-size: .7rem; opacity: .7; padding-right: 2px; }
+.grid-tab-caret { font-size: .85rem; line-height: 1; opacity: .8; padding-right: 2px; }
 .grid-tab-ver:hover, .grid-tab-ver[aria-expanded="true"] { color: var(--fg); background: var(--rail-on); }
 .grid-tab.on .grid-tab-ver { color: var(--fg); font-weight: 600; }
 .grid-tab.has-ver .grid-tab-btn { padding-left: 2px; flex: 1 1 auto; }
 .grid-tab.has-ver .grid-tab-btn::before { content: "·"; margin-right: 6px; color: var(--muted); font-weight: 400; }
+.grid-tab-ver.in-bar { border: 1px solid var(--line); background: var(--bg); padding: 2px 8px; height: 28px; color: var(--fg); }
+.grid-tab-ver.in-bar .grid-tab-ver-text { max-width: 8rem; }
 @media (pointer: coarse) { .grid-tab-ver { min-height: 34px; min-width: 34px; } }
 .grid-tab-btn { border: 0; background: none; padding: 3px 4px 3px 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   font-size: .85rem; color: var(--muted); max-width: 10rem; min-width: 0; cursor: pointer; }
