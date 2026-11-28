@@ -1,6 +1,6 @@
 # 0017: Connections become plugins, with a plugin and theme store
 
-Status: Proposed (28 November 2026). Changes how ADR 0014's connections are built; 0014's rules on what each
+Status: Accepted (approved by the user, 28 November 2026). Changes how ADR 0014's connections are built; 0014's rules on what each
 connection sends, reads and stores stay as they are.
 
 ## Context

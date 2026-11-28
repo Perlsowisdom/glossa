@@ -20,4 +20,4 @@ Each decision is final until a later record replaces it.
 | [0014](0014-connections.md) | Connections: opt-in links to other programs (Zotero first), with a privacy switch and keychain keys | Accepted |
 | [0015](0015-deletion-batches.md) | Deletion batches: a stored id says what was deleted with a folder or collection | Accepted |
 | [0016](0016-updates-on-by-default.md) | Updates are on by default (direct download), with a switch, a Stable/Preview channel and a plain list of what is sent | Accepted |
-| [0017](0017-plugins-and-themes.md) | Connections and device sync become plugins (JavaScript in the core, declared permissions and interface); Any first; the assistant can draft plugins and themes; a reviewed store | Proposed |
+| [0017](0017-plugins-and-themes.md) | Connections and device sync become plugins (JavaScript in the core, declared permissions and interface); Any first; the assistant can draft plugins and themes; a reviewed store | Accepted |
