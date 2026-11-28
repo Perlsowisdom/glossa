@@ -27,7 +27,7 @@ export interface DocMenu {
   search?(anchor: HTMLElement): void;
   find?(query: string, anchor: HTMLElement): void | Promise<void>; // the Reader bar's "search in what is open"
   print?(): void;
-  bibles?(anchor: HTMLElement): void; // the Bibles picker, offered in ⋯ when the pane is too narrow for its button
+  bibles?(anchor: HTMLElement): void; // the list of Bibles, opened from the version part of the tab, or in Read mode the top bar (studygrid.ts)
   ink?: { writing(): boolean; shown(): boolean; toggleWriting(): void; toggleShown(): void } | null; // a PDF: ink on its pages
 }
 
@@ -58,7 +58,7 @@ export function bibleBooks(): Promise<Book[]> {
 export function tabLabel(t: Tab): string {
   if (t.title) return t.title;
   switch (t.kind) {
-    case "bible": return t.modules?.join(", ") || "Bible";
+    case "bible": return t.modules?.join(", ") || "Bible"; // a read tab has a title: "ESV · Isaiah 64"
     case "commentary": return "Commentary";
     case "book": return "Book";
     case "note": return "Note";

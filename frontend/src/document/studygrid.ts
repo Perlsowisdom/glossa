@@ -9,7 +9,8 @@ import { Ref, run } from "../api";
 import { segmented, segmentedValue } from "../controls";
 import { button, clear, h } from "../dom";
 import { icon } from "../icons";
-import { closePopover, openPopover, togglePopover } from "../popover";
+import { closePopover, openPopover, reanchorPopover, togglePopover } from "../popover";
+import { splitBibleTitle, versionLabel } from "../bibletabwords";
 import { loadPref, navigate, onPassage, savePref, setPassage, state } from "../state";
 import {
   Grid, MAX_PANES, MoveTarget, GridNode, PRESET_COLUMNS, PRESET_ROWS, MAX_SIBLINGS, Split, isSplit, Pane, Tab, TabSpec, Zone, activeTab, applyPreset, closePane, closeTab, dropTab,
@@ -228,7 +229,11 @@ export function studyGrid(o: StudyGridOptions) {
     ui.el.style.flexGrow = String(p.size);
     ui.el.setAttribute("aria-label", `Pane ${paneNumber(p.id)}: ${tabLabel(tab)}`);
 
+    // The tabs are drawn again on every change; the keyboard stays on the one it was on.
+    const f = document.activeElement as HTMLElement | null;
+    const keep = f && ui.tabs.contains(f) ? (f.dataset.ver ? `[data-ver="${f.dataset.ver}"]` : f.dataset.tab ? `[data-tab="${f.dataset.tab}"]` : "") : "";
     clear(ui.tabs, p.tabs.map((t) => tabButton(p, t)));
+    if (keep) ui.tabs.querySelector<HTMLElement>(keep)?.focus();
     const strip = ui.tabs.parentElement!;
     const on = ui.tabs.querySelector<HTMLElement>(".grid-tab.on");
     // Keep the current tab in view when the strip is too narrow for all of them.
@@ -249,7 +254,15 @@ export function studyGrid(o: StudyGridOptions) {
     }
     setChildren(ui.body, [m.view.el]);
     setChildren(ui.place, m.view.placeBox ? [m.view.placeBox] : []);
-    setChildren(ui.tools, m.view.tools ? [m.view.tools] : []);
+    // Read mode draws no tabs, so a Bible's version control is in the top bar there.
+    const inBar = o.mode() === "read" && tab.kind === "bible" ? splitBibleTitle(tabLabel(tab)) : null;
+    const hadBar = ui.tools.contains(document.activeElement);
+    if (inBar) ui.tools.replaceChildren(versionButton(p, tab, inBar.version, true, "bar"));
+    else {
+      versionBtns.delete(`bar:${tab.id}`);
+      setChildren(ui.tools, m.view.tools ? [m.view.tools] : []);
+    }
+    if (hadBar) ui.tools.querySelector<HTMLElement>(".grid-tab-ver")?.focus();
     ui.link.hidden = !followsPassage(tab) && !p.tabs.some(followsPassage);
     ui.contents.hidden = !m.view.menu?.contents;
     return ui.el;
@@ -259,14 +272,51 @@ export function studyGrid(o: StudyGridOptions) {
     return panes(g).findIndex((p) => p.id === id) + 1;
   }
 
+  // The version control of each Bible tab as last drawn, so an open list follows it when the tabs are drawn again.
+  const versionBtns = new Map<string, HTMLElement>();
+
+  // openVersions opens a Bible tab's list of Bibles under its version control. A tab that is not
+  // shown yet is selected first, which mounts its view.
+  function openVersions(p: Pane, t: Tab, anchor: HTMLElement) {
+    if (t.id !== p.active) {
+      setGrid(selectTab(g, t.id));
+      anchor = uis.get(p.id)?.tabs.querySelector<HTMLElement>(`[data-ver="${t.id}"]`) ?? anchor;
+    }
+    mounted.get(t.id)?.view.menu?.bibles?.(anchor);
+  }
+
+  // versionButton is the "ESV ▾" control. It lives in the Bible's tab, and in Read mode (which draws
+  // no tabs) in the top bar. An open list follows it when it is drawn again.
+  function versionButton(p: Pane, t: Tab, version: string, on: boolean, where: "tab" | "bar"): HTMLElement {
+    const vb = h("button", { type: "button", class: `grid-tab-ver${where === "bar" ? " in-bar" : ""}`, "aria-haspopup": "dialog", "aria-expanded": "false",
+      tabindex: on ? "0" : "-1", "aria-label": versionLabel(version), title: `${versionLabel(version)} (Alt+↓)`, draggable: where === "tab" ? "true" : null,
+      "data-ver": where === "tab" ? t.id : null },
+    h("span", { class: "grid-tab-ver-text" }, version), h("span", { class: "grid-tab-caret", "aria-hidden": "true" }, "▾"));
+    vb.addEventListener("click", (e) => {
+      e.stopPropagation();
+      openVersions(p, t, vb);
+    });
+    const key = `${where}:${t.id}`;
+    const old = versionBtns.get(key);
+    versionBtns.set(key, vb);
+    if (old) reanchorPopover(old, vb);
+    return vb;
+  }
+
   function tabButton(p: Pane, t: Tab): HTMLElement {
     const on = t.id === p.active;
     const label = tabLabel(t);
+    const parts = t.kind === "bible" ? splitBibleTitle(label) : null;
+    const hint = parts ? `${label}. Alt+↓ changes the Bible.` : label;
     const b = h("button", { type: "button", role: "tab", class: "grid-tab-btn", "aria-selected": String(on), tabindex: on ? "0" : "-1",
-      title: label, draggable: "true", "data-tab": t.id }, h("span", { class: "grid-tab-label" }, label));
-    b.addEventListener("click", () => setGrid(selectTab(g, t.id)));
-    b.addEventListener("auxclick", (e) => { if (e.button === 1) setGrid(closeTab(g, t.id)); });
-    b.addEventListener("keydown", (e) => {
+      title: hint, "aria-label": label, draggable: "true", "data-tab": t.id }, h("span", { class: "grid-tab-label" }, parts ? parts.rest : label));
+    const dragStart = (e: DragEvent) => {
+      setDragging({ tabId: t.id });
+      e.dataTransfer?.setData(DRAG_TYPE, t.id);
+      e.dataTransfer?.setData("text/plain", label);
+      if (e.dataTransfer) e.dataTransfer.effectAllowed = "move";
+    };
+    const keys = (e: KeyboardEvent) => {
       const i = p.tabs.findIndex((x) => x.id === t.id);
       const d = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
       if (d) {
@@ -277,21 +327,32 @@ export function studyGrid(o: StudyGridOptions) {
       } else if (e.key === "Delete") {
         e.preventDefault();
         setGrid(closeTab(g, t.id));
+      } else if (parts && e.altKey && e.key === "ArrowDown") {
+        e.preventDefault();
+        openVersions(p, t, uis.get(p.id)?.tabs.querySelector<HTMLElement>(`[data-ver="${t.id}"]`) ?? b);
       }
-    });
-    b.addEventListener("dragstart", (e) => {
-      setDragging({ tabId: t.id });
-      e.dataTransfer?.setData(DRAG_TYPE, t.id);
-      e.dataTransfer?.setData("text/plain", label);
-      if (e.dataTransfer) e.dataTransfer.effectAllowed = "move";
-    });
+    };
+    b.addEventListener("click", () => setGrid(selectTab(g, t.id)));
+    b.addEventListener("auxclick", (e) => { if (e.button === 1) setGrid(closeTab(g, t.id)); });
+    b.addEventListener("keydown", keys);
+    b.addEventListener("dragstart", dragStart);
     b.addEventListener("dragend", endDrag);
     const x = h("button", { type: "button", class: "grid-tab-close", "aria-label": `Close ${label}`, title: "Close (Delete)", tabindex: "-1" }, icon("close"));
     x.addEventListener("click", (e) => {
       e.stopPropagation();
       setGrid(closeTab(g, t.id));
     });
-    return h("span", { class: `grid-tab${on ? " on" : ""}`, role: "presentation" }, b, x);
+    // A Bible tab: the version is its own button, so the tab is a group of two buttons and the close button.
+    const ver = parts ? versionButton(p, t, parts.version, on, "tab") : null;
+    if (ver) {
+      ver.addEventListener("auxclick", (e) => { if (e.button === 1) setGrid(closeTab(g, t.id)); });
+      ver.addEventListener("keydown", keys);
+      ver.addEventListener("dragstart", dragStart);
+      ver.addEventListener("dragend", endDrag);
+    } else {
+      versionBtns.delete(`tab:${t.id}`);
+    }
+    return h("span", { class: `grid-tab${on ? " on" : ""}${parts ? " has-ver" : ""}`, role: "presentation" }, ver, b, x);
   }
 
   function paneUI(paneId: string): PaneUI {
@@ -384,7 +445,7 @@ export function studyGrid(o: StudyGridOptions) {
     const menu = viewOf(paneId)?.menu ?? {};
     // A menu item that opens another popover waits for the menu to close first.
     const later = (fn: () => void) => () => setTimeout(fn, 0);
-    // A narrow pane hides its Bibles button (style.css); it is offered here instead.
+    // A narrow top bar folds its Contents button and, in Read mode, the Bible's version button away (style.css); they are offered here instead.
     const ui = uis.get(paneId);
     const folded = (x?: HTMLElement) => !!x && !x.hidden && getComputedStyle(x).display === "none";
     const spec = (): TabSpec | null => (tab ? (({ id: _id, ...rest }) => rest)(tab) : null);

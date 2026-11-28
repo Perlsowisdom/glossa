@@ -32,7 +32,7 @@ export default [
       const at = await t.app.run("book.at_reference", { item_id: it.id, ref: "Psalm 84:3" });
       t.assert.equal(at.found, "verse", JSON.stringify(at));
       await page.evaluate(() => { location.hash = "#passage/Ps.84.3"; });
-      await page.locator(".bibles-btn:visible").first().click();
+      await page.locator(".grid-tab-ver:visible").first().click();
       await page.locator(".popover .bible-book", { hasText: TITLE }).click();
       const book = page.locator(".doc-book:visible").first();
       const verse3 = book.locator('[id$="ps84"] ~ p', { hasText: "Verse line 2:" }).first();
