@@ -14,7 +14,7 @@ import { preachedChip } from "./docwords";
 import type { RichEditor } from "./editor";
 import { parseMarkdown } from "./editor/markdown";
 import { icon } from "./icons";
-import { openPopover } from "./popover";
+import { openPopover, closePopover } from "./popover";
 import { openExport } from "./printexport";
 import { registerDoc } from "./activedoc";
 import { DocKind, KIND_NAME, migrateOutline, pointsOf, untitled } from "./sermonwords";
@@ -23,8 +23,7 @@ import { folderName, loadFolders, moveMenu, workChanged } from "./work";
 import { deleteSermon } from "./views/notes";
 import { editorInserts } from "./insertpop";
 import { citeStyleMenu } from "./citepicker";
-import { anyHook } from "./anyaction";
-import { obsidianHook } from "./obsidianaction";
+import { connectionMenu } from "./connectionentries";
 
 const SAVE_AFTER = 1000;
 
@@ -214,16 +213,25 @@ export function sermonPage(o: SermonPageOptions): SermonPage {
     moveMenu(b, msg, { kind: "sermon", id: d.id, title: d.title || untitled(d.kind), folder_id: d.folder_id });
   }
 
-  const anyLink = anyHook("sermon");
-  const obsidianLink = obsidianHook("sermon");
+  const conn = connectionMenu("sermon");
 
+  // menu opens at once from what is known, then asks again: when a connection was turned on or paired since,
+  // the entries are added without reopening the page.
   function menu(b: HTMLElement) {
+    const id = d?.id ?? null;
+    const before = conn.signature(id);
+    buildMenu(b);
+    void conn.refresh(id).then(() => {
+      if (conn.signature(id) !== before && document.querySelector(".popover")) { closePopover(true); buildMenu(b); }
+    });
+  }
+
+  function buildMenu(b: HTMLElement) {
     actionsMenu(b, "Sermon actions", [
       ...(o.more ?? []),
       ["Move to folder…", () => void moveTo(b)],
       ["Citation style…", () => setTimeout(() => { if (d) void citeStyleMenu(b, d.id, () => editor?.refreshCites(true), (w) => msg.info(w)); }, 0)],
-      anyLink.entry(d?.id ?? null, msg, save),
-      obsidianLink.entry(d?.id ?? null, msg, save),
+      ...conn.entries(d?.id ?? null, msg, save),
       ["Print or export…", () => printBtn.click()],
       "-",
       ["Delete", () => void remove(), "danger"],
@@ -246,8 +254,7 @@ export function sermonPage(o: SermonPageOptions): SermonPage {
     const got = await msg.attempt(() => run<SermonDoc>("document.get", { id: o.id }));
     if (!got || !alive) return;
     d = got;
-    void anyLink.refresh(got.id);
-    void obsidianLink.refresh(got.id);
+    void conn.refresh(got.id);
     try { folded = !o.fresh && localStorage.getItem(FOLD_KEY) === "1"; } catch { folded = false; }
     title = got.title === untitled(got.kind) && o.fresh ? "" : got.title;
     passages = (got.passages?.length ? got.passages : got.passage ? [got.passage] : [])

@@ -5,7 +5,7 @@
 
 import { Message, Note, Ref, run } from "./api";
 import { button, clear, h } from "./dom";
-import { openPopover } from "./popover";
+import { openPopover, closePopover } from "./popover";
 import { navigate } from "./state";
 import {
   actionsMenu, docChip, pageHead, quotePopover, refPopover, saveIndicator, tagAdder, titleBox, verseRefPopover,
@@ -18,8 +18,7 @@ import { folderName, loadFolders, moveMenu, workChanged } from "./work";
 import { editedText } from "./workwords";
 import { editorInserts } from "./insertpop";
 import { citeStyleMenu } from "./citepicker";
-import { anyHook } from "./anyaction";
-import { obsidianHook } from "./obsidianaction";
+import { connectionMenu } from "./connectionentries";
 import { registerDoc } from "./activedoc";
 
 const SAVE_AFTER = 900;
@@ -164,23 +163,32 @@ export function notePage(o: NotePageOptions): NotePage {
     moveMenu(b, msg, { kind: "note", id: note.id, title: noteName(note), folder_id: note.folder_id });
   }
 
-  const anyLink = anyHook("note");
-  const obsidianLink = obsidianHook("note");
+  const conn = connectionMenu("note");
 
   function print() {
     if (note) openExport({ title: noteName(note), sources: [{ kind: "note", id: note.id }] });
     else msg.info("Write something first.");
   }
 
+  // menu opens at once from what is known, then asks again: when a connection was turned on or paired since,
+  // the entries are added without reopening the page.
   function menu(b: HTMLElement) {
+    const id = note?.id ?? null;
+    const before = conn.signature(id);
+    buildMenu(b);
+    void conn.refresh(id).then(() => {
+      if (conn.signature(id) !== before && document.querySelector(".popover")) { closePopover(true); buildMenu(b); }
+    });
+  }
+
+  function buildMenu(b: HTMLElement) {
     const n = note;
     actionsMenu(b, "Note actions", [
       ...(o.more ?? []).map(([l, fn]): [string, () => void] => [l, fn]),
       ["Move to folder…", () => void moveTo(b)],
       ["Turn into…", () => setTimeout(() => turnMenu(b), 0)],
       ["Citation style…", () => setTimeout(() => { if (n) void citeStyleMenu(b, n.id, () => editor?.refreshCites(true), (w) => msg.info(w)); else msg.info("Write something first."); }, 0)],
-      anyLink.entry(n?.id ?? null, msg, save),
-      obsidianLink.entry(n?.id ?? null, msg, save),
+      ...conn.entries(n?.id ?? null, msg, save),
       ["Print or export…", print],
       ["History", () => { if (n) void drawer.open(n); else msg.info("A new note has no history yet."); }],
       "-",
@@ -252,8 +260,7 @@ export function notePage(o: NotePageOptions): NotePage {
       }
       const made = !note;
       note = got;
-      if (made) void anyLink.refresh(got.id);
-      if (made) void obsidianLink.refresh(got.id);
+      if (made) void conn.refresh(got.id);
       status.set("saved", got.updated_at);
       if (made || noteName(got) !== before) {
         o.onSaved?.(got);
@@ -279,8 +286,7 @@ export function notePage(o: NotePageOptions): NotePage {
   function fill(n: Note) {
     note = n;
     title = n.title;
-    void anyLink.refresh(n.id);
-    void obsidianLink.refresh(n.id);
+    void conn.refresh(n.id);
     tags = [...n.tags];
     ref = n.ref ?? null;
     folder = n.folder_id ?? "";

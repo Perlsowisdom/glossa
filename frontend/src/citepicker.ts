@@ -1,6 +1,7 @@
 // Citing from the writing pages: the picker behind Insert → Citation, /cite and a click on a citation
 // chip; the short forms and bibliography the editor draws; and the citation style menu in a note's or
 // sermon's ⋯ menu. The work is the app's (cite.* commands, internal/cite); this only asks and draws.
+import { citeSearchHint, zoteroUsable } from "./connectionstate";
 
 import { run } from "./api";
 import { button, clear, h } from "./dom";
@@ -81,7 +82,7 @@ async function citePicker(anchor: HTMLElement, existing: CiteData | null, done: 
 
   // Search ------------------------------------------------------------------------------------------
   function search(first = "") {
-    const input = h("input", { type: "search", placeholder: "Search your books, Bibles and Zotero", autocomplete: "off", spellcheck: "false",
+    const input = h("input", { type: "search", placeholder: citeSearchHint(zoteroUsable()), autocomplete: "off", spellcheck: "false",
       "aria-label": "Search for a source", value: first, role: "combobox", "aria-expanded": "true", "aria-autocomplete": "list" });
     const list = h("ul", { class: "pick-list", role: "listbox", "aria-label": "Sources", id: `cite-src-${Math.random().toString(36).slice(2)}` });
     input.setAttribute("aria-controls", list.id);

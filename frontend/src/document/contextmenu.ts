@@ -4,6 +4,8 @@
 // Every item calls a command through the view that owns the text. The menu key and Shift+F10 open it
 // from the keyboard, beside the selection.
 
+import { Message } from "../api";
+import { entriesFor, refreshConnections } from "../connectionentries";
 import { button, h } from "../dom";
 import { lookUpCard } from "../lookup";
 import type { WordInfo } from "../markup";
@@ -47,6 +49,7 @@ export function attachContextMenu(root: HTMLElement, actions: TextActions): void
 function open(r: Range, x: number, y: number, a: TextActions) {
   const text = r.toString().replace(/\s+/g, " ").trim();
   const short = text.length > 24 ? `${text.slice(0, 24)}…` : text;
+  const msg = new Message();
   const word = r.startContainer.parentElement?.closest(".w") ?? null;
   const at = r.getBoundingClientRect();
   // An invisible anchor at the pointer, so the menu opens where the click was.
@@ -62,6 +65,9 @@ function open(r: Range, x: number, y: number, a: TextActions) {
     swatches ? h("div", { class: "ctx-label" }, "Highlight") : null, swatches,
     a.note ? button("Add a note", () => a.note!(text)) : null,
     a.list ? button("Add to a list", () => a.list!()) : null,
-    a.copy ? button("Copy", () => void a.copy!(text)) : null);
+    a.copy ? button("Copy", () => void a.copy!(text)) : null,
+    ...entriesFor("highlight", { msg, extra: { text } }).map(([label, fn]) => button(label, fn, { class: "plugin-entry" })),
+    msg.el);
+  void refreshConnections();
   openPopover(anchor, menu, { label: "Selected text", side: "below", menu: true, className: "ctx-pop", onClose: () => setTimeout(() => anchor.remove(), 0) });
 }

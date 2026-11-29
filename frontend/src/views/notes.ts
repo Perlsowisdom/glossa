@@ -6,13 +6,14 @@
 import { Message, Note, run } from "../api";
 import { binned } from "../deletenotice";
 import { importFromAny } from "../anyaction";
+import { entriesFor, refreshConnections, signature, usable } from "../connectionentries";
 import { openInStudy } from "../document/open";
 import { emptyInk, serializeInk } from "../editor/ink";
 import { button, clear, h, select } from "../dom";
 import { icon } from "../icons";
 import { deleteNote, historyDrawer, noteName, placeOf } from "../notes";
 import { NotePage, notePage } from "../notepage";
-import { openPopover } from "../popover";
+import { closePopover, openPopover } from "../popover";
 import { openExport } from "../printexport";
 import { passageText, untitled } from "../sermonwords";
 import { navigate } from "../state";
@@ -280,14 +281,30 @@ export function notesSectionView() {
     openInStudy({ kind: "note", target: n.id, title: noteName(n) });
   }
 
-  newBtn.addEventListener("click", () => {
+  // The New menu offers imports only from connections that can be used now; it asks again after opening, so
+  // a connection turned on meanwhile shows up at once.
+  function openNewMenu() {
     const choices = newChoices("notes", scope.kind === "folder" ? scopeName() : undefined);
     const body = h("div", { class: "menu-list" }, choices.map((c) =>
       button("", () => (c.kind === "note" ? edit(null) : c.kind === "handwritten" ? void newHandwritten() : void newSermon()), {})));
     [...body.querySelectorAll("button")].forEach((b, i) => b.append(icon(choices[i].kind === "note" ? "notes" : choices[i].kind === "handwritten" ? "pen" : "sermon"), h("span", {}, choices[i].label)));
-    body.append(h("div", { class: "menu-sep", role: "separator" }), button("", () => setTimeout(() => void importFromAny(() => { void refresh(); }), 0), { class: "import-any" }));
-    body.lastElementChild!.append(icon("link"), h("span", {}, "Import from Any…"));
+    const imports: [string, () => void][] = [];
+    if (usable("any")) imports.push(["Import from Any…", () => setTimeout(() => void importFromAny(() => { void refresh(); }), 0)]);
+    imports.push(...entriesFor("work", { msg }));
+    if (imports.length) body.append(h("div", { class: "menu-sep", role: "separator" }));
+    for (const [label, fn] of imports) {
+      const b = button("", fn, { class: label.startsWith("Import from Any") ? "import-any" : "plugin-entry" });
+      b.append(icon("link"), h("span", {}, label));
+      body.append(b);
+    }
     openPopover(newBtn, body, { label: "New", menu: true });
+  }
+  newBtn.addEventListener("click", () => {
+    const before = signature("work", null);
+    openNewMenu();
+    void refreshConnections().then(() => {
+      if (signature("work", null) !== before && document.querySelector(".popover")) { closePopover(true); openNewMenu(); }
+    });
   });
 
   filterBtn.addEventListener("click", () => {

@@ -43,6 +43,12 @@ function busy(delta: number) {
   document.body.setAttribute("aria-busy", String(pending > 0));
 }
 
+// Commands after which what menus offer may have changed (a connection turned on or paired, a plugin changed).
+const CHANGES_CONNECTIONS = /^(connect\.(enable|disable|set_key|clear_key)|any\.(pair|unpair)|obsidian\.set_vault|plugin\.(enable|disable|install|add_back|remove|set_setting|set_secret|clear_secret|invoke|reply))$/;
+const commandListeners = new Set<(id: string) => void>();
+// afterCommand runs fn after a command that may change what menus offer has finished.
+export function afterCommand(fn: (id: string) => void): void { commandListeners.add(fn); }
+
 // run calls a command and returns its parsed result. Failures throw RunError.
 export async function run<T = unknown>(id: string, params: object = {}): Promise<T> {
   const app = bound();
@@ -50,6 +56,7 @@ export async function run<T = unknown>(id: string, params: object = {}): Promise
   busy(1);
   try {
     const out = await app.Run(id, JSON.stringify(params));
+    if (CHANGES_CONNECTIONS.test(id)) setTimeout(() => commandListeners.forEach((f) => f(id)), 0);
     return (out ? JSON.parse(out) : null) as T;
   } catch (e) {
     throw e instanceof RunError ? e : new RunError(parseError(e));

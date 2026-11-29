@@ -1,4 +1,5 @@
 // Insert: a verse reference, verse text, a highlight or a link to a note, put in at the caret.
+import { citationHint, zoteroUsable } from "../connectionstate";
 
 
 import { $createParagraphNode, $createTextNode, $getRoot, $getSelection, $isParagraphNode, $isRangeSelection, LexicalEditor, LexicalNode } from "lexical";
@@ -16,7 +17,7 @@ export const INSERTS: { id: InsertId; label: string; hint: string; glyph: string
   { id: "versequote", label: "Verse text", hint: "The verses, with the Bible's credit line", glyph: "❝" },
   { id: "highlight", label: "Highlight", hint: "Words you highlighted, with where they are", glyph: "▍" },
   { id: "notelink", label: "Link to a note or sermon", hint: "A chip that opens it", glyph: "¶" },
-  { id: "citation", label: "Citation", hint: "A source from your library, a Bible or Zotero", glyph: "❡" },
+  { id: "citation", label: "Citation", get hint() { return citationHint(zoteroUsable()); }, glyph: "❡" },
   { id: "bibliography", label: "Bibliography", hint: "The list of the works you cite", glyph: "☰" },
 ];
 
