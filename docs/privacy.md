@@ -272,40 +272,52 @@ The citation styles that ship with Glossa (SBL, Chicago, APA) need no internet. 
 Citing itself (library books, Bibles, Zotero items kept in your library, manual entries) never uses the network;
 Zotero is covered by its own section above and its own switch.
 
-## Connections: Any (T40c)
+## Connections: Any (T40c, a plugin since T49)
 
-Off until you turn it on: the switch "Use Any" in Settings → Connections, or `connect.enable {"id": "any"}`. ADR 0014
-has the design.
+Any is a plugin that ships with Glossa (ADR 0017): turn it on in Settings → Plugins (it is off until you do), or add it
+back there if you removed it. Its card says what it asks for in plain words: read and change your notes and sermons (never
+delete), remember which items match which pages, keep its settings and one key in the password store, join the sync, and
+talk to a program on this computer at two usual ports, or at one address you type.
 
 **Everything stays on this computer.** Glossa only talks to the Any app running on this computer. With no
-address saved it tries `http://127.0.0.1:31310` (where the Any app listens for other programs) and then
+address typed it tries `http://127.0.0.1:31310` (where the Any app listens for other programs) and then
 `http://127.0.0.1:31009` (the port Anytype's own API uses), a second at most each, and remembers the one that
-answered. If your Any app uses another address, you can type it under Advanced in Settings → Connections
-(`any.set_address`); Glossa then tries only that one. It refuses any address that is not on this computer. The Any app describes its own interface at `/v1/openapi.json`; Glossa was written from that description (docs/sources/any-api.md) and never reads Any's own files. Nothing is sent over the internet by Glossa, and nothing goes to anyone but Any. Any then syncs
+answered. If your Any app uses another address, type it in the plugin's card; Glossa then tries only that one and allows
+only that one port. It refuses any address that is not on this computer. The Any app describes its own interface at `/v1/openapi.json`; Glossa was written from that description (docs/sources/any-api.md) and never reads Any's own files. Nothing is sent over the internet by Glossa, and nothing goes to anyone but Any. Any then syncs
 its own data as it always does; that is Any's business.
 
 | When | Sent to the Any app on this computer |
 | --- | --- |
-| Glossa looks for Any: when you turn it on, press Test connection, open Settings → Connections while it is on, or use any Any command (`connect.test`, `any.*`) | `GET /v1/spaces` to each address in turn until one answers with a list of spaces, to learn where Any is and whether it refuses Glossa; then `GET /v1/health`, to learn which account is open (only its id is kept) |
-| You turn it on, press Test connection, or open Settings → Connections while it is on (`connect.test`, `any.status`) | `GET /v1/spaces`, `GET /v1/health`: the names of the spaces are shown on the pairing screen. **Before you pair, nothing else is asked of Any** |
-| You press "Pair with Any" (`any.pair`) | Nothing more: Glossa remembers, on this device, that you paired and which Any account was open. "Unpair" (or turning Use Any off) forgets it |
-| You pick a space or open the page picker (`any.spaces`, `any.pages`, `any.search`), once paired | `GET /v1/spaces`; `GET /v1/spaces/<space>/types` once a session, to find the page type; `POST /v1/spaces/<space>/objects/query` to list pages (asking for the page type, newest change first); `POST /v1/spaces/<space>/search` with the words you type, then `GET /v1/spaces/<space>/objects/<id>` for each page found, to read its name and last change |
-| You send a note or sermon (`any.send`) | First time: `POST /v1/spaces/<space>/objects` with the page type and the title, then `PUT` of the Markdown text to the page's `editor_blocks/markdown`. After: `GET` the text's version, then `PUT` the new text with that version, so a change made in Any in between is not overwritten. Then `GET` the page back. The passages are not sent: they stay in Glossa, with the link to the page |
-| You bring a page in (`any.import`) | `GET /v1/spaces/<space>/objects/<id>` and `GET` of its `editor_blocks/markdown` |
+| Glossa looks for Any: when its card is open, you press Check Any, pair, send, import or sync | `GET /v1/spaces` to each address in turn until one answers with a list of spaces, to learn where Any is and whether it refuses Glossa; then `GET /v1/health`, to learn which account is open (only its id is kept) |
+| The card is open: the names of the spaces are shown | `GET /v1/spaces`, `GET /v1/health`. **Before you pair, nothing else is asked of Any** |
+| You press "Pair with Any" | Nothing more: Glossa remembers, on this device, that you paired and which Any account was open. "Unpair" (or turning Any off) forgets it |
+| You send a note or sermon, or open the choices for it | `GET /v1/spaces/<space>/types` to list the space's supertags (once a session for the page type); `GET /v1/spaces/<space>/types/<type>/properties` for the one you choose, to show its properties |
+| You send a note or sermon | First time: `POST /v1/spaces/<space>/objects` with the type, the title and, for the supertag you chose, **the values of the properties you matched** (a passage, the tags, a date, a word count, and so on, only in properties that already exist, with options that already exist), then `PUT` of the Markdown text to the page's `editor_blocks/markdown`. After: `GET` the text's version, then `PUT` the new text with that version, so a change made in Any in between is not overwritten; `POST …/properties/<page>/set/<type>` with the properties you matched; `POST …/properties/<page>/set/any` with the new title, if it changed; `POST …/properties/<page>/type/<type>` only when you change the page's supertag. Then `GET` the page back. Glossa never makes a supertag, a property or an option in Any, and it shows any value Any refuses |
+| You bring a page in | `POST /v1/spaces/<space>/objects/query` or `POST …/search` to list pages, `GET /v1/spaces/<space>/objects/<id>` and `GET` of its `editor_blocks/markdown` |
+| You press "Sync with Any now", or Glossa opens (unless you turned that off) | For each linked item: `GET /v1/spaces/<space>/objects/<id>`, to see whether the page changed since the last sync; its text is read only if it did. Then what the sync decides: the text, title and matched properties sent to the page, or the page's text and the properties that can come back read into the note or sermon (tags of a note; passages, preached date, theme and kind of a sermon). Nothing is ever deleted, in Any or in Glossa. If Any is not open when Glossa starts, the sync is skipped quietly |
 
-Glossa never calls Any's sign-in (`POST /auth`), shut-down, delete, sharing or account addresses, and never reads or
-changes anything but the pages you send or pick. A test checks this.
+**What is read back.** Only what you matched: the text and title of a page you linked, and the properties of the supertag
+you matched. A page that changed in both places is not touched; it goes to a list for you to decide.
+
+**A sync runs when Glossa opens** unless you turn off "Sync with Any when Glossa opens" in the plugin's card (a per-device
+switch, on by default). It runs in the background, never delays the start, never asks a question, and only for items you
+already linked and only while Glossa is paired with Any.
+
+Glossa never calls Any's sign-in (`POST /auth`), shut-down, delete, sharing, access, invite or account addresses, never
+changes the definition of a supertag, property, part or dataset, and never reads or changes anything but the pages you
+send or pick and the ones you linked. Tests check this, against a fake Any, and read the plugin's source for it.
 
 **Pairing.** Any's local interface does not yet check which program is calling it, so Glossa asks you once. Until you
-press "Pair with Any", every Any command except the status check, pairing and the address commands refuses
-("Pair Glossa with Any first"); this is enforced in Glossa's core, not only on the card. The card says plainly that
+press "Pair with Any", the plugin's menu entries are not offered and it refuses ("Pair Glossa with Any first"); this is
+enforced in the plugin on every call, and the plugin cannot be paired by anything but its own button. The card says plainly that
 other programs on this computer can reach Any too. If Any later shows a different account than the one you paired
-with, Glossa treats itself as not paired and says so. The pairing is kept in `library.db` on this device only (the
-setting `connect.any.pairing`); it is not a secret and is not synced. No key is used: nothing is sent in a header,
-and an Any key saved by an older version is removed from the system keychain the next time Glossa starts. The address
-Glossa found, or the one you typed, is kept the same way (`connect.any.address`). The links between your notes and
-Any's pages are kept in `library.db` on this device only and are not synced to your other devices; unpairing keeps
-them, so pairing again finds the same pages.
+with, Glossa treats itself as not paired and says so. The pairing is kept in `library.db` on this device only (in the
+plugin's device settings); it is not a secret and is not synced. No key is used today: nothing is sent in a header. The
+plugin has one slot in the password store for a credential Any might one day hand out; if it holds one, it is sent to Any only,
+as a bearer key, and never logged. The address you typed and the one Glossa found are kept the same way. The links between
+your notes and Any's pages are kept in `library.db` on this device only (the plugin's device links) and are not synced to
+your other devices; unpairing, turning Any off, or removing the plugin (when you choose to keep its links) keeps them, so
+pairing again or adding it back finds the same pages.
 
 ## Sync through a folder (T20)
 

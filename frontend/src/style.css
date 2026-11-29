@@ -1926,5 +1926,16 @@ dialog.any-dialog h3 { margin: 0 0 6px; }
 .plugin-mapping { border-collapse: collapse; width: 100%; }
 .plugin-mapping th { text-align: left; font-weight: 500; padding: 4px 8px 4px 0; }
 .theme-choice { display: flex; align-items: baseline; gap: 4px; padding: 4px 0; }
+.plugin-last { margin: 0; align-self: center; }
+.plugin-said { margin: 4px 0 0; }
+.plugin-choice { display: inline-flex; }
+.plugin-removed { margin-left: 8px; }
+.plugin-mapping select { max-width: 100%; }
+/* The one summary after a sync, with a way in to the list that needs the person. It never blocks. */
+.sync-toast { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); z-index: 60; display: flex; align-items: center; flex-wrap: wrap; gap: 8px 10px;
+  max-width: min(640px, calc(100vw - 24px)); background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; box-shadow: 0 4px 16px rgb(0 0 0 / .18); }
+.sync-toast span { flex: 1 1 14rem; min-width: 0; overflow-wrap: anywhere; }
+dialog.sync-conflicts { width: min(760px, calc(100vw - 24px)); }
+dialog.sync-conflicts .plugin-conflicts { border: 0; padding: 0; }
 .plugin-install { max-width: min(600px, 92vw); }
 .plugin-install .msg.warn { color: var(--warn); }

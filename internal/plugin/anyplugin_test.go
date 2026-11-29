@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Perlsowisdom/glossa/internal/command"
 	"github.com/Perlsowisdom/glossa/internal/connect"
 )
 
@@ -931,14 +932,47 @@ func TestSyncSkipsQuietlyWhenAnyIsNotOpenAndSaysSoWhenAsked(t *testing.T) {
 }
 
 func TestSyncWhenGlossaOpensHonoursTheSwitch(t *testing.T) {
-	g, c := syncSetup(t)
-	g.setNote(c.a, map[string]any{"body": "changed while closed"})
-	svc := connect.NewService(g.keys, connect.NewRegistry())
-	svc.AddSyncProvider(g.m.SyncSources)
-	r := svc.Runner()
-	runs := r.Start(context.Background(), g.env)
-	if len(runs) != 1 || runs[0].Message != "Synced 4 with Any: 1 updated there" || g.fake.page(c.pa).Markdown != "changed while closed" {
-		t.Fatalf("%+v", runs)
+	for _, on := range []bool{true, false} {
+		g, c := syncSetup(t)
+		g.setNote(c.a, map[string]any{"body": "changed while closed"})
+		reg := command.NewRegistry()
+		svc := connect.Register(reg, g.keys)
+		svc.AddSyncProvider(g.m.SyncSources)
+		run := func(id string, params any, out any) {
+			raw, _ := json.Marshal(params)
+			res, err := reg.Run(context.Background(), g.env, id, raw)
+			if err != nil {
+				t.Fatal(id, err)
+			}
+			b, _ := json.Marshal(res)
+			json.Unmarshal(b, out)
+		}
+		var list []connect.SyncInfo
+		run("connect.sync_list", nil, &list)
+		if len(list) != 1 || list[0].ID != "any" || !list[0].Usable || !list[0].OnOpen || list[0].LastAt != 0 {
+			t.Fatalf("on by default: %+v", list)
+		}
+		run("connect.sync_set_on_open", connect.SyncOnOpenParams{ID: "any", On: on}, &list)
+		var out connect.StartOut
+		run("connect.sync_start", nil, &out)
+		if !on {
+			if len(out.Runs) != 0 || g.fake.page(c.pa).Markdown == "changed while closed" {
+				t.Fatalf("it synced with its switch off: %+v", out)
+			}
+			continue
+		}
+		if len(out.Runs) != 1 || out.Runs[0].Message != "Synced 4 with Any: 1 updated there" || g.fake.page(c.pa).Markdown != "changed while closed" {
+			t.Fatalf("%+v", out)
+		}
+		// Once per session; and "Last synced" is kept, per device.
+		run("connect.sync_start", nil, &out)
+		if len(out.Runs) != 0 {
+			t.Fatal("it ran twice")
+		}
+		run("connect.sync_list", nil, &list)
+		if list[0].LastAt == 0 {
+			t.Fatal("the time of the sync was not kept")
+		}
 	}
 }
 

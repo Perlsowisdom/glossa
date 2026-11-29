@@ -9,6 +9,8 @@ export interface OpenDoc {
   title(): string;
   insert(md: string): void;
   text(): string; // its text as the editor holds it
+  flush?(): Promise<void>; // save what the person typed, before a sync reads it
+  reload?(): Promise<void>; // show what is saved now, after a sync changed it
 }
 
 const docs = new Set<OpenDoc>();
@@ -23,6 +25,20 @@ export function registerDoc(d: OpenDoc): () => void {
     d.el.removeEventListener("focusin", mark);
     if (last === d) last = null;
   };
+}
+
+// flushOpenDocs saves the unsaved edits of every open note and sermon, so a sync works from what the person sees.
+export async function flushOpenDocs(): Promise<void> {
+  await Promise.all([...docs].map((d) => d.flush?.().catch(() => {})));
+}
+
+// reloadOpenDocs shows the new text in the open pages a sync changed. A page the person has edited since is not
+// replaced: its flush saved those edits first, so a sync never changes what they have not saved.
+export async function reloadOpenDocs(refs: { kind: string; item_id: string }[]): Promise<void> {
+  for (const d of [...docs]) {
+    const id = d.id();
+    if (id && refs.some((r) => r.item_id === id && r.kind === d.kind)) await d.reload?.().catch(() => {});
+  }
 }
 
 const shown = (d: OpenDoc) => d.el.isConnected && d.el.offsetParent !== null && !d.el.closest("#rightbar") && !!d.id();

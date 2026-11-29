@@ -12,6 +12,7 @@ import { sendToObsidian } from "./obsidianaction";
 import { ObsidianStatus, menuLabel as obsidianLabel } from "./obsidianwords";
 import { closePopover } from "./popover";
 import { PluginCall, askPluginDialog, noticeQueue } from "./plugindialog";
+import { announce, syncPlugin } from "./syncaction";
 
 export type { Place, PluginEntry };
 export type MenuLine = [string, () => void];
@@ -118,9 +119,10 @@ export async function runPluginHandler(plugin: string, handler: "menu" | "button
 // plugin's card, with its one summary line.
 export async function runPluginSync(plugin: string, msg: Message): Promise<void> {
   try {
-    const r = await run<{ message: string }>("connect.sync_now", { id: plugin });
+    msg.info("Syncing…");
+    const r = await syncPlugin(plugin);
     msg.ok(r.message);
-    noticeQueue([r.message]);
+    announce(r);
   } catch (err) {
     msg.error(err);
   }

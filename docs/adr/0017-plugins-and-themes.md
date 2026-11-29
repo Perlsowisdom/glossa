@@ -281,3 +281,24 @@ shapes read from the description.
   not kept, so those stay as they are. What does not parse is left alone and said so.
 - **Left out.** "Link back to Glossa": Glossa has no link to an item that Any could open. A sermon's place and series: Glossa's
   documents have no such fields (they have a preached date and a theme).
+
+### Two-way sync (step 4, T46 part 3)
+
+Built in the plugin's `sync()` and `resolve()`, on the shared runner from T48.
+
+- **Every link takes part, one at a time, oldest first.** For each link the plugin compares Glossa's side and the page with
+  what each looked like at the last sync (`glossa.sync.decide`): only Glossa changed, the page is updated; only Any changed,
+  the note or sermon is updated (and the properties that can come back); both changed, nothing is changed and the item goes
+  to the list; neither, nothing. A page whose change time has not moved is not read. A sync that has run 100 seconds stops
+  and leaves the rest for the next (a plugin call may not run on past two minutes).
+- **Deletes are never synced.** A page that is gone from Any or in its bin is listed as "Page removed in Any" with "Send
+  again" or "Unlink". A note or sermon in Glossa's bin or deleted is skipped and its page is never touched.
+- **The button and the switch.** "Sync with Any now" is in the plugin's card (with "Last synced", kept per device) and in
+  My work next to "Import from Any…", shown only while Any is usable. The sync when Glossa opens has the per-device switch
+  from T48, on by default, and skips quietly when Any is not open, with the sentence kept on the card.
+- **Pages that are open.** Before a sync the interface saves what the person has typed in open notes and sermons, so a sync
+  works from what they see and an unsaved edit counts as a change in Glossa. After it, the open pages the sync changed reload.
+  The summary has a "Review" button that opens the list in a dialog, with the same list in Settings → Plugins.
+- **Differs from T46.** The "Page removed" choices and the "needs you" list are the host's, shared with the other plugins to
+  come. The menu says "Send to Any" for a linked item too ("Update in Any" would need a menu label that follows the item); the
+  notice after says "Updated in Any".

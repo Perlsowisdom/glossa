@@ -7,6 +7,8 @@ import { runPluginHandler } from "../connectionentries";
 import { switchInput, settingRow, toggleSwitch } from "../controls";
 import { badge, button, clear, h } from "../dom";
 import { flash } from "../listpicker";
+import { SyncConflict, lastSynced, syncButton } from "../pluginwords";
+import { announce, conflictCards, connectionNames, settleConflict, syncPlugin } from "../syncaction";
 import { applyInstalledThemes } from "../themes";
 
 interface Field { id: string; type: "text" | "secret" | "select" | "checkbox" | "folder" | "loopback"; label: string; help?: string; scope?: string; options?: { value: string; label: string }[]; hidden?: boolean }
@@ -22,8 +24,7 @@ interface Check {
   manifest: { id: string; name: string; version: string; author: string; licence: string; kind: Info["kind"]; description?: string };
   problems: string[]; permissions: string[]; dropped?: string[]; not_reviewed: boolean; installed: boolean; from_version?: string; more_permissions?: string[];
 }
-interface SyncInfo { id: string; name: string; usable: boolean; on_open: boolean; last?: string; conflicts: number }
-interface Conflict { source: string; kind: string; item_id: string; title: string; glossa_excerpt: string; theirs_excerpt: string }
+interface SyncInfo { id: string; name: string; usable: boolean; on_open: boolean; last?: string; last_at?: number; conflicts: number }
 
 const put = (el: HTMLElement, ...c: (Node | string | null)[]) => el.append(...c.filter((x): x is Node | string => x !== null));
 
@@ -73,27 +74,17 @@ export function pluginsSection(): { el: HTMLElement; show: () => void; focus: ()
     }
   }
 
-  // The one list of conflicts: items that changed on both sides.
+  // The one list of conflicts: items that changed on both sides, or whose page is gone.
   async function conflicts() {
-    const out = await run<{ conflicts: Conflict[] }>("connect.sync_conflicts").catch(() => ({ conflicts: [] as Conflict[] }));
+    const out = await run<{ conflicts: SyncConflict[] }>("connect.sync_conflicts").catch(() => ({ conflicts: [] as SyncConflict[] }));
     clear(attention);
     if (!out.conflicts.length) return;
-    attention.append(h("section", { class: "settings-card plugin-conflicts", "aria-labelledby": "plugin-conflicts-h" },
-      h("h3", { id: "plugin-conflicts-h" }, `Needs you (${out.conflicts.length})`),
-      h("p", { class: "hint" }, "These changed in both places. Nothing has been changed yet. Choose which to keep."),
-      out.conflicts.map((c) => h("div", { class: "any-sides-card plugin-conflict", "data-item": c.item_id },
-        h("p", {}, h("strong", {}, c.title || "(untitled)")),
-        h("div", { class: "any-sides" },
-          h("div", { class: "any-side" }, h("h4", {}, "In Glossa"), h("p", { class: "any-side-text" }, c.glossa_excerpt || "(empty)")),
-          h("div", { class: "any-side" }, h("h4", {}, "There"), h("p", { class: "any-side-text" }, c.theirs_excerpt || "(empty)"))),
-        h("div", { class: "row wrap" },
-          button("Keep Glossa’s", () => void settle(c, "glossa"), { "data-choice": "glossa" }),
-          button("Keep theirs", () => void settle(c, "theirs"), { "data-choice": "theirs" }),
-          button("Keep both", () => void settle(c, "both"), { "data-choice": "both" }))))));
+    const names = await connectionNames();
+    attention.append(conflictCards(out.conflicts, names, (c, choice) => void settle(c, choice)));
   }
 
-  async function settle(c: Conflict, choice: string) {
-    if (await attempt(() => run("connect.sync_resolve", { id: c.source, kind: c.kind, item_id: c.item_id, choice }))) {
+  async function settle(c: SyncConflict, choice: string) {
+    if (await attempt(() => settleConflict(c, choice))) {
       flash("Settled.");
       await conflicts();
     }
@@ -126,17 +117,23 @@ export function pluginsSection(): { el: HTMLElement; show: () => void; focus: ()
   }
 
   function syncRow(p: Info, s: SyncInfo): HTMLElement {
-    const note = h("p", { class: "msg", "aria-live": "polite" }, s.last ?? "");
+    const note = h("p", { class: "msg plugin-last", "aria-live": "polite", "data-plugin-last": p.id }, s.last && !s.last_at ? s.last : lastSynced(s.last_at ?? 0, Date.now()));
+    const said = h("p", { class: "hint plugin-said", "data-plugin-said": p.id }, s.last ?? "");
     return h("div", { class: "plugin-sync" },
       toggleSwitch({ label: `Sync with ${p.name} when Glossa opens`, checked: s.on_open, hint: "Kept on this device. It never stops Glossa from opening.",
         onChange: async (on) => { await attempt(() => run("connect.sync_set_on_open", { id: p.id, on })); } }),
-      h("div", { class: "row" }, button("Sync now", async (e) => {
+      h("div", { class: "row" }, button(syncButton(p.name), async (e) => {
         const b = e.currentTarget as HTMLButtonElement;
         b.disabled = true;
-        const r = await attempt(() => run<{ message: string }>("connect.sync_now", { id: p.id }));
+        const r = await attempt(() => syncPlugin(p.id));
         b.disabled = false;
-        if (r) { note.textContent = r.message; flash(r.message); await conflicts(); }
-      }, { "data-plugin-sync": p.id, disabled: !s.usable }), note));
+        if (r) {
+          said.textContent = r.message;
+          note.textContent = lastSynced(Date.now(), Date.now());
+          announce({ message: r.message, conflicts: [] });
+          await conflicts();
+        }
+      }, { "data-plugin-sync": p.id, disabled: !s.usable }), note), said);
   }
 
   async function remove(p: Info) {
