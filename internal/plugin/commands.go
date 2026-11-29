@@ -172,6 +172,9 @@ func (m *Manager) finishInstall(ctx context.Context, env *command.Env, dir strin
 	}
 	id := res.Manifest.ID
 	state := installState{NotReviewed: !builtIn, BuiltIn: builtIn, Granted: res.Manifest.Permissions, InstalledAt: m.now()}
+	if res.Manifest.Kind == KindTheme {
+		state.Enabled = true // a theme runs no code, and is only offered in Settings → Appearance
+	}
 	if cur, err := m.load(id); err == nil {
 		state.Enabled = cur.State.Enabled // an update keeps its switch
 		state.BuiltIn = cur.State.BuiltIn || builtIn
