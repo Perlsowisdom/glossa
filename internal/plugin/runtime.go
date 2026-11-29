@@ -69,6 +69,7 @@ type Runtime struct {
 	json     goja.Callable
 	drain    goja.Callable
 	then     goja.Callable
+	netc     *netClient
 
 	mu    sync.Mutex
 	names map[string]bool // the handlers the plugin registered
@@ -204,6 +205,9 @@ func (r *Runtime) Close() {
 	r.stoppedMsg.Store(ptr("closed"))
 	<-r.done
 	r.wg.Wait()
+	if r.netc != nil {
+		r.netc.idleClose()
+	}
 }
 
 func ptr[T any](v T) *T { return &v }
@@ -321,7 +325,7 @@ func (r *Runtime) async(work func(ctx context.Context) (any, error)) goja.Value 
 		r.post(func() {
 			r.pending.Add(-1)
 			if err != nil {
-				_ = reject(r.vm.NewGoError(err))
+				_ = reject(r.vm.NewGoError(errors.New(capital(err.Error()))))
 			} else if jv, jerr := r.goValue(v); jerr != nil {
 				_ = reject(r.vm.NewGoError(jerr))
 			} else {

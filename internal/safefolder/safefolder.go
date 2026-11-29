@@ -1,0 +1,171 @@
+// Package safefolder is the one place that says whether a path is inside a folder the person chose. The
+// Obsidian connection and the plugin host's folder permission both go through it. A path is refused when it
+// leaves the folder: "..", an absolute path, a drive or stream name, and any folder on the way that is a link
+// (a symbolic link, or on Windows a junction) pointing outside it. Nothing here deletes or renames a file.
+package safefolder
+
+import (
+	"errors"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"strings"
+)
+
+var (
+	// ErrOutside means the path leaves the chosen folder.
+	ErrOutside = errors.New("that path is outside the chosen folder")
+	// ErrLink means a folder on the path is a link, and links are not followed.
+	ErrLink = errors.New("a folder on that path is a link, and links are not followed")
+	// ErrNotFile means the thing at the path is not an ordinary file (it may be a link).
+	ErrNotFile = errors.New("it is not an ordinary file (it may be a link)")
+	// ErrNoFolder means no folder is chosen.
+	ErrNoFolder = errors.New("no folder is chosen")
+)
+
+// Root is a chosen folder, absolute and with links resolved.
+type Root struct{ dir string }
+
+// Open checks that path is a folder and returns it as a Root.
+func Open(path string) (*Root, error) {
+	if strings.TrimSpace(path) == "" {
+		return nil, ErrNoFolder
+	}
+	abs, err := filepath.Abs(path)
+	if err != nil {
+		return nil, err
+	}
+	real, err := filepath.EvalSymlinks(abs)
+	if err != nil {
+		return nil, err
+	}
+	st, err := os.Stat(real)
+	if err != nil {
+		return nil, err
+	}
+	if !st.IsDir() {
+		return nil, errors.New("that is not a folder")
+	}
+	return &Root{dir: real}, nil
+}
+
+// Dir is the folder, absolute.
+func (r *Root) Dir() string { return r.dir }
+
+// IsLink tells whether a file or folder is a link: a symbolic link, or on Windows a junction (which Go
+// reports as irregular).
+func IsLink(st fs.FileInfo) bool { return st.Mode()&(fs.ModeSymlink|fs.ModeIrregular) != 0 }
+
+// CleanRel turns a path inside the folder into a clean slash-separated one, or says why it cannot be used.
+func CleanRel(rel string) (string, error) {
+	rel = strings.ReplaceAll(rel, "\\", "/")
+	if strings.ContainsRune(rel, 0) || strings.HasPrefix(rel, "/") {
+		return "", ErrOutside
+	}
+	var parts []string
+	for _, p := range strings.Split(rel, "/") {
+		switch {
+		case p == "" || p == ".":
+		case p == ".." || strings.Contains(p, ":"):
+			return "", ErrOutside
+		default:
+			parts = append(parts, p)
+		}
+	}
+	return strings.Join(parts, "/"), nil
+}
+
+// Within tells whether p is root or inside it.
+func Within(root, p string) bool {
+	r, err := filepath.Rel(root, p)
+	if err != nil {
+		return false
+	}
+	return r == "." || (r != ".." && !strings.HasPrefix(r, ".."+string(filepath.Separator)) && !filepath.IsAbs(r))
+}
+
+// Resolve is the absolute path of rel in the folder. No folder on the way may be a link, and the nearest part
+// that exists must really be inside the folder. The last part may be a link: callers look at it themselves.
+func (r *Root) Resolve(rel string) (string, error) {
+	rel, err := CleanRel(rel)
+	if err != nil {
+		return "", err
+	}
+	full := filepath.Join(r.dir, filepath.FromSlash(rel))
+	parts := strings.Split(rel, "/")
+	cur := r.dir
+	for i, p := range parts {
+		if p == "" {
+			continue
+		}
+		cur = filepath.Join(cur, p)
+		st, err := os.Lstat(cur)
+		if errors.Is(err, fs.ErrNotExist) {
+			break
+		}
+		if err != nil {
+			return "", err
+		}
+		if IsLink(st) && i < len(parts)-1 {
+			return "", ErrLink
+		}
+	}
+	probe := filepath.Dir(full)
+	for Within(r.dir, probe) {
+		real, err := filepath.EvalSymlinks(probe)
+		if err == nil {
+			if !Within(r.dir, real) {
+				return "", ErrOutside
+			}
+			break
+		}
+		if !errors.Is(err, fs.ErrNotExist) {
+			return "", err
+		}
+		next := filepath.Dir(probe)
+		if next == probe {
+			break
+		}
+		probe = next
+	}
+	return full, nil
+}
+
+// Write puts a file in the folder, making the folders it needs. It writes to a temporary file in the same
+// folder and renames it over the target, so a file is never left half written, and it refuses to write over
+// a link or anything that is not an ordinary file.
+func (r *Root) Write(rel string, data []byte) error {
+	full, err := r.Resolve(rel)
+	if err != nil {
+		return err
+	}
+	if st, err := os.Lstat(full); err == nil && !st.Mode().IsRegular() {
+		return ErrNotFile
+	}
+	dir := filepath.Dir(full)
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return err
+	}
+	if _, err := r.Resolve(rel); err != nil { // the folders exist now: check them again
+		return err
+	}
+	if real, err := filepath.EvalSymlinks(dir); err != nil || !Within(r.dir, real) {
+		return ErrOutside
+	}
+	tmp, err := os.CreateTemp(dir, ".glossa-*.tmp")
+	if err != nil {
+		return err
+	}
+	name := tmp.Name()
+	_, werr := tmp.Write(data)
+	cerr := tmp.Close()
+	if werr != nil || cerr != nil {
+		os.Remove(name)
+		return errors.Join(werr, cerr)
+	}
+	if err := os.Rename(name, full); err != nil {
+		os.Remove(name)
+		return err
+	}
+	return nil
+}

@@ -118,3 +118,46 @@ func TestObsidianLinksAndVaultAreNotSynced(t *testing.T) {
 		t.Error("obsidian_links is not per device")
 	}
 }
+
+// A plugin's links are per device when the plugin said so, and travel with the library when it said so (ADR 0017).
+func TestPluginLinksAreSyncedOnlyInTheLibraryScope(t *testing.T) {
+	s := open(t)
+	ctx := context.Background()
+	err := s.Write(ctx, "test", func(tx *Tx) error {
+		for _, scope := range []string{"device", "library"} {
+			if err := tx.Create("plugin_links", Row{"scope": scope, "plugin_id": "demo", "kind": "note", "item_id": "n-" + scope, "outside_id": "o-" + scope, "updated_at": int64(1)}); err != nil {
+				return err
+			}
+		}
+		return tx.Create("settings", Row{"key": "plugin.device.demo", "value_json": `{"folder":"C:\x"}`})
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, get := range map[string]func() ([]Change, error){
+		"local changes": func() ([]Change, error) { return s.LocalChanges(ctx, "", 100) },
+		"snapshot":      func() ([]Change, error) { return s.SnapshotChanges(ctx) },
+	} {
+		changes, err := get()
+		if err != nil {
+			t.Fatal(err)
+		}
+		library := false
+		for _, c := range changes {
+			if c.ObjectType == "plugin_links" && c.ObjectID == `["device","demo","note","n-device"]` || c.ObjectType == "settings" && c.ObjectID == `["plugin.device.demo"]` {
+				t.Errorf("%s include %s %s", name, c.ObjectType, c.ObjectID)
+			}
+			library = library || c.ObjectType == "plugin_links" && c.ObjectID == `["library","demo","note","n-library"]`
+		}
+		if !library {
+			t.Errorf("%s lost a library link", name)
+		}
+	}
+	if !PerDevice("plugin_links", `["device","demo","note","n"]`) || PerDevice("plugin_links", `["library","demo","note","n"]`) {
+		t.Error("plugin_links scope is not read from the key")
+	}
+	counts, err := s.CountObjects(ctx)
+	if err != nil || counts["plugin_links"] != 1 {
+		t.Errorf("counted %v %v", counts, err)
+	}
+}

@@ -28,11 +28,16 @@ func perDeviceTable(name string) bool {
 
 // perDeviceSettings are settings that only mean something on the device that made them. A name
 // ending in a dot is a prefix.
-var perDeviceSettings = []string{"device_id", "library.search_roots", "library.scanned_at.", "backup.schedule", "update.settings", "connect."}
+var perDeviceSettings = []string{"device_id", "library.search_roots", "library.scanned_at.", "backup.schedule", "update.settings", "connect.", "plugin.device."}
 
 func perDeviceObject(typ, id string) bool {
 	if perDeviceTable(typ) {
 		return true
+	}
+	if typ == "plugin_links" {
+		// A plugin's links are per device when it said so: the first part of the key is the scope.
+		var key []string
+		return json.Unmarshal([]byte(id), &key) == nil && len(key) > 0 && key[0] == "device"
 	}
 	if typ == "settings" {
 		var key []string
@@ -51,7 +56,8 @@ func perDeviceObject(typ, id string) bool {
 // syncableSQL is a WHERE condition on the changes table that leaves out per-device objects.
 const syncableSQL = `object_type NOT IN ('files', 'library_folders', 'any_links', 'obsidian_links') AND NOT (object_type = 'settings' AND
 	(object_id IN ('["device_id"]', '["library.search_roots"]', '["backup.schedule"]', '["update.settings"]') OR object_id LIKE '["library.scanned\_at.%' ESCAPE '\'
-	OR object_id LIKE '["connect.%'))`
+	OR object_id LIKE '["connect.%' OR object_id LIKE '["plugin.device.%'))
+	AND NOT (object_type = 'plugin_links' AND object_id LIKE '["device"%')`
 
 // SetNow replaces the wall clock this store's hybrid clock reads, so tests can simulate a device
 // whose clock is wrong. The function returns UTC milliseconds.
@@ -257,6 +263,8 @@ func countObjects(_ context.Context, s *Store, run func(string) (*sql.Row, error
 		q := "SELECT COUNT(*) FROM " + name
 		if tb.soft {
 			q += " WHERE deleted_at IS NULL"
+		} else if name == "plugin_links" {
+			q += " WHERE scope = 'library'" // device links stay on their device
 		}
 		row, err := run(q)
 		if err != nil {

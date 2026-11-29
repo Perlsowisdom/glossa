@@ -9,6 +9,8 @@ import (
 	"sort"
 	"strings"
 	"unicode/utf8"
+
+	"github.com/Perlsowisdom/glossa/internal/safefolder"
 )
 
 // The vault is the one place Glossa writes. Everything goes through resolve, which refuses a path that leaves
@@ -22,6 +24,7 @@ const (
 
 type vault struct {
 	root string // the folder, absolute, with links resolved
+	dir  *safefolder.Root
 }
 
 func openVault(path string) (*vault, error) {
@@ -32,18 +35,14 @@ func openVault(path string) (*vault, error) {
 	if err != nil {
 		return nil, err
 	}
-	real, err := filepath.EvalSymlinks(abs)
+	dir, err := safefolder.Open(abs)
 	if err != nil {
+		if st, serr := os.Stat(abs); serr == nil && !st.IsDir() {
+			return nil, errors.New("obsidian: the vault is not a folder")
+		}
 		return nil, err
 	}
-	st, err := os.Stat(real)
-	if err != nil {
-		return nil, err
-	}
-	if !st.IsDir() {
-		return nil, errors.New("obsidian: the vault is not a folder")
-	}
-	return &vault{root: real}, nil
+	return &vault{root: dir.Dir(), dir: dir}, nil
 }
 
 // canWrite checks that a file can be made in the vault, and removes it again.
@@ -58,86 +57,20 @@ func (v *vault) canWrite() error {
 }
 
 var (
-	errOutside = errors.New("obsidian: that path is outside the vault folder")
-	errLink    = errors.New("obsidian: a folder on that path is a link, and links are not followed")
+	errOutside = safefolder.ErrOutside
+	errLink    = safefolder.ErrLink
 )
 
 // isLink tells whether a file or folder is a link: a symbolic link, or on Windows a junction (which Go reports as irregular).
-func isLink(st fs.FileInfo) bool { return st.Mode()&(fs.ModeSymlink|fs.ModeIrregular) != 0 }
+func isLink(st fs.FileInfo) bool { return safefolder.IsLink(st) }
 
 // cleanRel turns a path inside the vault into a clean slash-separated one, or says why it cannot be used.
-func cleanRel(rel string) (string, error) {
-	rel = strings.ReplaceAll(rel, "\\", "/")
-	if strings.ContainsRune(rel, 0) || strings.HasPrefix(rel, "/") {
-		return "", errOutside
-	}
-	var parts []string
-	for _, p := range strings.Split(rel, "/") {
-		switch {
-		case p == "" || p == ".":
-		case p == ".." || strings.Contains(p, ":"):
-			return "", errOutside
-		default:
-			parts = append(parts, p)
-		}
-	}
-	return strings.Join(parts, "/"), nil
-}
+func cleanRel(rel string) (string, error) { return safefolder.CleanRel(rel) }
 
-// resolve is the absolute path of rel in the vault. No folder on the way may be a link (a symbolic link or a junction),
-// and the nearest part that exists must really be inside the vault. The last part may be a link: read and write look at it.
-func (v *vault) resolve(rel string) (string, error) {
-	rel, err := cleanRel(rel)
-	if err != nil {
-		return "", err
-	}
-	full := filepath.Join(v.root, filepath.FromSlash(rel))
-	parts := strings.Split(rel, "/")
-	cur := v.root
-	for i, p := range parts {
-		if p == "" {
-			continue
-		}
-		cur = filepath.Join(cur, p)
-		st, err := os.Lstat(cur)
-		if errors.Is(err, fs.ErrNotExist) {
-			break
-		}
-		if err != nil {
-			return "", err
-		}
-		if isLink(st) && i < len(parts)-1 {
-			return "", errLink
-		}
-	}
-	probe := filepath.Dir(full)
-	for within(v.root, probe) {
-		real, err := filepath.EvalSymlinks(probe)
-		if err == nil {
-			if !within(v.root, real) {
-				return "", errOutside
-			}
-			break
-		}
-		if !errors.Is(err, fs.ErrNotExist) {
-			return "", err
-		}
-		next := filepath.Dir(probe)
-		if next == probe {
-			break
-		}
-		probe = next
-	}
-	return full, nil
-}
+// resolve is the absolute path of rel in the vault (see safefolder.Root.Resolve).
+func (v *vault) resolve(rel string) (string, error) { return v.dir.Resolve(rel) }
 
-func within(root, p string) bool {
-	r, err := filepath.Rel(root, p)
-	if err != nil {
-		return false
-	}
-	return r == "." || (r != ".." && !strings.HasPrefix(r, ".."+string(filepath.Separator)) && !filepath.IsAbs(r))
-}
+func within(root, p string) bool { return safefolder.Within(root, p) }
 
 // stat says what is at rel: nil error and a regular file, or an error (fs.ErrNotExist when there is none).
 // A link is never followed: it counts as "not a regular file".
@@ -159,7 +92,7 @@ func (v *vault) exists(rel string) bool {
 var (
 	errTooBig  = errors.New("it is bigger than 5 MB")
 	errNotText = errors.New("it is not valid UTF-8 text")
-	errNotFile = errors.New("it is not an ordinary file (it may be a link)")
+	errNotFile = safefolder.ErrNotFile
 )
 
 // read returns a Markdown file's text. It skips (with a reason) files that are links, huge or not UTF-8.
@@ -190,42 +123,7 @@ func (v *vault) read(rel string) (string, error) {
 
 // write puts a file in the vault, making the folders it needs. It writes to a temporary file in the same
 // folder and renames it, so a file is never left half written, and it refuses to write over a link.
-func (v *vault) write(rel string, data []byte) error {
-	full, err := v.resolve(rel)
-	if err != nil {
-		return err
-	}
-	if st, err := os.Lstat(full); err == nil && !st.Mode().IsRegular() {
-		return errNotFile
-	}
-	dir := filepath.Dir(full)
-	if err := os.MkdirAll(dir, 0o755); err != nil {
-		return err
-	}
-	if _, err := v.resolve(rel); err != nil { // the folders exist now: check them again
-		return err
-	}
-	// Folders were made (or follow links): check again now that they exist.
-	if real, err := filepath.EvalSymlinks(dir); err != nil || !within(v.root, real) {
-		return errOutside
-	}
-	tmp, err := os.CreateTemp(dir, ".glossa-*.tmp")
-	if err != nil {
-		return err
-	}
-	name := tmp.Name()
-	_, werr := tmp.Write(data)
-	cerr := tmp.Close()
-	if werr != nil || cerr != nil {
-		os.Remove(name)
-		return errors.Join(werr, cerr)
-	}
-	if err := os.Rename(name, full); err != nil {
-		os.Remove(name)
-		return err
-	}
-	return nil
-}
+func (v *vault) write(rel string, data []byte) error { return v.dir.Write(rel, data) }
 
 // Skip is a file that was left out, and why.
 type Skip struct {

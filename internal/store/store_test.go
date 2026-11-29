@@ -25,7 +25,7 @@ func TestOpenMigratesAndKeepsDevice(t *testing.T) {
 		t.Fatal(err)
 	}
 	v, err := s.SchemaVersion()
-	if err != nil || v != 19 {
+	if err != nil || v != 20 {
 		t.Fatalf("schema version = %d, %v; want 19", v, err)
 	}
 	dev := s.Device()
