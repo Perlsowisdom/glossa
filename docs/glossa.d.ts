@@ -73,6 +73,8 @@ interface StatusLine {
 type ItemKind = "note" | "sermon" | "highlight" | "book";
 
 interface SyncResult {
+  /** How many items were looked at. Optional: Glossa counts the changes if you leave it out. */
+  checked?: number;
   /** How many items were brought up to date outside Glossa. */
   updatedThere: number;
   /** How many were brought up to date in Glossa. */
@@ -291,4 +293,6 @@ interface GlossaUi {
   notice(text: string): void;
   /** Ask the person with a form drawn by Glossa. Resolves to the answers by field id, or null if closed. Only while the person is using the plugin. */
   dialog(form: DialogSpec): Promise<Record<string, unknown> | null>;
+  /** Say that something ready() depends on has changed (a key was saved, a folder chosen), so Glossa asks ready() again. */
+  stateChanged(): void;
 }

@@ -19,10 +19,15 @@ const settingPrefix = "connect." // settings row "connect.<id>"; per device (see
 type Service struct {
 	secrets secrets.Store
 	reg     *Registry
+	runner  *Runner
 }
 
 // NewService makes the service over a keychain and registry.
-func NewService(s secrets.Store, reg *Registry) *Service { return &Service{secrets: s, reg: reg} }
+func NewService(s secrets.Store, reg *Registry) *Service {
+	svc := &Service{secrets: s, reg: reg}
+	svc.runner = newRunner(svc)
+	return svc
+}
 
 // Registry is the set of connections the service knows.
 func (s *Service) Registry() *Registry { return s.reg }
@@ -108,6 +113,7 @@ func Register(r *command.Registry, s secrets.Store, conns ...Connection) *Servic
 		command.Define("connect.clear_key", "Remove a connection's key from the system keychain.", false, svc.clearKey),
 		command.Define("connect.test", "Check that a connection works now, and say in plain words what to do if it does not. Needs the connection turned on.", false, svc.test),
 	)
+	r.Add(svc.runner.commands()...)
 	return svc
 }
 

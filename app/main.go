@@ -26,8 +26,10 @@ import (
 	"github.com/Perlsowisdom/glossa/internal/command"
 	"github.com/Perlsowisdom/glossa/internal/command/all"
 	"github.com/Perlsowisdom/glossa/internal/command/core"
+	"github.com/Perlsowisdom/glossa/internal/connect"
 	"github.com/Perlsowisdom/glossa/internal/integrations/secrets"
 	"github.com/Perlsowisdom/glossa/internal/library"
+	"github.com/Perlsowisdom/glossa/internal/plugin"
 	"github.com/Perlsowisdom/glossa/internal/problems"
 	"github.com/Perlsowisdom/glossa/internal/store"
 	foldersync "github.com/Perlsowisdom/glossa/internal/sync"
@@ -45,6 +47,8 @@ type App struct {
 	shot  string    // --screenshot: save the window's picture here, then quit
 	// problems is the local problem log (T32); nil in tests.
 	problems *problems.Service
+	// plugins tells the interface when a plugin's state changed; nil in tests.
+	plugins *plugin.Manager
 }
 
 // rescanEvery is how often library folders are rescanned. Unchanged files are skipped, so it is cheap.
@@ -59,6 +63,10 @@ func (a *App) startup(ctx context.Context) {
 	}
 	bg, stop := context.WithCancel(foldersync.WithEmitter(context.Background(), emit))
 	a.bg, a.stop = bg, stop
+	if a.plugins != nil {
+		a.plugins.Emit = emit
+	}
+	a.syncOnOpen(bg, emit)
 	a.every(bg, time.Hour, "backup.auto", nil)
 	// Folder sync, if the person set it up: at start, every few minutes, and at quit (shutdown).
 	a.every(bg, foldersync.AutoEvery, "sync.auto", func(res any) {
@@ -87,6 +95,27 @@ func (a *App) startup(ctx context.Context) {
 	if a.shot != "" {
 		takeScreenshot(ctx, a.shot)
 	}
+}
+
+// syncOnOpen runs, once per session and in the background, the sync of each connection that is ready and whose
+// "Sync with it when Glossa opens" switch is on. It never blocks start and never shows a dialog; the interface
+// gets one summary notice for each.
+func (a *App) syncOnOpen(bg context.Context, emit func(string, any)) {
+	a.wg.Add(1)
+	go func() {
+		defer a.wg.Done()
+		res, err := a.runCommand(bg, "connect.sync_start", nil)
+		if err != nil {
+			if bg.Err() == nil {
+				log.Printf("connect.sync_start: %v", err)
+			}
+			return
+		}
+		if out, ok := res.(connect.StartOut); ok && len(out.Runs) > 0 {
+			emit("connect:synced", out.Runs)
+			emit("library:changed", nil)
+		}
+	}()
 }
 
 // quitSyncLimit bounds the last sync at quit, so closing the app is never slow.
@@ -205,7 +234,7 @@ func main() {
 		log.Fatal(err)
 	}
 	defer s.Close()
-	reg := all.Registry(filepath.Dir(lib), secrets.OS())
+	reg, plugins := all.RegistryWithPlugins(filepath.Dir(lib), secrets.OS())
 	// The problem log (T32): Glossa's own messages go there, a panic becomes a plain error, and a crash that
 	// ends the process leaves a marker the next start finds. It never leaves the computer by itself.
 	pl := problems.ForDir(filepath.Dir(lib))
@@ -217,7 +246,7 @@ func main() {
 	pl.Install()
 	slog.Info("Glossa started", "version", core.Version)
 	defer pl.Stop()
-	app := &App{reg: reg, env: &command.Env{Store: s}, shot: screenshotArg(os.Args[1:]), problems: pl}
+	app := &App{reg: reg, env: &command.Env{Store: s}, shot: screenshotArg(os.Args[1:]), problems: pl, plugins: plugins}
 
 	err = wails.Run(&options.App{
 		Title:       "Glossa",

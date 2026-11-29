@@ -16,6 +16,9 @@ type Services struct {
 	Log func(level, plugin, msg string)
 	// Notice gets a notice the plugin made outside any call the person started.
 	Notice func(plugin, text string)
+	// Changed is called when the plugin says its state changed (glossa.ui.stateChanged), so menu entries that
+	// depend on ready() are asked again.
+	Changed func(plugin string)
 	// Secrets that must never appear in a log line (the plugin's key, say).
 	Redact func() []string
 
@@ -75,6 +78,12 @@ func (r *Runtime) installGlossa() {
 	ui := vm.NewObject()
 	_ = ui.Set("notice", r.uiNotice)
 	_ = ui.Set("dialog", r.uiDialog)
+	_ = ui.Set("stateChanged", func(goja.FunctionCall) goja.Value {
+		if r.svc.Changed != nil {
+			r.svc.Changed(r.m.ID)
+		}
+		return goja.Undefined()
+	})
 	_ = g.Set("ui", ui)
 
 	r.installServices(g)
