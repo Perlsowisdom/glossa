@@ -7,6 +7,9 @@
 import "./migrate-first";
 import { bound, onEvent } from "./api";
 import { biblesChanged } from "./bibles";
+import { refreshConnections } from "./connectionentries";
+import { noticeQueue } from "./plugindialog";
+import { applyInstalledThemes } from "./themes";
 import { button, h } from "./dom";
 import { closePopover } from "./popover";
 import { closeMarking } from "./marking";
@@ -233,6 +236,12 @@ function boot(tries = 10) {
   void startUpdates();
   startProblems();
   void startSync();
+  void applyInstalledThemes();
+  void refreshConnections();
+  // The sync that runs once when Glossa opens ends with one summary notice for each connection.
+  onEvent("connect:synced", (runs) => {
+    if (Array.isArray(runs)) noticeQueue((runs as { message: string }[]).map((r) => r.message));
+  });
   const start = location.hash.slice(1);
   if (!follow(location.hash)) show(start && isView(start.split("/")[0]) ? start : "reader");
 }

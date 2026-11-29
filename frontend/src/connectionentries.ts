@@ -85,10 +85,11 @@ async function loadLinks(kind: "note" | "sermon", id: string): Promise<void> {
   linked.set(key(kind, id), l);
 }
 
-// runPluginEntry runs a plugin's menu entry: notices one at a time, questions as forms, an error as one sentence.
-export async function runPluginEntry(e: PluginEntry, arg: Record<string, unknown>, msg: Message): Promise<void> {
+// runPluginHandler runs one of a plugin's handlers (a menu entry or a button): notices one at a time,
+// questions as forms, an error as one sentence. It resolves to what the plugin returned.
+export async function runPluginHandler(plugin: string, handler: "menu" | "button", arg: Record<string, unknown>, msg: Message): Promise<void> {
   try {
-    let out = await run<PluginCall>("plugin.invoke", { id: e.plugin, handler: "menu", arg: { id: e.id, ...arg } });
+    let out = await run<PluginCall>("plugin.invoke", { id: plugin, handler, arg });
     for (;;) {
       noticeQueue(out.notices);
       if (out.done) break;
@@ -98,6 +99,10 @@ export async function runPluginEntry(e: PluginEntry, arg: Record<string, unknown
   } catch (err) {
     msg.error(err);
   }
+}
+
+export function runPluginEntry(e: PluginEntry, arg: Record<string, unknown>, msg: Message): Promise<void> {
+  return runPluginHandler(e.plugin, "menu", { id: e.id, ...arg }, msg);
 }
 
 interface EntryOptions { id?: string | null; extra?: Record<string, unknown>; msg: Message; before?: () => Promise<void>; after?: () => void }
