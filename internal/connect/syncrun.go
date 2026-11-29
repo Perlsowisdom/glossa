@@ -10,6 +10,7 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/Perlsowisdom/glossa/internal/command"
 	"github.com/Perlsowisdom/glossa/internal/store"
@@ -36,6 +37,15 @@ type Conflict struct {
 	Title         string `json:"title"`
 	GlossaExcerpt string `json:"glossa_excerpt"`
 	TheirsExcerpt string `json:"theirs_excerpt"`
+	// Removed is set when the other side's item is gone (deleted or in its bin). The person is then offered
+	// "Send again" (choice glossa) and "Unlink" (choice theirs) instead of the usual three. Nothing is deleted.
+	Removed bool `json:"removed,omitempty"`
+}
+
+// ItemRef names a Glossa item.
+type ItemRef struct {
+	Kind   string `json:"kind" enum:"note,sermon,highlight,book"`
+	ItemID string `json:"item_id"`
 }
 
 // SyncOutcome is what one sync did.
@@ -44,6 +54,12 @@ type SyncOutcome struct {
 	UpdatedThere int
 	UpdatedHere  int
 	Conflicts    []Conflict
+	// Skipped is set when the sync could not run and that is not a failure (the other program is not open when
+	// Glossa starts). It says why in a sentence; no summary is shown, and the card keeps the sentence.
+	Skipped string
+	// Changed are the Glossa items the sync changed, so an open page can reload (or count as changed, when the
+	// person has unsaved edits in it).
+	Changed []ItemRef
 }
 
 // Choices for settling a conflict.
@@ -189,6 +205,8 @@ type SyncRun struct {
 	Name      string     `json:"name"`
 	Message   string     `json:"message" desc:"The one summary line, such as \"Synced 12 with Any: 3 updated there, 2 updated here, 1 needs you\""`
 	Failed    bool       `json:"failed,omitempty"`
+	Skipped   string     `json:"skipped,omitempty" desc:"Why nothing was synced, when that is not a failure"`
+	Changed   []ItemRef  `json:"changed" desc:"The Glossa items this sync changed, so an open page can reload"`
 	Conflicts []Conflict `json:"conflicts"`
 }
 
@@ -230,7 +248,7 @@ func (r *Runner) run(ctx context.Context, env *command.Env, src SyncSource, reas
 		return SyncRun{}, command.Errorf("busy", "Already syncing with %s.", src.Name)
 	}
 	defer mu.Unlock()
-	res := SyncRun{ID: src.ID, Name: src.Name, Conflicts: []Conflict{}}
+	res := SyncRun{ID: src.ID, Name: src.Name, Conflicts: []Conflict{}, Changed: []ItemRef{}}
 	out, err := src.Syncer.Sync(ctx, env, reason)
 	if err != nil {
 		res.Failed = true
@@ -242,16 +260,66 @@ func (r *Runner) run(ctx context.Context, env *command.Env, src SyncSource, reas
 		res.Message = fmt.Sprintf("Could not sync with %s. %s", src.Name, msg)
 		return res, err
 	}
+	if out.Skipped != "" {
+		res.Skipped = out.Skipped
+		if reason == SyncNow {
+			res.Message = out.Skipped
+		}
+		r.mu.Lock()
+		r.last[src.ID] = out.Skipped
+		r.mu.Unlock()
+		return res, nil
+	}
 	for i := range out.Conflicts {
 		out.Conflicts[i].Source = src.ID
 	}
 	res.Message = Summary(src.Name, out)
 	res.Conflicts = append(res.Conflicts, out.Conflicts...)
+	res.Changed = append(res.Changed, out.Changed...)
 	r.mu.Lock()
 	r.conflicts[src.ID] = out.Conflicts // the list of a connection is what its latest sync found
 	r.last[src.ID] = res.Message
 	r.mu.Unlock()
+	r.saveLast(ctx, env, src.ID)
 	return res, nil
+}
+
+const syncLastPrefix = "connect.sync_last."
+
+// saveLast remembers when a sync last finished, per device, for "Last synced: …".
+func (r *Runner) saveLast(ctx context.Context, env *command.Env, id string) {
+	if env == nil || env.Store == nil {
+		return
+	}
+	raw, _ := json.Marshal(struct {
+		At int64 `json:"at"`
+	}{time.Now().UnixMilli()})
+	key := syncLastPrefix + id
+	_ = env.Store.Write(ctx, "connect.sync_last", func(tx *store.Tx) error {
+		k := store.Row{"key": key}
+		if _, err := tx.Get("settings", k); errors.Is(err, store.ErrNotFound) {
+			return tx.Create("settings", store.Row{"key": key, "value_json": string(raw)})
+		} else if err != nil {
+			return err
+		}
+		return tx.Update("settings", k, store.Row{"value_json": string(raw)})
+	})
+}
+
+// lastAt is when the last sync finished (Unix milliseconds), or 0.
+func (r *Runner) lastAt(ctx context.Context, env *command.Env, id string) int64 {
+	if env == nil || env.Store == nil {
+		return 0
+	}
+	var raw string
+	if env.Store.QueryRow(ctx, `SELECT value_json FROM settings WHERE key = ?`, syncLastPrefix+id).Scan(&raw) != nil {
+		return 0
+	}
+	var v struct {
+		At int64 `json:"at"`
+	}
+	_ = json.Unmarshal([]byte(raw), &v)
+	return v.At
 }
 
 // Start runs the sync of each usable connection whose switch is on, once per session. It is for the app to
@@ -290,6 +358,7 @@ type SyncInfo struct {
 	Usable    bool   `json:"usable" desc:"On and signed in: Sync now can run"`
 	OnOpen    bool   `json:"on_open" desc:"Whether it syncs when Glossa opens (per device)"`
 	Last      string `json:"last,omitempty" desc:"What the last sync this session said"`
+	LastAt    int64  `json:"last_at,omitempty" desc:"When the last sync finished (Unix milliseconds), kept on this device"`
 	Conflicts int    `json:"conflicts" desc:"How many items wait for a decision"`
 }
 
@@ -299,7 +368,7 @@ func (r *Runner) list(ctx context.Context, env *command.Env, _ struct{}) ([]Sync
 		r.mu.Lock()
 		last, n := r.last[s.ID], len(r.conflicts[s.ID])
 		r.mu.Unlock()
-		out = append(out, SyncInfo{ID: s.ID, Name: s.Name, Usable: s.Syncer.Usable(ctx, env), OnOpen: r.onOpen(ctx, env, s.ID), Last: last, Conflicts: n})
+		out = append(out, SyncInfo{ID: s.ID, Name: s.Name, Usable: s.Syncer.Usable(ctx, env), OnOpen: r.onOpen(ctx, env, s.ID), Last: last, LastAt: r.lastAt(ctx, env, s.ID), Conflicts: n})
 	}
 	return out, nil
 }

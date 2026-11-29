@@ -18,18 +18,23 @@ type MapRow struct {
 	ID    string `json:"id"`
 	Label string `json:"label"` // the outside field's name
 	Value string `json:"value,omitempty"`
+	// Options, when set, are the Glossa fields this row can be matched to, instead of the field's own list. It is
+	// how a form offers each outside field only what fits it.
+	Options []Option `json:"options,omitempty"`
 }
 
 // DialogField is one line of a dialog.
 type DialogField struct {
-	ID       string   `json:"id"`
-	Type     string   `json:"type"` // select, text, checkbox, date, mapping
-	Label    string   `json:"label"`
-	Help     string   `json:"help,omitempty"`
-	Options  []Option `json:"options,omitempty"` // select; for mapping, the Glossa fields to pick from
-	Rows     []MapRow `json:"rows,omitempty"`    // mapping
-	Default  any      `json:"default,omitempty"`
-	Required bool     `json:"required,omitempty"`
+	ID      string   `json:"id"`
+	Type    string   `json:"type"` // select, text, checkbox, date, mapping
+	Label   string   `json:"label"`
+	Help    string   `json:"help,omitempty"`
+	Options []Option `json:"options,omitempty"` // select; for mapping, the Glossa fields to pick from
+	Rows    []MapRow `json:"rows,omitempty"`    // mapping
+	// EmptyLabel is what a mapping row says for "match it to nothing" (default "Don’t use").
+	EmptyLabel string `json:"emptyLabel,omitempty"`
+	Default    any    `json:"default,omitempty"`
+	Required   bool   `json:"required,omitempty"`
 }
 
 // DialogSpec is a whole dialog.
@@ -90,21 +95,30 @@ func ParseDialog(raw []byte) (DialogSpec, error) {
 		switch f.Type {
 		case "text", "checkbox", "date":
 		case "select", "mapping":
-			if len(f.Options) == 0 || len(f.Options) > 200 {
+			if len(f.Options) > 200 || len(f.Options) == 0 && f.Type == "select" {
 				return d, fmt.Errorf("the choice %q needs from 1 to 200 options", f.Label)
 			}
-			for _, o := range f.Options {
-				if msg := CheckWords("The option "+strconv.Quote(o.Label), o.Label, 80); msg != "" {
-					return d, fmt.Errorf("%s", msg)
-				}
+			if err := checkOptions(f.Options); err != nil {
+				return d, err
 			}
 			if f.Type == "mapping" {
 				if len(f.Rows) == 0 || len(f.Rows) > 60 {
 					return d, fmt.Errorf("the mapping %q needs from 1 to 60 rows", f.Label)
 				}
+				if f.EmptyLabel != "" {
+					if msg := CheckWords("The empty choice", f.EmptyLabel, 40); msg != "" {
+						return d, fmt.Errorf("%s", msg)
+					}
+				}
 				for _, row := range f.Rows {
 					if row.ID == "" || CheckWords("A row", row.Label, 80) != "" {
 						return d, fmt.Errorf("a row of %q has no id or no plain label", f.Label)
+					}
+					if len(row.Options) > 200 || len(row.Options) == 0 && len(f.Options) == 0 {
+						return d, fmt.Errorf("the row %q needs from 1 to 200 options", row.Label)
+					}
+					if err := checkOptions(row.Options); err != nil {
+						return d, err
 					}
 				}
 			}
@@ -113,6 +127,15 @@ func ParseDialog(raw []byte) (DialogSpec, error) {
 		}
 	}
 	return d, nil
+}
+
+func checkOptions(list []Option) error {
+	for _, o := range list {
+		if msg := CheckWords("The option "+strconv.Quote(o.Label), o.Label, 80); msg != "" {
+			return fmt.Errorf("%s", msg)
+		}
+	}
+	return nil
 }
 
 const maxReplyBytes = 64 << 10

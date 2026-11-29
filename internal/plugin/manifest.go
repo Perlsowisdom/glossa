@@ -38,6 +38,9 @@ type Menu struct {
 	Label string   `json:"label"`
 	Where []string `json:"where"`
 	When  string   `json:"when,omitempty"` // "" (always) or "ready" (shown only when the plugin's ready() says yes)
+	// Action "sync" makes the entry run the plugin's sync (the same as Sync now) instead of its menu(), and show
+	// the summary. Only for My work, and only for a plugin that can sync.
+	Action string `json:"action,omitempty"`
 }
 
 // MenuPlaces are the places a menu entry can go.
@@ -52,7 +55,7 @@ type Option struct {
 // Field is one line of a plugin's settings card.
 type Field struct {
 	ID      string   `json:"id"`
-	Type    string   `json:"type"` // text, secret, select, checkbox, folder
+	Type    string   `json:"type"` // text, secret, select, checkbox, folder, loopback
 	Label   string   `json:"label"`
 	Help    string   `json:"help,omitempty"`
 	Scope   string   `json:"scope,omitempty"` // device (the default) or library
@@ -64,6 +67,8 @@ type Field struct {
 type Button struct {
 	ID    string `json:"id"`
 	Label string `json:"label"`
+	// When is "" (always), "ready" (only while the plugin's ready() says yes) or "notReady" (only while it says no).
+	When string `json:"when,omitempty"`
 }
 
 // Card is a plugin's settings card.
@@ -87,9 +92,11 @@ type Manifest struct {
 	Theme       string   `json:"theme,omitempty"`
 	Icon        string   `json:"icon,omitempty"`
 	Description string   `json:"description,omitempty"`
-	Links       string   `json:"links,omitempty"` // "device" or "library", with the links permission
-	Menus       []Menu   `json:"menus,omitempty"`
-	Settings    *Card    `json:"settings,omitempty"`
+	// Sends is one plain sentence saying exactly what the plugin sends and where. Settings → Privacy shows it.
+	Sends    string `json:"sends,omitempty"`
+	Links    string `json:"links,omitempty"` // "device" or "library", with the links permission
+	Menus    []Menu `json:"menus,omitempty"`
+	Settings *Card  `json:"settings,omitempty"`
 }
 
 var (
@@ -116,6 +123,9 @@ const (
 	PermSettings   = "settings"
 	PermSync       = "sync"
 	PermCite       = "cite"
+	// PermLoopbackAsk lets the person type the address of a program on this computer in the plugin's card
+	// (a "loopback" field). After that, and only for that one port, the plugin may talk to it.
+	PermLoopbackAsk = "net:loopback:ask"
 )
 
 // Perm is a parsed permission.
@@ -128,7 +138,7 @@ type Perm struct {
 // ParsePerm reads one permission string. It does not say whether the permission is available yet.
 func ParsePerm(s string) (Perm, error) {
 	switch s {
-	case PermItemsRead, PermItemsWrite, PermLinks, PermFolder, PermSecret, PermSettings, PermSync, PermCite:
+	case PermItemsRead, PermItemsWrite, PermLinks, PermFolder, PermSecret, PermSettings, PermSync, PermCite, PermLoopbackAsk:
 		return Perm{Kind: s}, nil
 	}
 	if rest, ok := strings.CutPrefix(s, "net:loopback:"); ok {
@@ -265,6 +275,11 @@ func (m Manifest) Validate(o CheckOptions) []string {
 			bad("%s", msg)
 		}
 	}
+	if m.Sends != "" {
+		if msg := CheckWords("What it sends", m.Sends, 400); msg != "" {
+			bad("%s", msg)
+		}
+	}
 	switch m.Kind {
 	case KindConnection, KindTool:
 		if m.Main == "" {
@@ -377,6 +392,17 @@ func (m Manifest) validateInterface() []string {
 		if e.When != "" && e.When != "ready" {
 			bad("The menu entry %q has the condition %q; only \"ready\" is known.", e.Label, e.When)
 		}
+		if e.Action != "" {
+			perms, _ := NewPerms(m.Permissions)
+			switch {
+			case e.Action != "sync":
+				bad("The menu entry %q has the action %q; only \"sync\" is known.", e.Label, e.Action)
+			case !perms.Has(PermSync):
+				bad("The menu entry %q syncs, so the plugin must ask for the sync permission.", e.Label)
+			case len(e.Where) != 1 || e.Where[0] != "work":
+				bad("The menu entry %q syncs, so it can only go in work (My work).", e.Label)
+			}
+		}
 	}
 	if m.Settings == nil {
 		return out
@@ -424,8 +450,13 @@ func (m Manifest) validateInterface() []string {
 			needs(PermSecret, "holds a key")
 		case "folder":
 			needs(PermFolder, "picks a folder")
+		case "loopback":
+			needs(PermLoopbackAsk, "takes the address of a program on this computer")
+			if f.Scope == "library" {
+				bad("The address %q is on this computer, so its scope is the device.", f.Label)
+			}
 		default:
-			bad("The field %q has the type %q (use text, secret, select, checkbox or folder).", f.Label, f.Type)
+			bad("The field %q has the type %q (use text, secret, select, checkbox, folder or loopback).", f.Label, f.Type)
 		}
 	}
 	for _, b := range m.Settings.Buttons {
@@ -434,6 +465,9 @@ func (m Manifest) validateInterface() []string {
 		}
 		if msg := CheckWords("The button "+strconv.Quote(b.Label), b.Label, 40); msg != "" {
 			bad("%s", msg)
+		}
+		if b.When != "" && b.When != "ready" && b.When != "notReady" {
+			bad("The button %q has the condition %q; use ready or notReady.", b.Label, b.When)
 		}
 	}
 	if (len(m.Menus) > 0 || len(m.Settings.Buttons) > 0) && m.Main == "" {

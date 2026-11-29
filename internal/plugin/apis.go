@@ -169,7 +169,7 @@ func (r *Runtime) installServices(g *goja.Object) {
 
 	netObj := vm.NewObject()
 	set(netObj, "fetch", func(call goja.FunctionCall) goja.Value {
-		if len(r.perms.Hosts) == 0 && len(r.perms.Ports) == 0 {
+		if len(r.perms.Hosts) == 0 && len(r.perms.Ports) == 0 && !r.perms.Has(PermLoopbackAsk) {
 			r.throw("This plugin didn't ask to talk to anything outside Glossa.")
 		}
 		u := r.argString(call, 0, "The address")
@@ -265,6 +265,9 @@ func (r *Runtime) installServices(g *goja.Object) {
 		r.need(PermSettings)
 		key := r.argString(call, 0, "The setting")
 		f := r.settingField(key)
+		if f.Type == "loopback" {
+			r.throw("only the person can type that address, in the plugin's settings")
+		}
 		val := r.argAny(call, 1)
 		if err := f.check(val); err != nil {
 			r.throw("%s", err.Error())
@@ -402,7 +405,7 @@ func (r *Runtime) settingFields() []Field {
 	var out []Field
 	if r.m.Settings != nil {
 		for _, f := range r.m.Settings.Fields {
-			if f.Type != "secret" && f.Type != "folder" {
+			if f.Type != "secret" && f.Type != "folder" { // a loopback address can be read; only the person types it
 				out = append(out, f)
 			}
 		}

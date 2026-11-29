@@ -9,7 +9,7 @@ import { badge, button, clear, h } from "../dom";
 import { flash } from "../listpicker";
 import { applyInstalledThemes } from "../themes";
 
-interface Field { id: string; type: "text" | "secret" | "select" | "checkbox" | "folder"; label: string; help?: string; scope?: string; options?: { value: string; label: string }[]; hidden?: boolean }
+interface Field { id: string; type: "text" | "secret" | "select" | "checkbox" | "folder" | "loopback"; label: string; help?: string; scope?: string; options?: { value: string; label: string }[]; hidden?: boolean }
 interface CardField extends Field { value?: unknown; set: boolean }
 interface Card { id: string; name: string; fields: CardField[]; buttons: { id: string; label: string }[]; status: { text: string; tone?: string }[]; problem?: string }
 interface Info {
@@ -201,6 +201,16 @@ export function pluginsSection(): { el: HTMLElement; show: () => void; focus: ()
           const p = await pick("folder", f.label).catch(() => "");
           if (p) await save(p);
         }, { "data-field": f.id }));
+      }
+      case "loopback": {
+        const input = h("input", { type: "text", autocomplete: "off", spellcheck: "false", value: typeof f.value === "string" ? f.value : "", placeholder: "127.0.0.1:31310", "aria-label": f.label, "data-field": f.id }) as HTMLInputElement;
+        const use = button("Use this address", () => {
+          if (!input.value.trim()) return msg.error(new Error("Type the address of the program, such as 127.0.0.1:31310."));
+          void save(input.value);
+        }, { "data-field-save": f.id });
+        const find = f.set ? button("Clear", () => void save(""), { "data-field-clear": f.id }) : null;
+        input.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); use.click(); } });
+        return settingRow(f.label, hint, h("div", { class: "row wrap" }, input, use, find));
       }
       case "secret": {
         const input = h("input", { type: "password", autocomplete: "off", "aria-label": f.label, "data-field": f.id, placeholder: f.set ? "A key is saved" : "" }) as HTMLInputElement;

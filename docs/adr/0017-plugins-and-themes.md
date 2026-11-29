@@ -218,3 +218,40 @@ differs from the text above.
   - Zotero's entries in the editor only change their wording (the search hint) when Zotero is not usable.
   - The sync when Glossa opens is started by the interface at boot (`connect.sync_start`, once per session), which
     keeps the notice from being missed; the app itself runs nothing at start.
+
+## Addendum, 29 November 2026: what T49 decided (Proposed)
+
+Status: Proposed. It records what the first plugin (Any, T49) needed from the host, and what it changed.
+
+### What the host gained (step 1)
+
+Each addition is general, not Any's alone, and is in `docs/plugins.md` and `docs/glossa.d.ts`.
+
+- **A program on this computer found at usual addresses, or typed.** Any is found by trying a short list of
+  addresses, or at an address the person types. The plugin declares each usual port as `net:loopback:<port>`, and a
+  new permission, `net:loopback:ask`, lets the person type one more address in the plugin's card. The card draws it
+  as a new field type, `loopback`. Glossa refuses anything not on this computer (only `127.0.0.1` and `localhost`;
+  every other loopback address is read as `127.0.0.1`), requires a port, saves `host:port` as a setting the plugin
+  can read but not change, and allows that one port for as long as the address stays. Typing another address moves
+  the allowance, clearing it closes the port, an update of the plugin keeps it, and Remove forgets it. Never any
+  port without the person's say, and never a non-loopback address.
+- **Buttons with a condition.** A card button can say `"when": "ready"` or `"notReady"`, so a card shows "Pair with
+  Any" only before pairing and "Unpair" only after.
+- **A menu entry that syncs.** `"action": "sync"` (My work only, for a plugin with `sync`) runs the same sync as the
+  card's button and shows its summary, so "Sync with Any now" can sit beside "Import from Any…" and show only when
+  Any is usable.
+- **Per-row choices in a field mapping.** A mapping row can carry its own `options`, so each outside property is
+  offered only the Glossa fields that fit its kind, and `emptyLabel` words "match it to nothing" ("Leave empty").
+- **More in a sync result.** `skipped` (a sentence; the sync could not run and that is not a failure, so no
+  summary is shown and the card keeps the sentence), `changed` (the Glossa items it changed, so an open page can
+  reload) and, on a conflict, `removed` (the outside item is gone: the list offers "Send again" and "Unlink" and
+  nothing is deleted). The runner keeps "Last synced" per device.
+- **`sends`.** A manifest can carry one plain sentence saying exactly what the plugin sends and where. Settings →
+  Privacy shows it.
+
+### Pairing
+
+The brief spoke of a code shown in Any and typed in Glossa. The Go connection did not do that any more (T45
+replaced it with a per-device approval in Glossa, checked in Go, plus a check of the account that is open in Any),
+and neither does the plugin: it keeps the same approval and account check. The key slot (`secret`) is kept for a
+credential Any may one day issue, and carries over any key the old connection held.

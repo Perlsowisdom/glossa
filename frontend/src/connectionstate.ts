@@ -9,7 +9,7 @@ import { ConnectionInfo } from "./connectwords";
 export type Place = "note" | "sermon" | "highlight" | "book" | "work";
 export const PLACES: Place[] = ["note", "sermon", "highlight", "book", "work"];
 
-export interface PluginEntry { plugin: string; plugin_name: string; id: string; label: string }
+export interface PluginEntry { plugin: string; plugin_name: string; id: string; label: string; action?: "sync" }
 
 export interface ConnState {
   conns: ConnectionInfo[];

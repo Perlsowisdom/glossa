@@ -114,6 +114,18 @@ export async function runPluginHandler(plugin: string, handler: "menu" | "button
   }
 }
 
+// runPluginSync is a menu entry that syncs (Sync with … now in My work): the same command as the button on the
+// plugin's card, with its one summary line.
+export async function runPluginSync(plugin: string, msg: Message): Promise<void> {
+  try {
+    const r = await run<{ message: string }>("connect.sync_now", { id: plugin });
+    msg.ok(r.message);
+    noticeQueue([r.message]);
+  } catch (err) {
+    msg.error(err);
+  }
+}
+
 export function runPluginEntry(e: PluginEntry, arg: Record<string, unknown>, msg: Message): Promise<void> {
   return runPluginHandler(e.plugin, "menu", { id: e.id, ...arg }, msg);
 }
@@ -134,7 +146,11 @@ export function entriesFor(place: Place, o: EntryOptions): MenuLine[] {
     if (usable("obsidian")) out.push([obsidianLabel(!!get()?.obsidian), guard(() => sendToObsidian(kind, o.id!, o.msg, async () => { linked.set(key(kind, o.id!), { any: !!get()?.any, obsidian: true }); o.after?.(); }))]);
   }
   for (const e of state.menus[place]) {
-    out.push([e.label, () => void (async () => { await o.before?.(); await runPluginEntry(e, { where: place, ...(o.id ? { itemId: o.id } : {}), ...(o.extra ?? {}) }, o.msg); })()]);
+    out.push([e.label, () => void (async () => {
+      await o.before?.();
+      if (e.action === "sync") await runPluginSync(e.plugin, o.msg);
+      else await runPluginEntry(e, { where: place, ...(o.id ? { itemId: o.id } : {}), ...(o.extra ?? {}) }, o.msg);
+    })()]);
   }
   return out;
 }

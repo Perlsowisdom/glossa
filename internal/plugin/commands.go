@@ -184,6 +184,7 @@ func (m *Manager) finishInstall(ctx context.Context, env *command.Env, dir strin
 	if cur, err := m.load(id); err == nil {
 		state.Enabled = cur.State.Enabled // an update keeps its switch
 		state.BuiltIn = cur.State.BuiltIn || builtIn
+		state.AskedPort = cur.State.AskedPort
 		state.NotReviewed = cur.State.NotReviewed && !builtIn || !builtIn
 		m.stop(id)
 		if err := os.RemoveAll(m.pluginDir(id)); err != nil {
@@ -366,7 +367,7 @@ func (m *Manager) card(ctx context.Context, env *command.Env, p IDParams) (CardO
 			}
 			out.Fields = append(out.Fields, cf)
 		}
-		out.Buttons = append(out.Buttons, e.Manifest.Settings.Buttons...)
+		out.Buttons = m.visibleButtons(ctx, env, e)
 	}
 	if e.State.Enabled && e.Manifest.Kind != KindTheme {
 		rt, err := m.runtime(env, p.ID)
@@ -439,6 +440,8 @@ func (m *Manager) setSetting(ctx context.Context, env *command.Env, p SetSetting
 	switch f.Type {
 	case "secret":
 		return CardOut{}, command.Errorf("bad_params", "a key is saved with plugin.set_secret")
+	case "loopback":
+		return m.setLoopback(ctx, env, p, f, v)
 	case "folder":
 		path, _ := v.(string)
 		if st, err := os.Stat(path); path != "" && (err != nil || !st.IsDir()) {
@@ -468,6 +471,45 @@ func (m *Manager) setSetting(ctx context.Context, env *command.Env, p SetSetting
 	raw, _ := json.Marshal(v)
 	vals[p.Key] = raw
 	if err := st.Save(ctx, p.ID, scope, vals); err != nil {
+		return CardOut{}, err
+	}
+	m.invalidate(p.ID)
+	return m.card(ctx, env, IDParams{ID: p.ID})
+}
+
+// setLoopback saves the address of a program on this computer, and allows that one port. An empty address
+// clears it and closes the port again.
+func (m *Manager) setLoopback(ctx context.Context, env *command.Env, p SetSettingParams, f Field, v any) (CardOut, error) {
+	e, err := m.load(p.ID)
+	if err != nil {
+		return CardOut{}, err
+	}
+	if !contains(e.State.Granted, PermLoopbackAsk) {
+		return CardOut{}, command.Errorf("bad_params", "%s did not ask to talk to a program at an address you type", e.Manifest.Name)
+	}
+	typed, _ := v.(string)
+	st := StoreSettings{Store: env.Store}
+	vals, err := st.Load(ctx, p.ID, "device")
+	if err != nil {
+		return CardOut{}, err
+	}
+	port := 0
+	if strings.TrimSpace(typed) == "" {
+		delete(vals, p.Key)
+	} else {
+		clean, n, err := CleanLoopback(typed)
+		if err != nil {
+			return CardOut{}, command.Errorf("bad_params", "%v", err)
+		}
+		raw, _ := json.Marshal(clean)
+		vals[p.Key], port = raw, n
+	}
+	if err := st.Save(ctx, p.ID, "device", vals); err != nil {
+		return CardOut{}, err
+	}
+	m.stop(p.ID) // the new port is part of what the plugin may do, so it starts again with it
+	e.State.AskedPort = port
+	if err := m.save(e); err != nil {
 		return CardOut{}, err
 	}
 	m.invalidate(p.ID)
@@ -523,6 +565,7 @@ type MenuEntry struct {
 	PluginName string `json:"plugin_name"`
 	ID         string `json:"id"`
 	Label      string `json:"label"`
+	Action     string `json:"action,omitempty" enum:"sync" desc:"sync: the entry runs the plugin's sync and shows its summary"`
 }
 
 // MenuOut is plugin.menu's result.
@@ -550,10 +593,31 @@ func (m *Manager) menu(ctx context.Context, env *command.Env, p MenuParams) (Men
 			if mu.When == "ready" && !usable {
 				continue
 			}
-			out.Entries = append(out.Entries, MenuEntry{Plugin: e.Manifest.ID, PluginName: e.Manifest.Name, ID: mu.ID, Label: mu.Label})
+			out.Entries = append(out.Entries, MenuEntry{Plugin: e.Manifest.ID, PluginName: e.Manifest.Name, ID: mu.ID, Label: mu.Label, Action: mu.Action})
 		}
 	}
 	return out, nil
+}
+
+// visibleButtons are the card's buttons that apply now: one with a condition shows only while ready() says so
+// (or, for notReady, says no).
+func (m *Manager) visibleButtons(ctx context.Context, env *command.Env, e entry) []Button {
+	all := e.Manifest.Settings.Buttons
+	conditional := false
+	for _, b := range all {
+		conditional = conditional || b.When != ""
+	}
+	if !conditional || !e.State.Enabled || e.Manifest.Kind == KindTheme {
+		return append([]Button{}, all...)
+	}
+	ready := m.isReady(ctx, env, e, []Menu{{When: "ready"}})
+	out := []Button{}
+	for _, b := range all {
+		if b.When == "" || (b.When == "ready") == ready {
+			out = append(out, b)
+		}
+	}
+	return out
 }
 
 // isReady says what the plugin's ready() answered, asking only when it has not been asked since its state

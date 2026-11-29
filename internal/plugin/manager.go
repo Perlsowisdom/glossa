@@ -27,6 +27,9 @@ type installState struct {
 	BuiltIn     bool     `json:"built_in"`
 	Granted     []string `json:"granted"`
 	InstalledAt int64    `json:"installed_at"`
+	// AskedPort is the one port on this computer the person allowed by typing an address (see "loopback"
+	// fields). It counts as a net:loopback permission for as long as the plugin asked for net:loopback:ask.
+	AskedPort int `json:"asked_port,omitempty"`
 }
 
 // Manager holds the installed plugins of this device (under the app's data folder, never in the library) and
@@ -129,6 +132,15 @@ func (m *Manager) installed() []entry {
 	return out
 }
 
+// grantedNow is what the plugin may do now: what the person approved, and the one port they typed.
+func (e entry) grantedNow() []string {
+	out := append([]string(nil), e.State.Granted...)
+	if e.State.AskedPort > 0 && contains(out, PermLoopbackAsk) {
+		out = append(out, fmt.Sprintf("net:loopback:%d", e.State.AskedPort))
+	}
+	return out
+}
+
 // Info is a plugin as the interface shows it.
 type Info struct {
 	ID          string   `json:"id"`
@@ -138,6 +150,7 @@ type Info struct {
 	Licence     string   `json:"licence"`
 	Kind        Kind     `json:"kind" enum:"connection,tool,theme"`
 	Description string   `json:"description,omitempty"`
+	Sends       string   `json:"sends,omitempty" desc:"One plain sentence: exactly what it sends and where"`
 	Enabled     bool     `json:"enabled"`
 	NotReviewed bool     `json:"not_reviewed" desc:"Installed from a file, not from the reviewed store"`
 	BuiltIn     bool     `json:"built_in" desc:"Came with Glossa"`
@@ -152,7 +165,7 @@ type Info struct {
 
 func (m *Manager) info(ctx context.Context, env *command.Env, e entry) Info {
 	i := Info{ID: e.Manifest.ID, Name: e.Manifest.Name, Version: e.Manifest.Version, Author: e.Manifest.Author, Licence: e.Manifest.Licence,
-		Kind: e.Manifest.Kind, Description: e.Manifest.Description, Enabled: e.State.Enabled, NotReviewed: e.State.NotReviewed, BuiltIn: e.State.BuiltIn,
+		Kind: e.Manifest.Kind, Description: e.Manifest.Description, Sends: e.Manifest.Sends, Enabled: e.State.Enabled, NotReviewed: e.State.NotReviewed, BuiltIn: e.State.BuiltIn,
 		Permissions: DescribePerms(e.Manifest.Permissions), Menus: e.Manifest.Menus, Card: e.Manifest.Settings,
 		CanSync: contains(e.Manifest.Permissions, PermSync) && e.State.Enabled}
 	if env != nil && env.Store != nil {
@@ -281,7 +294,7 @@ func (m *Manager) runtime(env *command.Env, id string) (*Runtime, error) {
 		return nil, command.Errorf("failed", "%s: its code %s", e.Manifest.Name, err)
 	}
 	m2 := e.Manifest
-	m2.Permissions = e.State.Granted // only what the person approved
+	m2.Permissions = e.grantedNow() // only what the person approved
 	rt, err := NewRuntime(m2, string(code), m.services(e, env), m.Limits)
 	if err != nil {
 		return nil, command.Errorf("failed", "%s could not start: %v", e.Manifest.Name, err)
