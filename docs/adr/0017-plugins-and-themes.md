@@ -179,7 +179,7 @@ T46 is folded into T48 (part 1) and T49 (parts 2 and 3). Building it in Go first
   network.
 - The store needs a maintainer to review pull requests.
 
-## Addendum (Accepted by the user, 29 November 2026), 28 November 2026: what T48 decided
+## Addendum, 28 November 2026: what T48 decided (Accepted by the user, 29 November 2026)
 
 Status: Accepted (approved by the user, 29 November 2026). It records what the plugin host (T48) does, and where that
 differs from the text above.
