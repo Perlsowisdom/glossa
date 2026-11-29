@@ -23,7 +23,7 @@ import { folderName, loadFolders, moveMenu, workChanged } from "./work";
 import { deleteSermon } from "./views/notes";
 import { editorInserts } from "./insertpop";
 import { citeStyleMenu } from "./citepicker";
-import { connectionMenu } from "./connectionentries";
+import { connectionMenu, watchMenu } from "./connectionentries";
 
 const SAVE_AFTER = 1000;
 
@@ -221,6 +221,7 @@ export function sermonPage(o: SermonPageOptions): SermonPage {
     const id = d?.id ?? null;
     const before = conn.signature(id);
     buildMenu(b);
+    watchMenu("sermon", id, () => buildMenu(b));
     void conn.refresh(id).then(() => {
       if (conn.signature(id) !== before && document.querySelector(".popover")) { closePopover(true); buildMenu(b); }
     });

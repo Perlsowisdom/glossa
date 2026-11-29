@@ -119,6 +119,12 @@ type CheckOut struct {
 
 func (m *Manager) checkStaged(dir string, builtIn bool) CheckOut {
 	rep := CheckWith(dir, CheckOptions{BuiltIn: builtIn})
+	if rep.Problems == nil {
+		rep.Problems = []string{}
+	}
+	if rep.Permissions == nil {
+		rep.Permissions = []string{}
+	}
 	out := CheckOut{Report: rep, NotReviewed: !builtIn}
 	if rep.Manifest.ID == "" || !idRe.MatchString(rep.Manifest.ID) {
 		return out

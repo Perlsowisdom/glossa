@@ -26,7 +26,6 @@ import (
 	"github.com/Perlsowisdom/glossa/internal/command"
 	"github.com/Perlsowisdom/glossa/internal/command/all"
 	"github.com/Perlsowisdom/glossa/internal/command/core"
-	"github.com/Perlsowisdom/glossa/internal/connect"
 	"github.com/Perlsowisdom/glossa/internal/integrations/secrets"
 	"github.com/Perlsowisdom/glossa/internal/library"
 	"github.com/Perlsowisdom/glossa/internal/plugin"
@@ -66,7 +65,6 @@ func (a *App) startup(ctx context.Context) {
 	if a.plugins != nil {
 		a.plugins.Emit = emit
 	}
-	a.syncOnOpen(bg, emit)
 	a.every(bg, time.Hour, "backup.auto", nil)
 	// Folder sync, if the person set it up: at start, every few minutes, and at quit (shutdown).
 	a.every(bg, foldersync.AutoEvery, "sync.auto", func(res any) {
@@ -95,27 +93,6 @@ func (a *App) startup(ctx context.Context) {
 	if a.shot != "" {
 		takeScreenshot(ctx, a.shot)
 	}
-}
-
-// syncOnOpen runs, once per session and in the background, the sync of each connection that is ready and whose
-// "Sync with it when Glossa opens" switch is on. It never blocks start and never shows a dialog; the interface
-// gets one summary notice for each.
-func (a *App) syncOnOpen(bg context.Context, emit func(string, any)) {
-	a.wg.Add(1)
-	go func() {
-		defer a.wg.Done()
-		res, err := a.runCommand(bg, "connect.sync_start", nil)
-		if err != nil {
-			if bg.Err() == nil {
-				log.Printf("connect.sync_start: %v", err)
-			}
-			return
-		}
-		if out, ok := res.(connect.StartOut); ok && len(out.Runs) > 0 {
-			emit("connect:synced", out.Runs)
-			emit("library:changed", nil)
-		}
-	}()
 }
 
 // quitSyncLimit bounds the last sync at quit, so closing the app is never slow.

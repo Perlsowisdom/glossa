@@ -10,6 +10,7 @@ import { ConnState, PLACES, Place, PluginEntry, emptyState, isUsable, setZoteroU
 import { ConnectionInfo } from "./connectwords";
 import { sendToObsidian } from "./obsidianaction";
 import { ObsidianStatus, menuLabel as obsidianLabel } from "./obsidianwords";
+import { closePopover } from "./popover";
 import { PluginCall, askPluginDialog, noticeQueue } from "./plugindialog";
 
 export type { Place, PluginEntry };
@@ -144,4 +145,19 @@ export function connectionMenu(place: "note" | "sermon") {
     entries: (id: string | null, msg: Message, before?: () => Promise<void>, after?: () => void) => entriesFor(place, { id, msg, before, after }),
     signature: (id: string | null) => signature(place, id),
   };
+}
+
+// watchMenu rebuilds an open menu when the state changes while it is open (a connection turned on, a plugin
+// ready) and the entries differ from what it shows. It stops watching when the menu closes.
+export function watchMenu(place: Place, id: string | null | undefined, rebuild: () => void): void {
+  const before = signature(place, id);
+  const off = onConnectionsChanged(() => {
+    if (!document.querySelector(".popover")) return off();
+    if (signature(place, id) !== before) {
+      off();
+      closePopover(true);
+      rebuild();
+    }
+  });
+  setTimeout(off, 60000);
 }

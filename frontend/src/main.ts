@@ -5,7 +5,7 @@
 // (api.ts); the shell itself only switches views.
 
 import "./migrate-first";
-import { bound, onEvent } from "./api";
+import { bound, onEvent, run } from "./api";
 import { biblesChanged } from "./bibles";
 import { refreshConnections } from "./connectionentries";
 import { noticeQueue } from "./plugindialog";
@@ -238,10 +238,9 @@ function boot(tries = 10) {
   void startSync();
   void applyInstalledThemes();
   void refreshConnections();
-  // The sync that runs once when Glossa opens ends with one summary notice for each connection.
-  onEvent("connect:synced", (runs) => {
-    if (Array.isArray(runs)) noticeQueue((runs as { message: string }[]).map((r) => r.message));
-  });
+  // Once when Glossa opens, each ready connection whose switch is on syncs, in the background: it never delays
+  // start and never opens a dialog, and ends with one summary notice for each.
+  void run<{ runs: { message: string }[] }>("connect.sync_start").then((r) => noticeQueue(r.runs.map((x) => x.message))).catch(() => {});
   const start = location.hash.slice(1);
   if (!follow(location.hash)) show(start && isView(start.split("/")[0]) ? start : "reader");
 }

@@ -18,7 +18,7 @@ import { folderName, loadFolders, moveMenu, workChanged } from "./work";
 import { editedText } from "./workwords";
 import { editorInserts } from "./insertpop";
 import { citeStyleMenu } from "./citepicker";
-import { connectionMenu } from "./connectionentries";
+import { connectionMenu, watchMenu } from "./connectionentries";
 import { registerDoc } from "./activedoc";
 
 const SAVE_AFTER = 900;
@@ -176,6 +176,7 @@ export function notePage(o: NotePageOptions): NotePage {
     const id = note?.id ?? null;
     const before = conn.signature(id);
     buildMenu(b);
+    watchMenu("note", id, () => buildMenu(b));
     void conn.refresh(id).then(() => {
       if (conn.signature(id) !== before && document.querySelector(".popover")) { closePopover(true); buildMenu(b); }
     });

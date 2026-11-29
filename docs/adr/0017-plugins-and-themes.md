@@ -178,3 +178,43 @@ T46 is folded into T48 (part 1) and T49 (parts 2 and 3). Building it in Go first
 - Some of Glossa's code is now JavaScript in the core. Tests run plugins against fakes as before, with no real
   network.
 - The store needs a maintainer to review pull requests.
+
+## Addendum (Proposed), 28 November 2026: what T48 decided
+
+Status: Proposed. The user has not reviewed this addendum. It records what the plugin host (T48) does, and where that
+differs from the text above.
+
+- **JavaScript level.** goja (`github.com/dop251/goja`, MIT) runs ES2020 and most of ES2022: `async`/`await`,
+  `Promise` (all, allSettled), classes with private fields, optional chaining, spread, `replaceAll` and `at`. It has
+  no modules, timers, `fetch`, `URL`, `TextEncoder`, `structuredClone`, `Intl` or DOM. Authors bundle TypeScript to
+  ES2020 in one file. The glossa object's calls that wait return promises that settle on the plugin's own goroutine;
+  goja runs promise jobs when a call returns, so the host drains them after each settle.
+- **Dependencies.** goja and what it brings: `github.com/dlclark/regexp2/v2` (MIT), `github.com/go-sourcemap/sourcemap`
+  (BSD-2-Clause), `github.com/google/pprof` (Apache-2.0, only as a build dependency of goja) and a newer
+  `golang.org/x/text` (BSD-3-Clause). All are permissive. Glossa keeps no central list of dependency licences yet, so this
+  paragraph is where they are recorded.
+- **Limits.** 5 seconds of JavaScript without waiting (goja `Interrupt`), 2 minutes for a call that shows nothing and
+  does not finish, 10 minutes for a question to the person, 16 calls waiting at once, 1 MB of code, 8 MB and 30 seconds
+  for a reply, 5 requests a second. Past a limit the plugin is stopped ("Stopped: took too long") until turned off and
+  on. The stack of an error goes to the log, with the plugin's key blanked out.
+- **Declared interface.** Menus, the settings card and the permission list are in `plugin.json`; code answers with
+  `ready()`, `menu()`, `button()`, `status()`, `sync()` and `resolve()`. Dialogs and notices are asked from code
+  (`glossa.ui`), only while the person is using the plugin. A hidden settings field holds a value for the plugin.
+  `glossa.ui.stateChanged()` says that `ready()` should be asked again.
+- **Items.** The plugin API reaches a fixed list of commands (note and document create, update, get, list;
+  highlight list). Highlights go through one converter function so ADR 0018's shape can replace it.
+- **Links.** One table, `plugin_links` (migration 0020), keyed by scope (`device` or `library`), plugin, kind and item.
+  Device rows are per device like `any_links`; library rows sync. Plugin settings are `plugin.settings.<id>` (per
+  library) and `plugin.device.<id>` (per device).
+- **Folder paths.** Obsidian's path checks moved to `internal/safefolder`, which Obsidian and the `folder` permission
+  both use.
+- **CSS parser.** Written for this task (about 300 lines in `internal/plugin/themes.go`), not a library: it fails
+  closed and keeps only the token names listed in `docs/themes.md`. The high-contrast selector is
+  `:root[data-contrast="more"]` and `@media (prefers-contrast: more)`; Glossa has no high-contrast mode yet, so
+  they take effect only once it does. Fonts bundled in a theme are inlined as `data:` URLs when the theme is served.
+- **Differs from the ADR text.**
+  - A theme is installed turned on (it runs no code), so it appears at once in Settings → Appearance.
+  - The `sync` kind and the built-in plugins are not here: the embedded folder for built-ins exists and is empty.
+  - Zotero's entries in the editor only change their wording (the search hint) when Zotero is not usable.
+  - The sync when Glossa opens is started by the interface at boot (`connect.sync_start`, once per session), which
+    keeps the notice from being missed; the app itself runs nothing at start.

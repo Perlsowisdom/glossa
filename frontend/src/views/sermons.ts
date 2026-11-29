@@ -8,7 +8,7 @@ import { openExport } from "../printexport";
 import { Message, Ref, run } from "../api";
 import { button, clear, h } from "../dom";
 import { icon } from "../icons";
-import { entriesFor, refreshConnections, signature } from "../connectionentries";
+import { entriesFor, refreshConnections, signature, watchMenu } from "../connectionentries";
 import { closePopover, openPopover } from "../popover";
 import { loadPref, navigate, savePref } from "../state";
 import { DocKind, KIND_NAME, Point, passageText, sermonAddress, untitled } from "../sermonwords";
@@ -163,6 +163,7 @@ export function sermonsView() {
   newBtn.addEventListener("click", () => {
     const before = signature("work", null);
     openNewMenu();
+    watchMenu("work", null, openNewMenu);
     void refreshConnections().then(() => {
       if (signature("work", null) !== before && document.querySelector(".popover")) { closePopover(true); openNewMenu(); }
     });

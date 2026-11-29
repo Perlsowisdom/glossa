@@ -6,7 +6,7 @@
 import { Message, Note, run } from "../api";
 import { binned } from "../deletenotice";
 import { importFromAny } from "../anyaction";
-import { entriesFor, refreshConnections, signature, usable } from "../connectionentries";
+import { entriesFor, refreshConnections, signature, usable, watchMenu } from "../connectionentries";
 import { openInStudy } from "../document/open";
 import { emptyInk, serializeInk } from "../editor/ink";
 import { button, clear, h, select } from "../dom";
@@ -302,6 +302,7 @@ export function notesSectionView() {
   newBtn.addEventListener("click", () => {
     const before = signature("work", null);
     openNewMenu();
+    watchMenu("work", null, openNewMenu);
     void refreshConnections().then(() => {
       if (signature("work", null) !== before && document.querySelector(".popover")) { closePopover(true); openNewMenu(); }
     });
