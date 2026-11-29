@@ -117,7 +117,8 @@ calls"), and stays stopped until the person turns it off and on. It never crashe
 | Files in the plugin folder | 200 files, 20 MB; one file up to 5 MB |
 
 An error thrown in the plugin becomes a plain notice that names the plugin ("Readwise Lite ran into a problem: …").
-The stack goes to the log, never to the window.
+The stack goes to the log, never to the window. An error with `plain = true` is shown as its message alone, for the
+failures the plugin has worded for the person ("Glossa couldn’t find the Any app on this computer…").
 
 ## The glossa object
 
@@ -178,7 +179,8 @@ With the `sync` permission, register a `sync({ reason })` handler (`"now"` or `"
 (unless the person turned off "Sync with <name> when Glossa opens"), never blocks start, never shows a dialog, and
 runs one sync per plugin at a time. It shows one summary such as "Synced 12 with Readwise Lite: 3 updated there, 2
 updated here, 1 needs you". Conflicts go to one list where the person keeps Glossa's, keeps theirs, or keeps both;
-your `resolve({ kind, itemId, choice })` handler carries that out. The card also shows "Last synced: …" (kept on this
+your `resolve({ kind, itemId, choice })` handler carries that out. A `disabled()` handler, if you register one, runs
+when the person turns the plugin off (the switch is never held up by it). The card also shows "Last synced: …" (kept on this
 device) and the switch for the sync when Glossa opens.
 
 A few more things a sync result can say:

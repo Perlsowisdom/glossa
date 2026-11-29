@@ -239,6 +239,9 @@ func (m *Manager) setEnabled(ctx context.Context, env *command.Env, id string, o
 	if err != nil {
 		return Info{}, err
 	}
+	if !on && e.State.Enabled && e.Manifest.Kind != KindTheme {
+		m.callDisabled(ctx, env, id) // a plugin that asked to hear of it tidies up first
+	}
 	m.stop(id) // turning off and on also restarts a plugin that was stopped
 	e.State.Enabled = on
 	if err := m.save(e); err != nil {
@@ -253,6 +256,20 @@ func (m *Manager) setEnabled(ctx context.Context, env *command.Env, id string, o
 	}
 	m.invalidate(id)
 	return m.info(ctx, env, e), nil
+}
+
+// callDisabled lets a plugin that registered a disabled() handler run it when the person turns it off. It never
+// fails the switch: a plugin that does not answer, or has stopped, is turned off all the same.
+func (m *Manager) callDisabled(ctx context.Context, env *command.Env, id string) {
+	rt, err := m.runtime(env, id)
+	if err != nil || !rt.Has("disabled") {
+		return
+	}
+	cctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+	if _, err := rt.Call(cctx, "disabled", nil); err != nil {
+		logLine("warn", id, "its disabled() did not finish: "+err.Error())
+	}
 }
 
 func (m *Manager) enable(ctx context.Context, env *command.Env, p IDParams) (Info, error) {

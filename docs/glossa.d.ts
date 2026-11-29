@@ -40,6 +40,12 @@ interface Glossa {
   readonly ui: GlossaUi;
 }
 
+/** A thrown error whose message is for the person can say so: set `plain = true` on it and Glossa shows the message as it
+ *  is, without "ran into a problem". Any other error is shown as a problem in the plugin. */
+interface PlainError extends Error {
+  plain: true;
+}
+
 /** Where a plugin's menu entry or button was used. Passed to the handlers. */
 interface PluginContext {
   /** The kind of thing the menu was opened on: note, sermon, highlight, book or work. */
@@ -62,6 +68,9 @@ interface PluginHandlers {
   sync?(call: { reason: "now" | "start" }): SyncResult | Promise<SyncResult>;
   /** The person chose how to settle a conflict from a sync. */
   resolve?(call: { kind: ItemKind; itemId: string; choice: "glossa" | "theirs" | "both" }): unknown | Promise<unknown>;
+  /** The person turned the plugin off. Forget what should not outlive that (it has a few seconds). It never stops
+   *  the switch, and settings, key and links are kept as they are unless you change them here. */
+  disabled?(): unknown | Promise<unknown>;
 }
 
 interface StatusLine {
