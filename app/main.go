@@ -28,6 +28,7 @@ import (
 	"github.com/Perlsowisdom/glossa/internal/command/core"
 	"github.com/Perlsowisdom/glossa/internal/integrations/secrets"
 	"github.com/Perlsowisdom/glossa/internal/library"
+	"github.com/Perlsowisdom/glossa/internal/plugin"
 	"github.com/Perlsowisdom/glossa/internal/problems"
 	"github.com/Perlsowisdom/glossa/internal/store"
 	foldersync "github.com/Perlsowisdom/glossa/internal/sync"
@@ -45,6 +46,8 @@ type App struct {
 	shot  string    // --screenshot: save the window's picture here, then quit
 	// problems is the local problem log (T32); nil in tests.
 	problems *problems.Service
+	// plugins tells the interface when a plugin's state changed; nil in tests.
+	plugins *plugin.Manager
 }
 
 // rescanEvery is how often library folders are rescanned. Unchanged files are skipped, so it is cheap.
@@ -59,6 +62,9 @@ func (a *App) startup(ctx context.Context) {
 	}
 	bg, stop := context.WithCancel(foldersync.WithEmitter(context.Background(), emit))
 	a.bg, a.stop = bg, stop
+	if a.plugins != nil {
+		a.plugins.Emit = emit
+	}
 	a.every(bg, time.Hour, "backup.auto", nil)
 	// Folder sync, if the person set it up: at start, every few minutes, and at quit (shutdown).
 	a.every(bg, foldersync.AutoEvery, "sync.auto", func(res any) {
@@ -205,7 +211,7 @@ func main() {
 		log.Fatal(err)
 	}
 	defer s.Close()
-	reg := all.Registry(filepath.Dir(lib), secrets.OS())
+	reg, plugins := all.RegistryWithPlugins(filepath.Dir(lib), secrets.OS())
 	// The problem log (T32): Glossa's own messages go there, a panic becomes a plain error, and a crash that
 	// ends the process leaves a marker the next start finds. It never leaves the computer by itself.
 	pl := problems.ForDir(filepath.Dir(lib))
@@ -217,7 +223,7 @@ func main() {
 	pl.Install()
 	slog.Info("Glossa started", "version", core.Version)
 	defer pl.Stop()
-	app := &App{reg: reg, env: &command.Env{Store: s}, shot: screenshotArg(os.Args[1:]), problems: pl}
+	app := &App{reg: reg, env: &command.Env{Store: s}, shot: screenshotArg(os.Args[1:]), problems: pl, plugins: plugins}
 
 	err = wails.Run(&options.App{
 		Title:       "Glossa",

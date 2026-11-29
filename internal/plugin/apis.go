@@ -1,0 +1,544 @@
+package plugin
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os"
+	"sort"
+	"strings"
+	"unicode"
+	"unicode/utf8"
+
+	"github.com/dop251/goja"
+
+	"github.com/Perlsowisdom/glossa/internal/connect/syncutil"
+	"github.com/Perlsowisdom/glossa/internal/integrations/secrets"
+	"github.com/Perlsowisdom/glossa/internal/safefolder"
+)
+
+// Every capability of the glossa object is installed here, and every one starts by checking the plugin's
+// declared permissions in Go. A call the plugin did not declare throws "This plugin didn't ask for ...".
+
+var permWords = map[string]string{
+	PermItemsRead:  "permission to read your items",
+	PermItemsWrite: "permission to change your items",
+	PermLinks:      "permission to keep links",
+	PermFolder:     "permission to use a folder",
+	PermSecret:     "permission to keep a key",
+	PermSettings:   "permission to keep settings",
+	PermSync:       "permission to take part in sync",
+}
+
+// need throws unless one of the permissions was declared.
+func (r *Runtime) need(perms ...string) {
+	for _, p := range perms {
+		if r.perms.Has(p) {
+			return
+		}
+	}
+	panic(r.vm.NewGoError(fmt.Errorf("This plugin didn't ask for %s.", permWords[perms[0]])))
+}
+
+func (r *Runtime) throw(format string, a ...any) {
+	panic(r.vm.NewGoError(errors.New(capital(fmt.Sprintf(format, a...)))))
+}
+
+func capital(s string) string {
+	if s == "" {
+		return s
+	}
+	c, n := utf8.DecodeRuneInString(s)
+	return string(unicode.ToUpper(c)) + s[n:]
+}
+
+// argString reads a string argument.
+func (r *Runtime) argString(call goja.FunctionCall, i int, what string) string {
+	v := call.Argument(i)
+	if goja.IsUndefined(v) || goja.IsNull(v) {
+		r.throw("%s is missing", what)
+	}
+	return v.String()
+}
+
+// argMap reads an object argument as plain Go values (an absent one is empty).
+func (r *Runtime) argMap(call goja.FunctionCall, i int) map[string]any {
+	v := call.Argument(i)
+	if goja.IsUndefined(v) || goja.IsNull(v) {
+		return map[string]any{}
+	}
+	raw, err := r.toJSON(v)
+	if err != nil {
+		r.throw("that value cannot be used")
+	}
+	var m map[string]any
+	if err := json.Unmarshal(raw, &m); err != nil || m == nil {
+		r.throw("that should be an object")
+	}
+	return m
+}
+
+func (r *Runtime) argAny(call goja.FunctionCall, i int) any {
+	v := call.Argument(i)
+	if goja.IsUndefined(v) {
+		return nil
+	}
+	raw, err := r.toJSON(v)
+	if err != nil {
+		r.throw("that value cannot be used")
+	}
+	var out any
+	_ = json.Unmarshal(raw, &out)
+	return out
+}
+
+func (r *Runtime) installServices(g *goja.Object) {
+	vm := r.vm
+	set := func(parent *goja.Object, name string, fn func(call goja.FunctionCall) goja.Value) {
+		_ = parent.Set(name, fn)
+	}
+
+	items := vm.NewObject()
+	set(items, "list", func(call goja.FunctionCall) goja.Value {
+		r.need(PermItemsRead, PermItemsWrite)
+		kind, opts := r.argString(call, 0, "The kind"), r.argMap(call, 1)
+		return r.async(func(ctx context.Context) (any, error) { return r.itemsList(ctx, kind, opts) })
+	})
+	set(items, "get", func(call goja.FunctionCall) goja.Value {
+		r.need(PermItemsRead, PermItemsWrite)
+		kind, id := r.argString(call, 0, "The kind"), r.argString(call, 1, "The id")
+		return r.async(func(ctx context.Context) (any, error) { return r.itemsGet(ctx, kind, id) })
+	})
+	set(items, "create", func(call goja.FunctionCall) goja.Value {
+		r.need(PermItemsWrite)
+		kind, fields := r.argString(call, 0, "The kind"), r.argMap(call, 1)
+		return r.async(func(ctx context.Context) (any, error) { return r.itemsCreate(ctx, kind, fields) })
+	})
+	set(items, "update", func(call goja.FunctionCall) goja.Value {
+		r.need(PermItemsWrite)
+		kind, id, fields := r.argString(call, 0, "The kind"), r.argString(call, 1, "The id"), r.argMap(call, 2)
+		return r.async(func(ctx context.Context) (any, error) { return r.itemsUpdate(ctx, kind, id, fields) })
+	})
+	_ = g.Set("items", items)
+
+	links := vm.NewObject()
+	set(links, "get", func(call goja.FunctionCall) goja.Value {
+		r.need(PermLinks)
+		kind, id := r.linkKind(r.argString(call, 0, "The kind")), r.argString(call, 1, "The item id")
+		return r.async(func(ctx context.Context) (any, error) {
+			l, err := r.linkStore().Get(ctx, r.m.Links, r.m.ID, kind, id)
+			if l == nil || err != nil {
+				return nil, err
+			}
+			return l, nil
+		})
+	})
+	set(links, "list", func(call goja.FunctionCall) goja.Value {
+		r.need(PermLinks)
+		kind := ""
+		if v := call.Argument(0); !goja.IsUndefined(v) && !goja.IsNull(v) {
+			kind = r.linkKind(v.String())
+		}
+		return r.async(func(ctx context.Context) (any, error) { return r.linkStore().List(ctx, r.m.Links, r.m.ID, kind) })
+	})
+	set(links, "set", func(call goja.FunctionCall) goja.Value {
+		r.need(PermLinks)
+		kind, id, in := r.linkKind(r.argString(call, 0, "The kind")), r.argString(call, 1, "The item id"), r.argMap(call, 2)
+		l := Link{Kind: kind, ItemID: id, OutsideID: str(in["outsideId"]), Fingerprint: str(in["fingerprint"])}
+		if l.OutsideID == "" || len(l.OutsideID) > 500 || len(l.Fingerprint) > 500 {
+			r.throw("a link needs an outsideId of up to 500 characters")
+		}
+		if in["extra"] != nil {
+			raw, _ := json.Marshal(in["extra"])
+			if len(raw) > 16<<10 {
+				r.throw("a link's extra data is too big")
+			}
+			l.Extra = raw
+		}
+		return r.async(func(ctx context.Context) (any, error) { return nil, r.linkStore().Set(ctx, r.m.Links, r.m.ID, l) })
+	})
+	set(links, "remove", func(call goja.FunctionCall) goja.Value {
+		r.need(PermLinks)
+		kind, id := r.linkKind(r.argString(call, 0, "The kind")), r.argString(call, 1, "The item id")
+		return r.async(func(ctx context.Context) (any, error) {
+			return nil, r.linkStore().Remove(ctx, r.m.Links, r.m.ID, kind, id)
+		})
+	})
+	_ = g.Set("links", links)
+
+	netObj := vm.NewObject()
+	set(netObj, "fetch", func(call goja.FunctionCall) goja.Value {
+		if len(r.perms.Hosts) == 0 && len(r.perms.Ports) == 0 {
+			r.throw("This plugin didn't ask to talk to anything outside Glossa.")
+		}
+		u := r.argString(call, 0, "The address")
+		var in FetchInit
+		if raw := r.argMap(call, 1); len(raw) > 0 {
+			b, _ := json.Marshal(raw)
+			if err := json.Unmarshal(b, &in); err != nil {
+				r.throw("the request is not valid: method and body are text, and headers are text pairs")
+			}
+		}
+		if r.netc == nil {
+			r.netc = newNetClient(r.perms, r.svc.Version, r.svc.Net)
+		}
+		c := r.netc
+		return r.async(func(ctx context.Context) (any, error) { return c.fetch(ctx, u, in) })
+	})
+	_ = g.Set("net", netObj)
+
+	folder := vm.NewObject()
+	set(folder, "list", func(call goja.FunctionCall) goja.Value {
+		r.need(PermFolder)
+		rel := ""
+		if v := call.Argument(0); !goja.IsUndefined(v) {
+			rel = v.String()
+		}
+		return r.async(func(ctx context.Context) (any, error) { return r.folderList(ctx, rel) })
+	})
+	set(folder, "read", func(call goja.FunctionCall) goja.Value {
+		r.need(PermFolder)
+		rel := r.argString(call, 0, "The path")
+		return r.async(func(ctx context.Context) (any, error) { return r.folderRead(ctx, rel) })
+	})
+	set(folder, "write", func(call goja.FunctionCall) goja.Value {
+		r.need(PermFolder)
+		rel, text := r.argString(call, 0, "The path"), r.argString(call, 1, "The text")
+		return r.async(func(ctx context.Context) (any, error) { return nil, r.folderWrite(ctx, rel, text) })
+	})
+	_ = g.Set("folder", folder)
+
+	secret := vm.NewObject()
+	set(secret, "get", func(call goja.FunctionCall) goja.Value {
+		r.need(PermSecret)
+		return r.async(func(ctx context.Context) (any, error) {
+			v, err := r.secretStore().Get(SecretName(r.m.ID))
+			if errors.Is(err, errNoSecret) {
+				return nil, nil
+			}
+			return v, err
+		})
+	})
+	set(secret, "set", func(call goja.FunctionCall) goja.Value {
+		r.need(PermSecret)
+		v := r.argString(call, 0, "The value")
+		if strings.TrimSpace(v) == "" || len(v) > 4096 {
+			r.throw("a key is up to 4096 characters and not empty")
+		}
+		return r.async(func(ctx context.Context) (any, error) { return nil, r.secretStore().Set(SecretName(r.m.ID), v) })
+	})
+	set(secret, "clear", func(call goja.FunctionCall) goja.Value {
+		r.need(PermSecret)
+		return r.async(func(ctx context.Context) (any, error) { return nil, r.secretStore().Delete(SecretName(r.m.ID)) })
+	})
+	_ = g.Set("secret", secret)
+
+	settings := vm.NewObject()
+	set(settings, "get", func(call goja.FunctionCall) goja.Value {
+		r.need(PermSettings)
+		key := r.argString(call, 0, "The setting")
+		f := r.settingField(key)
+		return r.async(func(ctx context.Context) (any, error) {
+			vals, err := r.svc.Settings.Load(ctx, r.m.ID, f.scope())
+			if err != nil {
+				return nil, err
+			}
+			return rawValue(vals[key]), nil
+		})
+	})
+	set(settings, "all", func(call goja.FunctionCall) goja.Value {
+		r.need(PermSettings)
+		return r.async(func(ctx context.Context) (any, error) {
+			out := map[string]any{}
+			for _, f := range r.settingFields() {
+				vals, err := r.svc.Settings.Load(ctx, r.m.ID, fieldInfo{Field: f}.scope())
+				if err != nil {
+					return nil, err
+				}
+				out[f.ID] = rawValue(vals[f.ID])
+			}
+			return out, nil
+		})
+	})
+	set(settings, "set", func(call goja.FunctionCall) goja.Value {
+		r.need(PermSettings)
+		key := r.argString(call, 0, "The setting")
+		f := r.settingField(key)
+		val := r.argAny(call, 1)
+		if err := f.check(val); err != nil {
+			r.throw("%s", err.Error())
+		}
+		raw, _ := json.Marshal(val)
+		return r.async(func(ctx context.Context) (any, error) {
+			vals, err := r.svc.Settings.Load(ctx, r.m.ID, f.scope())
+			if err != nil {
+				return nil, err
+			}
+			vals[key] = raw
+			return nil, r.svc.Settings.Save(ctx, r.m.ID, f.scope(), vals)
+		})
+	})
+	_ = g.Set("settings", settings)
+
+	sync := vm.NewObject()
+	set(sync, "hash", func(call goja.FunctionCall) goja.Value {
+		r.need(PermSync)
+		parts := make([]string, len(call.Arguments))
+		for i, a := range call.Arguments {
+			parts[i] = a.String()
+		}
+		return vm.ToValue(syncutil.Hash(parts...))
+	})
+	set(sync, "decide", func(call goja.FunctionCall) goja.Value {
+		r.need(PermSync)
+		a := syncutil.Decide(call.Argument(0).String(), call.Argument(1).String(), call.Argument(2).String(), call.Argument(3).String(), call.Argument(4).ToBoolean())
+		return vm.ToValue([]string{"nothing", "keepOther", "keepOwn", "ask"}[a])
+	})
+	set(sync, "excerpt", func(call goja.FunctionCall) goja.Value {
+		r.need(PermSync)
+		x, y := syncutil.FromDifference(call.Argument(0).String(), call.Argument(1).String())
+		return r.mustValue(map[string]string{"glossa": syncutil.Excerpt(x, 300), "theirs": syncutil.Excerpt(y, 300)})
+	})
+	_ = g.Set("sync", sync)
+
+	cite := vm.NewObject()
+	set(cite, "sources", func(call goja.FunctionCall) goja.Value {
+		r.throw("Offering sources to cite is not yet supported.")
+		return goja.Undefined()
+	})
+	_ = g.Set("cite", cite)
+}
+
+func (r *Runtime) mustValue(v any) goja.Value {
+	jv, err := r.goValue(v)
+	if err != nil {
+		r.throw("that value cannot be used")
+	}
+	return jv
+}
+
+var errNoSecret = errors.New("no secret")
+
+// secretStore wraps the keychain so that a missing key reads as errNoSecret.
+func (r *Runtime) secretStore() secretSlot {
+	if r.svc.Secret.Store == nil {
+		r.throw("there is no password store available")
+	}
+	return secretSlot{r.svc.Secret}
+}
+
+func (r *Runtime) linkStore() Links {
+	if r.svc.Links == nil {
+		r.throw("there is no library open")
+	}
+	return r.svc.Links
+}
+
+func (r *Runtime) linkKind(k string) string {
+	switch k {
+	case "note", "sermon", "highlight", "book":
+		return k
+	case "document":
+		return "sermon"
+	}
+	r.throw("%q is not a kind of item to link (note, sermon, highlight or book)", k)
+	return ""
+}
+
+func rawValue(raw json.RawMessage) any {
+	if len(raw) == 0 {
+		return nil
+	}
+	var v any
+	_ = json.Unmarshal(raw, &v)
+	return v
+}
+
+// fieldInfo is a declared settings field as the settings API sees it.
+type fieldInfo struct {
+	Field
+	found bool
+}
+
+func (f fieldInfo) scope() string {
+	if f.Scope == "library" {
+		return "library"
+	}
+	return "device"
+}
+
+// check says whether a value fits the field's type.
+func (f fieldInfo) check(v any) error {
+	if f.Hidden { // kept for the plugin: any JSON value, up to a size
+		if raw, _ := json.Marshal(v); len(raw) > 16<<10 {
+			return errors.New("that is too big to keep")
+		}
+		return nil
+	}
+	switch f.Type {
+	case "text":
+		s, ok := v.(string)
+		if !ok || len(s) > 4096 {
+			return errors.New("that setting is text of up to 4096 characters")
+		}
+	case "checkbox":
+		if _, ok := v.(bool); !ok {
+			return errors.New("that setting is on or off (true or false)")
+		}
+	case "select":
+		s, _ := v.(string)
+		for _, o := range f.Options {
+			if o.Value == s {
+				return nil
+			}
+		}
+		return errors.New("that is not one of the choices")
+	}
+	return nil
+}
+
+func (r *Runtime) settingFields() []Field {
+	var out []Field
+	if r.m.Settings != nil {
+		for _, f := range r.m.Settings.Fields {
+			if f.Type != "secret" && f.Type != "folder" {
+				out = append(out, f)
+			}
+		}
+	}
+	return out
+}
+
+// settingField finds a declared setting. A setting the plugin did not declare in plugin.json is refused.
+func (r *Runtime) settingField(key string) fieldInfo {
+	if r.svc.Settings == nil {
+		r.throw("there is no library open")
+	}
+	for _, f := range r.settingFields() {
+		if f.ID == key {
+			return fieldInfo{Field: f, found: true}
+		}
+	}
+	r.throw("%q is not a setting this plugin declared in plugin.json", key)
+	return fieldInfo{}
+}
+
+// secretSlot adapts the keychain for the secret API.
+type secretSlot struct{ s Secret }
+
+func (s secretSlot) Get(name string) (string, error) {
+	v, err := s.s.Store.Get(name)
+	if errors.Is(err, secrets.ErrNotFound) {
+		return "", errNoSecret
+	}
+	return v, err
+}
+func (s secretSlot) Set(name, v string) error { return s.s.Store.Set(name, v) }
+func (s secretSlot) Delete(name string) error { return s.s.Store.Delete(name) }
+
+// folder ------------------------------------------------------------------------------------------------
+
+const maxFolderFile = 5 << 20
+
+// FolderEntry is one line of glossa.folder.list.
+type FolderEntry struct {
+	Name string `json:"name"`
+	Path string `json:"path"`
+	Dir  bool   `json:"dir"`
+	Size int64  `json:"size"`
+}
+
+func (r *Runtime) openFolder(ctx context.Context) (*safefolder.Root, error) {
+	if r.svc.Folder == nil {
+		return nil, safefolder.ErrNoFolder
+	}
+	p, err := r.svc.Folder.Path(ctx, r.m.ID)
+	if err != nil {
+		return nil, err
+	}
+	root, err := safefolder.Open(p)
+	if errors.Is(err, safefolder.ErrNoFolder) {
+		return nil, errors.New("no folder is chosen yet. The person picks one in this plugin's settings")
+	}
+	return root, err
+}
+
+func (r *Runtime) folderList(ctx context.Context, rel string) (any, error) {
+	root, err := r.openFolder(ctx)
+	if err != nil {
+		return nil, err
+	}
+	full, err := root.Resolve(rel)
+	if err != nil {
+		return nil, err
+	}
+	if st, err := os.Lstat(full); err != nil || !st.IsDir() {
+		return nil, errors.New("that is not a folder")
+	}
+	entries, err := os.ReadDir(full)
+	if err != nil {
+		return nil, err
+	}
+	clean, _ := safefolder.CleanRel(rel)
+	out := []FolderEntry{}
+	for _, e := range entries {
+		if len(out) >= 5000 {
+			break
+		}
+		st, err := e.Info()
+		if err != nil || safefolder.IsLink(st) {
+			continue // links are not followed, and not shown
+		}
+		p := e.Name()
+		if clean != "" {
+			p = clean + "/" + e.Name()
+		}
+		out = append(out, FolderEntry{Name: e.Name(), Path: p, Dir: st.IsDir(), Size: st.Size()})
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Path < out[j].Path })
+	return out, nil
+}
+
+func (r *Runtime) folderRead(ctx context.Context, rel string) (any, error) {
+	root, err := r.openFolder(ctx)
+	if err != nil {
+		return nil, err
+	}
+	full, err := root.Resolve(rel)
+	if err != nil {
+		return nil, err
+	}
+	st, err := os.Lstat(full)
+	if err != nil {
+		return nil, errors.New("there is no such file")
+	}
+	if !st.Mode().IsRegular() {
+		return nil, safefolder.ErrNotFile
+	}
+	if st.Size() > maxFolderFile {
+		return nil, errors.New("that file is bigger than 5 MB")
+	}
+	b, err := os.ReadFile(full)
+	if err != nil {
+		return nil, err
+	}
+	if !utf8.Valid(b) {
+		return nil, errors.New("that file is not text")
+	}
+	return string(b), nil
+}
+
+func (r *Runtime) folderWrite(ctx context.Context, rel, text string) error {
+	if len(text) > maxFolderFile {
+		return errors.New("that is bigger than 5 MB")
+	}
+	root, err := r.openFolder(ctx)
+	if err != nil {
+		return err
+	}
+	if clean, err := safefolder.CleanRel(rel); err != nil || clean == "" {
+		return safefolder.ErrOutside
+	}
+	return root.Write(rel, []byte(text))
+}

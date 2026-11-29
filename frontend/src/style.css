@@ -1909,3 +1909,22 @@ dialog.any-dialog h3 { margin: 0 0 6px; }
 .obsidian-pick { max-height: min(50vh, 24rem); overflow: auto; margin: 10px 0; padding: 0; }
 .obsidian-pick li[hidden] { display: none; }
 .obsidian-pick .any-page-text { flex-direction: row; align-items: center; gap: 8px; flex: 1; }
+
+/* Plugins and themes (views/plugins.ts, plugindialog.ts, themes.ts) */
+.plugin-list, .plugin-included { display: grid; gap: 12px; }
+.plugin-card .connection-head { flex-wrap: wrap; gap: 8px; align-items: baseline; }
+.plugin-card .plugin-version { color: var(--muted); font-size: 13px; }
+.plugin-perms { margin: 6px 0; }
+.plugin-perms ul, .plugin-install ul { margin: 6px 0 6px 18px; padding: 0; }
+.plugin-settings { margin-top: 8px; display: grid; gap: 6px; }
+.plugin-status.warn { color: var(--warn); }
+.plugin-status.problem { color: var(--bad); }
+.plugin-sync, .plugin-conflicts { margin-top: 8px; }
+.plugin-conflict { border-top: 1px solid var(--line); padding: 8px 0; }
+.plugin-dialog { max-width: min(560px, 92vw); }
+.plugin-field { display: grid; gap: 4px; margin: 8px 0; }
+.plugin-mapping { border-collapse: collapse; width: 100%; }
+.plugin-mapping th { text-align: left; font-weight: 500; padding: 4px 8px 4px 0; }
+.theme-choice { display: flex; align-items: baseline; gap: 4px; padding: 4px 0; }
+.plugin-install { max-width: min(600px, 92vw); }
+.plugin-install .msg.warn { color: var(--warn); }

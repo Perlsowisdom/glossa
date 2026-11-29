@@ -1,0 +1,343 @@
+package plugin
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io/fs"
+	"log/slog"
+	"os"
+	"path/filepath"
+	"sort"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/Perlsowisdom/glossa/internal/command"
+	"github.com/Perlsowisdom/glossa/internal/command/core"
+	"github.com/Perlsowisdom/glossa/internal/integrations/secrets"
+	"github.com/Perlsowisdom/glossa/internal/store"
+)
+
+// installState is install.json, kept next to a plugin's files on this device. It is not part of the plugin.
+type installState struct {
+	Enabled     bool     `json:"enabled"`
+	NotReviewed bool     `json:"not_reviewed"`
+	BuiltIn     bool     `json:"built_in"`
+	Granted     []string `json:"granted"`
+	InstalledAt int64    `json:"installed_at"`
+}
+
+// Manager holds the installed plugins of this device (under the app's data folder, never in the library) and
+// the runtimes of the ones that are on.
+type Manager struct {
+	dir     string
+	secrets secrets.Store
+	reg     *command.Registry
+	builtin fs.FS // the plugins that ship with Glossa: one folder each, with plugin.json
+	// Emit tells the interface something changed (event "plugin:changed" with the plugin's id). Optional.
+	Emit func(event string, data any)
+	// Net and Limits tune the plugins' runtimes; zero values are the defaults.
+	Net    NetConfig
+	Limits Limits
+
+	mu      sync.Mutex
+	rts     map[string]*loaded
+	ready   map[string]bool
+	calls   map[string]*pendingCall
+	callSeq int
+}
+
+type loaded struct {
+	rt    *Runtime
+	store *store.Store
+}
+
+// NewManager makes a manager that keeps plugins in dir. builtin may be nil.
+func NewManager(dir string, s secrets.Store, reg *command.Registry, builtin fs.FS) *Manager {
+	return &Manager{dir: dir, secrets: s, reg: reg, builtin: builtin, Limits: DefaultLimits,
+		rts: map[string]*loaded{}, ready: map[string]bool{}, calls: map[string]*pendingCall{}}
+}
+
+// Close stops every running plugin.
+func (m *Manager) Close() {
+	m.mu.Lock()
+	rts := m.rts
+	m.rts = map[string]*loaded{}
+	m.mu.Unlock()
+	for _, l := range rts {
+		l.rt.Close()
+	}
+}
+
+// entry is an installed plugin.
+type entry struct {
+	Manifest Manifest
+	State    installState
+	Dir      string
+}
+
+func (m *Manager) pluginDir(id string) string { return filepath.Join(m.dir, id) }
+
+func readJSON(path string, v any) error {
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return err
+	}
+	return json.Unmarshal(b, v)
+}
+
+func (m *Manager) load(id string) (entry, error) {
+	if !idRe.MatchString(id) {
+		return entry{}, command.Errorf("not_found", "there is no plugin %q", id)
+	}
+	dir := m.pluginDir(id)
+	var e entry
+	e.Dir = dir
+	data, err := os.ReadFile(filepath.Join(dir, "plugin.json"))
+	if err != nil {
+		return e, command.Errorf("not_found", "there is no plugin %q", id)
+	}
+	if e.Manifest, err = ParseManifest(data); err != nil {
+		return e, err
+	}
+	_ = readJSON(filepath.Join(dir, "install.json"), &e.State)
+	return e, nil
+}
+
+func (m *Manager) save(e entry) error {
+	b, _ := json.MarshalIndent(e.State, "", "  ")
+	return os.WriteFile(filepath.Join(e.Dir, "install.json"), b, 0o644)
+}
+
+// installed lists the installed plugins, ordered by name.
+func (m *Manager) installed() []entry {
+	var out []entry
+	items, _ := os.ReadDir(m.dir)
+	for _, it := range items {
+		if !it.IsDir() || strings.HasPrefix(it.Name(), ".") {
+			continue
+		}
+		if e, err := m.load(it.Name()); err == nil {
+			out = append(out, e)
+		}
+	}
+	sort.Slice(out, func(i, j int) bool {
+		return strings.ToLower(out[i].Manifest.Name) < strings.ToLower(out[j].Manifest.Name)
+	})
+	return out
+}
+
+// Info is a plugin as the interface shows it.
+type Info struct {
+	ID          string   `json:"id"`
+	Name        string   `json:"name"`
+	Version     string   `json:"version"`
+	Author      string   `json:"author"`
+	Licence     string   `json:"licence"`
+	Kind        Kind     `json:"kind" enum:"connection,tool,theme"`
+	Description string   `json:"description,omitempty"`
+	Enabled     bool     `json:"enabled"`
+	NotReviewed bool     `json:"not_reviewed" desc:"Installed from a file, not from the reviewed store"`
+	BuiltIn     bool     `json:"built_in" desc:"Came with Glossa"`
+	Permissions []string `json:"permissions" desc:"What it can do, in plain words"`
+	Status      string   `json:"status,omitempty" enum:"stopped" desc:"stopped when Glossa stopped it"`
+	StatusText  string   `json:"status_text,omitempty"`
+	Menus       []Menu   `json:"menus,omitempty"`
+	Card        *Card    `json:"card,omitempty"`
+	CanSync     bool     `json:"can_sync" desc:"It joins Sync now and the sync when Glossa opens"`
+	Links       int      `json:"links" desc:"How many links to outside items it keeps"`
+}
+
+func (m *Manager) info(ctx context.Context, env *command.Env, e entry) Info {
+	i := Info{ID: e.Manifest.ID, Name: e.Manifest.Name, Version: e.Manifest.Version, Author: e.Manifest.Author, Licence: e.Manifest.Licence,
+		Kind: e.Manifest.Kind, Description: e.Manifest.Description, Enabled: e.State.Enabled, NotReviewed: e.State.NotReviewed, BuiltIn: e.State.BuiltIn,
+		Permissions: DescribePerms(e.Manifest.Permissions), Menus: e.Manifest.Menus, Card: e.Manifest.Settings,
+		CanSync: contains(e.Manifest.Permissions, PermSync) && e.State.Enabled}
+	if env != nil && env.Store != nil {
+		i.Links, _ = StoreLinks{Store: env.Store}.CountLinks(ctx, e.Manifest.ID)
+	}
+	m.mu.Lock()
+	if l := m.rts[e.Manifest.ID]; l != nil {
+		if why := l.rt.Stopped(); why != "" && why != "closed" {
+			i.Status, i.StatusText = "stopped", "Stopped: "+why
+		}
+	}
+	m.mu.Unlock()
+	return i
+}
+
+// log sends a plugin's log line to Glossa's own log (the problem log keeps it on this computer).
+func logLine(level, plugin, msg string) {
+	switch level {
+	case "error":
+		slog.Error(msg, "plugin", plugin)
+	case "warn":
+		slog.Warn(msg, "plugin", plugin)
+	default:
+		slog.Info(msg, "plugin", plugin)
+	}
+}
+
+type managerFolder struct {
+	m *Manager
+	s StoreSettings
+}
+
+// Path is the folder the person picked in the plugin's settings card.
+func (f managerFolder) Path(ctx context.Context, id string) (string, error) {
+	e, err := f.m.load(id)
+	if err != nil || e.Manifest.Settings == nil {
+		return "", err
+	}
+	vals, err := f.s.Load(ctx, id, "device")
+	if err != nil {
+		return "", err
+	}
+	for _, fld := range e.Manifest.Settings.Fields {
+		if fld.Type == "folder" {
+			var p string
+			_ = json.Unmarshal(vals[fld.ID], &p)
+			return p, nil
+		}
+	}
+	return "", nil
+}
+
+type registryItems struct {
+	reg *command.Registry
+	env *command.Env
+}
+
+func (r registryItems) Run(ctx context.Context, id string, params any) (json.RawMessage, error) {
+	raw, err := json.Marshal(params)
+	if err != nil {
+		return nil, err
+	}
+	res, err := r.reg.Run(ctx, r.env, id, raw)
+	if err != nil {
+		var ce *command.Error
+		if errors.As(err, &ce) {
+			return nil, errors.New(ce.Message)
+		}
+		return nil, err
+	}
+	return json.Marshal(res)
+}
+
+func (m *Manager) services(e entry, env *command.Env) *Services {
+	id := e.Manifest.ID
+	svc := &Services{Version: core.Version, Log: logLine, Net: m.Net,
+		Changed: func(string) { m.invalidate(id) },
+		Notice:  func(p, text string) { slog.Info("plugin notice: "+text, "plugin", p) },
+		Redact: func() []string {
+			v, _ := m.secrets.Get(SecretName(id))
+			return []string{v}
+		},
+	}
+	svc.Secret = Secret{Store: m.secrets}
+	if env != nil && env.Store != nil {
+		st := StoreSettings{Store: env.Store}
+		svc.Settings, svc.Folder = st, managerFolder{m, st}
+		svc.Links = StoreLinks{Store: env.Store}
+		if m.reg != nil {
+			svc.Items = registryItems{m.reg, env}
+		}
+	}
+	return svc
+}
+
+// runtime returns the running runtime of an enabled plugin, starting it if needed. A stopped plugin stays
+// stopped until the person turns it off and on.
+func (m *Manager) runtime(env *command.Env, id string) (*Runtime, error) {
+	e, err := m.load(id)
+	if err != nil {
+		return nil, err
+	}
+	if e.Manifest.Kind == KindTheme {
+		return nil, command.Errorf("bad_params", "%s is a theme and has no code", e.Manifest.Name)
+	}
+	if !e.State.Enabled {
+		return nil, command.Errorf("off", "%s is turned off. Turn it on in Settings → Plugins first.", e.Manifest.Name)
+	}
+	var st *store.Store
+	if env != nil {
+		st = env.Store
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if l := m.rts[id]; l != nil && l.store == st {
+		if why := l.rt.Stopped(); why != "" {
+			return nil, l.rt.stoppedError()
+		}
+		return l.rt, nil
+	} else if l != nil {
+		l.rt.Close()
+		delete(m.rts, id)
+	}
+	code, err := readPluginFile(e.Dir, e.Manifest.Main, MaxCodeBytes)
+	if err != nil {
+		return nil, command.Errorf("failed", "%s: its code %s", e.Manifest.Name, err)
+	}
+	m2 := e.Manifest
+	m2.Permissions = e.State.Granted // only what the person approved
+	rt, err := NewRuntime(m2, string(code), m.services(e, env), m.Limits)
+	if err != nil {
+		return nil, command.Errorf("failed", "%s could not start: %v", e.Manifest.Name, err)
+	}
+	m.rts[id] = &loaded{rt: rt, store: st}
+	return rt, nil
+}
+
+// stop closes a plugin's runtime.
+func (m *Manager) stop(id string) {
+	m.mu.Lock()
+	l := m.rts[id]
+	delete(m.rts, id)
+	delete(m.ready, id)
+	m.mu.Unlock()
+	if l != nil {
+		l.rt.Close()
+	}
+}
+
+// invalidate forgets what ready() said, and tells the interface to ask again.
+func (m *Manager) invalidate(id string) {
+	m.mu.Lock()
+	if id == "" {
+		m.ready = map[string]bool{}
+	} else {
+		delete(m.ready, id)
+	}
+	emit := m.Emit
+	m.mu.Unlock()
+	if emit != nil {
+		emit("plugin:changed", id)
+	}
+}
+
+func (m *Manager) now() int64 { return time.Now().UnixMilli() }
+
+// pluginError turns a plugin's failure into a command error with a plain message.
+func pluginError(err error) error {
+	var pe *Error
+	if errors.As(err, &pe) {
+		code := "plugin_error"
+		if pe.Stopped {
+			code = "plugin_stopped"
+		}
+		return command.Errorf(code, "%s", pe.Error())
+	}
+	return err
+}
+
+func (m *Manager) mustLoad(id string) (entry, error) {
+	e, err := m.load(id)
+	if err != nil {
+		return e, err
+	}
+	return e, nil
+}
+
+var errNotFound = fmt.Errorf("not found")

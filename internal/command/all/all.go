@@ -30,6 +30,7 @@ import (
 	"github.com/Perlsowisdom/glossa/internal/lists"
 	"github.com/Perlsowisdom/glossa/internal/logosimport"
 	"github.com/Perlsowisdom/glossa/internal/plan"
+	"github.com/Perlsowisdom/glossa/internal/plugin"
 	"github.com/Perlsowisdom/glossa/internal/problems"
 	"github.com/Perlsowisdom/glossa/internal/reader"
 	"github.com/Perlsowisdom/glossa/internal/report"
@@ -41,6 +42,12 @@ import (
 // Registry returns every command. dataDir is the folder holding library.db; Bible modules live in
 // its modules subfolder, Bible catalogues in catalogues and search indexes in index.
 func Registry(dataDir string, s secrets.Store) *command.Registry {
+	r, _ := RegistryWithPlugins(dataDir, s)
+	return r
+}
+
+// RegistryWithPlugins is Registry that also returns the plugin manager, for the desktop app to hear of changes.
+func RegistryWithPlugins(dataDir string, s secrets.Store) (*command.Registry, *plugin.Manager) {
 	r := command.NewRegistry()
 	core.Register(r)
 	library.Register(r)
@@ -71,9 +78,11 @@ func Registry(dataDir string, s secrets.Store) *command.Registry {
 	an.Register(r, svc)
 	rw.Register(r, svc)
 	ob.Register(r, svc)
+	pm := plugin.Register(r, filepath.Join(dataDir, "plugins"), s, plugin.BuiltIn())
+	svc.AddSyncProvider(pm.SyncSources)
 	csl.Register(r, filepath.Join(dataDir, "styles"))
 	cite.Register(r, filepath.Join(dataDir, "styles"))
 	update.Register(r) // nothing in the Store build
 	problems.Register(r, dataDir)
-	return r
+	return r, pm
 }

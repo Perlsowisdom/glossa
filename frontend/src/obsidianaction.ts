@@ -7,43 +7,9 @@ import { failureText } from "./connectwords";
 import { button, clear, h } from "./dom";
 import { flash } from "./listpicker";
 import {
-  CHOICES, Choice, NOT_READY, ObsidianConflict, ObsidianExport, ObsidianStatus, conflictHeading, exportText, menuLabel, resolvedText, sentText,
+  CHOICES, Choice, ObsidianConflict, ObsidianExport, conflictHeading, exportText, resolvedText, sentText,
 } from "./obsidianwords";
 import { workChanged } from "./work";
-
-interface Conn { id: string; enabled: boolean }
-
-// obsidianHook keeps what a menu needs to know about Obsidian: whether it is on and has a vault, and whether this
-// item already has a file. The menu is built at once, so refresh runs when the page opens and after every send.
-export function obsidianHook(kind: "note" | "sermon") {
-  let ready = false;
-  let linked = false;
-  return {
-    async refresh(id: string | null): Promise<void> {
-      ready = false;
-      linked = false;
-      try {
-        const conns = await run<Conn[]>("connect.list");
-        if (!conns.find((c) => c.id === "obsidian")?.enabled) return;
-        const st = await run<ObsidianStatus>("obsidian.status", id ? { kind, id } : {});
-        ready = !!st.vault && !st.problem;
-        linked = ready && !!st.item_path;
-      } catch {
-        ready = false;
-      }
-    },
-    entry(id: string | null, msg: Message, before?: () => Promise<void>, after?: () => void): [string, () => void] {
-      return [menuLabel(linked), () => {
-        if (!id) return msg.info("Write something first.");
-        if (!ready) return msg.info(NOT_READY);
-        void (async () => {
-          await before?.();
-          await sendToObsidian(kind, id, msg, async () => { linked = true; after?.(); });
-        })();
-      }];
-    },
-  };
-}
 
 // sendToObsidian writes (or updates) the file, and asks when both sides changed.
 export async function sendToObsidian(kind: "note" | "sermon", id: string, msg: Message, done?: () => void | Promise<void>) {

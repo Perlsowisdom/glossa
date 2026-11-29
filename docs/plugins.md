@@ -1,0 +1,214 @@
+# Writing a Glossa plugin
+
+This is the guide for people who write plugins (ADR 0017). A plugin adds a connection to another program or
+service, or a small tool, to Glossa. A plugin that only restyles Glossa is a theme: see `themes.md`.
+
+The types of everything a plugin can call are in `glossa.d.ts`, next to this file. Plugin API version: **1**.
+
+## What a plugin is
+
+A folder, or a `.zip` of it:
+
+```
+my-plugin/
+  plugin.json     what the plugin is and what it asks for
+  main.js         the code (any .js file name; "main" in plugin.json says which)
+  icon.png        optional
+  README.md       optional
+```
+
+Install it from Settings → Plugins → "Install from file". Glossa shows what it asks for in plain words and marks
+it **Not reviewed**, because only the store lists reviewed plugins. It starts turned off. Nothing in a plugin
+runs until you turn it on.
+
+## plugin.json
+
+```json
+{
+  "id": "readwise-lite",
+  "name": "Readwise Lite",
+  "version": "1.0.0",
+  "author": "Your name",
+  "licence": "MIT",
+  "minGlossa": "0.7.0",
+  "apiVersion": 1,
+  "kind": "connection",
+  "main": "main.js",
+  "description": "Bring your Readwise highlights in as notes.",
+  "permissions": ["items.write", "links", "settings", "secret", "net:readwise.io"],
+  "links": "library",
+  "menus": [{ "id": "import", "label": "Import from Readwise…", "where": ["work"], "when": "ready" }],
+  "settings": {
+    "fields": [{ "id": "token", "type": "secret", "label": "Readwise token" }],
+    "buttons": [{ "id": "test", "label": "Check the token" }]
+  }
+}
+```
+
+| Field | Rule |
+| --- | --- |
+| `id` | Lowercase letters, digits and single dashes, up to 40 characters. Not the id of a plugin that comes with Glossa (`any`, `readwise`, `obsidian`, `zotero`, `sync`). |
+| `name`, `author`, `description` | Plain words. No code or markup. |
+| `version` | A version number such as `1.2.0`. |
+| `licence` | An SPDX name such as `MIT` or `Apache-2.0`. |
+| `minGlossa` | The oldest Glossa it works with. A newer requirement than the running Glossa is refused. |
+| `apiVersion` | `1`. |
+| `kind` | `connection` (links to something outside Glossa), `tool` (anything else), or `theme`. |
+| `main` / `theme` | The `.js` file of code, or for a theme the `.css` file. |
+| `permissions` | What the plugin asks for (below). Anything not listed is refused. |
+| `links` | `"device"` or `"library"`, when the plugin asks for `links`. Device links stay on this computer; library links travel with the library. |
+| `menus`, `settings` | The declared interface (below). |
+
+`Check` (the same code the install screen runs, and the one the in-app assistant will use) reads the folder, says
+in plain words what is wrong, and does a trial load of the code in a runtime that has no permissions at all.
+
+## Permissions
+
+Each is enforced inside Glossa. A call the plugin did not declare throws an error starting "This plugin didn't ask for".
+
+| Permission | What it allows | How it is worded on the install screen |
+| --- | --- | --- |
+| `items.read` | Read notes, sermons (every kind of document) and highlights with the notes in the same place. | Read your notes, sermons, documents and book highlights. |
+| `items.write` | Everything in `items.read`, and create and change notes and sermons. **Never delete.** An item in the bin is neither read nor changed. | Read and change your notes and sermons. It can't delete anything. |
+| `links` | Remember which Glossa item matches which outside item. Removing a link never removes an item. | Remember which of your items match which items outside Glossa. |
+| `net:<host>` | HTTPS to that exact host: no scheme, port or wildcard in the permission. | Talk to `<host>`. |
+| `net:loopback:<port>` | Plain HTTP to `127.0.0.1` or `localhost` on that port, for programs on this computer. | Talk to a program on this computer (port N). |
+| `folder` | Read and write text files in one folder the person picks in the plugin's settings card. No delete, no rename, no links, no `..`. | Read and write files in one folder you choose. |
+| `secret` | One slot in the computer's password store. | Keep one key or password in your computer's password store. |
+| `settings` | The plugin's own settings, as declared. | Keep its own settings. |
+| `sync` | Join "Sync now" and the sync when Glossa opens. | Join "Sync now" and the sync when Glossa opens. |
+| `cite` | Reserved. Refused for now ("Not yet supported"). | |
+
+Updating a plugin to a version that asks for more asks the person again.
+
+## The JavaScript level
+
+The code runs in [goja](https://github.com/dop251/goja), a JavaScript engine written in Go, inside Glossa. The same
+code runs on Windows, macOS and Linux, and later on phones.
+
+- **Language: ES2020 and most of ES2022**, including `async`/`await`, classes with private fields, optional
+  chaining, spread, `Promise.all`/`allSettled`, `String.prototype.replaceAll` and `Array.prototype.at`. Write
+  TypeScript if you like and bundle it to **ES2020** (for example `esbuild --target=es2020 --format=iife`).
+- **Not there:** `require`, `import` and modules (bundle everything into one file), timers (`setTimeout`),
+  `fetch`, `URL`, `TextEncoder`, `structuredClone`, `Intl`, any DOM or window, files, processes. Use `glossa` for
+  everything that reaches outside.
+- **Output:** `console.log` and `glossa.log` write to Glossa's problem log on this computer. A key the plugin holds
+  is blanked out of what is logged.
+- The whole `glossa` object is frozen.
+
+Every call that waits (items, links, net, folder, secret, settings) returns a promise that settles on the plugin's
+own thread, so `await` works as you expect.
+
+### Limits
+
+A plugin that goes over a limit is stopped and shown as **Stopped: took too long** (or "used too many waiting
+calls"), and stays stopped until the person turns it off and on. It never crashes Glossa.
+
+| Limit | Value |
+| --- | --- |
+| One stretch of JavaScript without waiting | 5 seconds |
+| A call with no result, notice or question | 2 minutes |
+| A question waiting for the person | 10 minutes |
+| Calls waiting at once | 16 |
+| Code size | 1 MB |
+| A reply from `net.fetch` | 8 MB, and 30 seconds |
+| `net.fetch` rate | 5 requests a second, in bursts of 5 |
+| Files in the plugin folder | 200 files, 20 MB; one file up to 5 MB |
+
+An error thrown in the plugin becomes a plain notice that names the plugin ("Readwise Lite ran into a problem: …").
+The stack goes to the log, never to the window.
+
+## The glossa object
+
+See `glossa.d.ts` for the exact types. In short:
+
+```js
+glossa.register({ ready, menu, button, status, sync, resolve }); // once, while loading
+glossa.items.list("note", { limit: 50 });   glossa.items.get("note", id);
+glossa.items.create("note", { title, body, tags, passage });   glossa.items.update("note", id, { body });
+glossa.links.get(kind, id);  glossa.links.set(kind, id, { outsideId, fingerprint, extra });  glossa.links.list();  glossa.links.remove(kind, id);
+glossa.net.fetch(url, { method, headers, body })   // resolves to { status, ok, headers, body }
+glossa.folder.list(path);  glossa.folder.read(path);  glossa.folder.write(path, text);
+glossa.secret.get();  glossa.secret.set(value);  glossa.secret.clear();
+glossa.settings.get(key);  glossa.settings.set(key, value);  glossa.settings.all();
+glossa.sync.hash(...parts);  glossa.sync.decide(glossaNow, glossaThen, theirsNow, theirsThen, same);  glossa.sync.excerpt(a, b);
+glossa.ui.notice(text);  glossa.ui.dialog(form);  glossa.ui.stateChanged();
+```
+
+- `net.fetch` sets `User-Agent: Glossa/<version>`. HTTPS goes only to the declared hosts and a redirect may not
+  leave them. A host name that points at this computer or a private network is refused.
+- `sync.decide` is the one rule every connection uses to decide which side wins: compare each side with its
+  fingerprint from the last sync. `"ask"` means both changed, and the item goes to the conflict list.
+- Highlights are handed over in a plain shape (`text`, `passage`, `style`, `bookId`, `notes`). That shape is made
+  in one place so it can follow ADR 0018 later.
+
+## The declared interface
+
+A plugin declares its interface; Glossa draws it with its own controls. A plugin never supplies HTML or scripts for
+the window, so it follows the theme and works with touch.
+
+- **Menu entries** (`menus`): `where` is any of `note`, `sermon`, `highlight`, `book`, `work` (the New menu in My
+  work). `when: "ready"` shows the entry only while the plugin's `ready()` answers `true`; Glossa remembers the
+  answer until the plugin calls `glossa.ui.stateChanged()` or something it depends on changes. The entry runs your
+  `menu({ id, where, itemId })` handler.
+- **Settings card** (`settings`): fields of type `text`, `secret`, `select`, `checkbox` or `folder` (with a `scope`
+  of `device` or `library`; add `"hidden": true` for a value kept for the plugin and not drawn), buttons, and the
+  status lines your `status()` returns (`[{ text, tone }]`). A `secret` field goes straight to the password store
+  and is never shown back. A `folder` field is what the `folder` permission opens.
+- **Dialogs**: `glossa.ui.dialog({ title, intro, fields, ok, cancel })` with fields `select`, `text`, `checkbox`,
+  `date` and `mapping` (rows of "outside field → Glossa field"). It resolves to the answers by field id, or `null`
+  if the person closed it. Only while the person is using the plugin.
+- **Notices**: `glossa.ui.notice(text)`. Short, shown one at a time, never blocking.
+
+All words go through the same checks as Glossa's own: not empty, not too long, in plain words (no markup, no code
+names such as `snake_case` or `thing.call()`).
+
+### Syncing
+
+With the `sync` permission, register a `sync({ reason })` handler (`"now"` or `"start"`). It returns
+`{ checked, updatedThere, updatedHere, conflicts }`. Glossa adds "Sync now", runs the handler once when Glossa opens
+(unless the person turned off "Sync with <name> when Glossa opens"), never blocks start, never shows a dialog, and
+runs one sync per plugin at a time. It shows one summary such as "Synced 12 with Readwise Lite: 3 updated there, 2
+updated here, 1 needs you". Conflicts go to one list where the person keeps Glossa's, keeps theirs, or keeps both;
+your `resolve({ kind, itemId, choice })` handler carries that out.
+
+## A short example connection
+
+```js
+// main.js: send a note to a made-up service when its entry is chosen.
+glossa.register({
+  async ready() { return !!(await glossa.secret.get()); },
+
+  async menu(call) {
+    const note = await glossa.items.get("note", call.itemId);
+    const key = await glossa.secret.get();
+    const res = await glossa.net.fetch("https://notes.example.com/api/pages", {
+      method: "POST",
+      headers: { Authorization: "Bearer " + key, "Content-Type": "application/json" },
+      body: JSON.stringify({ title: note.title, text: note.body }),
+    });
+    if (!res.ok) throw new Error("The service said no (" + res.status + ")");
+    await glossa.links.set("note", note.id, { outsideId: JSON.parse(res.body).id, fingerprint: glossa.sync.hash(note.title, note.body) });
+    glossa.ui.notice("Sent “" + (note.title || "your note") + "”");
+  },
+
+  async status() {
+    return [{ text: (await glossa.secret.get()) ? "A token is saved." : "No token yet.", tone: "warn" }];
+  },
+});
+```
+
+with `permissions` of `["items.read", "links", "secret", "net:notes.example.com"]`, `"links": "device"`, a `menus`
+entry for `note`, and a `secret` field in `settings`.
+
+## Testing a plugin
+
+- Install it from the folder and look at the install screen: that is what a person will see.
+- Never point a test at a real account. Run a small fake service on a free local port, declare
+  `net:loopback:<port>`, and use `http://127.0.0.1:<port>`.
+- Glossa's own tests do the same: fake services on free loopback ports, never the real network.
+
+## What Glossa promises
+
+See `privacy.md`, "Plugins". In one line: a plugin reaches only what it declared and the person approved, and
+nothing is fetched from a store by this version of Glossa.

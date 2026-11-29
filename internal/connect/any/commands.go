@@ -194,6 +194,7 @@ type AddressResult struct {
 	Manual  bool     `json:"manual" desc:"True when the person typed the address; Glossa then tries only that one"`
 	Usual   []string `json:"usual" desc:"The addresses tried, in order, when none is typed"`
 	Message string   `json:"message,omitempty"`
+	Paired  bool     `json:"paired" desc:"Whether Glossa has been paired with Any (what was saved at pairing; Any is not asked)"`
 }
 
 func (s *commands) addressResult(ctx context.Context, env *command.Env) (AddressResult, error) {
@@ -202,6 +203,9 @@ func (s *commands) addressResult(ctx context.Context, env *command.Env) (Address
 		return AddressResult{}, err
 	}
 	res := AddressResult{Address: a.Address, Manual: a.Manual, Usual: s.c.candidates}
+	if p, err := loadPairing(ctx, env); err == nil {
+		res.Paired = p.Paired
+	}
 	if s.c.url != "" {
 		res.Address, res.Manual = s.c.url, true
 	}

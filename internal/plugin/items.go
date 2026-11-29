@@ -1,0 +1,296 @@
+package plugin
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"strings"
+)
+
+// The only commands a plugin's items permissions reach. There is no delete, restore or purge here, and
+// nothing in the bin is touched: a deleted item reads as "in the bin" and is left alone.
+var (
+	itemsReadCommands  = map[string]bool{"note.list": true, "note.get": true, "document.list": true, "document.get": true, "highlight.list": true}
+	itemsWriteCommands = map[string]bool{"note.create": true, "note.update": true, "document.create": true, "document.update": true}
+)
+
+const (
+	maxItemList = 500
+	maxBodySize = 2 << 20
+)
+
+// runItem runs one allowed command and returns its result as plain JSON values.
+func (r *Runtime) runItem(ctx context.Context, cmd string, params any) (any, error) {
+	if !itemsReadCommands[cmd] && !itemsWriteCommands[cmd] {
+		return nil, fmt.Errorf("that is not something a plugin may do")
+	}
+	if r.svc.Items == nil {
+		return nil, fmt.Errorf("there is no library open")
+	}
+	out, err := r.svc.Items.Run(ctx, cmd, params)
+	if err != nil {
+		return nil, err
+	}
+	var v any
+	if err := json.Unmarshal(out, &v); err != nil {
+		return nil, err
+	}
+	return v, nil
+}
+
+// itemKind maps what a plugin says ("note", "sermon", "document", "highlight") to a kind.
+func itemKind(s string) (string, error) {
+	switch s {
+	case "note", "sermon", "highlight":
+		return s, nil
+	case "document":
+		return "sermon", nil // sermons, lessons and studies are all documents
+	}
+	return "", fmt.Errorf("%q is not a kind of item (use note, sermon or highlight)", s)
+}
+
+func obj(v any) map[string]any {
+	m, _ := v.(map[string]any)
+	if m == nil {
+		m = map[string]any{}
+	}
+	return m
+}
+
+func str(v any) string { s, _ := v.(string); return s }
+
+func clampLimit(v any) int {
+	n, _ := v.(float64)
+	switch {
+	case n < 1:
+		return 100
+	case n > maxItemList:
+		return maxItemList
+	}
+	return int(n)
+}
+
+// itemsList is glossa.items.list.
+func (r *Runtime) itemsList(ctx context.Context, kindName string, opts map[string]any) (any, error) {
+	kind, err := itemKind(kindName)
+	if err != nil {
+		return nil, err
+	}
+	limit := clampLimit(opts["limit"])
+	switch kind {
+	case "note":
+		p := map[string]any{"limit": limit}
+		copyIf(p, "ref", opts["passage"])
+		copyIf(p, "item_id", opts["bookId"])
+		v, err := r.runItem(ctx, "note.list", p)
+		if err != nil {
+			return nil, err
+		}
+		return mapList(v, noteForPlugin), nil
+	case "sermon":
+		p := map[string]any{"limit": limit}
+		copyIf(p, "ref", opts["passage"])
+		copyIf(p, "query", opts["query"])
+		copyIf(p, "kind", opts["docKind"])
+		v, err := r.runItem(ctx, "document.list", p)
+		if err != nil {
+			return nil, err
+		}
+		return mapList(v, documentForPlugin), nil
+	}
+	p := map[string]any{"limit": limit}
+	copyIf(p, "ref", opts["passage"])
+	copyIf(p, "item_id", opts["bookId"])
+	copyIf(p, "query", opts["query"])
+	v, err := r.runItem(ctx, "highlight.list", p)
+	if err != nil {
+		return nil, err
+	}
+	notes := r.notesForBooks(ctx, v)
+	return mapList(v, func(h map[string]any) map[string]any { return highlightForPlugin(h, notes) }), nil
+}
+
+// notesForBooks reads the notes of the books the highlights are in, by book id, so each highlight carries its notes.
+func (r *Runtime) notesForBooks(ctx context.Context, highlights any) map[string][]map[string]any {
+	out := map[string][]map[string]any{}
+	books := []string{}
+	seen := map[string]bool{}
+	list, _ := highlights.([]any)
+	for _, h := range list {
+		if id := str(obj(h)["item_id"]); id != "" && !seen[id] && len(books) < 20 {
+			seen[id] = true
+			books = append(books, id)
+		}
+	}
+	for _, id := range books {
+		v, err := r.runItem(ctx, "note.list", map[string]any{"item_id": id, "limit": maxItemList})
+		if err != nil {
+			continue
+		}
+		for _, n := range mapList(v, noteForPlugin) {
+			out[id] = append(out[id], n)
+		}
+	}
+	return out
+}
+
+func copyIf(p map[string]any, key string, v any) {
+	if s, ok := v.(string); ok && s != "" {
+		p[key] = s
+	}
+}
+
+func mapList(v any, conv func(map[string]any) map[string]any) []map[string]any {
+	out := []map[string]any{}
+	list, _ := v.([]any)
+	for _, e := range list {
+		out = append(out, conv(obj(e)))
+	}
+	return out
+}
+
+// itemsGet is glossa.items.get. An item in the bin is not handed over.
+func (r *Runtime) itemsGet(ctx context.Context, kindName, id string) (any, error) {
+	kind, err := itemKind(kindName)
+	if err != nil {
+		return nil, err
+	}
+	switch kind {
+	case "note":
+		v, err := r.runItem(ctx, "note.get", map[string]any{"id": id})
+		if err != nil {
+			return nil, err
+		}
+		if n := obj(v); n["deleted_at"] != nil {
+			return nil, fmt.Errorf("that note is in the bin")
+		}
+		return noteForPlugin(obj(v)), nil
+	case "sermon":
+		v, err := r.runItem(ctx, "document.get", map[string]any{"id": id})
+		if err != nil {
+			return nil, err
+		}
+		if d := obj(v); d["deleted_at"] != nil {
+			return nil, fmt.Errorf("that document is in the bin")
+		}
+		return documentForPlugin(obj(v)), nil
+	}
+	list, err := r.itemsList(ctx, "highlight", map[string]any{"limit": float64(maxItemList)})
+	if err != nil {
+		return nil, err
+	}
+	for _, h := range list.([]map[string]any) {
+		if h["id"] == id {
+			return h, nil
+		}
+	}
+	return nil, fmt.Errorf("no highlight %s", id)
+}
+
+// The fields a plugin may set, by the name it uses and the name the command uses.
+var (
+	noteFields     = map[string]string{"title": "title", "body": "body", "tags": "tags"}
+	noteCreateOnly = map[string]string{"passage": "ref", "folderId": "folder_id"}
+	docFields      = map[string]string{"title": "title", "body": "body", "docKind": "kind", "passage": "passage", "preachedOn": "preached_on", "theme": "theme"}
+	docCreateOnly  = map[string]string{"folderId": "folder_id"}
+)
+
+// pickFields turns what the plugin gave into command parameters, refusing a field it may not set.
+func pickFields(in map[string]any, allowed ...map[string]string) (map[string]any, error) {
+	out := map[string]any{}
+	for k, v := range in {
+		name := ""
+		for _, a := range allowed {
+			if n, ok := a[k]; ok {
+				name = n
+			}
+		}
+		if name == "" {
+			return nil, fmt.Errorf("%q is not a field a plugin can set", k)
+		}
+		if s, ok := v.(string); ok && len(s) > maxBodySize {
+			return nil, fmt.Errorf("%q is too long", k)
+		}
+		out[name] = v
+	}
+	return out, nil
+}
+
+// itemsCreate is glossa.items.create: a note or a sermon (a document).
+func (r *Runtime) itemsCreate(ctx context.Context, kindName string, fields map[string]any) (any, error) {
+	kind, err := itemKind(kindName)
+	if err != nil {
+		return nil, err
+	}
+	switch kind {
+	case "note":
+		p, err := pickFields(fields, noteFields, noteCreateOnly)
+		if err != nil {
+			return nil, err
+		}
+		v, err := r.runItem(ctx, "note.create", p)
+		if err != nil {
+			return nil, err
+		}
+		return noteForPlugin(obj(v)), nil
+	case "sermon":
+		p, err := pickFields(fields, docFields, docCreateOnly)
+		if err != nil {
+			return nil, err
+		}
+		v, err := r.runItem(ctx, "document.create", p)
+		if err != nil {
+			return nil, err
+		}
+		return documentForPlugin(obj(v)), nil
+	}
+	return nil, fmt.Errorf("a plugin can't create highlights")
+}
+
+// itemsUpdate is glossa.items.update. It reads the item first, so nothing in the bin is changed.
+func (r *Runtime) itemsUpdate(ctx context.Context, kindName, id string, fields map[string]any) (any, error) {
+	kind, err := itemKind(kindName)
+	if err != nil {
+		return nil, err
+	}
+	switch kind {
+	case "note":
+		p, err := pickFields(fields, noteFields)
+		if err != nil {
+			return nil, err
+		}
+		if _, err := r.itemsGet(ctx, "note", id); err != nil {
+			return nil, err
+		}
+		p["id"] = id
+		v, err := r.runItem(ctx, "note.update", p)
+		if err != nil {
+			return nil, err
+		}
+		return noteForPlugin(obj(v)), nil
+	case "sermon":
+		p, err := pickFields(fields, docFields)
+		if err != nil {
+			return nil, err
+		}
+		if _, err := r.itemsGet(ctx, "sermon", id); err != nil {
+			return nil, err
+		}
+		p["id"] = id
+		v, err := r.runItem(ctx, "document.update", p)
+		if err != nil {
+			return nil, err
+		}
+		return documentForPlugin(obj(v)), nil
+	}
+	return nil, fmt.Errorf("a plugin can't change highlights")
+}
+
+// plain trims what an error says down to a sentence the person can read.
+func plain(err error) error {
+	msg := err.Error()
+	if i := strings.Index(msg, ": "); i > 0 && i < 20 && !strings.Contains(msg[:i], " ") {
+		msg = msg[i+2:] // "bad_params: note.update: ..." style prefixes
+	}
+	return fmt.Errorf("%s", msg)
+}

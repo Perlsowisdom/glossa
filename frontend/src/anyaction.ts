@@ -3,46 +3,12 @@
 
 import { Message, run } from "./api";
 import {
-  AnyConflict, AnyPage, AnyPages, AnySpaces, AnySyncResult, CHOICES, NOT_READY, Resolve, conflictHeading, menuLabel, pageLine, whatIs,
+  AnyConflict, AnyPage, AnyPages, AnySpaces, AnySyncResult, CHOICES, Resolve, conflictHeading, pageLine, whatIs,
 } from "./anywords";
 import { failureText } from "./connectwords";
 import { button, clear, h, select } from "./dom";
 import { flash } from "./listpicker";
 import { workChanged } from "./work";
-
-interface Conn { id: string; enabled: boolean; key_set: boolean }
-
-// anyHook keeps what a note's or sermon's menu needs to know about Any: whether it is turned on and
-// signed in, and whether this item already has a page there. The menu itself is built at once, so
-// refresh runs when the page opens and after every send.
-export function anyHook(kind: "note" | "sermon") {
-  let ready = false;
-  let linked = false;
-  return {
-    async refresh(id: string | null): Promise<void> {
-      try {
-        const conns = await run<Conn[]>("connect.list");
-        const any = conns.find((c) => c.id === "any");
-        ready = !!any?.enabled; // with no key saved Any may still need none: the command says so if it does
-        linked = false;
-        if (ready && id) linked = (await run<{ linked: boolean }>("any.sync_status", { kind, id })).linked;
-      } catch {
-        ready = false;
-      }
-    },
-    // entry is the line for the menu.
-    entry(id: string | null, msg: Message, before?: () => Promise<void>, after?: () => void): [string, () => void] {
-      return [menuLabel(linked), () => {
-        if (!id) return msg.info("Write something first.");
-        if (!ready) return msg.info(NOT_READY);
-        void (async () => {
-          await before?.();
-          await sendToAny(kind, id, msg, async () => { linked = true; after?.(); });
-        })();
-      }];
-    },
-  };
-}
 
 // sendToAny sends (or updates) the page, and asks when both sides changed.
 export async function sendToAny(kind: "note" | "sermon", id: string, msg: Message, done?: () => void | Promise<void>) {

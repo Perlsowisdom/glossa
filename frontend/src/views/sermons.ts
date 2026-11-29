@@ -8,7 +8,8 @@ import { openExport } from "../printexport";
 import { Message, Ref, run } from "../api";
 import { button, clear, h } from "../dom";
 import { icon } from "../icons";
-import { openPopover } from "../popover";
+import { entriesFor, refreshConnections, signature, watchMenu } from "../connectionentries";
+import { closePopover, openPopover } from "../popover";
 import { loadPref, navigate, savePref } from "../state";
 import { DocKind, KIND_NAME, Point, passageText, sermonAddress, untitled } from "../sermonwords";
 import { SermonPage, sermonPage } from "../sermonpage";
@@ -146,11 +147,26 @@ export function sermonsView() {
   }
 
   // + New offers a sermon first here, the other kinds, and a note (made in the notes view).
-  newBtn.addEventListener("click", () => {
+  function openNewMenu() {
     const body = h("div", { class: "menu-list" }, NEW.map(([k, label]) =>
       h("button", { type: "button", onclick: () => (k === "note" ? navigate("notes") : void create(k)) },
         icon(k === "note" ? "notes" : "sermon"), h("span", {}, label))));
+    const extra = entriesFor("work", { msg });
+    if (extra.length) body.append(h("div", { class: "menu-sep", role: "separator" }));
+    for (const [label, fn] of extra) {
+      const b = button("", fn, { class: "plugin-entry" });
+      b.append(icon("link"), h("span", {}, label));
+      body.append(b);
+    }
     openPopover(newBtn, body, { label: "New", menu: true });
+  }
+  newBtn.addEventListener("click", () => {
+    const before = signature("work", null);
+    openNewMenu();
+    watchMenu("work", null, openNewMenu);
+    void refreshConnections().then(() => {
+      if (signature("work", null) !== before && document.querySelector(".popover")) { closePopover(true); openNewMenu(); }
+    });
   });
 
   // The page ----------------------------------------------------------------------------------------

@@ -2,6 +2,7 @@
 // on their own (slashwords.test.ts). Typing "/" in the text opens the menu; the letters after it
 // filter the items by the start of any word in their name or their other names. The menu lists
 // every format and insert, in alphabetical order.
+import { citationHint, zoteroUsable } from "../connectionstate";
 
 export type SlashId =
   | "bibliography" | "bullets" | "checks" | "citation" | "code" | "divider" | "h1" | "h2" | "h3" | "highlight" | "ink" | "link" | "notelink" | "numbers" | "quote"
@@ -22,7 +23,7 @@ const ITEMS: SlashItem[] = [
   { id: "bibliography", label: "Bibliography", hint: "The list of the works you cite", icon: "☰", also: ["references", "works", "sources"] },
   { id: "bullets", label: "Bulleted list", hint: "A simple list", icon: "•", also: ["unordered", "list"] },
   { id: "checks", label: "Checkbox list", hint: "Things to tick off", icon: "☐", also: ["todo", "task", "check", "list"] },
-  { id: "citation", label: "Citation", hint: "A source from your library, a Bible or Zotero", icon: "❡", also: ["cite", "source", "footnote", "reference"] },
+  { id: "citation", label: "Citation", get hint() { return citationHint(zoteroUsable()); }, icon: "❡", also: ["cite", "source", "footnote", "reference"] },
   { id: "code", label: "Code", hint: "Words in a fixed-width face", icon: "<>", also: ["monospace", "inline"] },
   { id: "divider", label: "Divider", hint: "A line across the page", icon: "—", also: ["line", "rule", "separator"] },
   { id: "ink", label: "Handwriting", hint: "Write or draw with a pen, a mouse or a finger", icon: "✎", also: ["ink", "draw", "sketch", "pen", "write", "scribble"] },

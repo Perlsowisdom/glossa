@@ -1,0 +1,27 @@
+{
+  "id": "fixture-connection",
+  "name": "Fixture connection",
+  "version": "1.0.0",
+  "author": "Glossa tests",
+  "licence": "MIT",
+  "minGlossa": "0.7.0",
+  "apiVersion": 1,
+  "kind": "connection",
+  "main": "main.js",
+  "description": "A small plugin the tests install. It talks to nothing.",
+  "permissions": ["items.read", "items.write", "links", "settings", "secret", "sync"],
+  "links": "device",
+  "menus": [
+    { "id": "send", "label": "Send to Fixture", "where": ["note", "sermon"], "when": "ready" },
+    { "id": "always", "label": "Fixture tools", "where": ["work"] },
+    { "id": "map", "label": "Map fields…", "where": ["work"], "when": "ready" }
+  ],
+  "settings": {
+    "fields": [
+      { "id": "apiKey", "type": "secret", "label": "Fixture key", "help": "Any text works." },
+      { "id": "mode", "type": "select", "label": "Mode", "options": [{ "value": "quick", "label": "Quick" }, { "value": "full", "label": "Full" }] },
+      { "id": "lastChoice", "type": "text", "label": "Last choice", "hidden": true }
+    ],
+    "buttons": [{ "id": "check", "label": "Check now" }]
+  }
+}

@@ -365,3 +365,32 @@ link; the address holds the text, cut to about 7,000 characters if it is longer,
 **Save to file…** (a `.txt` file you choose). The text sent, copied or saved is exactly what the box shows. Glossa makes
 no network request for any of this: your browser does, when you open the page, and GitHub sees what any web page
 visit shows it.
+
+## Plugins and themes (T48, ADR 0017)
+
+Plugins add connections and tools to Glossa; themes restyle it. A plugin is code in a small JavaScript engine inside
+Glossa, with no files, network, processes or window of its own. **What it can reach is exactly what its
+`plugin.json` asks for and you approved on the install screen**, and each permission is checked in Glossa's own code:
+
+- **Your items.** Only with the items permissions. A plugin can read notes, sermons and highlights, and create or
+  change notes and sermons. It can never delete anything, and nothing in the bin is read or changed.
+- **The network.** Only HTTPS to the exact hosts it names, and plain HTTP to a program on this computer on the port
+  it names. A redirect may not leave those hosts, and a name that leads to this computer or a private network is
+  refused. Glossa sends `User-Agent: Glossa/<version>` and limits how fast and how much. Nothing else about you is
+  added to a request.
+- **Files.** Only one folder you choose in the plugin's settings card. Paths with `..`, absolute paths and links or
+  junctions are refused, and Glossa never deletes or renames a file there.
+- **Keys.** One slot in your operating system's password store, named for the plugin. It is never written to a
+  database, a settings file, a log or a command's result, and the settings card never shows it back. Removing the
+  plugin deletes it.
+- **Links and settings.** A plugin's links to outside items (table `plugin_links`) and settings are kept in your
+  library, per device or per library as the plugin declares. Per-device ones are never sent to another device.
+
+Plugins are stored on this device under Glossa's data folder, never in the library. A plugin from a file is marked
+"Not reviewed". **This version of Glossa fetches nothing from a plugin store**: no plugin, theme or list is
+downloaded, and no request is made about you. Installing is only from a folder or `.zip` you choose. A plugin that
+turns out to run too long is stopped and shown as "Stopped: took too long".
+
+A theme can set only Glossa's colours, sizes and font names. Everything else in its stylesheet, including every
+`url()` that is not a font file bundled in the theme and every `@import`, is removed when you install it, and the
+install screen lists what was removed, so a theme sends nothing anywhere.

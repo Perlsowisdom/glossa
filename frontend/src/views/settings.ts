@@ -19,6 +19,8 @@ import { prefs, setPrefs } from "../state";
 import { commandsView } from "./commands";
 import { citationsSection } from "./citations";
 import { connectionsSection } from "./connections";
+import { pluginsSection } from "./plugins";
+import { applyInstalledThemes, chooseTheme, chosenThemeId } from "../themes";
 import { dataSection } from "./data";
 import { logosSection } from "./logos";
 import { readingControls } from "./reader";
@@ -47,6 +49,7 @@ const GROUPS: { label: string; pages: Page[] }[] = [
       { id: "data", label: "Your data", make: dataPage },
       { id: "sync", label: "Sync", make: syncPage },
       { id: "connections", label: "Connections", make: connectionsPage },
+      { id: "plugins", label: "Plugins", make: pluginsPage },
       { id: "citations", label: "Citations", make: citationsPage },
       { id: "updates", label: "Updates", make: updatesPage },
     ],
@@ -108,6 +111,11 @@ export function settingsView() {
   };
 }
 
+function pluginsPage(): PageView {
+  const sec = pluginsSection();
+  return { el: pageEl("Plugins", "Plugins and themes add things to Glossa. Each one shows what it asks for, and stays off until you turn it on.", sec.el), show: sec.show, focus: sec.focus };
+}
+
 function pageEl(title: string, intro: string | null, ...children: (Node | null)[]): HTMLElement {
   return h("section", { class: "settings-section" },
     h("h2", { tabindex: "-1" }, title),
@@ -120,11 +128,25 @@ function pageEl(title: string, intro: string | null, ...children: (Node | null)[
 function appearancePage(): PageView {
   const rail = h("div", {});
   const reading = h("div", {});
+  const looks = h("div", { class: "theme-choices", role: "radiogroup", "aria-label": "Look" });
+  async function drawLooks() {
+    const list = await applyInstalledThemes();
+    const now = chosenThemeId();
+    const row = (id: string, name: string, note: string) => {
+      const r = h("input", { type: "radio", name: "look", value: id, checked: id === now, "data-theme-id": id || "default" }) as HTMLInputElement;
+      r.addEventListener("change", () => { chooseTheme(id); });
+      return h("label", { class: "theme-choice" }, r, h("span", {}, ` ${name}`), h("span", { class: "hint" }, ` ${note}`));
+    };
+    clear(looks, row("", "Glossa default", "The colours Glossa comes with."), ...list.map((t) => row(t.id, t.name, "From a theme you installed.")));
+    if (!list.length) looks.append(h("p", { class: "hint" }, "Themes you install in Settings → Plugins appear here."));
+  }
   const theme = segmented({ label: "Theme", value: prefs.theme, options: APP_THEMES, onChange: (v) => setPrefs({ theme: v }) });
   const el = pageEl("Appearance", null,
     h("h3", {}, "Theme"),
     h("div", { class: "settings-card" },
       settingRow("Colours", "Light, dark, or the same as your computer. Kept on this device.", theme)),
+    h("h3", {}, "Look"),
+    h("div", { class: "settings-card", "data-appearance": "themes" }, looks),
     h("h3", {}, "Rail"),
     h("div", { class: "settings-card" }, rail),
     h("h3", {}, "Reading"),
@@ -133,6 +155,7 @@ function appearancePage(): PageView {
   return {
     el,
     show: () => {
+      void drawLooks();
       clear(rail, railControls());
       clear(reading, readingControls(), toggleSwitch({
         label: "Show tagged words", checked: prefs.reading.taggedWords,
