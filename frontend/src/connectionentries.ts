@@ -29,11 +29,23 @@ export function onConnectionsChanged(fn: () => void): () => void {
 }
 
 let inflight: Promise<void> | null = null;
+let again = false;
 
-// refreshConnections loads the state again. Callers at the same moment share one load.
+// refreshConnections loads the state again. Callers at the same moment share one load; one asked for while a
+// load is running starts another when it ends, so a change that happened meanwhile is never missed.
 export function refreshConnections(): Promise<void> {
   listen();
-  inflight ??= load().finally(() => { inflight = null; });
+  if (inflight) {
+    again = true;
+    return inflight;
+  }
+  inflight = load().finally(async () => {
+    inflight = null;
+    if (again) {
+      again = false;
+      await refreshConnections();
+    }
+  });
   return inflight;
 }
 

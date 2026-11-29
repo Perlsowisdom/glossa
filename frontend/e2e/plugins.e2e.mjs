@@ -24,7 +24,11 @@ const linkCount = (app) => {
   try { return d.prepare("SELECT COUNT(*) AS n FROM plugin_links WHERE plugin_id = ?").get(ID).n; } finally { d.close(); }
 };
 
+// cleanup leaves no plugin, link or key behind. The key of an earlier run may still be in the test keychain, so
+// the fixture is installed once to clear it.
 async function cleanup(app) {
+  await app.run("plugin.install", { path: FIXTURE, approved: true }).catch(() => {});
+  await app.run("plugin.clear_secret", { id: ID }).catch(() => {});
   const list = await app.run("plugin.list").catch(() => ({ installed: [] }));
   for (const p of list.installed) await app.run("plugin.remove", { id: p.id, keep_links: false }).catch(() => {});
   await app.run("connect.sync_set_on_open", { id: ID, on: true }).catch(() => {});
@@ -152,7 +156,7 @@ export default [
       await app.run("plugin.enable", { id: ID });
 
       // My work: the entry with a form that has a field-mapping list.
-      await page.evaluate(() => { location.hash = "#notes"; });
+      await page.evaluate(() => { location.hash = "#sermons"; });
       await page.locator(".view:visible button.new-btn").first().click();
       await page.getByRole("menuitem", { name: "Map fields…" }).click();
       const form = page.locator("dialog.plugin-dialog");
