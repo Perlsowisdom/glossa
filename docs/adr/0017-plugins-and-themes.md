@@ -179,9 +179,9 @@ T46 is folded into T48 (part 1) and T49 (parts 2 and 3). Building it in Go first
   network.
 - The store needs a maintainer to review pull requests.
 
-## Addendum (Proposed), 28 November 2026: what T48 decided
+## Addendum (Accepted by the user, 29 November 2026), 28 November 2026: what T48 decided
 
-Status: Proposed. The user has not reviewed this addendum. It records what the plugin host (T48) does, and where that
+Status: Accepted (approved by the user, 29 November 2026). It records what the plugin host (T48) does, and where that
 differs from the text above.
 
 - **JavaScript level.** goja (`github.com/dop251/goja`, MIT) runs ES2020 and most of ES2022: `async`/`await`,
