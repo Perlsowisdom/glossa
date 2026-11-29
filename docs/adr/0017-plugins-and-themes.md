@@ -255,3 +255,29 @@ The brief spoke of a code shown in Any and typed in Glossa. The Go connection di
 replaced it with a per-device approval in Glossa, checked in Go, plus a check of the account that is open in Any),
 and neither does the plugin: it keeps the same approval and account check. The key slot (`secret`) is kept for a
 credential Any may one day issue, and carries over any key the old connection held.
+
+### Supertags and properties (step 3, T46 part 2)
+
+Built in the plugin, on the host's dialog and its field-mapping list. `docs/sources/any-api.md` has the kinds and value
+shapes read from the description.
+
+- **The form is a few forms in a row, not one.** A form's fields cannot change when another field does, and the properties
+  depend on the supertag chosen. So "Send to Any" asks, in turn: the space (only when no space was chosen in the card and
+  there is more than one), the supertag ("Plain page" first; the space's own types; system and built-in types left out),
+  and, for that supertag, one list of its properties, each with only the Glossa fields that fit its kind, or "Leave empty".
+  A supertag with nothing Glossa can fill skips the last form.
+- **Fitting kinds only.** Text to text; dates to a date; tags to a multi-choice or tag list, by option name, only with options
+  that already exist; a number (the word count) to a number; a sermon's kind to a single choice. Booleans, objects and links
+  to other pages are never offered. The plugin never creates a type, a property or an option, and a test fails on any request
+  that would.
+- **Remembered.** The choice is kept per space and supertag (a hidden, per-device setting), and the last one used is the
+  default of the space. The next send needs no form; "Change supertag and properties…" asks again, and for a linked page it
+  settles the text first, then sets the type and the properties.
+- **Updates and the title.** Each update re-sends the mapped properties. A rename is sent as `set/any` with `{patch: {name}}`
+  (a value on the page, not a definition); the description suggests it works but does not confirm it, so a refusal is shown
+  plainly and does not stop the text from being sent. This removes the T45 "renames aren't sent" limit.
+- **Coming back.** When only Any changed, the properties that can come back are read into Glossa: a note's tags, and a
+  sermon's passages, preached date, theme and kind. A note's passage is set when the note is made and a sermon's tags are
+  not kept, so those stay as they are. What does not parse is left alone and said so.
+- **Left out.** "Link back to Glossa": Glossa has no link to an item that Any could open. A sermon's place and series: Glossa's
+  documents have no such fields (they have a preached date and a theme).
