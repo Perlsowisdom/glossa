@@ -45,6 +45,9 @@ type Manager struct {
 	Net    NetConfig
 	Limits Limits
 
+	prepMu   sync.Mutex
+	prepared map[*store.Store]bool // the libraries Prepare has run for in this session
+
 	mu      sync.Mutex
 	rts     map[string]*loaded
 	ready   map[string]bool
@@ -60,7 +63,7 @@ type loaded struct {
 // NewManager makes a manager that keeps plugins in dir. builtin may be nil.
 func NewManager(dir string, s secrets.Store, reg *command.Registry, builtin fs.FS) *Manager {
 	return &Manager{dir: dir, secrets: s, reg: reg, builtin: builtin, Limits: DefaultLimits,
-		rts: map[string]*loaded{}, ready: map[string]bool{}, calls: map[string]*pendingCall{}}
+		rts: map[string]*loaded{}, ready: map[string]bool{}, calls: map[string]*pendingCall{}, prepared: map[*store.Store]bool{}}
 }
 
 // Close stops every running plugin.

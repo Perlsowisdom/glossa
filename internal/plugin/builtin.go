@@ -6,8 +6,8 @@ import (
 )
 
 // The plugins that ship with Glossa live in the builtin folder, one folder each. They are installed from
-// here, with no download, and can be removed and added back. In this task the folder is empty: the
-// connections move into it one by one (T49 onward).
+// here, with no download, and can be removed and added back. Any is the first (T49, built from plugins/any by
+// plugins/build.mjs); the other connections move into it one by one (T50 onward).
 //
 //go:embed all:builtin
 var builtinFiles embed.FS

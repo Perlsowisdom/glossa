@@ -109,7 +109,7 @@ export function pluginsSection(): { el: HTMLElement; show: () => void; focus: ()
     if (p.enabled && p.kind !== "theme") {
       const body = h("div", { class: "plugin-settings" });
       cardEl.append(body);
-      void drawCard(body, p.id);
+      void drawCard(body, p.id, noteFor(p.id));
       if (sync && p.can_sync) cardEl.append(syncRow(p, sync));
     }
     cardEl.append(h("div", { class: "row" }, button("Remove", () => void remove(p), { class: "danger", "data-plugin-remove": p.id, "aria-label": `Remove ${p.name}` })));
@@ -159,19 +159,25 @@ export function pluginsSection(): { el: HTMLElement; show: () => void; focus: ()
   }
 
   // The settings card: fields, buttons and status lines, drawn from what the plugin declared.
-  async function drawCard(host: HTMLElement, id: string) {
+  // Each plugin's card keeps one message line. It is kept when the page is drawn again, so what a button said (an error in
+  // plain words, say) is still there after the card refreshes.
+  const notes = new Map<string, Message>();
+  const noteFor = (id: string): Message => { let n = notes.get(id); if (!n) notes.set(id, (n = new Message())); return n; };
+
+  async function drawCard(host: HTMLElement, id: string, note: Message) {
     let c: Card;
     try {
       c = await run<Card>("plugin.card", { id });
     } catch (e) {
       return clear(host, h("p", { class: "msg error" }, (e as Error).message));
     }
-    const redraw = () => void drawCard(host, id);
+    // A button or field can change what the whole card may do (Pair makes Sync now usable), so the page is drawn again.
+    const redraw = () => void show();
     const rows: Node[] = c.fields.map((f) => fieldRow(id, f, redraw));
-    const note = new Message();
     clear(host,
       ...rows,
       c.buttons.length ? h("div", { class: "row wrap" }, c.buttons.map((b) => button(b.label, async () => {
+        note.clear();
         await runPluginHandler(id, "button", { id: b.id }, note);
         redraw();
       }, { "data-plugin-button": b.id }))) : null,

@@ -796,7 +796,7 @@
         fields: [{
           id: "map",
           type: "mapping",
-          label: "Properties",
+          label: "What goes in each",
           emptyLabel: "Leave empty",
           rows: rows.map((m) => ({
             id: m.def.id,

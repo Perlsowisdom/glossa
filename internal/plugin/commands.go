@@ -65,6 +65,7 @@ type ListOut struct {
 }
 
 func (m *Manager) list(ctx context.Context, env *command.Env, _ struct{}) (ListOut, error) {
+	m.Prepare(ctx, env)
 	out := ListOut{Installed: []Info{}, Included: []Included{}}
 	have := map[string]bool{}
 	for _, e := range m.installed() {
@@ -273,6 +274,7 @@ func (m *Manager) callDisabled(ctx context.Context, env *command.Env, id string)
 }
 
 func (m *Manager) enable(ctx context.Context, env *command.Env, p IDParams) (Info, error) {
+	m.Prepare(ctx, env)
 	return m.setEnabled(ctx, env, p.ID, true)
 }
 
@@ -351,6 +353,7 @@ type StatusLine struct {
 }
 
 func (m *Manager) card(ctx context.Context, env *command.Env, p IDParams) (CardOut, error) {
+	m.Prepare(ctx, env)
 	e, err := m.load(p.ID)
 	if err != nil {
 		return CardOut{}, err
@@ -443,6 +446,7 @@ type SetSettingParams struct {
 }
 
 func (m *Manager) setSetting(ctx context.Context, env *command.Env, p SetSettingParams) (CardOut, error) {
+	m.Prepare(ctx, env)
 	if env == nil || env.Store == nil {
 		return CardOut{}, command.Errorf("unavailable", "settings need an open library")
 	}
@@ -591,6 +595,7 @@ type MenuOut struct {
 }
 
 func (m *Manager) menu(ctx context.Context, env *command.Env, p MenuParams) (MenuOut, error) {
+	m.Prepare(ctx, env)
 	out := MenuOut{Entries: []MenuEntry{}}
 	for _, e := range m.installed() {
 		if !e.State.Enabled || e.Manifest.Kind == KindTheme {
@@ -696,6 +701,7 @@ type CallOut struct {
 }
 
 func (m *Manager) invoke(ctx context.Context, env *command.Env, p InvokeParams) (CallOut, error) {
+	m.Prepare(ctx, env)
 	rt, err := m.runtime(env, p.ID)
 	if err != nil {
 		return CallOut{}, err

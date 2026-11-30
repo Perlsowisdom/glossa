@@ -21,6 +21,14 @@ Install it from Settings → Plugins → "Install from file". Glossa shows what 
 it **Not reviewed**, because only the store lists reviewed plugins. It starts turned off. Nothing in a plugin
 runs until you turn it on.
 
+## Plugins that ship with Glossa
+
+Some plugins come inside Glossa (Any is the first; Readwise and Obsidian follow). Each is installed, turned off, the first
+time a library is used on a device, with no download. The person turns it on in Settings → Plugins. Remove deletes its
+code, settings and key and, if the person agrees, keeps its links; a removed one stays removed and is offered under
+"Included with Glossa", where Add back puts it back. Their source is TypeScript in `plugins/<id>/src` in the repository,
+bundled to the one file Glossa embeds by `npm run build` in `plugins/` (esbuild); a test fails when the two differ.
+
 ## plugin.json
 
 ```json

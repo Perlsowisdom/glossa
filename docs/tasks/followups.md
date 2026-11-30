@@ -219,3 +219,16 @@ open was dropped, duplicates were merged, and the dates of the original notes ar
 - The M2 real-app steps no longer depend on each other (T39).
 - e2e: build the keep-awake request (SetThreadExecutionState with ES_DISPLAY_REQUIRED) into run.mjs on Windows. On 12 November a laptop display going to sleep during a full run made screenshots hang and the app close, failing 116 of 130; the same run passed 130 of 130 with the display kept awake.
 - e2e flakiness (21 November): full runs failed 1–4 different, unrelated checks, each passing alone. Fixed in the e2e hardening pass (`m3/e2e-hardening`): each file starts after `t.reset()` (settings restored, saved layout cleared, reload on the reader); the test books open at their first page; From Logos and CCEL read their own folder by command; the Verse text, link click, ink count, highlight box and tab bar checks wait for the state they need; WebView2 gets the occlusion/background flags so a covered window no longer stalls `document.fonts.ready` (the "waiting for fonts to load" screenshot timeouts), with a DevTools capture as fallback; failed checks print a state dump; `npm run e2e -- --shuffle` (`--seed=N` repeats an order) exposes order dependence.
+
+### Any plugin (T49)
+
+- Remove the `any_links` table (and `any_links` from `store/remote.go`'s per-device list) one release after the Any plugin
+  shipped: the plugin's own `plugin_links` rows replaced it, and nothing reads it but the migration. [29 Nov]
+- Readwise (T50) and Obsidian (T51) are still Go connections. They join the sync runner (an optional `Syncer`) when they become
+  plugins, with the same summary, "Needs you" list and "Last synced". [29 Nov]
+- Any's page picker lists plain pages only and shows up to 100 results with no "Show more". The host's forms have no
+  searchable list. [29 Nov]
+- "Update in Any" as the menu label for a linked item needs a menu label that follows the item; the plugin says "Send to Any" and
+  the notice says "Updated in Any." [29 Nov]
+- The real Any app has not been asked whether `set/any` renames a page, or how a date property is written. The plugin reports a
+  refusal in plain words. Check against the real app with the user's go-ahead. [29 Nov]

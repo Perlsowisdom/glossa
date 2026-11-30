@@ -95,6 +95,7 @@ type Runner struct {
 
 	mu        sync.Mutex
 	providers []SyncProvider
+	prepare   []func(context.Context, *command.Env)
 	busy      map[string]*sync.Mutex
 	conflicts map[string][]Conflict
 	last      map[string]string
@@ -103,6 +104,24 @@ type Runner struct {
 
 func newRunner(s *Service) *Runner {
 	return &Runner{svc: s, busy: map[string]*sync.Mutex{}, conflicts: map[string][]Conflict{}, last: map[string]string{}}
+}
+
+// AddSyncPrepare adds something to run before the runner looks at its sources (once per library each session is the
+// plugin host's own business): it is how the plugins that ship with Glossa are installed, and what the connections
+// they replace kept is carried into them, before the first sync of a session.
+func (s *Service) AddSyncPrepare(p func(ctx context.Context, env *command.Env)) {
+	s.runner.mu.Lock()
+	s.runner.prepare = append(s.runner.prepare, p)
+	s.runner.mu.Unlock()
+}
+
+func (r *Runner) prep(ctx context.Context, env *command.Env) {
+	r.mu.Lock()
+	ps := append([]func(context.Context, *command.Env){}, r.prepare...)
+	r.mu.Unlock()
+	for _, p := range ps {
+		p(ctx, env)
+	}
 }
 
 // AddSyncProvider adds plugins (or anything else) as sources.
@@ -326,6 +345,7 @@ func (r *Runner) lastAt(ctx context.Context, env *command.Env, id string) int64 
 // call after the library loads, in the background: it never blocks, never shows a dialog, and reports failures
 // in the summaries instead of stopping.
 func (r *Runner) Start(ctx context.Context, env *command.Env) []SyncRun {
+	r.prep(ctx, env)
 	r.mu.Lock()
 	if r.started {
 		r.mu.Unlock()
@@ -363,6 +383,7 @@ type SyncInfo struct {
 }
 
 func (r *Runner) list(ctx context.Context, env *command.Env, _ struct{}) ([]SyncInfo, error) {
+	r.prep(ctx, env)
 	out := []SyncInfo{}
 	for _, s := range r.sources() {
 		r.mu.Lock()
@@ -374,6 +395,7 @@ func (r *Runner) list(ctx context.Context, env *command.Env, _ struct{}) ([]Sync
 }
 
 func (r *Runner) syncNow(ctx context.Context, env *command.Env, p IDParams) (SyncRun, error) {
+	r.prep(ctx, env)
 	src, ok := r.find(p.ID)
 	if !ok {
 		return SyncRun{}, command.Errorf("not_found", "no connection %q can sync", p.ID)

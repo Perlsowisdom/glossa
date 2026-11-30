@@ -8,11 +8,6 @@ const conn = (id: string, o: Partial<ConnectionInfo> = {}): ConnectionInfo => ({
 const state = (o: Partial<ConnState>): ConnState => ({ ...emptyState(), ...o });
 
 describe("isUsable", () => {
-  it("needs Any on and paired", () => {
-    expect(isUsable("any", state({ conns: [conn("any", { enabled: false })], anyPaired: true }))).toBe(false);
-    expect(isUsable("any", state({ conns: [conn("any")], anyPaired: false }))).toBe(false);
-    expect(isUsable("any", state({ conns: [conn("any")], anyPaired: true }))).toBe(true);
-  });
   it("needs Obsidian on, with a vault and no problem", () => {
     const on = [conn("obsidian")];
     expect(isUsable("obsidian", state({ conns: on }))).toBe(false);
@@ -28,7 +23,7 @@ describe("isUsable", () => {
     expect(isUsable("zotero", state({ conns: [conn("zotero", { enabled: false })] }))).toBe(false);
   });
   it("is false for a connection that is not there", () => {
-    expect(isUsable("any", emptyState())).toBe(false);
+    expect(isUsable("any", emptyState())).toBe(false); // Any is a plugin now: its entries come from the plugin menu
   });
 });
 

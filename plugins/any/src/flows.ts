@@ -80,7 +80,7 @@ export async function askChoice(cl: Client, doc: Doc, link: Link | null, change 
       title: "Properties",
       intro: "Choose what goes in each property. Glossa only fills the ones you pick, only with what fits, and never makes new properties or options in Any.",
       fields: [{
-        id: "map", type: "mapping", label: "Properties", emptyLabel: "Leave empty",
+        id: "map", type: "mapping", label: "What goes in each", emptyLabel: "Leave empty",
         rows: rows.map((m) => ({
           id: m.def.id, label: plain(m.def.name), value: before[m.def.id] ?? (Object.keys(before).length ? "" : suggest(m)),
           options: fitting(m.cls).map((f) => ({ value: f.id, label: f.label })),

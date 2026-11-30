@@ -73,6 +73,8 @@ Glossa is designed from public sources and open data only.
 | `internal/search` | Per-folder indexes and merged search |
 | `internal/csl` | Citation engine (CSL 1.0.2): styles, locales, citations, bibliographies; bundled styles under `styles/` |
 | `internal/integrations` | API.Bible, Digital Bible Library |
+| `internal/plugin` | Plugin host (goja runtime, permissions, declared interface); built-in plugins ship in `builtin/` |
+| `plugins/` | TypeScript source of the built-in plugins and the script that bundles them (`npm run build` in `plugins/`) |
 | `docs/` | ADRs, schema, specifications |
 
 ## Working rules for agents

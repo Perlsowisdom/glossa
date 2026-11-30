@@ -267,13 +267,14 @@ function privacyPage(): PageView {
 
   // Both status commands read local settings only; neither uses the network.
   async function show() {
-    const [key, cat, ai, ccel, gut, conns, styles, problemLog] = await Promise.all([
+    const [key, cat, ai, ccel, gut, conns, plugins, styles, problemLog] = await Promise.all([
       run<KeyStatus>("apibible.status").catch(() => null),
       run<{ enabled: boolean }>("bible.sources").catch(() => null),
       run<AssistantConfig>("assistant.config.get").catch(() => null),
       run<{ enabled: boolean; works: number }>("ccel.settings").catch(() => null),
       run<{ enabled: boolean; works: number }>("gutenberg.settings").catch(() => null),
       run<ConnectionInfo[]>("connect.list").catch(() => [] as ConnectionInfo[]),
+      run<{ installed: { id: string; name: string; kind: string; enabled: boolean; sends?: string }[] }>("plugin.list").then((r) => r.installed.filter((p) => p.kind === "connection")).catch(() => []),
       run<{ enabled: boolean; sends: string }>("cite.styles_online").catch(() => null),
       run<{ enabled: boolean }>("problems.status").catch(() => null),
     ]);
@@ -309,6 +310,7 @@ function privacyPage(): PageView {
           },
         })),
       ...conns.flatMap((c) => [h("dt", {}, c.name), h("dd", {}, on(c.enabled), " ", c.sends, " Turn it on or off in Connections.")]),
+      ...plugins.flatMap((p) => [h("dt", {}, p.name), h("dd", {}, on(p.enabled), " ", p.sends || "Open its card in Settings → Plugins to see what it asks for.", " Turn it on or off in Plugins.")]),
       h("dt", {}, "Citation styles"),
       h("dd", {}, on(styles?.enabled), " ", styles?.sends ?? "", " Turn it on or off in Citations."),
       h("dt", {}, "Bibles online"),

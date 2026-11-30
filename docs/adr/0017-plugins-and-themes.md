@@ -302,3 +302,30 @@ Built in the plugin's `sync()` and `resolve()`, on the shared runner from T48.
 - **Differs from T46.** The "Page removed" choices and the "needs you" list are the host's, shared with the other plugins to
   come. The menu says "Send to Any" for a linked item too ("Update in Any" would need a menu label that follows the item); the
   notice after says "Updated in Any".
+
+### Moving people over, and removing the Go connection (step 5)
+
+- **First start after the update.** The plugin host installs what ships with Glossa the first time a library is used in a
+  session (any plugin command, and the runner's sync at start), once per device. A plugin the person removes stays removed
+  (a small file, `builtin-seen.json`, remembers what was offered) until they add it back under "Included with Glossa".
+  Everything installs turned off.
+- **One migration for Any.** It runs once per library (a per-device marker, so it is safe to run twice) when the Any plugin
+  is installed. It carries over:
+  - the address: one the person typed, or one Glossa found on a port the plugin does not declare, becomes the typed address
+    (and its port is allowed); a usual one becomes the remembered address;
+  - the chosen space and the pairing (with its account), so a paired Glossa stays paired;
+  - the key, from its old credential-store name (`connect.any.key`) to the plugin's slot, with the old one removed (and a key in
+    the old pairing record, if there was one);
+  - every `any_links` row into `plugin_links` (device scope), with the same two baselines. The plugin hashes a note and a
+    page exactly as the Go connection did when nothing is mapped, so the first sync sees no false change;
+  - the plugin turned on, when the connection was on.
+- **Never loses a link.** A link the plugin already has is never overwritten, a setting it already has is kept, the marker is
+  written last (so a run that stopped half way is run again), and `any_links` is left in place, unused, for one release. Its
+  removal is in `docs/tasks/followups.md`.
+- **Removed and added back.** Settings → Connections no longer lists Any; it is in Settings → Plugins. Remove keeps the links by
+  default, and adding the plugin back finds the same pages (the migration does not run again).
+- **The Go connection is gone** (`internal/connect/any` and its frontend files), once the ported tests passed against the
+  plugin. The fake Any stays, as `e2e/fake-any.mjs` for the interface checks and as a Go test helper for the plugin's tests.
+- **Differs from the Go connection.** Turning the switch off unpairs, as before, through a `disabled()` handler the host now
+  calls. The menu says "Send to Any" for a linked item too. The page picker is two forms (search words, then the page) in place
+  of one list with a search box and "Show more". Import lists plain pages only.
