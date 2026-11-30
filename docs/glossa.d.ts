@@ -40,6 +40,12 @@ interface Glossa {
   readonly ui: GlossaUi;
 }
 
+/** A thrown error whose message is for the person can say so: set `plain = true` on it and Glossa shows the message as it
+ *  is, without "ran into a problem". Any other error is shown as a problem in the plugin. */
+interface PlainError extends Error {
+  plain: true;
+}
+
 /** Where a plugin's menu entry or button was used. Passed to the handlers. */
 interface PluginContext {
   /** The kind of thing the menu was opened on: note, sermon, highlight, book or work. */
@@ -62,6 +68,9 @@ interface PluginHandlers {
   sync?(call: { reason: "now" | "start" }): SyncResult | Promise<SyncResult>;
   /** The person chose how to settle a conflict from a sync. */
   resolve?(call: { kind: ItemKind; itemId: string; choice: "glossa" | "theirs" | "both" }): unknown | Promise<unknown>;
+  /** The person turned the plugin off. Forget what should not outlive that (it has a few seconds). It never stops
+   *  the switch, and settings, key and links are kept as they are unless you change them here. */
+  disabled?(): unknown | Promise<unknown>;
 }
 
 interface StatusLine {
@@ -79,8 +88,13 @@ interface SyncResult {
   updatedThere: number;
   /** How many were brought up to date in Glossa. */
   updatedHere: number;
-  /** Items where both sides changed. Glossa asks the person. */
+  /** Items where both sides changed (or whose outside item is gone). Glossa asks the person. */
   conflicts?: SyncConflict[];
+  /** The Glossa items the sync changed, so a page the person has open can reload. */
+  changed?: { kind: ItemKind; itemId: string }[];
+  /** Set when nothing could be synced and that is not a failure (the other program is not open when Glossa
+   *  starts). A sentence in plain words. Glossa shows no summary, and keeps the sentence on the plugin's card. */
+  skipped?: string;
 }
 
 interface SyncConflict {
@@ -89,6 +103,9 @@ interface SyncConflict {
   title: string;
   glossaExcerpt: string;
   theirsExcerpt: string;
+  /** True when the outside item is gone. The person is offered "Send again" (choice "glossa") and "Unlink"
+   *  (choice "theirs") instead of the usual three. Nothing is deleted. */
+  removed?: boolean;
 }
 
 interface GlossaItems {
@@ -272,8 +289,11 @@ interface DialogField {
   help?: string;
   /** For select: the choices. For mapping: the Glossa fields each row can be matched to. */
   options?: DialogOption[];
-  /** For mapping: one row for each outside field. */
-  rows?: { id: string; label: string; value?: string }[];
+  /** For mapping: one row for each outside field. A row's own options replace the field's list for that row,
+   *  so each outside field is offered only what fits it. */
+  rows?: { id: string; label: string; value?: string; options?: DialogOption[] }[];
+  /** For mapping: what a row says for "match it to nothing". Default "Don’t use". */
+  emptyLabel?: string;
   default?: unknown;
   required?: boolean;
 }

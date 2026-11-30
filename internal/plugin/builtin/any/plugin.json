@@ -1,0 +1,52 @@
+{
+  "id": "any",
+  "name": "Any",
+  "version": "1.0.0",
+  "author": "Glossa",
+  "licence": "MIT OR Apache-2.0",
+  "minGlossa": "0.7.0",
+  "apiVersion": 1,
+  "kind": "connection",
+  "main": "main.js",
+  "description": "Send notes and sermons to the Any app on this computer as pages, with a supertag and properties, bring pages in as notes, and keep them in step both ways.",
+  "sends": "Glossa talks only to the Any app on this computer: it sends the notes and sermons you choose, with the properties you pick, and asks for the pages you pick and the ones already linked; nothing leaves this computer.",
+  "permissions": [
+    "items.read",
+    "items.write",
+    "links",
+    "settings",
+    "secret",
+    "sync",
+    "net:loopback:31310",
+    "net:loopback:31009",
+    "net:loopback:ask"
+  ],
+  "links": "device",
+  "menus": [
+    { "id": "send", "label": "Send to Any", "where": ["note", "sermon"], "when": "ready" },
+    { "id": "change", "label": "Change supertag and properties…", "where": ["note", "sermon"], "when": "ready" },
+    { "id": "import", "label": "Import from Any…", "where": ["work"], "when": "ready" },
+    { "id": "syncNow", "label": "Sync with Any now", "where": ["work"], "when": "ready", "action": "sync" }
+  ],
+  "settings": {
+    "fields": [
+      {
+        "id": "address",
+        "type": "loopback",
+        "label": "Address of the Any app",
+        "help": "Glossa looks for Any at 127.0.0.1:31310, then 127.0.0.1:31009. If your Any app uses another address on this computer, type it here."
+      },
+      { "id": "found", "type": "text", "label": "Where Any was found", "hidden": true },
+      { "id": "paired", "type": "text", "label": "Paired", "hidden": true },
+      { "id": "space", "type": "text", "label": "Space", "hidden": true },
+      { "id": "choices", "type": "text", "label": "Supertags and properties", "hidden": true },
+      { "id": "candidates", "type": "text", "label": "Usual addresses", "hidden": true }
+    ],
+    "buttons": [
+      { "id": "pair", "label": "Pair with Any", "when": "notReady" },
+      { "id": "unpair", "label": "Unpair", "when": "ready" },
+      { "id": "space", "label": "Choose space…", "when": "ready" },
+      { "id": "check", "label": "Check Any" }
+    ]
+  }
+}

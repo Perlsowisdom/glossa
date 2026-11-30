@@ -74,27 +74,44 @@ func (p pluginSyncer) Sync(ctx context.Context, env *command.Env, reason connect
 		return connect.SyncOutcome{}, pluginError(err)
 	}
 	var r struct {
-		Checked      int `json:"checked"`
-		UpdatedThere int `json:"updatedThere"`
-		UpdatedHere  int `json:"updatedHere"`
-		Conflicts    []struct {
+		Checked      int    `json:"checked"`
+		UpdatedThere int    `json:"updatedThere"`
+		UpdatedHere  int    `json:"updatedHere"`
+		Skipped      string `json:"skipped"`
+		Changed      []struct {
+			Kind   string `json:"kind"`
+			ItemID string `json:"itemId"`
+		} `json:"changed"`
+		Conflicts []struct {
 			Kind          string `json:"kind"`
 			ItemID        string `json:"itemId"`
 			Title         string `json:"title"`
 			GlossaExcerpt string `json:"glossaExcerpt"`
 			TheirsExcerpt string `json:"theirsExcerpt"`
+			Removed       bool   `json:"removed"`
 		} `json:"conflicts"`
 	}
 	if err := json.Unmarshal(raw, &r); err != nil {
 		return connect.SyncOutcome{}, command.Errorf("failed", "the plugin's answer to a sync was not what Glossa expects")
 	}
 	out := connect.SyncOutcome{Checked: r.Checked, UpdatedThere: r.UpdatedThere, UpdatedHere: r.UpdatedHere}
+	for i, c := range r.Changed {
+		if i < 500 {
+			out.Changed = append(out.Changed, connect.ItemRef{Kind: c.Kind, ItemID: c.ItemID})
+		}
+	}
+	if r.Skipped != "" {
+		if CheckWords("The reason for skipping", r.Skipped, 200) != "" {
+			r.Skipped = "Nothing was synced."
+		}
+		out.Skipped = oneLine(r.Skipped, 200)
+	}
 	for _, c := range r.Conflicts {
 		if CheckWords("A conflict's title", c.Title, 200) != "" {
 			c.Title = "(untitled)"
 		}
 		out.Conflicts = append(out.Conflicts, connect.Conflict{Kind: c.Kind, ItemID: c.ItemID, Title: c.Title,
-			GlossaExcerpt: oneLine(c.GlossaExcerpt, 300), TheirsExcerpt: oneLine(c.TheirsExcerpt, 300)})
+			GlossaExcerpt: oneLine(c.GlossaExcerpt, 300), TheirsExcerpt: oneLine(c.TheirsExcerpt, 300), Removed: c.Removed})
 	}
 	p.m.invalidate(p.id)
 	return out, nil

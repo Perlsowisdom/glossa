@@ -4,14 +4,13 @@
 // turning a connection on while a note is open shows its entry without reopening the note.
 
 import { Message, afterCommand, onEvent, run } from "./api";
-import { sendToAny } from "./anyaction";
-import { menuLabel as anyLabel } from "./anywords";
 import { ConnState, PLACES, Place, PluginEntry, emptyState, isUsable, setZoteroUsable } from "./connectionstate";
 import { ConnectionInfo } from "./connectwords";
 import { sendToObsidian } from "./obsidianaction";
 import { ObsidianStatus, menuLabel as obsidianLabel } from "./obsidianwords";
 import { closePopover } from "./popover";
 import { PluginCall, askPluginDialog, noticeQueue } from "./plugindialog";
+import { announce, syncPlugin } from "./syncaction";
 
 export type { Place, PluginEntry };
 export type MenuLine = [string, () => void];
@@ -53,7 +52,6 @@ async function load(): Promise<void> {
   const next = emptyState();
   try {
     next.conns = await run<ConnectionInfo[]>("connect.list");
-    if (next.conns.find((c) => c.id === "any")?.enabled) next.anyPaired = !!(await run<{ paired?: boolean }>("any.address").catch(() => ({ paired: false }))).paired;
     if (next.conns.find((c) => c.id === "obsidian")?.enabled) {
       const st = await run<ObsidianStatus>("obsidian.status", {}).catch(() => null);
       next.obsidian = { vault: !!st?.vault, problem: !!st?.problem };
@@ -83,14 +81,13 @@ function listen(): void {
   window.addEventListener("focus", () => { if (loaded) connectionsMayHaveChanged(); });
 }
 
-// Per item: whether it already has a page in Any or a file in Obsidian ("Update in ..." instead of "Send to ...").
-const linked = new Map<string, { any: boolean; obsidian: boolean }>();
+// Per item: whether it already has a file in Obsidian ("Update in ..." instead of "Send to ...").
+const linked = new Map<string, { obsidian: boolean }>();
 const key = (kind: string, id: string) => `${kind}:${id}`;
 
 async function loadLinks(kind: "note" | "sermon", id: string): Promise<void> {
-  const l = { any: false, obsidian: false };
+  const l = { obsidian: false };
   try {
-    if (usable("any")) l.any = (await run<{ linked: boolean }>("any.sync_status", { kind, id })).linked;
     if (usable("obsidian")) l.obsidian = !!(await run<ObsidianStatus>("obsidian.status", { kind, id })).item_path;
   } catch {
     /* an entry that cannot say is "Send to ..." */
@@ -114,6 +111,19 @@ export async function runPluginHandler(plugin: string, handler: "menu" | "button
   }
 }
 
+// runPluginSync is a menu entry that syncs (Sync with … now in My work): the same command as the button on the
+// plugin's card, with its one summary line.
+export async function runPluginSync(plugin: string, msg: Message): Promise<void> {
+  try {
+    msg.info("Syncing…");
+    const r = await syncPlugin(plugin);
+    msg.ok(r.message);
+    announce(r);
+  } catch (err) {
+    msg.error(err);
+  }
+}
+
 export function runPluginEntry(e: PluginEntry, arg: Record<string, unknown>, msg: Message): Promise<void> {
   return runPluginHandler(e.plugin, "menu", { id: e.id, ...arg }, msg);
 }
@@ -130,11 +140,15 @@ export function entriesFor(place: Place, o: EntryOptions): MenuLine[] {
     void (async () => { await o.before?.(); await fn(); })();
   };
   if (kind) {
-    if (usable("any")) out.push([anyLabel(!!get()?.any), guard(() => sendToAny(kind, o.id!, o.msg, async () => { linked.set(key(kind, o.id!), { obsidian: !!get()?.obsidian, any: true }); o.after?.(); }))]);
-    if (usable("obsidian")) out.push([obsidianLabel(!!get()?.obsidian), guard(() => sendToObsidian(kind, o.id!, o.msg, async () => { linked.set(key(kind, o.id!), { any: !!get()?.any, obsidian: true }); o.after?.(); }))]);
+    if (usable("obsidian")) out.push([obsidianLabel(!!get()?.obsidian), guard(() => sendToObsidian(kind, o.id!, o.msg, async () => { linked.set(key(kind, o.id!), { obsidian: true }); o.after?.(); }))]);
   }
   for (const e of state.menus[place]) {
-    out.push([e.label, () => void (async () => { await o.before?.(); await runPluginEntry(e, { where: place, ...(o.id ? { itemId: o.id } : {}), ...(o.extra ?? {}) }, o.msg); })()]);
+    out.push([e.label, () => void (async () => {
+      if (kind && !o.id) return o.msg.info("Write something first.");
+      await o.before?.();
+      if (e.action === "sync") await runPluginSync(e.plugin, o.msg);
+      else await runPluginEntry(e, { where: place, ...(o.id ? { itemId: o.id } : {}), ...(o.extra ?? {}) }, o.msg);
+    })()]);
   }
   return out;
 }
@@ -143,7 +157,7 @@ export function entriesFor(place: Place, o: EntryOptions): MenuLine[] {
 export function signature(place: Place, id: string | null | undefined): string {
   const kind = place === "note" || place === "sermon" ? place : null;
   const l = kind && id ? linked.get(key(kind, id)) : undefined;
-  return JSON.stringify([usable("any"), usable("obsidian"), !!l?.any, !!l?.obsidian, state.menus[place].map((e) => e.plugin + e.id + e.label)]);
+  return JSON.stringify([usable("obsidian"), !!l?.obsidian, state.menus[place].map((e) => e.plugin + e.id + e.label)]);
 }
 
 // connectionMenu is what a note's or sermon's page keeps: refresh when the page opens and after a send, entries

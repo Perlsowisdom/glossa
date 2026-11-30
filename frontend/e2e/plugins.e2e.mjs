@@ -8,6 +8,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { repo } from "./app.mjs";
+import { pairAny, putAnyInState } from "./anyplugin.mjs";
 
 const FIXTURE = join(repo, "internal", "plugin", "testdata", "fixture-connection");
 const ID = "fixture-connection";
@@ -256,16 +257,15 @@ export default [
       const { app, page } = t;
       await t.reset();
       await cleanup(app);
-      await app.run("any.unpair").catch(() => {});
+      await putAnyInState(app); // the cleanup took every plugin out, Any too: it comes back off, looking only at the fake
       app.any.forget();
-      await app.run("connect.disable", { id: "any" });
       await app.run("connect.disable", { id: "obsidian" });
       await t.openNote("Words to send.", "Usable note");
       const names = async () => { await openNoteMenu(t); const l = await page.locator(".popover [role=menuitem]").allInnerTexts(); await page.keyboard.press("Escape"); return l; };
       let l = await names();
       t.assert.ok(!l.includes("Send to Any") && !l.includes("Send to Obsidian"), `offered while off: ${l.join(" | ")}`);
       // On but not paired: still not offered.
-      await app.run("connect.enable", { id: "any" });
+      await app.run("plugin.enable", { id: "any" });
       await page.evaluate(() => window.dispatchEvent(new Event("focus")));
       await page.waitForTimeout(800);
       l = await names();
@@ -273,7 +273,7 @@ export default [
       // Paired: the entry appears in a menu that is already open.
       await openNoteMenu(t);
       t.assert.ok(!(await page.locator(".popover [role=menuitem]").allInnerTexts()).includes("Send to Any"));
-      await app.run("any.pair");
+      await pairAny(app);
       await page.evaluate(() => window.dispatchEvent(new Event("focus")));
       await page.getByRole("menuitem", { name: "Send to Any" }).waitFor({ timeout: 15000 });
       await t.shot("t48-usable-1536x816.png");
@@ -293,12 +293,11 @@ export default [
       t.assert.ok(l.includes("Send to Obsidian"), l.join(" | "));
       // Off again: gone from the same open note.
       await app.run("connect.disable", { id: "obsidian" });
-      await app.run("connect.disable", { id: "any" });
+      await app.run("plugin.disable", { id: "any" });
       await page.evaluate(() => window.dispatchEvent(new Event("focus")));
       await page.waitForTimeout(800);
       l = await names();
       t.assert.ok(!l.includes("Send to Any") && !l.includes("Send to Obsidian"), l.join(" | "));
-      await app.run("any.unpair").catch(() => {});
     },
   },
   {
@@ -316,7 +315,8 @@ export default [
       await app.restart();
       let page = app.page;
       await page.waitForSelector(".shell", { timeout: 30000 });
-      await page.locator("#flash.show", { hasText: "Synced 12 with Fixture connection: 3 updated there, 2 updated here, 1 needs you" }).waitFor({ timeout: 30000 });
+      // One summary, as a small notice with a way in to the list (it never blocks and opens no dialog).
+      await page.locator(".sync-toast", { hasText: "Synced 12 with Fixture connection: 3 updated there, 2 updated here, 1 needs you" }).waitFor({ timeout: 30000 });
       t.assert.equal(await page.locator("dialog[open]").count(), 0, "a dialog opened for the sync");
       // The one list of conflicts, with the three choices.
       await page.evaluate(() => { location.hash = "#settings/plugins"; });

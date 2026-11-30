@@ -14,7 +14,6 @@ import (
 	"github.com/Perlsowisdom/glossa/internal/command"
 	"github.com/Perlsowisdom/glossa/internal/command/core"
 	"github.com/Perlsowisdom/glossa/internal/connect"
-	anyapp "github.com/Perlsowisdom/glossa/internal/connect/any"
 	"github.com/Perlsowisdom/glossa/internal/connect/obsidian"
 	"github.com/Perlsowisdom/glossa/internal/connect/readwise"
 	"github.com/Perlsowisdom/glossa/internal/connect/zotero"
@@ -72,14 +71,14 @@ func RegistryWithPlugins(dataDir string, s secrets.Store) (*command.Registry, *p
 	assistant.Register(r, s)
 	foldersync.Register(r, s, foldersync.Locations{BooksDir: filepath.Join(dataDir, "synced-books"),
 		ModulesDir: filepath.Join(dataDir, "modules"), ReleaseModule: bibles.Release})
-	z, an, rw, ob := zotero.New(), anyapp.New(), readwise.New(), obsidian.New()
-	svc := connect.Register(r, s, z, an, rw, ob)
+	z, rw, ob := zotero.New(), readwise.New(), obsidian.New()
+	svc := connect.Register(r, s, z, rw, ob)
 	z.Register(r, svc)
-	an.Register(r, svc)
 	rw.Register(r, svc)
 	ob.Register(r, svc)
 	pm := plugin.Register(r, filepath.Join(dataDir, "plugins"), s, plugin.BuiltIn())
 	svc.AddSyncProvider(pm.SyncSources)
+	svc.AddSyncPrepare(pm.Prepare)
 	csl.Register(r, filepath.Join(dataDir, "styles"))
 	cite.Register(r, filepath.Join(dataDir, "styles"))
 	update.Register(r) // nothing in the Store build

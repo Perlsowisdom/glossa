@@ -205,6 +205,22 @@ export function sermonPage(o: SermonPageOptions): SermonPage {
     saving = null;
   }
 
+  // reloadFromSaved shows what is saved now (a sync changed it): the title, details and text.
+  async function reloadFromSaved() {
+    if (!d || !alive) return;
+    const got = await msg.attempt(() => run<SermonDoc>("document.get", { id: d!.id }));
+    if (!got || !alive || dirty) return;
+    Object.assign(d, got);
+    title = got.title === untitled(got.kind) && !got.body ? "" : got.title;
+    passages = (got.passages?.length ? got.passages : got.passage ? [got.passage] : [])
+      .map((r) => ({ display: r.display, osis: r.osis, start: r.start, end: r.end }));
+    tbox.el.textContent = title;
+    tbox.el.toggleAttribute("data-empty", !title);
+    status.set("saved", got.updated_at);
+    renderProps();
+    editor?.setMarkdown(got.body);
+  }
+
   // The menu --------------------------------------------------------------------------------------
 
   async function moveTo(b: HTMLElement) {
@@ -287,7 +303,7 @@ export function sermonPage(o: SermonPageOptions): SermonPage {
       changed();
     }
     if (o.fresh) tbox.focus();
-    unregister = registerDoc({ kind: "sermon", el, id: () => d?.id ?? null, title: () => title || untitled(d?.kind ?? "sermon"), insert: (md) => editor?.insertMarkdown(md), text: () => editor?.getMarkdown() ?? "" });
+    unregister = registerDoc({ kind: "sermon", el, id: () => d?.id ?? null, title: () => title || untitled(d?.kind ?? "sermon"), insert: (md) => editor?.insertMarkdown(md), text: () => editor?.getMarkdown() ?? "", flush: save, reload: async () => { if (!dirty) await reloadFromSaved(); } });
   }
   let unregister = () => {};
 

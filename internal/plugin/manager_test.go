@@ -354,9 +354,21 @@ func TestIncludedPluginsAreAddedBackWithNoDownload(t *testing.T) {
 	}
 	g := newMgr(t, fixture)
 	var l ListOut
+	// The first time the library is used, what ships with Glossa is installed, turned off, with no download.
+	g.run(t, "plugin.list", nil, &l)
+	if len(l.Installed) != 1 || len(l.Included) != 0 || l.Installed[0].ID != "readwise" || !l.Installed[0].BuiltIn || l.Installed[0].NotReviewed || l.Installed[0].Enabled {
+		t.Fatalf("%+v", l)
+	}
+	// Removed, it stays removed (also after a restart) and is offered for adding back.
+	g.run(t, "plugin.remove", RemoveParams{ID: "readwise"}, nil)
 	g.run(t, "plugin.list", nil, &l)
 	if len(l.Installed) != 0 || len(l.Included) != 1 || l.Included[0].ID != "readwise" {
 		t.Fatalf("%+v", l)
+	}
+	restarted := NewManager(g.dir, g.keys, g.reg, fixture)
+	t.Cleanup(restarted.Close)
+	if out, err := restarted.list(context.Background(), g.env, struct{}{}); err != nil || len(out.Installed) != 0 || len(out.Included) != 1 {
+		t.Fatalf("a removed plugin came back by itself: %v %+v", err, out)
 	}
 	var info Info
 	if err := g.run(t, "plugin.add_back", IDParams{ID: "readwise"}, &info); err != nil {

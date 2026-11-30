@@ -21,6 +21,14 @@ Install it from Settings → Plugins → "Install from file". Glossa shows what 
 it **Not reviewed**, because only the store lists reviewed plugins. It starts turned off. Nothing in a plugin
 runs until you turn it on.
 
+## Plugins that ship with Glossa
+
+Some plugins come inside Glossa (Any is the first; Readwise and Obsidian follow). Each is installed, turned off, the first
+time a library is used on a device, with no download. The person turns it on in Settings → Plugins. Remove deletes its
+code, settings and key and, if the person agrees, keeps its links; a removed one stays removed and is offered under
+"Included with Glossa", where Add back puts it back. Their source is TypeScript in `plugins/<id>/src` in the repository,
+bundled to the one file Glossa embeds by `npm run build` in `plugins/` (esbuild); a test fails when the two differ.
+
 ## plugin.json
 
 ```json
@@ -73,6 +81,7 @@ Each is enforced inside Glossa. A call the plugin did not declare throws an erro
 | `links` | Remember which Glossa item matches which outside item. Removing a link never removes an item. | Remember which of your items match which items outside Glossa. |
 | `net:<host>` | HTTPS to that exact host: no scheme, port or wildcard in the permission. | Talk to `<host>`. |
 | `net:loopback:<port>` | Plain HTTP to `127.0.0.1` or `localhost` on that port, for programs on this computer. | Talk to a program on this computer (port N). |
+| `net:loopback:ask` | The person types the address of one program on this computer in the plugin's card (a `loopback` field). After that, and only for that one port, the plugin may talk to it. Never another port, never another computer. | Talk to one program on this computer, at an address you type in its settings. |
 | `folder` | Read and write text files in one folder the person picks in the plugin's settings card. No delete, no rename, no links, no `..`. | Read and write files in one folder you choose. |
 | `secret` | One slot in the computer's password store. | Keep one key or password in your computer's password store. |
 | `settings` | The plugin's own settings, as declared. | Keep its own settings. |
@@ -116,7 +125,8 @@ calls"), and stays stopped until the person turns it off and on. It never crashe
 | Files in the plugin folder | 200 files, 20 MB; one file up to 5 MB |
 
 An error thrown in the plugin becomes a plain notice that names the plugin ("Readwise Lite ran into a problem: …").
-The stack goes to the log, never to the window.
+The stack goes to the log, never to the window. An error with `plain = true` is shown as its message alone, for the
+failures the plugin has worded for the person ("Glossa couldn’t find the Any app on this computer…").
 
 ## The glossa object
 
@@ -150,13 +160,20 @@ the window, so it follows the theme and works with touch.
 - **Menu entries** (`menus`): `where` is any of `note`, `sermon`, `highlight`, `book`, `work` (the New menu in My
   work). `when: "ready"` shows the entry only while the plugin's `ready()` answers `true`; Glossa remembers the
   answer until the plugin calls `glossa.ui.stateChanged()` or something it depends on changes. The entry runs your
-  `menu({ id, where, itemId })` handler.
-- **Settings card** (`settings`): fields of type `text`, `secret`, `select`, `checkbox` or `folder` (with a `scope`
+  `menu({ id, where, itemId })` handler. `"action": "sync"` (for `work` only, and the plugin needs `sync`) makes
+  the entry run the plugin's sync, the same as "Sync now", and show its summary, so My work can offer "Sync with Any now".
+- **Settings card** (`settings`): fields of type `text`, `secret`, `select`, `checkbox`, `folder` or `loopback` (with a `scope`
   of `device` or `library`; add `"hidden": true` for a value kept for the plugin and not drawn), buttons, and the
-  status lines your `status()` returns (`[{ text, tone }]`). A `secret` field goes straight to the password store
-  and is never shown back. A `folder` field is what the `folder` permission opens.
+  status lines your `status()` returns (`[{ text, tone }]`). A button can say `"when": "ready"` or
+  `"when": "notReady"` to show only while `ready()` answers yes, or no. A `secret` field goes straight to the password store
+  and is never shown back. A `folder` field is what the `folder` permission opens. A `loopback` field (needs `net:loopback:ask`, always
+  per device) takes the address of a program on this computer, such as `127.0.0.1:31310` or `localhost:31310`; Glossa
+  refuses anything not on this computer, saves `host:port` as a setting the plugin can read (only the person can
+  change it), and allows that one port. Clearing it closes the port again. A plugin that finds a program at a few
+  usual addresses declares each as `net:loopback:<port>` and offers the field for any other.
 - **Dialogs**: `glossa.ui.dialog({ title, intro, fields, ok, cancel })` with fields `select`, `text`, `checkbox`,
-  `date` and `mapping` (rows of "outside field → Glossa field"). It resolves to the answers by field id, or `null`
+  `date` and `mapping` (rows of "outside field → Glossa field"). A row can carry its own `options`, so each outside
+  field is offered only the Glossa fields that fit it, and the field's `emptyLabel` words "match it to nothing". It resolves to the answers by field id, or `null`
   if the person closed it. Only while the person is using the plugin.
 - **Notices**: `glossa.ui.notice(text)`. Short, shown one at a time, never blocking.
 
@@ -170,7 +187,20 @@ With the `sync` permission, register a `sync({ reason })` handler (`"now"` or `"
 (unless the person turned off "Sync with <name> when Glossa opens"), never blocks start, never shows a dialog, and
 runs one sync per plugin at a time. It shows one summary such as "Synced 12 with Readwise Lite: 3 updated there, 2
 updated here, 1 needs you". Conflicts go to one list where the person keeps Glossa's, keeps theirs, or keeps both;
-your `resolve({ kind, itemId, choice })` handler carries that out.
+your `resolve({ kind, itemId, choice })` handler carries that out. A `disabled()` handler, if you register one, runs
+when the person turns the plugin off (the switch is never held up by it). The card also shows "Last synced: …" (kept on this
+device) and the switch for the sync when Glossa opens.
+
+A few more things a sync result can say:
+- `changed`: the Glossa items the sync changed. A note that is open reloads, or, when the person has unsaved edits in
+  it, is not overwritten and counts as changed in Glossa.
+- `skipped`: a sentence, when nothing could be synced and that is not a failure (the other program is not open when
+  Glossa starts). No summary is shown; the card keeps the sentence. For `"now"`, throw an error instead.
+- A conflict with `removed: true` is an item whose outside side is gone. The list offers "Send again" (your
+  `resolve` gets `"glossa"`) and "Unlink" (`"theirs"`). Never delete the Glossa item.
+
+A manifest can also carry `"sends"`, one plain sentence saying exactly what the plugin sends and where. Settings →
+Privacy shows it.
 
 ## A short example connection
 

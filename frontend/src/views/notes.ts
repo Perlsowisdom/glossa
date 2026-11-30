@@ -5,8 +5,7 @@
 
 import { Message, Note, run } from "../api";
 import { binned } from "../deletenotice";
-import { importFromAny } from "../anyaction";
-import { entriesFor, refreshConnections, signature, usable, watchMenu } from "../connectionentries";
+import { entriesFor, refreshConnections, signature, watchMenu } from "../connectionentries";
 import { openInStudy } from "../document/open";
 import { emptyInk, serializeInk } from "../editor/ink";
 import { button, clear, h, select } from "../dom";
@@ -289,11 +288,10 @@ export function notesSectionView() {
       button("", () => (c.kind === "note" ? edit(null) : c.kind === "handwritten" ? void newHandwritten() : void newSermon()), {})));
     [...body.querySelectorAll("button")].forEach((b, i) => b.append(icon(choices[i].kind === "note" ? "notes" : choices[i].kind === "handwritten" ? "pen" : "sermon"), h("span", {}, choices[i].label)));
     const imports: [string, () => void][] = [];
-    if (usable("any")) imports.push(["Import from Any…", () => setTimeout(() => void importFromAny(() => { void refresh(); }), 0)]);
     imports.push(...entriesFor("work", { msg }));
     if (imports.length) body.append(h("div", { class: "menu-sep", role: "separator" }));
     for (const [label, fn] of imports) {
-      const b = button("", fn, { class: label.startsWith("Import from Any") ? "import-any" : "plugin-entry" });
+      const b = button("", fn, { class: "plugin-entry" });
       b.append(icon("link"), h("span", {}, label));
       body.append(b);
     }

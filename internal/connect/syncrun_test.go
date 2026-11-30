@@ -226,3 +226,40 @@ func TestSyncWhenGlossaOpens(t *testing.T) {
 		t.Fatal("the switch would travel to other devices")
 	}
 }
+
+func TestASkippedSyncIsQuietAndLastSyncedIsKeptOnThisDevice(t *testing.T) {
+	fs := &fakeSyncer{usable: true, outcome: SyncOutcome{Skipped: "Any wasn't open when Glossa started."}}
+	g := newRunnerRig(t, fakeConn{"fake", "Fake", fs})
+	g.turnOn(t, "fake")
+	var out StartOut
+	if err := g.run(t, "connect.sync_start", nil, &out); err != nil {
+		t.Fatal(err)
+	}
+	if len(out.Runs) != 0 {
+		t.Fatalf("a skipped sync showed a summary: %+v", out.Runs)
+	}
+	var l []SyncInfo
+	g.run(t, "connect.sync_list", nil, &l)
+	if l[0].Last != "Any wasn't open when Glossa started." || l[0].LastAt != 0 {
+		t.Fatalf("a skipped sync counts as synced: %+v", l[0])
+	}
+	// Pressing Sync now says why it skipped.
+	var run SyncRun
+	g.run(t, "connect.sync_now", map[string]string{"id": "fake"}, &run)
+	if run.Message != "Any wasn't open when Glossa started." {
+		t.Fatalf("%+v", run)
+	}
+	// A real sync keeps its time, per device, and the items it changed.
+	fs.outcome = SyncOutcome{Checked: 1, UpdatedHere: 1, Changed: []ItemRef{{Kind: "note", ItemID: "n1"}}}
+	g.run(t, "connect.sync_now", map[string]string{"id": "fake"}, &run)
+	if len(run.Changed) != 1 || run.Changed[0].ItemID != "n1" {
+		t.Fatalf("%+v", run)
+	}
+	g.run(t, "connect.sync_list", nil, &l)
+	if l[0].LastAt == 0 {
+		t.Fatal("the time of the last sync was not kept")
+	}
+	if !store.PerDevice("settings", `["connect.sync_last.fake"]`) {
+		t.Fatal("the time would travel to other devices")
+	}
+}

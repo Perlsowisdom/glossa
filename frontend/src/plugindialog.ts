@@ -12,7 +12,8 @@ export interface DialogField {
   label: string;
   help?: string;
   options?: DialogOption[];
-  rows?: { id: string; label: string; value?: string }[];
+  rows?: { id: string; label: string; value?: string; options?: DialogOption[] }[];
+  emptyLabel?: string;
   default?: unknown;
   required?: boolean;
 }
@@ -63,7 +64,7 @@ export function askPluginDialog(spec: DialogSpec): Promise<Record<string, unknow
       } else if (f.type === "mapping") {
         const table = h("table", { class: "plugin-mapping", id }, h("tbody", {}, (f.rows ?? []).map((r) => {
           const sel = h("select", { "aria-label": `Where ${r.label} goes`, "data-row": r.id },
-            [h("option", { value: "" }, "Don’t use"), ...(f.options ?? []).map((o) => h("option", { value: o.value }, o.label))]) as HTMLSelectElement;
+            [h("option", { value: "" }, f.emptyLabel ?? "Don’t use"), ...(r.options ?? f.options ?? []).map((o) => h("option", { value: o.value }, o.label))]) as HTMLSelectElement;
           sel.value = r.value ?? "";
           return h("tr", {}, h("th", { scope: "row" }, r.label), h("td", {}, sel));
         })));

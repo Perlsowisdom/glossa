@@ -30,10 +30,14 @@ type Error struct {
 	Plugin  string
 	Message string
 	Stopped bool   // the plugin was stopped (it took too long or broke a limit)
+	Plain   bool   // the plugin said the message is for the person (an error with plain = true): shown as it is
 	Stack   string // for the log only
 }
 
 func (e *Error) Error() string {
+	if e.Plain {
+		return e.Message
+	}
 	if e.Stopped {
 		return e.Plugin + ": " + e.Message
 	}
@@ -261,7 +265,7 @@ func (r *Runtime) jsError(err error) error {
 		}
 		stack := ex.String()
 		r.svc.logf("error", r.m.ID, "%s", stack)
-		return &Error{Plugin: r.name(), Message: oneLine(msg, 200), Stack: stack}
+		return &Error{Plugin: r.name(), Message: oneLine(msg, 200), Stack: stack, Plain: isPlain(ex.Value())}
 	}
 	return &Error{Plugin: r.name(), Message: oneLine(err.Error(), 200)}
 }
@@ -442,7 +446,18 @@ func (r *Runtime) reasonError(v goja.Value) error {
 		}
 	}
 	r.svc.logf("error", r.m.ID, "%s", firstNonEmpty(stack, msg))
-	return &Error{Plugin: r.name(), Message: oneLine(msg, 200), Stack: stack}
+	return &Error{Plugin: r.name(), Message: oneLine(msg, 200), Stack: stack, Plain: isPlain(v)}
+}
+
+// isPlain says whether a thrown error carries plain = true: the plugin worded its message for the person, so
+// Glossa shows it without "ran into a problem".
+func isPlain(v goja.Value) bool {
+	o, ok := v.(*goja.Object)
+	if !ok {
+		return false
+	}
+	p := o.Get("plain")
+	return p != nil && !goja.IsUndefined(p) && p.ToBoolean()
 }
 
 func firstNonEmpty(a, b string) string {

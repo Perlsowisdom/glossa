@@ -199,6 +199,17 @@ function setUpdateSettings(db, row = UPDATES_OFF) {
   }
 }
 
+// forgetOldAny takes what the Go connection to Any kept out of the library copy, so the first start does not
+// carry it into the plugin and turn it on: a check that tests that move writes its own rows (any.e2e.mjs).
+function forgetOldAny(db) {
+  const d = new DatabaseSync(db);
+  try {
+    d.prepare("DELETE FROM settings WHERE key LIKE 'connect.any%' OR key = 'plugin.device.migrations'").run();
+  } finally {
+    d.close();
+  }
+}
+
 // newDevice makes the copy start as a new device: the app gives it an ID of its own at start.
 function newDevice(db) {
   const d = new DatabaseSync(db);
@@ -231,13 +242,13 @@ export async function startApp({ build: doBuild = true, port, sweep: doSweep = t
     cpSync(SOURCE, lib, { recursive: true });
   }
   setUpdateSettings(join(lib, "library.db"));
+  forgetOldAny(join(lib, "library.db"));
   // The app talks to this fake Zotero, never to the real one on this computer or on zotero.org.
   const zotero = await startFakeZotero();
-  // ... and this fake Any, never the Any app on port 31310 or 31009: the app is told to look for Any at
-  // a port nothing listens on, then at the fake (so finding it by trying the next address is exercised
-  // every run), and is never given the usual ports.
+  // ... and this fake Any, never the Any app on port 31310 or 31009. The Any plugin reaches only those usual ports
+  // or an address typed in its card: a check types the fake's address, and every reset sets the plugin's usual
+  // addresses to none (restoreSettings), so a real Any on this computer is never asked.
   const anyApp = await startFakeAny();
-  const anyDead = await freePort();
   // ... and this fake Readwise, never readwise.io.
   const readwise = await startFakeReadwise();
   // Downloaded citation styles come from this fake, never from GitHub.
@@ -268,7 +279,6 @@ export async function startApp({ build: doBuild = true, port, sweep: doSweep = t
         GLOSSA_KEYRING_SERVICE: keyring,
         GLOSSA_ZOTERO_LOCAL_URL: zotero.localUrl,
         GLOSSA_ZOTERO_WEB_URL: zotero.webUrl,
-        GLOSSA_ANY_CANDIDATES: `http://127.0.0.1:${anyDead},${anyApp.url}`,
         GLOSSA_READWISE_URL: readwise.url,
         GLOSSA_CSL_LIST_URL: styles.listUrl,
         GLOSSA_CSL_RAW_URL: styles.rawUrl,
@@ -398,15 +408,17 @@ export async function startApp({ build: doBuild = true, port, sweep: doSweep = t
       // Connections: the switch and key as found, and the fake Zotero answering again.
       app.zotero.mode = "ok";
       app.any.reset();
-      await app.run("any.set_address", { address: "" }).catch(() => {});
+      // Any is a plugin: put it back as it ships (off, no pairing, no address, no links), looking at no usual address.
+      await app.run("plugin.remove", { id: "any", keep_links: false }).catch(() => {});
+      await app.run("plugin.add_back", { id: "any" }).catch((e) => remember(`restore Any: ${e.message}`));
+      await app.run("plugin.set_setting", { id: "any", key: "candidates", value: [] }).catch((e) => remember(`restore Any: ${e.message}`));
       app.readwise.reset();
       const conns = (await app.run("connect.list").catch(() => null)) ?? [];
       for (const was of b.connections ?? []) {
         const now = conns.find((x) => x.id === was.id);
         if (!now) continue;
         if (now.enabled !== was.enabled) await put(was.enabled ? "connect.enable" : "connect.disable", { id: was.id });
-        if (was.id === "any") await put("any.unpair", {});
-        else if (now.key_set && !was.key_set) await put("connect.clear_key", { id: was.id });
+        if (now.key_set && !was.key_set) await put("connect.clear_key", { id: was.id });
       }
       // Citations: the default style and the switch for downloading styles, as found.
       const cs = await app.run("cite.style").catch(() => null);

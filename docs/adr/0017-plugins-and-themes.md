@@ -218,3 +218,114 @@ differs from the text above.
   - Zotero's entries in the editor only change their wording (the search hint) when Zotero is not usable.
   - The sync when Glossa opens is started by the interface at boot (`connect.sync_start`, once per session), which
     keeps the notice from being missed; the app itself runs nothing at start.
+
+## Addendum, 29 November 2026: what T49 decided (Proposed)
+
+Status: Proposed. It records what the first plugin (Any, T49) needed from the host, and what it changed.
+
+### What the host gained (step 1)
+
+Each addition is general, not Any's alone, and is in `docs/plugins.md` and `docs/glossa.d.ts`.
+
+- **A program on this computer found at usual addresses, or typed.** Any is found by trying a short list of
+  addresses, or at an address the person types. The plugin declares each usual port as `net:loopback:<port>`, and a
+  new permission, `net:loopback:ask`, lets the person type one more address in the plugin's card. The card draws it
+  as a new field type, `loopback`. Glossa refuses anything not on this computer (only `127.0.0.1` and `localhost`;
+  every other loopback address is read as `127.0.0.1`), requires a port, saves `host:port` as a setting the plugin
+  can read but not change, and allows that one port for as long as the address stays. Typing another address moves
+  the allowance, clearing it closes the port, an update of the plugin keeps it, and Remove forgets it. Never any
+  port without the person's say, and never a non-loopback address.
+- **Buttons with a condition.** A card button can say `"when": "ready"` or `"notReady"`, so a card shows "Pair with
+  Any" only before pairing and "Unpair" only after.
+- **A menu entry that syncs.** `"action": "sync"` (My work only, for a plugin with `sync`) runs the same sync as the
+  card's button and shows its summary, so "Sync with Any now" can sit beside "Import from Any…" and show only when
+  Any is usable.
+- **Per-row choices in a field mapping.** A mapping row can carry its own `options`, so each outside property is
+  offered only the Glossa fields that fit its kind, and `emptyLabel` words "match it to nothing" ("Leave empty").
+- **More in a sync result.** `skipped` (a sentence; the sync could not run and that is not a failure, so no
+  summary is shown and the card keeps the sentence), `changed` (the Glossa items it changed, so an open page can
+  reload) and, on a conflict, `removed` (the outside item is gone: the list offers "Send again" and "Unlink" and
+  nothing is deleted). The runner keeps "Last synced" per device.
+- **`sends`.** A manifest can carry one plain sentence saying exactly what the plugin sends and where. Settings →
+  Privacy shows it.
+
+### Pairing
+
+The brief spoke of a code shown in Any and typed in Glossa. The Go connection did not do that any more (T45
+replaced it with a per-device approval in Glossa, checked in Go, plus a check of the account that is open in Any),
+and neither does the plugin: it keeps the same approval and account check. The key slot (`secret`) is kept for a
+credential Any may one day issue, and carries over any key the old connection held.
+
+### Supertags and properties (step 3, T46 part 2)
+
+Built in the plugin, on the host's dialog and its field-mapping list. `docs/sources/any-api.md` has the kinds and value
+shapes read from the description.
+
+- **The form is a few forms in a row, not one.** A form's fields cannot change when another field does, and the properties
+  depend on the supertag chosen. So "Send to Any" asks, in turn: the space (only when no space was chosen in the card and
+  there is more than one), the supertag ("Plain page" first; the space's own types; system and built-in types left out),
+  and, for that supertag, one list of its properties, each with only the Glossa fields that fit its kind, or "Leave empty".
+  A supertag with nothing Glossa can fill skips the last form.
+- **Fitting kinds only.** Text to text; dates to a date; tags to a multi-choice or tag list, by option name, only with options
+  that already exist; a number (the word count) to a number; a sermon's kind to a single choice. Booleans, objects and links
+  to other pages are never offered. The plugin never creates a type, a property or an option, and a test fails on any request
+  that would.
+- **Remembered.** The choice is kept per space and supertag (a hidden, per-device setting), and the last one used is the
+  default of the space. The next send needs no form; "Change supertag and properties…" asks again, and for a linked page it
+  settles the text first, then sets the type and the properties.
+- **Updates and the title.** Each update re-sends the mapped properties. A rename is sent as `set/any` with `{patch: {name}}`
+  (a value on the page, not a definition); the description suggests it works but does not confirm it, so a refusal is shown
+  plainly and does not stop the text from being sent. This removes the T45 "renames aren't sent" limit.
+- **Coming back.** When only Any changed, the properties that can come back are read into Glossa: a note's tags, and a
+  sermon's passages, preached date, theme and kind. A note's passage is set when the note is made and a sermon's tags are
+  not kept, so those stay as they are. What does not parse is left alone and said so.
+- **Left out.** "Link back to Glossa": Glossa has no link to an item that Any could open. A sermon's place and series: Glossa's
+  documents have no such fields (they have a preached date and a theme).
+
+### Two-way sync (step 4, T46 part 3)
+
+Built in the plugin's `sync()` and `resolve()`, on the shared runner from T48.
+
+- **Every link takes part, one at a time, oldest first.** For each link the plugin compares Glossa's side and the page with
+  what each looked like at the last sync (`glossa.sync.decide`): only Glossa changed, the page is updated; only Any changed,
+  the note or sermon is updated (and the properties that can come back); both changed, nothing is changed and the item goes
+  to the list; neither, nothing. A page whose change time has not moved is not read. A sync that has run 100 seconds stops
+  and leaves the rest for the next (a plugin call may not run on past two minutes).
+- **Deletes are never synced.** A page that is gone from Any or in its bin is listed as "Page removed in Any" with "Send
+  again" or "Unlink". A note or sermon in Glossa's bin or deleted is skipped and its page is never touched.
+- **The button and the switch.** "Sync with Any now" is in the plugin's card (with "Last synced", kept per device) and in
+  My work next to "Import from Any…", shown only while Any is usable. The sync when Glossa opens has the per-device switch
+  from T48, on by default, and skips quietly when Any is not open, with the sentence kept on the card.
+- **Pages that are open.** Before a sync the interface saves what the person has typed in open notes and sermons, so a sync
+  works from what they see and an unsaved edit counts as a change in Glossa. After it, the open pages the sync changed reload.
+  The summary has a "Review" button that opens the list in a dialog, with the same list in Settings → Plugins.
+- **Differs from T46.** The "Page removed" choices and the "needs you" list are the host's, shared with the other plugins to
+  come. The menu says "Send to Any" for a linked item too ("Update in Any" would need a menu label that follows the item); the
+  notice after says "Updated in Any".
+
+### Moving people over, and removing the Go connection (step 5)
+
+- **First start after the update.** The plugin host installs what ships with Glossa the first time a library is used in a
+  session (any plugin command, and the runner's sync at start), once per device. A plugin the person removes stays removed
+  (a small file, `builtin-seen.json`, remembers what was offered) until they add it back under "Included with Glossa".
+  Everything installs turned off.
+- **One migration for Any.** It runs once per library (a per-device marker, so it is safe to run twice) when the Any plugin
+  is installed. It carries over:
+  - the address: one the person typed, or one Glossa found on a port the plugin does not declare, becomes the typed address
+    (and its port is allowed); a usual one becomes the remembered address;
+  - the chosen space and the pairing (with its account), so a paired Glossa stays paired;
+  - the key, from its old credential-store name (`connect.any.key`) to the plugin's slot, with the old one removed (and a key in
+    the old pairing record, if there was one);
+  - every `any_links` row into `plugin_links` (device scope), with the same two baselines. The plugin hashes a note and a
+    page exactly as the Go connection did when nothing is mapped, so the first sync sees no false change;
+  - the plugin turned on, when the connection was on.
+- **Never loses a link.** A link the plugin already has is never overwritten, a setting it already has is kept, the marker is
+  written last (so a run that stopped half way is run again), and `any_links` is left in place, unused, for one release. Its
+  removal is in `docs/tasks/followups.md`.
+- **Removed and added back.** Settings → Connections no longer lists Any; it is in Settings → Plugins. Remove keeps the links by
+  default, and adding the plugin back finds the same pages (the migration does not run again).
+- **The Go connection is gone** (`internal/connect/any` and its frontend files), once the ported tests passed against the
+  plugin. The fake Any stays, as `e2e/fake-any.mjs` for the interface checks and as a Go test helper for the plugin's tests.
+- **Differs from the Go connection.** Turning the switch off unpairs, as before, through a `disabled()` handler the host now
+  calls. The menu says "Send to Any" for a linked item too. The page picker is two forms (search words, then the page) in place
+  of one list with a search box and "Show more". Import lists plain pages only.
