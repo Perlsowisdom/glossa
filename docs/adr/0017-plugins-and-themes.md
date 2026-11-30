@@ -219,9 +219,9 @@ differs from the text above.
   - The sync when Glossa opens is started by the interface at boot (`connect.sync_start`, once per session), which
     keeps the notice from being missed; the app itself runs nothing at start.
 
-## Addendum, 29 November 2026: what T49 decided (Proposed)
+## Addendum, 29 November 2026: what T49 decided (Accepted by the user, 29 November 2026)
 
-Status: Proposed. It records what the first plugin (Any, T49) needed from the host, and what it changed.
+Status: Accepted (approved by the user, 29 November 2026). It records what the first plugin (Any, T49) needed from the host, and what it changed.
 
 ### What the host gained (step 1)
 

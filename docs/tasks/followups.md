@@ -232,3 +232,6 @@ open was dropped, duplicates were merged, and the dates of the original notes ar
   the notice says "Updated in Any." [29 Nov]
 - The real Any app has not been asked whether `set/any` renames a page, or how a date property is written. The plugin reports a
   refusal in plain words. Check against the real app with the user's go-ahead. [29 Nov]
+- **Next small task (the user agreed, 29 Nov):** Import from Any lists plain pages only, so a page with a supertag can't be
+  imported. Let Import list pages of every supertag the space uses (system types still left out), and give a linked item the
+  label "Update in Any". Fix in the same task: Any's card says "Off until you turn it on." while the switch is on. [29 Nov]
