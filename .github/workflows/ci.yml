@@ -23,6 +23,11 @@ jobs:
       - name: Format
         if: runner.os == 'Linux'
         run: test -z "$(gofmt -l .)"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Plugin build tools (the plugin tests check the shipped bundle)
+        run: npm ci --prefix plugins
       - run: go vet ./...
       - run: go test ./...
       - name: Build tools tests
