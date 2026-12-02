@@ -13,11 +13,11 @@ import { applyInstalledThemes } from "../themes";
 
 interface Field { id: string; type: "text" | "secret" | "select" | "checkbox" | "folder" | "loopback"; label: string; help?: string; scope?: string; options?: { value: string; label: string }[]; hidden?: boolean }
 interface CardField extends Field { value?: unknown; set: boolean }
-interface Card { id: string; name: string; fields: CardField[]; buttons: { id: string; label: string }[]; status: { text: string; tone?: string }[]; problem?: string }
+interface Card { id: string; name: string; fields: CardField[]; buttons: { id: string; label: string; action?: string }[]; status: { text: string; tone?: string }[]; problem?: string }
 interface Info {
   id: string; name: string; version: string; author: string; licence: string; kind: "connection" | "tool" | "theme"; description?: string;
   enabled: boolean; not_reviewed: boolean; built_in: boolean; permissions: string[]; status?: string; status_text?: string;
-  card?: { fields?: Field[]; buttons?: unknown[] }; can_sync: boolean; links: number;
+  card?: { fields?: Field[]; buttons?: unknown[] }; can_sync: boolean; links: number; sync_words?: { button?: string; openLabel?: string };
 }
 interface Included { id: string; name: string; version: string; description?: string }
 interface Check {
@@ -120,9 +120,9 @@ export function pluginsSection(): { el: HTMLElement; show: () => void; focus: ()
     const note = h("p", { class: "msg plugin-last", "aria-live": "polite", "data-plugin-last": p.id }, s.last && !s.last_at ? s.last : lastSynced(s.last_at ?? 0, Date.now()));
     const said = h("p", { class: "hint plugin-said", "data-plugin-said": p.id }, s.last ?? "");
     return h("div", { class: "plugin-sync" },
-      toggleSwitch({ label: `Sync with ${p.name} when Glossa opens`, checked: s.on_open, hint: "Kept on this device. It never stops Glossa from opening.",
+      toggleSwitch({ label: p.sync_words?.openLabel || `Sync with ${p.name} when Glossa opens`, checked: s.on_open, hint: "Kept on this device. It never stops Glossa from opening.",
         onChange: async (on) => { await attempt(() => run("connect.sync_set_on_open", { id: p.id, on })); } }),
-      h("div", { class: "row" }, button(syncButton(p.name), async (e) => {
+      h("div", { class: "row" }, button(p.sync_words?.button || syncButton(p.name), async (e) => {
         const b = e.currentTarget as HTMLButtonElement;
         b.disabled = true;
         const r = await attempt(() => syncPlugin(p.id));
@@ -178,12 +178,26 @@ export function pluginsSection(): { el: HTMLElement; show: () => void; focus: ()
       ...rows,
       c.buttons.length ? h("div", { class: "row wrap" }, c.buttons.map((b) => button(b.label, async () => {
         note.clear();
-        await runPluginHandler(id, "button", { id: b.id }, note);
+        if (b.action === "syncAll") await syncAll(id, note);
+        else await runPluginHandler(id, "button", { id: b.id }, note);
         redraw();
       }, { "data-plugin-button": b.id }))) : null,
       note.el,
       c.problem ? h("p", { class: "msg error plugin-problem" }, c.problem) : null,
       c.status.map((l) => h("p", { class: `connection-status plugin-status ${l.tone ?? "ok"}`, "data-tone": l.tone ?? "ok" }, l.text)));
+  }
+
+  // A button that syncs and asks for everything again: the same summary and list as the card's sync button.
+  async function syncAll(id: string, note: Message) {
+    note.info("Working…");
+    try {
+      const r = await syncPlugin(id, true);
+      note.ok(r.message);
+      announce(r);
+      await conflicts();
+    } catch (e) {
+      note.error(e);
+    }
   }
 
   function fieldRow(id: string, f: CardField, redraw: () => void): HTMLElement {

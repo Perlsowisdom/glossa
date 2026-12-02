@@ -21,9 +21,10 @@ export interface SyncRunInfo {
 
 // syncPlugin is "Sync … now": unsaved edits in open notes and sermons are saved first (so a sync never overwrites
 // them), then the plugin syncs, then pages it changed reload.
-export async function syncPlugin(id: string): Promise<SyncRunInfo> {
+// all asks it to look at everything again, not only what changed (a button the plugin declared).
+export async function syncPlugin(id: string, all = false): Promise<SyncRunInfo> {
   await flushOpenDocs();
-  const r = await run<SyncRunInfo>("connect.sync_now", { id });
+  const r = await run<SyncRunInfo>("connect.sync_now", all ? { id, all: true } : { id });
   await afterSync(r);
   return r;
 }
