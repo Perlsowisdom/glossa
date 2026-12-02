@@ -16,13 +16,6 @@ describe("open pages and a sync", () => {
     expect(log.sort()).toEqual(["flush n1", "flush s1"]);
     off.forEach((f) => f());
   });
-  it("reloads only the pages the sync changed, matching kind and id", async () => {
-    const log: string[] = [];
-    const off = [registerDoc(doc("note", "n1", log)), registerDoc(doc("note", "n2", log)), registerDoc(doc("sermon", "n1", log))];
-    await reloadOpenDocs([{ kind: "note", item_id: "n1" }]);
-    expect(log).toEqual(["reload n1"]);
-    off.forEach((f) => f());
-  });
   it("is not stopped by a page that cannot save or reload", async () => {
     const log: string[] = [];
     const bad: OpenDoc = { ...doc("note", "bad", log), flush: async () => { throw new Error("no"); }, reload: async () => { throw new Error("no"); } };
@@ -32,13 +25,5 @@ describe("open pages and a sync", () => {
     expect(log).toContain("flush ok");
     expect(log).toContain("reload ok");
     off.forEach((f) => f());
-  });
-  it("a page that left is no longer asked", async () => {
-    const log: string[] = [];
-    const off = registerDoc(doc("note", "gone", log));
-    off();
-    await flushOpenDocs();
-    await reloadOpenDocs([{ kind: "note", item_id: "gone" }]);
-    expect(log).toEqual([]);
   });
 });

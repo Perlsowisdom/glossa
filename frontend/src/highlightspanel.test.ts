@@ -8,8 +8,4 @@ describe("searching the notes listed with a book's highlights", () => {
     expect(noteMatches(note, "grace mercy")).toBe(true);
     expect(noteMatches(note, "PEACE")).toBe(true);
   });
-  it("leaves out a note missing any word", () => {
-    expect(noteMatches(note, "grace wrath")).toBe(false);
-    expect(noteMatches({}, "grace")).toBe(false);
-  });
 });

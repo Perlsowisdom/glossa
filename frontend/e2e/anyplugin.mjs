@@ -22,7 +22,7 @@ export function answerWith(by = {}) {
 }
 
 // optionLabelled finds the value of the option of a select field whose label is `label`.
-export const optionLabelled = (label) => (f) => f.options.find((o) => o.label === label)?.value;
+const optionLabelled = (label) => (f) => f.options.find((o) => o.label === label)?.value;
 
 // call runs a handler and answers its forms. It returns what was said (notices), the forms that were asked, and the result.
 export async function callPlugin(app, id, handler, arg, answer = answerWith()) {
@@ -61,12 +61,8 @@ export async function setAnyAddress(app) {
 export const pairAny = (app, space = "Study") =>
   callPlugin(app, "any", "button", { id: "pair" }, answerWith({ space: optionLabelled(space) }));
 
-export const unpairAny = (app) => callPlugin(app, "any", "button", { id: "unpair" });
 
-// The state of the Any plugin's card, as commands report it.
-export const anyCard = (app) => app.run("plugin.card", { id: "any" });
 
-export const linksOf = (app) => app.run("plugin.list").then((l) => l.installed.find((p) => p.id === "any")?.links ?? 0);
 
 // The pages of a space in the fake, by title.
 export const pagesNamed = (app, name) => app.any.pages().filter((p) => p.name === name);

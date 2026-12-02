@@ -77,6 +77,15 @@ Glossa is designed from public sources and open data only.
 | `plugins/` | TypeScript source of the built-in plugins and the script that bundles them (`npm run build` in `plugins/`) |
 | `docs/` | ADRs, schema, specifications |
 
+## Testing
+
+- No unit tests that only check interface wording (labels, sentences, plurals, titles).
+- Unit tests (vitest) are for logic: parsing, ranges, layout maths, state changes, and bugs that were fixed. Keep one
+  test per distinct behaviour or fixed bug; merge repeats.
+- At most one e2e check per feature. Add or extend one only when it covers a path no other check covers. The scope and
+  the list of what is kept are in `docs/e2e-scope.md`.
+- Go tests are the place for rules the interface only displays.
+
 ## Working rules for agents
 
 - Work only in the directories your brief assigns. Changes to shared contracts (`internal/command`,

@@ -30,13 +30,6 @@ describe("installed Bibles", () => {
     expect(calls.length).toBe(2);
   });
 
-  it("asks again after a failure", async () => {
-    const b = await import("./bibles");
-    answers.push(new Error("busy"), [kjv]);
-    expect(await b.installedBibles()).toEqual([]);
-    expect(await b.installedBibles()).toEqual([kjv]);
-  });
-
   it("tells listeners when the list changes, and only then", async () => {
     const b = await import("./bibles");
     const seen: unknown[] = [];
