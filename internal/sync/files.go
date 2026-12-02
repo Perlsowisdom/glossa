@@ -14,6 +14,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/Perlsowisdom/glossa/internal/command"
 	"github.com/Perlsowisdom/glossa/internal/library"
 	"github.com/Perlsowisdom/glossa/internal/store"
 )
@@ -38,6 +39,26 @@ type Locations struct {
 	ModulesDir string
 	// ReleaseModule closes a module that is open, so its file can be replaced or removed. Optional.
 	ReleaseModule func(id string)
+	// Plugins is the plugin host, which keeps the sync files for a device whose sync goes through a sync plugin (ADR 0017). Nil in
+	// tests of the engine and wherever there is no plugin host: the folder is then used directly.
+	Plugins Plugins
+}
+
+// Plugins is what the sync commands ask of the plugin host. The host does everything to do with plugins; the sync package keeps
+// the encryption, the change records, the merge and the bin rules, and sees a plugin only as a Transport.
+type Plugins interface {
+	// Prepare runs the first start after an update (it installs the built-in plugins and moves this device's sync over). It is
+	// safe to call often.
+	Prepare(ctx context.Context, env *command.Env)
+	// SyncTransport is the transport of the sync plugin with this id, as it is turned on and off.
+	SyncTransport(env *command.Env, id string) Transport
+	// SyncLocation is the folder the sync plugin was told to use ("" when it has none).
+	SyncLocation(ctx context.Context, env *command.Env, id string) (string, error)
+	// UseFolderSync makes the built-in folder-sync plugin the one that keeps the sync files on this device, pointed at the folder,
+	// turned on. It returns the plugin's id and the folder as the plugin keeps it, and a function that puts everything back as it was
+	// (for a setup that fails). The id is "" when this device has no folder-sync plugin (the person removed it): the folder is then
+	// used directly.
+	UseFolderSync(ctx context.Context, env *command.Env, folder string) (id, kept string, undo func(), err error)
 }
 
 var moduleIDRE = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,63}$`)

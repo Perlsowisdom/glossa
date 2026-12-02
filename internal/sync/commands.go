@@ -15,10 +15,13 @@ import (
 )
 
 const (
-	stateFolder  = "folder"
-	secretName   = "sync.password"
-	rememberFlag = "remember"
-	autoOff      = "auto_off"
+	stateFolder = "folder"
+	// stateTransport is the id of the sync plugin that keeps the files on this device. Empty means the folder is used directly
+	// (the way it was before sync plugins, ADR 0017), which stays for a device whose built-in folder-sync plugin was removed.
+	stateTransport = "transport"
+	secretName     = "sync.password"
+	rememberFlag   = "remember"
+	autoOff        = "auto_off"
 )
 
 // AutoEvery is how often the app syncs by itself while it is open.
@@ -71,6 +74,7 @@ type manager struct {
 	eng  *Engine
 	st   *store.Store // the library eng works on
 	fold string       // its folder
+	tid  string       // the sync plugin it goes through ("" for the folder directly)
 	loc  Locations    // where books and modules from other devices go
 	emit func(string, any)
 	// lastErr is why the last sync failed, until one succeeds.
@@ -119,20 +123,26 @@ func fail(err error) error {
 // engine returns the unlocked engine for the configured folder, opening it with the password given,
 // or the one in memory, or the one saved in the keychain.
 func (m *manager) engine(ctx context.Context, env *command.Env, folder, pw string) (*Engine, string, error) {
+	if m.loc.Plugins != nil {
+		m.loc.Plugins.Prepare(ctx, env) // the first start after an update moves this device's sync over to the plugin
+	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.takeEmitter(ctx)
+	tid := ""
+	cf, ctid, werr := m.where(ctx, env)
 	if folder == "" {
-		f, _, err := env.Store.SyncState(ctx, stateFolder)
-		if err != nil {
-			return nil, "", err
+		if werr != nil {
+			return nil, "", werr
 		}
-		folder = f
+		folder, tid = cf, ctid
+	} else if werr == nil && cf == folder {
+		tid = ctid // the folder that is set up, asked for by name
 	}
 	if folder == "" {
 		return nil, "", command.Errorf("not_configured", "sync is not set up; run sync.setup")
 	}
-	if pw == "" && m.eng != nil && m.st == env.Store && m.fold == folder {
+	if pw == "" && m.eng != nil && m.st == env.Store && m.fold == folder && m.tid == tid {
 		return m.eng, folder, nil
 	}
 	if pw == "" {
@@ -142,13 +152,41 @@ func (m *manager) engine(ctx context.Context, env *command.Env, folder, pw strin
 		}
 		pw = saved
 	}
-	e, err := Open(ctx, env.Store, NewFolder(folder), pw)
+	e, err := Open(ctx, env.Store, m.transport(env, folder, tid), pw)
 	if err != nil {
 		return nil, folder, err
 	}
 	m.attach(e)
-	m.eng, m.st, m.fold = e, env.Store, folder
+	m.eng, m.st, m.fold, m.tid = e, env.Store, folder, tid
 	return e, folder, nil
+}
+
+// where is the folder this device syncs through and the sync plugin that reaches it ("" for the folder used directly). With a
+// plugin the folder is the one chosen in the plugin's settings, so choosing another there makes the next sync look at that one,
+// where the password is checked against it before anything is written.
+func (m *manager) where(ctx context.Context, env *command.Env) (folder, tid string, err error) {
+	if folder, _, err = env.Store.SyncState(ctx, stateFolder); err != nil || folder == "" || m.loc.Plugins == nil {
+		return folder, "", err
+	}
+	if tid, _, err = env.Store.SyncState(ctx, stateTransport); err != nil || tid == "" {
+		return folder, "", err
+	}
+	loc, err := m.loc.Plugins.SyncLocation(ctx, env, tid)
+	if err != nil {
+		return folder, tid, err
+	}
+	if loc == "" {
+		return folder, tid, ErrFolderMissing
+	}
+	return loc, tid, nil
+}
+
+// transport is what reaches the sync files: the sync plugin tid, or the folder directly.
+func (m *manager) transport(env *command.Env, folder, tid string) Transport {
+	if tid != "" && m.loc.Plugins != nil {
+		return m.loc.Plugins.SyncTransport(env, tid)
+	}
+	return NewFolder(folder)
 }
 
 // takeEmitter keeps the interface's event sender, if ctx has one. m.mu is held.
@@ -223,7 +261,29 @@ func (m *manager) setup(ctx context.Context, env *command.Env, p SetupParams) (S
 	if st, err := os.Stat(p.Folder); err != nil || !st.IsDir() {
 		return Status{}, fail(ErrFolderMissing)
 	}
-	t := NewFolder(p.Folder)
+	// The folder is reached through the built-in folder-sync plugin when this device has it, and directly when the person removed it.
+	var t Transport = NewFolder(p.Folder)
+	tid, undo := "", func() {}
+	if m.loc.Plugins != nil {
+		m.loc.Plugins.Prepare(ctx, env)
+		id, folder, u, err := m.loc.Plugins.UseFolderSync(ctx, env, p.Folder)
+		if err != nil {
+			return Status{}, fail(err)
+		}
+		if id != "" {
+			tid, undo, t, p.Folder = id, u, m.loc.Plugins.SyncTransport(env, id), folder
+		}
+	}
+	oldFolder, _, _ := env.Store.SyncState(ctx, stateFolder)
+	oldTid, _, _ := env.Store.SyncState(ctx, stateTransport)
+	done := false
+	defer func() {
+		if !done { // nothing about how this device syncs changes unless setup went through
+			undo()
+			_ = env.Store.SetSyncState(ctx, stateFolder, oldFolder)
+			_ = env.Store.SetSyncState(ctx, stateTransport, oldTid)
+		}
+	}()
 	ok, err := IsInitialised(ctx, t)
 	if err != nil {
 		return Status{}, fail(err)
@@ -245,6 +305,9 @@ func (m *manager) setup(ctx context.Context, env *command.Env, p SetupParams) (S
 	if err := env.Store.SetSyncState(ctx, stateFolder, p.Folder); err != nil {
 		return Status{}, err
 	}
+	if err := env.Store.SetSyncState(ctx, stateTransport, tid); err != nil {
+		return Status{}, err
+	}
 	if err := e.Join(ctx); err != nil {
 		return Status{}, fail(err)
 	}
@@ -260,9 +323,10 @@ func (m *manager) setup(ctx context.Context, env *command.Env, p SetupParams) (S
 	m.mu.Lock()
 	m.takeEmitter(ctx)
 	m.attach(e)
-	m.eng, m.st, m.fold = e, env.Store, p.Folder
+	m.eng, m.st, m.fold, m.tid = e, env.Store, p.Folder, tid
 	m.lastErr, m.lastCode = "", ""
 	m.mu.Unlock()
+	done = true
 	return m.status(ctx, env, struct{}{})
 }
 
@@ -413,6 +477,9 @@ func (m *manager) status(ctx context.Context, env *command.Env, _ struct{}) (Sta
 	if err := needStore(env); err != nil {
 		return s, err
 	}
+	if m.loc.Plugins != nil {
+		m.loc.Plugins.Prepare(ctx, env)
+	}
 	s.DeviceID = env.Store.Device()
 	s.DeviceName, _ = env.Store.DeviceName(ctx, s.DeviceID)
 	folder, _, err := env.Store.SyncState(ctx, stateFolder)
@@ -423,6 +490,10 @@ func (m *manager) status(ctx context.Context, env *command.Env, _ struct{}) (Sta
 	if !s.Configured {
 		return s, nil
 	}
+	tid := ""
+	if f, t, werr := m.where(ctx, env); werr == nil { // with a sync plugin, the folder is the one its settings name
+		folder, tid, s.Folder = f, t, f
+	}
 	if v, _, _ := env.Store.SyncState(ctx, autoOff); v == "" {
 		s.Automatic = true
 	}
@@ -431,7 +502,7 @@ func (m *manager) status(ctx context.Context, env *command.Env, _ struct{}) (Sta
 	m.mu.Unlock()
 	_, s.PasswordSaved = func() (string, bool) { v, err := m.keys.Get(secretName); return v, err == nil }()
 	m.mu.Lock()
-	s.Unlocked = m.eng != nil && m.st == env.Store && m.fold == folder
+	s.Unlocked = m.eng != nil && m.st == env.Store && m.fold == folder && m.tid == tid
 	m.mu.Unlock()
 	s.Unlocked = s.Unlocked || s.PasswordSaved
 	if v, ok, _ := env.Store.SyncState(ctx, stateLastSync); ok {
@@ -539,10 +610,10 @@ func (m *manager) stop(ctx context.Context, env *command.Env, _ struct{}) (Done,
 		return Done{}, err
 	}
 	m.mu.Lock()
-	m.eng, m.st, m.fold = nil, nil, ""
+	m.eng, m.st, m.fold, m.tid = nil, nil, "", ""
 	m.mu.Unlock()
 	_ = m.keys.Delete(secretName)
-	for _, k := range []string{stateFolder, rememberFlag, stateLastSync} {
+	for _, k := range []string{stateFolder, stateTransport, rememberFlag, stateLastSync} {
 		if err := env.Store.SetSyncState(ctx, k, ""); err != nil {
 			return Done{}, fmt.Errorf("sync.stop: %w", err)
 		}

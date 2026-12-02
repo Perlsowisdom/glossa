@@ -194,7 +194,7 @@ func TestWrongPassword(t *testing.T) {
 	a.mkNote("N1", "x")
 	a.sync()
 	b := newDev(t, "Desktop")
-	_, err := Open(context.Background(), b.st, NewFolder(folder), "not the right password")
+	_, err := Open(context.Background(), b.st, testTransport(t, folder), "not the right password")
 	if !errors.Is(err, ErrWrongPassword) {
 		t.Fatalf("Open = %v", err)
 	}
@@ -209,15 +209,15 @@ func TestWrongPassword(t *testing.T) {
 		t.Fatal("test setup: key file layout changed")
 	}
 	os.WriteFile(kp, []byte(weak), 0o644)
-	if _, err := Open(context.Background(), b.st, NewFolder(folder), password); !errors.Is(err, ErrCorrupt) {
+	if _, err := Open(context.Background(), b.st, testTransport(t, folder), password); !errors.Is(err, ErrCorrupt) {
 		t.Fatalf("weak parameters accepted: %v", err)
 	}
 	os.WriteFile(kp, []byte("not json"), 0o644)
-	if _, err := Open(context.Background(), b.st, NewFolder(folder), password); !errors.Is(err, ErrCorrupt) {
+	if _, err := Open(context.Background(), b.st, testTransport(t, folder), password); !errors.Is(err, ErrCorrupt) {
 		t.Fatalf("garbage key file: %v", err)
 	}
 	os.Remove(kp)
-	if _, err := Open(context.Background(), b.st, NewFolder(folder), password); !errors.Is(err, ErrNotInitialised) {
+	if _, err := Open(context.Background(), b.st, testTransport(t, folder), password); !errors.Is(err, ErrNotInitialised) {
 		t.Fatalf("missing key file: %v", err)
 	}
 	if body, _, _ := b.note("N1"); body != "" {

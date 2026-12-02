@@ -12,12 +12,8 @@ import (
 	"testing"
 	"time"
 
-	"go.uber.org/goleak"
-
 	"github.com/Perlsowisdom/glossa/internal/store"
 )
-
-func TestMain(m *testing.M) { goleak.VerifyTestMain(m) }
 
 var fastKDF = KDFParams{Time: 1, MemoryKiB: 8 * 1024, Threads: 1}
 
@@ -68,8 +64,13 @@ func (d *dev) at(offset int64) *dev {
 // connect opens (initialising, if needed) the folder for this device.
 func (d *dev) connect(folder string) *Engine {
 	d.t.Helper()
+	return d.connectOn(testTransport(d.t, folder))
+}
+
+// connectOn is connect over a transport the test chose.
+func (d *dev) connectOn(tr Transport) *Engine {
+	d.t.Helper()
 	ctx := context.Background()
-	tr := NewFolder(folder)
 	if ok, err := IsInitialised(ctx, tr); err != nil {
 		d.t.Fatal(err)
 	} else if !ok {

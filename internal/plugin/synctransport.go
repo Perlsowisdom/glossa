@@ -47,7 +47,7 @@ func (m *Manager) SyncTransport(env *command.Env, id string) transport.Transport
 	return &SyncTransport{runtime: func() (*Runtime, error) {
 		e, err := m.load(id)
 		if err != nil {
-			return nil, err
+			return nil, command.Errorf("not_found", "The plugin that keeps your sync files is not installed. Add it back in Settings → Plugins, or set sync up again.")
 		}
 		if e.Manifest.Kind != KindSync {
 			return nil, command.Errorf("bad_params", "%s is not a sync plugin", e.Manifest.Name)
