@@ -2,7 +2,8 @@
 
 import { openExport } from "../printexport";
 import { ItemSummary, Message, run } from "../api";
-import { tocOptions } from "../bookhelpers";
+import { Layout, tocOptions } from "../bookhelpers";
+import { currentLayout, setLayout } from "../booklayout";
 import { button, clear, h } from "../dom";
 import { closePopover, togglePopover } from "../popover";
 import { markSegments } from "../helpers";
@@ -89,6 +90,7 @@ export function bookMenu(c: BookCtx) {
     },
     link: () => (c.book ? `#book/${encodeURIComponent(c.book.item_id)}?file=${encodeURIComponent(c.book.file_id)}${c.book.reflowable ? "" : `&page=${c.section}`}` : null),
     print: () => print(c),
+    layout: { current: () => currentLayout(), set: (l: Layout) => setLayout(l) },
     get ink() {
       return isPdf(c) ? inkMenu(c) : null;
     },
