@@ -235,3 +235,16 @@ open was dropped, duplicates were merged, and the dates of the original notes ar
 - **Next small task (the user agreed, 29 Nov):** Import from Any lists plain pages only, so a page with a supertag can't be
   imported. Let Import list pages of every supertag the space uses (system types still left out), and give a linked item the
   label "Update in Any". Fix in the same task: Any's card says "Off until you turn it on." while the switch is on. [29 Nov]
+
+### Asked for by the user, 1 December 2026 (task numbers given; briefs written when each starts)
+- **T57: Readium Annotations import and export** (ADR 0018): orange, strikethrough and outline styles; `.annotation`
+  files; the converter API for plugins. After T48, before the plugins that move highlights.
+- **T58: spellcheck in the app.** "Spellcheck doesn't work on the app." Check the editor's `spellcheck` attribute and
+  the WebView2 (Windows), WKWebView (macOS) and WebKitGTK (Linux) settings Wails exposes; underline and suggestions on
+  right-click in notes and sermons, with the language following the system.
+- **T59: choose the book of the Bible from the Bible tab.** "The book of the Bible should be selected from the tab where
+  you can select the Bible translation too." Like T47's version button: the passage part of the tab ("Isaiah 64 ▾")
+  opens a book and chapter chooser.
+- **T60: continuous (infinite) scrolling when reading books**, as an option beside pages, for EPUB (and PDF if it fits).
+- **T61: updates in the ? (help) menu.** "Updates should also show up in the question section." Show "Update ready"
+  (with Install and restart) or "Check for updates", and the current version, in the help menu at the bottom of the rail.
