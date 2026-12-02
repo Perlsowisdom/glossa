@@ -10,7 +10,6 @@ import {
 } from "../connectwords";
 import { toggleSwitch } from "../controls";
 import { badge, button, clear, field, h } from "../dom";
-import { obsidianSection } from "./obsidiancard";
 
 export function connectionsSection(): { el: HTMLElement; show: () => void; focus: () => void } {
   const list = h("div", { class: "connections" });
@@ -106,7 +105,6 @@ export function connectionsSection(): { el: HTMLElement; show: () => void; focus
       body.append(keyShownByDefault(c) ? keyForm
         : moreOptions(c.id, keyForm));
     }
-    if (c.id === "obsidian") body.append(obsidianSection(() => check(c.id), say));
     return body;
   }
 

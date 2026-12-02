@@ -44,7 +44,7 @@ function busy(delta: number) {
 }
 
 // Commands after which what menus offer may have changed (a connection turned on or paired, a plugin changed).
-const CHANGES_CONNECTIONS = /^(connect\.(enable|disable|set_key|clear_key)|any\.(pair|unpair)|obsidian\.set_vault|plugin\.(enable|disable|install|add_back|remove|set_setting|set_secret|clear_secret|invoke|reply))$/;
+const CHANGES_CONNECTIONS = /^(connect\.(enable|disable|set_key|clear_key)|any\.(pair|unpair)|plugin\.(enable|disable|install|add_back|remove|set_setting|set_secret|clear_secret|invoke|reply))$/;
 const commandListeners = new Set<(id: string) => void>();
 // afterCommand runs fn after a command that may change what menus offer has finished.
 export function afterCommand(fn: (id: string) => void): void { commandListeners.add(fn); }
