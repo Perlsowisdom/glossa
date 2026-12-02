@@ -8,7 +8,8 @@ export const plural = (n: number, one: string, many: string): string => (n === 1
 // plainText makes a title or path fit the checks every word a plugin shows goes through: no code-like names (a file called my_note.md is shown
 // as "my note.md"), no markup.
 export function plainText(s: string, max = 100): string {
-  const t = (s || "").replace(/_/g, " ").replace(/[<>&]/g, "").replace(/\s+/g, " ").trim();
+  // A bare "null" or "undefined" would pass for a code value: it is shown with a capital.
+  const t = (s || "").replace(/_/g, " ").replace(/[<>&]/g, "").replace(/\b(undefined|null|NaN)\b/g, (w) => w[0].toUpperCase() + w.slice(1)).replace(/\s+/g, " ").trim();
   if (!t) return "(untitled)";
   const r = Array.from(t);
   return r.length > max ? r.slice(0, max - 1).join("") + "…" : t;

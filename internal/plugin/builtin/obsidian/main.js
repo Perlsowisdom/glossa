@@ -1032,7 +1032,7 @@
   // obsidian/src/words.ts
   var plural = (n, one, many) => n === 1 ? `1 ${one}` : `${n} ${many}`;
   function plainText(s, max = 100) {
-    const t = (s || "").replace(/_/g, " ").replace(/[<>&]/g, "").replace(/\s+/g, " ").trim();
+    const t = (s || "").replace(/_/g, " ").replace(/[<>&]/g, "").replace(/\b(undefined|null|NaN)\b/g, (w) => w[0].toUpperCase() + w.slice(1)).replace(/\s+/g, " ").trim();
     if (!t) return "(untitled)";
     const r = Array.from(t);
     return r.length > max ? r.slice(0, max - 1).join("") + "…" : t;
