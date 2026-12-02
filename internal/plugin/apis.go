@@ -28,6 +28,7 @@ var permWords = map[string]string{
 	PermItemsWrite: "permission to change your items",
 	PermLinks:      "permission to keep links",
 	PermFolder:     "permission to use a folder",
+	PermFolderSync: "permission to keep sync files in a folder",
 	PermSecret:     "permission to keep a key",
 	PermSettings:   "permission to keep settings",
 	PermSync:       "permission to take part in sync",
@@ -263,6 +264,8 @@ func (r *Runtime) installServices(g *goja.Object) {
 		return r.async(func(ctx context.Context) (any, error) { return nil, r.folderWrite(ctx, rel, text) })
 	})
 	_ = g.Set("folder", folder)
+
+	r.installSyncFolder(g)
 
 	secret := vm.NewObject()
 	set(secret, "get", func(call goja.FunctionCall) goja.Value {

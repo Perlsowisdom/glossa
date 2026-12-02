@@ -259,8 +259,9 @@ func TestNothingCanBeDeletedAndTheBinIsLeftAlone(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// The only "remove" is glossa.links.remove, which removes a link, never an item.
-	if !strings.Contains(out, `"names":["links.remove"]`) || !strings.Contains(out, "in the bin") || strings.Contains(out, "updated") {
+	// The only removes are glossa.links.remove, which removes a link, never an item, and glossa.syncFolder's two, which only a sync
+	// plugin can use and which delete encrypted sync files in its own folder (a sync plugin is given no items).
+	if !strings.Contains(out, `"names":["links.remove","syncFolder.remove","syncFolder.removeAll"]`) || !strings.Contains(out, "in the bin") || strings.Contains(out, "updated") {
 		t.Fatal(out)
 	}
 	for _, c := range g.items.cmds {

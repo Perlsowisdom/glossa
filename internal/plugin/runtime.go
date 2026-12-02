@@ -30,6 +30,7 @@ type Error struct {
 	Plugin  string
 	Message string
 	Stopped bool   // the plugin was stopped (it took too long or broke a limit)
+	Code    string // the `code` the plugin's error carried (a sync plugin's not_exist, exists, folder_missing or disk_full)
 	Plain   bool   // the plugin said the message is for the person (an error with plain = true): shown as it is
 	Stack   string // for the log only
 }
@@ -74,6 +75,7 @@ type Runtime struct {
 	drain    goja.Callable
 	then     goja.Callable
 	netc     *netClient
+	held     held // data held for a sync plugin's calls (apis_syncfolder.go)
 
 	mu    sync.Mutex
 	names map[string]bool // the handlers the plugin registered
@@ -98,6 +100,13 @@ func NewRuntime(m Manifest, code string, svc *Services, lim Limits) (*Runtime, e
 	}
 	if svc == nil {
 		svc = &Services{}
+	}
+	if m.Kind == KindSync {
+		// A sync plugin sees encrypted files and their names, never the person's items, whatever its files say.
+		for _, k := range syncRefused {
+			delete(perms.kinds, k)
+		}
+		svc.Items, svc.Links = nil, nil
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	r := &Runtime{m: m, perms: perms, svc: svc, lim: lim, vm: goja.New(), jobs: make(chan func(), 64),
@@ -265,7 +274,7 @@ func (r *Runtime) jsError(err error) error {
 		}
 		stack := ex.String()
 		r.svc.logf("error", r.m.ID, "%s", stack)
-		return &Error{Plugin: r.name(), Message: oneLine(msg, 200), Stack: stack, Plain: isPlain(ex.Value())}
+		return &Error{Plugin: r.name(), Message: oneLine(msg, 200), Stack: stack, Plain: isPlain(ex.Value()), Code: errCode(ex.Value())}
 	}
 	return &Error{Plugin: r.name(), Message: oneLine(err.Error(), 200)}
 }
@@ -329,7 +338,7 @@ func (r *Runtime) async(work func(ctx context.Context) (any, error)) goja.Value 
 		r.post(func() {
 			r.pending.Add(-1)
 			if err != nil {
-				_ = reject(r.vm.NewGoError(errors.New(capital(err.Error()))))
+				_ = reject(r.errorValue(err))
 			} else if jv, jerr := r.goValue(v); jerr != nil {
 				_ = reject(r.vm.NewGoError(jerr))
 			} else {
@@ -446,7 +455,7 @@ func (r *Runtime) reasonError(v goja.Value) error {
 		}
 	}
 	r.svc.logf("error", r.m.ID, "%s", firstNonEmpty(stack, msg))
-	return &Error{Plugin: r.name(), Message: oneLine(msg, 200), Stack: stack, Plain: isPlain(v)}
+	return &Error{Plugin: r.name(), Message: oneLine(msg, 200), Stack: stack, Plain: isPlain(v), Code: errCode(v)}
 }
 
 // isPlain says whether a thrown error carries plain = true: the plugin worded its message for the person, so

@@ -50,6 +50,8 @@ func DescribePerm(s string) string {
 		return "Remember which of your items match which items outside Glossa."
 	case PermFolder:
 		return "Read and write files in one folder you choose. It can't delete or rename them."
+	case PermFolderSync:
+		return "Keep Glossa's encrypted sync files in one folder you choose: make, replace and delete them there. It sees only their names and scrambled contents, and nothing outside that folder."
 	case PermSecret:
 		return "Keep one key or password in your computer's password store."
 	case PermSettings:

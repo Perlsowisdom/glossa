@@ -27,10 +27,12 @@ const (
 	KindConnection Kind = "connection"
 	KindTool       Kind = "tool"
 	KindTheme      Kind = "theme"
+	// KindSync is a transport for device sync (ADR 0017): it keeps the encrypted sync files somewhere, and sees nothing else.
+	KindSync Kind = "sync"
 )
 
 // BuiltInIDs are the ids of the plugins that ship with Glossa (ADR 0017). Only those plugins may use them.
-var BuiltInIDs = []string{"any", "readwise", "obsidian", "zotero", "sync"}
+var BuiltInIDs = []string{"any", "readwise", "obsidian", "zotero", "sync", "foldersync"}
 
 // Menu is one entry a plugin adds to Glossa's menus.
 type Menu struct {
@@ -137,6 +139,9 @@ const (
 	PermItemsWrite = "items.write"
 	PermLinks      = "links"
 	PermFolder     = "folder"
+	// PermFolderSync lets a sync plugin make, replace and delete the encrypted sync files in one folder the person chose,
+	// and nothing else. Only the sync kind may ask for it, and the sync kind may not ask for PermFolder.
+	PermFolderSync = "folder:sync"
 	PermSecret     = "secret"
 	PermSettings   = "settings"
 	PermSync       = "sync"
@@ -156,7 +161,7 @@ type Perm struct {
 // ParsePerm reads one permission string. It does not say whether the permission is available yet.
 func ParsePerm(s string) (Perm, error) {
 	switch s {
-	case PermItemsRead, PermItemsWrite, PermLinks, PermFolder, PermSecret, PermSettings, PermSync, PermCite, PermLoopbackAsk:
+	case PermItemsRead, PermItemsWrite, PermLinks, PermFolder, PermFolderSync, PermSecret, PermSettings, PermSync, PermCite, PermLoopbackAsk:
 		return Perm{Kind: s}, nil
 	}
 	if rest, ok := strings.CutPrefix(s, "net:loopback:"); ok {
@@ -299,7 +304,7 @@ func (m Manifest) Validate(o CheckOptions) []string {
 		}
 	}
 	switch m.Kind {
-	case KindConnection, KindTool:
+	case KindConnection, KindTool, KindSync:
 		if m.Main == "" {
 			bad("A %s plugin needs a main file (a .js file).", m.Kind)
 		} else if !strings.HasSuffix(m.Main, ".js") {
@@ -321,9 +326,9 @@ func (m Manifest) Validate(o CheckOptions) []string {
 			bad("A theme asks for no permissions.")
 		}
 	case "":
-		bad("plugin.json has no kind (connection, tool or theme).")
+		bad("plugin.json has no kind (connection, tool, sync or theme).")
 	default:
-		bad("The kind %q is not one Glossa knows (connection, tool or theme).", m.Kind)
+		bad("The kind %q is not one Glossa knows (connection, tool, sync or theme).", m.Kind)
 	}
 	for _, f := range []string{m.Main, m.Theme, m.Icon} {
 		if f != "" && !safeFileName(f) {
@@ -367,6 +372,7 @@ func (m Manifest) validatePermissions() []string {
 		if p.Kind == PermCite {
 			out = append(out, "The permission \"cite\" is not yet supported.")
 		}
+		out = append(out, m.kindPermission(p, s)...)
 	}
 	if seen[PermLinks] {
 		if m.Links != "device" && m.Links != "library" {
@@ -378,6 +384,21 @@ func (m Manifest) validatePermissions() []string {
 	return out
 }
 
+// syncRefused are the permissions a sync plugin may not have: it sees encrypted files and their names, never the
+// person's items, and it does not take part in the item sync.
+var syncRefused = []string{PermItemsRead, PermItemsWrite, PermLinks, PermSync, PermCite, PermFolder}
+
+// kindPermission says what is wrong with one permission for this kind of plugin.
+func (m Manifest) kindPermission(p Perm, s string) []string {
+	switch {
+	case m.Kind == KindSync && contains(syncRefused, p.Kind):
+		return []string{fmt.Sprintf("A sync plugin only sees Glossa's encrypted sync files and their names, so it cannot ask for %q.", s)}
+	case m.Kind != KindSync && p.Kind == PermFolderSync:
+		return []string{"Only a sync plugin can ask for \"folder:sync\"."}
+	}
+	return nil
+}
+
 func (m Manifest) validateInterface() []string {
 	var out []string
 	bad := func(format string, a ...any) { out = append(out, fmt.Sprintf(format, a...)) }
@@ -386,6 +407,14 @@ func (m Manifest) validateInterface() []string {
 			bad("A theme has no menus or settings card.")
 		}
 		return out
+	}
+	if m.Kind == KindSync {
+		if len(m.Menus) > 0 || m.Sync != nil {
+			bad("A sync plugin has no menu entries and no sync words: it is only a place to keep files.")
+		}
+		if m.Links != "" {
+			bad("A sync plugin keeps no links.")
+		}
 	}
 	ids := map[string]bool{}
 	for _, e := range m.Menus {
@@ -479,7 +508,9 @@ func (m Manifest) validateInterface() []string {
 		case "secret":
 			needs(PermSecret, "holds a key")
 		case "folder":
-			needs(PermFolder, "picks a folder")
+			if !perms.Has(PermFolder) && !perms.Has(PermFolderSync) {
+				needs(PermFolder, "picks a folder")
+			}
 		case "loopback":
 			needs(PermLoopbackAsk, "takes the address of a program on this computer")
 			if f.Scope == "library" {
