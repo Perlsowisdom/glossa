@@ -306,6 +306,8 @@ Readwise leave their notes; no automatic or background import; no sending to Rea
 
 ## Addendum: Obsidian, export and import (T40d part 2)
 
+Note (2 December 2026): Obsidian is now a built-in plugin under ADR 0017 (T51). The Go connection described here was removed in T51b; this addendum is history.
+
 Obsidian is a connection with sign-in kind `folder` and the capabilities import and export. It has no network code:
 `Sends()` says it only reads and writes Markdown files in the chosen vault folder. The vault folder and the
 subfolder in it (default `Glossa`) are the per-device setting `connect.obsidian.config`, chosen with the folder dialog

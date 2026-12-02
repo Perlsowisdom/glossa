@@ -224,8 +224,8 @@ open was dropped, duplicates were merged, and the dates of the original notes ar
 
 - Remove the `any_links` table (and `any_links` from `store/remote.go`'s per-device list) one release after the Any plugin
   shipped: the plugin's own `plugin_links` rows replaced it, and nothing reads it but the migration. [29 Nov]
-- Obsidian (T51) is still a Go connection. It joins the sync runner (an optional `Syncer`) when it becomes a plugin, with the
-  same summary, "Needs you" list and "Last synced". [29 Nov]
+- Remove the `obsidian_links` table one release after the Obsidian plugin shipped. Nothing reads it but the migration into the
+  plugin (`prepare_obsidian.go`), and its per-device entry in `store/remote.go` goes with it. [2 Dec]
 - Remove the `readwise_sources` and `readwise_highlights` tables one release after the Readwise plugin shipped. Nothing reads them
   but the migration into the plugin (`prepare_readwise.go`). [2 Dec]
 - Any's page picker lists plain pages only and shows up to 100 results with no "Show more". The host's forms have no

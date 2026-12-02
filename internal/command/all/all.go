@@ -14,7 +14,6 @@ import (
 	"github.com/Perlsowisdom/glossa/internal/command"
 	"github.com/Perlsowisdom/glossa/internal/command/core"
 	"github.com/Perlsowisdom/glossa/internal/connect"
-	"github.com/Perlsowisdom/glossa/internal/connect/obsidian"
 	"github.com/Perlsowisdom/glossa/internal/connect/zotero"
 	"github.com/Perlsowisdom/glossa/internal/csl"
 	"github.com/Perlsowisdom/glossa/internal/document"
@@ -70,10 +69,9 @@ func RegistryWithPlugins(dataDir string, s secrets.Store) (*command.Registry, *p
 	assistant.Register(r, s)
 	foldersync.Register(r, s, foldersync.Locations{BooksDir: filepath.Join(dataDir, "synced-books"),
 		ModulesDir: filepath.Join(dataDir, "modules"), ReleaseModule: bibles.Release})
-	z, ob := zotero.New(), obsidian.New()
-	svc := connect.Register(r, s, z, ob)
+	z := zotero.New()
+	svc := connect.Register(r, s, z)
 	z.Register(r, svc)
-	ob.Register(r, svc)
 	pm := plugin.Register(r, filepath.Join(dataDir, "plugins"), s, plugin.BuiltIn())
 	svc.AddSyncProvider(pm.SyncSources)
 	svc.AddSyncPrepare(pm.Prepare)
