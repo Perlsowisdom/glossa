@@ -11,7 +11,7 @@ import { createHash } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import { join } from "node:path";
 import { SERMON_TYPE, TASK_TYPE } from "./fake-any.mjs";
-import { answerWith, callPlugin, pagesNamed, pairAny, putAnyInState } from "./anyplugin.mjs";
+import { answerWith, callPlugin, pagesNamed, pairAny, putAnyInState, setAnyAddress } from "./anyplugin.mjs";
 
 const openOn = async (page, hash = "#settings/plugins") => {
   await page.evaluate((h) => { location.hash = h; }, hash);
@@ -552,7 +552,7 @@ const checks = [
       t.assert.equal(await card(page).getByRole("switch", { name: "Use Any" }).isChecked(), false, "it came back turned on");
       t.assert.equal((await app.run("plugin.list")).installed.find((p) => p.id === "any").links, 1, "the link was lost");
       await app.run("plugin.set_setting", { id: "any", key: "candidates", value: [] });
-      await app.run("plugin.set_setting", { id: "any", key: "address", value: app.any.address });
+      await setAnyAddress(app);
       await app.run("plugin.enable", { id: "any" });
       await pairAny(app);
       await app.run("note.update", { id: n.id, body: "after adding it back" });
