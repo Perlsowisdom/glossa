@@ -21,7 +21,7 @@ type pluginSyncer struct {
 func (m *Manager) SyncSources() []connect.SyncSource {
 	var out []connect.SyncSource
 	for _, e := range m.installed() {
-		if e.State.Enabled && e.Manifest.Kind != KindTheme && contains(e.State.Granted, PermSync) {
+		if e.State.Enabled && e.Manifest.Kind != KindTheme && e.Manifest.Kind != KindSync && contains(e.State.Granted, PermSync) {
 			off := e.Manifest.Sync != nil && e.Manifest.Sync.OnOpen != nil && !*e.Manifest.Sync.OnOpen
 			out = append(out, connect.SyncSource{ID: e.Manifest.ID, Name: e.Manifest.Name, Syncer: pluginSyncer{m, e.Manifest.ID}, OnOpenOff: off})
 		}

@@ -55,6 +55,10 @@ type Manager struct {
 	callSeq int
 }
 
+// syncCallLimit is how long one call to a sync plugin may go on without finishing: a big file moves to a slow USB drive or a
+// cloud folder that is itself syncing.
+const syncCallLimit = 10 * time.Minute
+
 type loaded struct {
 	rt    *Runtime
 	store *store.Store
@@ -151,7 +155,7 @@ type Info struct {
 	Version     string     `json:"version"`
 	Author      string     `json:"author"`
 	Licence     string     `json:"licence"`
-	Kind        Kind       `json:"kind" enum:"connection,tool,theme"`
+	Kind        Kind       `json:"kind" enum:"connection,tool,sync,theme"`
 	Description string     `json:"description,omitempty"`
 	Sends       string     `json:"sends,omitempty" desc:"One plain sentence: exactly what it sends and where"`
 	Enabled     bool       `json:"enabled"`
@@ -299,7 +303,11 @@ func (m *Manager) runtime(env *command.Env, id string) (*Runtime, error) {
 	}
 	m2 := e.Manifest
 	m2.Permissions = e.grantedNow() // only what the person approved
-	rt, err := NewRuntime(m2, string(code), m.services(e, env), m.Limits)
+	lim := m.Limits
+	if m2.Kind == KindSync && lim.Call < syncCallLimit {
+		lim.Call = syncCallLimit // a 64 MB piece of a book to a slow drive or a cloud folder takes a while
+	}
+	rt, err := NewRuntime(m2, string(code), m.services(e, env), lim)
 	if err != nil {
 		return nil, command.Errorf("failed", "%s could not start: %v", e.Manifest.Name, err)
 	}

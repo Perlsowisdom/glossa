@@ -28,6 +28,8 @@ interface Glossa {
   readonly net: GlossaNet;
   /** One folder the person picks in the plugin's settings card. Needs folder. */
   readonly folder: GlossaFolder;
+  /** The encrypted sync files in one folder the person picks, for a plugin of kind "sync". Needs folder:sync. */
+  readonly syncFolder: GlossaSyncFolder;
   /** One slot in the computer's password store. Needs secret. */
   readonly secret: GlossaSecret;
   /** The plugin's own settings, as declared in plugin.json. Needs settings. */
@@ -68,6 +70,20 @@ interface PluginHandlers {
   sync?(call: { reason: SyncReason }): SyncResult | Promise<SyncResult>;
   /** The person chose how to settle a conflict from a sync. */
   resolve?(call: { kind: ItemKind; itemId: string; choice: "glossa" | "theirs" | "both" }): unknown | Promise<unknown>;
+  /** A plugin of kind "sync" answers these six, and only these: they are the places Glossa keeps its encrypted sync files. Names are
+   *  slash-separated paths below the sync root. Throw the error glossa.syncFolder threw, or one with `code` set to "not_exist",
+   *  "exists", "folder_missing" or "disk_full", so Glossa knows what happened; any other error is shown as a problem in the plugin. */
+  list?(call: { dir: string }): SyncEntry[] | Promise<SyncEntry[]>;
+  /** The file, as the handle glossa.syncFolder.read gave you. Throw code "not_exist" when there is no such file. */
+  read?(call: { name: string }): SyncBytes | Promise<SyncBytes>;
+  /** Make a new file all at once, so nobody ever sees half of it. Throw code "exists" when one is there already. */
+  create?(call: { name: string; data: SyncBytes }): unknown | Promise<unknown>;
+  /** Rename a file, replacing the file at the new name in one step. Throw code "not_exist" when `from` is missing. */
+  replace?(call: { from: string; to: string }): unknown | Promise<unknown>;
+  /** Delete a file. A file that is not there is not an error. */
+  remove?(call: { name: string }): unknown | Promise<unknown>;
+  /** Delete a folder and everything in it. */
+  removeAll?(call: { dir: string }): unknown | Promise<unknown>;
   /** The person turned the plugin off. Forget what should not outlive that (it has a few seconds). It never stops
    *  the switch, and settings, key and links are kept as they are unless you change them here. */
   disabled?(): unknown | Promise<unknown>;
@@ -302,6 +318,37 @@ interface GlossaFolder {
   read(path: string): Promise<string>;
   /** Make or replace a text file. Glossa never deletes or renames files here. */
   write(path: string, text: string): Promise<void>;
+}
+
+interface SyncEntry {
+  name: string;
+  dir: boolean;
+  size: number;
+}
+
+/** The contents of a sync file. They are encrypted, large, and Glossa keeps them: a plugin holds only this handle, passes it on
+ *  (from read() to the answer, from create()'s argument to glossa.syncFolder.create) and cannot look inside it. */
+interface SyncBytes {
+  handle: string;
+  size: number;
+}
+
+interface GlossaSyncFolder {
+  /** Which folder is chosen, and whether it can be used. It never throws for a folder that is missing or not writable: see `problem`. */
+  info(): Promise<FolderInfo>;
+  /** The files and folders directly inside a folder ("" is the chosen folder). Links are left out; a folder that is not there is empty.
+   *  Throws code "folder_missing" when the chosen folder is gone. */
+  list(dir?: string): Promise<SyncEntry[]>;
+  /** A file. Throws code "not_exist" when there is none. */
+  read(name: string): Promise<SyncBytes>;
+  /** Make a new file through a temporary one, so nobody sees half of it. Throws code "exists" when one is there. */
+  create(name: string, data: SyncBytes): Promise<void>;
+  /** Rename a file over the one at the new name in one step. Throws code "not_exist" when `from` is missing. */
+  replace(from: string, to: string): Promise<void>;
+  /** Delete a file. A file that is not there is not an error. */
+  remove(name: string): Promise<void>;
+  /** Delete a folder and everything in it (never the chosen folder itself). */
+  removeAll(dir: string): Promise<void>;
 }
 
 interface GlossaSecret {

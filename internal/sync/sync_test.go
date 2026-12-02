@@ -62,10 +62,10 @@ func TestPasswordRules(t *testing.T) {
 	if s, h := Strength("tree harbour violet 42 lantern"); s != 4 || h == "" {
 		t.Errorf("phrase = %d %q", s, h)
 	}
-	if err := Initialize(context.Background(), NewFolder(t.TempDir()), "short", fastKDF); !errors.Is(err, ErrWeakPassword) {
+	if err := Initialize(context.Background(), testTransport(t, t.TempDir()), "short", fastKDF); !errors.Is(err, ErrWeakPassword) {
 		t.Fatalf("Initialize accepted a short password: %v", err)
 	}
-	if err := Initialize(context.Background(), NewFolder(t.TempDir()), password, KDFParams{Time: 1, MemoryKiB: 8, Threads: 1}); err == nil {
+	if err := Initialize(context.Background(), testTransport(t, t.TempDir()), password, KDFParams{Time: 1, MemoryKiB: 8, Threads: 1}); err == nil {
 		t.Fatal("Initialize accepted a trivial memory cost")
 	}
 }
@@ -73,10 +73,10 @@ func TestPasswordRules(t *testing.T) {
 func TestKeyFileHasSaltAndNoPassword(t *testing.T) {
 	folder := folderOf(t)
 	ctx := context.Background()
-	if err := Initialize(ctx, NewFolder(folder), password, fastKDF); err != nil {
+	if err := Initialize(ctx, testTransport(t, folder), password, fastKDF); err != nil {
 		t.Fatal(err)
 	}
-	if err := Initialize(ctx, NewFolder(folder), password, fastKDF); !errors.Is(err, ErrAlreadyExists) {
+	if err := Initialize(ctx, testTransport(t, folder), password, fastKDF); !errors.Is(err, ErrAlreadyExists) {
 		t.Fatalf("second Initialize = %v", err)
 	}
 	raw, err := os.ReadFile(filepath.Join(folder, RootName, keyName))
@@ -88,7 +88,7 @@ func TestKeyFileHasSaltAndNoPassword(t *testing.T) {
 	}
 	// Two folders with the same password get different salts, so different keys.
 	f2 := folderOf(t)
-	if err := Initialize(ctx, NewFolder(f2), password, fastKDF); err != nil {
+	if err := Initialize(ctx, testTransport(t, f2), password, fastKDF); err != nil {
 		t.Fatal(err)
 	}
 	raw2, _ := os.ReadFile(filepath.Join(f2, RootName, keyName))
@@ -568,7 +568,7 @@ func TestFolderMissing(t *testing.T) {
 	if _, err := a.eng.Sync(context.Background()); !errors.Is(err, ErrFolderMissing) {
 		t.Fatalf("sync = %v", err)
 	}
-	if _, err := Open(context.Background(), a.st, NewFolder(folder), password); !errors.Is(err, ErrFolderMissing) {
+	if _, err := Open(context.Background(), a.st, testTransport(t, folder), password); !errors.Is(err, ErrFolderMissing) {
 		t.Fatalf("open = %v", err)
 	}
 }

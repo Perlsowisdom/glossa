@@ -100,7 +100,7 @@ func TestRandomEditsConverge(t *testing.T) {
 func TestFolderTransport(t *testing.T) {
 	ctx := context.Background()
 	dir := t.TempDir()
-	tr := NewFolder(dir)
+	tr := testTransport(t, dir)
 	if es, err := tr.List(ctx, ""); err != nil || len(es) != 0 {
 		t.Fatalf("empty list = %v, %v", es, err)
 	}

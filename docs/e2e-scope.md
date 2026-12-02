@@ -1,14 +1,14 @@
 # Scope of the real-app e2e suite
 
 `npm run e2e` (in `frontend/`) drives the real desktop app. It is slow and depends on a real window, so it keeps
-**one check per feature**, a core of 33 checks in 22 files, and leaves logic to the Go and vitest tests. T62 (2
+**one check per feature**, a core of 34 checks in 23 files, and leaves logic to the Go and vitest tests. T62 (2
 December 2026) cut it from 155 checks in 41 files. The rule for new checks is in `AGENTS.md`: at most one per feature,
 and only for a path no other check covers.
 
 Run options: `--shuffle` (random file order, prints the seed), `--seed=N` (repeat an order), a word to run only
 files or checks that contain it. Every file starts after `t.reset()`; a failed check prints a state dump.
 
-## Kept (33 checks)
+## Kept (34 checks)
 
 | Area | File: check |
 | --- | --- |
@@ -24,7 +24,7 @@ files or checks that contain it. Every file starts after `t.reset()`; a failed c
 | Layout and Settings | `layout-sanity` (4): every main view fits at 900 x 700, light and dark; every Settings section reads well with the right sidebar open and closed |
 | Console | `qol2`: loading the app logs no console error and asks for no `/favicon.ico` |
 | Citations | `cite`: cite a library book and a Zotero item (fake Zotero), chips, bibliography, footnotes, switching style |
-| Plugins | `any`: Sync with Any now (fake Any) shows one summary and Last synced, lists what needs you, the choices settle it; `plugins`: a plugin from a folder shows what it asks for, asks once, starts off, its card and key work; `readwise` (fake Readwise): Readwise is in Plugins and not Connections, token checked, Preview changes nothing, Import from Readwise now makes the notes, an edited note goes to the list that needs you and is settled; `obsidian` (a temporary vault, no fake needed): Obsidian is in Plugins and not Connections, Send to Obsidian writes a note, a note changed in both places goes to the list that needs you and is settled |
+| Plugins | `any`: Sync with Any now (fake Any) shows one summary and Last synced, lists what needs you, the choices settle it; `plugins`: a plugin from a folder shows what it asks for, asks once, starts off, its card and key work; `readwise` (fake Readwise): Readwise is in Plugins and not Connections, token checked, Preview changes nothing, Import from Readwise now makes the notes, an edited note goes to the list that needs you and is settled; `obsidian` (a temporary vault, no fake needed): Obsidian is in Plugins and not Connections, Send to Obsidian writes a note, a note changed in both places goes to the list that needs you and is settled; `sync` (T52a, two copies of the app on one temporary folder): Folder sync is a plugin, and a note made on one app appears on the other and one made there comes back |
 | Updates | `updates` (3): the Settings section; a newer version shows the notice with Install and Later; the Help popover says which version runs and checks only when pressed |
 | Report a problem | `problems`: Help, Report a problem shows version, log lines and no paths, and follows the edits |
 

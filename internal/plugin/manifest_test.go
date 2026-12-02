@@ -69,7 +69,7 @@ func TestManifestProblems(t *testing.T) {
 		{"underscore id", func(m *Manifest) { m.ID = "my_plugin" }, "not allowed"},
 		{"double dash id", func(m *Manifest) { m.ID = "a--b" }, "not allowed"},
 		{"built-in id", func(m *Manifest) { m.ID = "readwise" }, "comes with Glossa"},
-		{"unknown kind", func(m *Manifest) { m.Kind = "sync" }, "not one Glossa knows"},
+		{"unknown kind", func(m *Manifest) { m.Kind = "widget" }, "not one Glossa knows"},
 		{"no kind", func(m *Manifest) { m.Kind = "" }, "no kind"},
 		{"bad version", func(m *Manifest) { m.Version = "1.0" }, "version number"},
 		{"bad licence", func(m *Manifest) { m.Licence = "my own terms!" }, "SPDX"},
