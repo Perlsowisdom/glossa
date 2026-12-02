@@ -184,7 +184,10 @@ export async function importFlow(): Promise<void> {
   });
   if (!first) return;
   const space = spaces.length > 1 ? String(first.space) : spaces[0].id;
-  const found = await cl.pages(space, String(first.query || ""), 0, 100);
+  // Pages of every supertag the space uses, the plain page included: the same types the send dialog offers.
+  const types = await supertags(cl, space);
+  const tagName = new Map(types.map((t) => [t.id, t.name]));
+  const found = await cl.pages(space, String(first.query || ""), 0, 100, types.map((t) => t.id));
   if (!found.rows.length) return say("No pages found.");
   const linkBy = new Map<string, Link>();
   for (const l of await glossa.links.list()) {
@@ -193,7 +196,9 @@ export async function importFlow(): Promise<void> {
   }
   const options = found.rows.slice(0, 100).map((p) => {
     const l = linkBy.get(p.id);
-    return { value: p.id, label: plain(p.name, 56) + (l ? (l.kind === "sermon" ? " (already a sermon)" : " (already a note)") : "") };
+    // A page of a supertag shows it after its title, as "Romans 8 · Sermon notes"; a plain page shows nothing.
+    const tag = p.type !== types[0].id && tagName.get(p.type) ? " · " + tagName.get(p.type) : "";
+    return { value: p.id, label: plain(p.name, 56) + tag + (l ? (l.kind === "sermon" ? " (already a sermon)" : " (already a note)") : "") };
   });
   const second = await glossa.ui.dialog({
     title: "Import from Any",

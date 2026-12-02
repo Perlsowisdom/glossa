@@ -511,6 +511,15 @@ func (f *fakeAny) add(space, name, markdown string) string {
 	return o.ID
 }
 
+// addTyped adds a page of a supertag (typ), as a page made with a supertag in Any.
+func (f *fakeAny) addTyped(space, name, markdown, typ string) string {
+	id := f.add(space, name, markdown)
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.objs[id].Type = typ
+	return id
+}
+
 func (f *fakeAny) pages(space string) []fakeObj {
 	f.mu.Lock()
 	defer f.mu.Unlock()

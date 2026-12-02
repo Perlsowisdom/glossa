@@ -38,6 +38,9 @@ type Menu struct {
 	Label string   `json:"label"`
 	Where []string `json:"where"`
 	When  string   `json:"when,omitempty"` // "" (always) or "ready" (shown only when the plugin's ready() says yes)
+	// LinkedLabel, when set, is the label for an item the plugin already has a link to (for example "Update in
+	// Any" where Label is "Send to Any"). Glossa asks which label applies when a note's or sermon's menu opens.
+	LinkedLabel string `json:"linkedLabel,omitempty"`
 	// Action "sync" makes the entry run the plugin's sync (the same as Sync now) instead of its menu(), and show
 	// the summary. Only for My work, and only for a plugin that can sync.
 	Action string `json:"action,omitempty"`

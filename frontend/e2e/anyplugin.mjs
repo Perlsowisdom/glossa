@@ -44,8 +44,18 @@ export async function putAnyInState(app, { on = false, address = true } = {}) {
   await app.run("plugin.remove", { id: "any", keep_links: false }).catch(() => {});
   await app.run("plugin.add_back", { id: "any" });
   await app.run("plugin.set_setting", { id: "any", key: "candidates", value: [] });
-  if (address) await app.run("plugin.set_setting", { id: "any", key: "address", value: app.any.address });
+  if (address) await setAnyAddress(app);
   if (on) await app.run("plugin.enable", { id: "any" });
+}
+
+// setAnyAddress points the plugin at the fake Any, then reads the card back to see that Glossa kept it. A check
+// that cannot do this fails here, in plain words, instead of later as "couldn't find the Any app".
+export async function setAnyAddress(app) {
+  const address = app.any.address;
+  if (typeof address !== "string" || !address) throw new Error("the fake Any has no address to point the plugin at");
+  await app.run("plugin.set_setting", { id: "any", key: "address", value: address });
+  const f = ((await app.run("plugin.card", { id: "any" })).fields ?? []).find((x) => x.id === "address");
+  if (!f || f.value !== address) throw new Error(`Glossa did not keep the fake Any's address: the card has ${JSON.stringify(f?.value)}, want ${JSON.stringify(address)}`);
 }
 
 export const pairAny = (app, space = "Study") =>

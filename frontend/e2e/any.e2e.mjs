@@ -11,7 +11,7 @@ import { createHash } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import { join } from "node:path";
 import { SERMON_TYPE, TASK_TYPE } from "./fake-any.mjs";
-import { answerWith, callPlugin, pagesNamed, pairAny, putAnyInState } from "./anyplugin.mjs";
+import { answerWith, callPlugin, pagesNamed, pairAny, putAnyInState, setAnyAddress } from "./anyplugin.mjs";
 
 const openOn = async (page, hash = "#settings/plugins") => {
   await page.evaluate((h) => { location.hash = h; }, hash);
@@ -69,6 +69,7 @@ const checks = [
       const c = card(page);
       await c.waitFor();
       t.assert.equal(await c.getByRole("switch", { name: "Use Any" }).isChecked(), false, "Any is off at first");
+      t.assert.ok((await c.innerText()).includes("Off until you turn it on."), "the switch says it is off while off");
       t.assert.ok((await c.innerText()).includes("Included"), "it is marked as one that comes with Glossa");
       await c.locator("details.plugin-perms summary").click();
       const perms = await c.locator("details.plugin-perms").innerText();
@@ -106,6 +107,7 @@ const checks = [
       await input.fill(app.any.address);
       await c.locator("[data-field-save=address]").click();
       await c.locator(".plugin-status", { hasText: "Any is running (2 spaces are available), but Glossa is not paired with it yet." }).waitFor({ timeout: 20000 });
+      t.assert.ok(!(await c.innerText()).includes("Off until you turn it on."), "the switch says nothing about being off while it is on");
       t.assert.ok((await c.innerText()).includes("other programs on this computer can reach it too"), "says Any does not check which apps connect");
       for (const q of app.any.requests()) t.assert.ok(q === "GET /v1/spaces" || q === "GET /v1/health", `asked before pairing: ${q}`);
       t.assert.equal(await c.locator("[data-plugin-button=unpair]").count(), 0);
@@ -243,7 +245,7 @@ const checks = [
       await t.type(" And more.");
       await t.saved();
       await openMenu(t);
-      await page.getByRole("menuitem", { name: "Send to Any" }).click();
+      await page.getByRole("menuitem", { name: "Update in Any" }).click();
       await flash(t, "Updated in Any.").waitFor({ timeout: 20000 });
       t.assert.equal(await page.locator("dialog[open]").count(), 0, "the saved choice should need no question");
       const after = pagesNamed(app, "Romans note");
@@ -286,7 +288,7 @@ const checks = [
       await t.type(" Again.");
       await t.saved();
       await openMenu(t);
-      await page.getByRole("menuitem", { name: "Send to Any" }).click();
+      await page.getByRole("menuitem", { name: "Update in Any" }).click();
       await flash(t, "Updated in Any.").waitFor({ timeout: 20000 });
       await flash(t, "Any didn’t accept").waitFor({ timeout: 15000 });
       t.assert.ok(pagesNamed(app, "Second note")[0].markdown.includes("Again."), "the text was not sent because a property was refused");
@@ -303,7 +305,8 @@ const checks = [
       await putAnyInState(app, { on: true });
       await pairAny(app);
       app.any.forget();
-      // Import: the picker in My work.
+      // Import: the picker in My work. A page of a supertag is in the list too, with its supertag after its title.
+      app.any.seed("space-study", "Mercy sermon", "A sermon on mercy.", "bafy-sermon-type");
       app.any.seed("space-study", "Sermon seed", "A thought on **mercy**.");
       app.any.seed("space-study", "Other page", "nothing to do with it");
       await toMyWork(t);
@@ -315,7 +318,9 @@ const checks = [
       await find.locator("[data-plugin-ok]").click();
       const pick = dialog(t);
       await pick.locator("select").waitFor({ timeout: 20000 });
-      t.assert.deepEqual(await pick.locator("select option").allInnerTexts(), ["Sermon seed"]);
+      t.assert.deepEqual((await pick.locator("select option").allInnerTexts()).sort(), ["Mercy sermon · Sermon notes", "Sermon seed"]);
+      await shot1536(t, "t49a-import-1536x816.png");
+      await pick.locator("select").selectOption({ label: "Sermon seed" });
       await pick.locator("[data-plugin-ok]").click();
       await flash(t, "Brought in from Any as a new note.").waitFor({ timeout: 20000 });
       const got = (await app.run("note.list")).find((x) => x.title === "Sermon seed");
@@ -331,6 +336,10 @@ const checks = [
       await first.locator("select").waitFor({ timeout: 20000 });
       await first.locator("[data-plugin-ok]").click();
       await flash(t, "Sent to Any.").waitFor({ timeout: 20000 });
+      // Once linked, the same entry says Update in Any.
+      await openMenu(t);
+      await page.getByRole("menuitem", { name: "Update in Any" }).waitFor({ timeout: 15000 });
+      await page.keyboard.press("Escape");
       const pageId = pagesNamed(app, "Two edits")[0].id;
       await app.run("note.update", { id: n.id, body: "glossa edit" });
       app.any.edit(pageId, "Two edits", "any edit");
@@ -339,7 +348,7 @@ const checks = [
       await openNoteById(t, n.id);
       const ask = async () => {
         await openMenu(t);
-        await page.getByRole("menuitem", { name: "Send to Any" }).click();
+        await page.getByRole("menuitem", { name: "Update in Any" }).click();
         await dialog(t).waitFor({ timeout: 20000 });
       };
       await ask();
@@ -543,7 +552,7 @@ const checks = [
       t.assert.equal(await card(page).getByRole("switch", { name: "Use Any" }).isChecked(), false, "it came back turned on");
       t.assert.equal((await app.run("plugin.list")).installed.find((p) => p.id === "any").links, 1, "the link was lost");
       await app.run("plugin.set_setting", { id: "any", key: "candidates", value: [] });
-      await app.run("plugin.set_setting", { id: "any", key: "address", value: app.any.address });
+      await setAnyAddress(app);
       await app.run("plugin.enable", { id: "any" });
       await pairAny(app);
       await app.run("note.update", { id: n.id, body: "after adding it back" });

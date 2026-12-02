@@ -160,7 +160,9 @@ the window, so it follows the theme and works with touch.
 - **Menu entries** (`menus`): `where` is any of `note`, `sermon`, `highlight`, `book`, `work` (the New menu in My
   work). `when: "ready"` shows the entry only while the plugin's `ready()` answers `true`; Glossa remembers the
   answer until the plugin calls `glossa.ui.stateChanged()` or something it depends on changes. The entry runs your
-  `menu({ id, where, itemId })` handler. `"action": "sync"` (for `work` only, and the plugin needs `sync`) makes
+  `menu({ id, where, itemId })` handler. `"linkedLabel"` is the label for a note or sermon the plugin already has a
+  link to: `"Send to Any"` with `"linkedLabel": "Update in Any"` shows "Update in Any" once the item is linked.
+  Glossa asks `plugin.menu` for the item's labels when its menu opens. `"action": "sync"` (for `work` only, and the plugin needs `sync`) makes
   the entry run the plugin's sync, the same as "Sync now", and show its summary, so My work can offer "Sync with Any now".
 - **Settings card** (`settings`): fields of type `text`, `secret`, `select`, `checkbox`, `folder` or `loopback` (with a `scope`
   of `device` or `library`; add `"hidden": true` for a value kept for the plugin and not drawn), buttons, and the

@@ -50,6 +50,8 @@ export async function addToList(kind: SavedList["kind"], what: string, params: R
 }
 
 // flash shows a short confirmation that fades away; it is also announced to screen readers.
+// A newer message restarts the time: the timer of an older one must not hide it early.
+let flashTimer: ReturnType<typeof setTimeout> | undefined;
 export function flash(text: string) {
   let box = document.getElementById("flash");
   if (!box) {
@@ -58,5 +60,6 @@ export function flash(text: string) {
   }
   box.textContent = text;
   box.classList.add("show");
-  setTimeout(() => box?.classList.remove("show"), 3500);
+  clearTimeout(flashTimer);
+  flashTimer = setTimeout(() => box?.classList.remove("show"), 3500);
 }

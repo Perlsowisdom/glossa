@@ -58,7 +58,7 @@ interface PluginContext {
 interface PluginHandlers {
   /** Answers "is this entry usable now?" for menu entries whose "when" is "ready". Return true or false. */
   ready?(): boolean | Promise<boolean>;
-  /** A menu entry was chosen. */
+  /** A menu entry was chosen. An entry's label can differ for an item the plugin is linked to: see "linkedLabel" in docs/plugins.md. */
   menu?(call: { id: string } & PluginContext): unknown | Promise<unknown>;
   /** A button on the settings card was pressed. */
   button?(call: { id: string }): unknown | Promise<unknown>;

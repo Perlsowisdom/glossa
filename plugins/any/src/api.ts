@@ -74,7 +74,7 @@ export function recGone(r: Rec): boolean {
 
 export interface Space { id: string; name: string }
 export interface Page { id: string; space: string; name: string; markdown: string; version: string; type: string; modified: string; rec: Rec }
-export interface PageRow { id: string; name: string; snippet: string; modified: string }
+export interface PageRow { id: string; name: string; type: string; snippet: string; modified: string }
 export interface TypeInfo { id: string; name: string; xKey: string; builtIn: boolean }
 export interface PropDef { id: string; name: string; kind: string; xFormat?: any; items?: PropDef; properties?: PropDef[] }
 
@@ -210,12 +210,14 @@ export class Client {
     return rejections(r);
   }
 
-  // pages lists or searches the pages of one space. A listing is newest change first.
-  async pages(space: string, query: string, offset: number, limit: number): Promise<{ rows: PageRow[]; next: number }> {
-    const typ = await this.pageType(space);
+  // pages lists or searches the pages of one space whose type is one of types (the plain page and the space's own
+  // supertags). A listing is newest change first. Any filters by one type at a time, so each type is asked for on
+  // its own and the answers are put together here.
+  async pages(space: string, query: string, offset: number, limit: number, types: string[]): Promise<{ rows: PageRow[]; next: number }> {
+    const want = new Set(types);
+    const rows: PageRow[] = [];
     if (query.trim()) {
-      const r = await this.call("POST", spacePath(space) + "/search", { query, limit: Math.min(offset + limit, 100), filter: { "any.type": typ } });
-      const rows: PageRow[] = [];
+      const r = await this.call("POST", spacePath(space) + "/search", { query, limit: Math.min(offset + limit, 100) });
       const seen = new Set<string>();
       for (const h of Array.isArray(r.hits) ? r.hits : []) {
         const id = String(h.objectId || "");
@@ -228,29 +230,35 @@ export class Client {
           if (isKind(e, "notFound")) continue;
           throw e;
         }
-        if (recGone(rec)) continue;
-        rows.push({ id, name: recName(rec), snippet: String(h.data || "").trim(), modified: recModified(rec) });
+        if (recGone(rec) || !want.has(recType(rec))) continue;
+        rows.push({ id, name: recName(rec), type: recType(rec), snippet: String(h.data || "").trim(), modified: recModified(rec) });
       }
       const slice = rows.slice(offset);
       return { rows: slice.slice(0, limit), next: slice.length > limit ? offset + limit : 0 };
     }
-    const body: Record<string, unknown> = { filter: { "any.type": typ }, sort: ["-modifiedAt"], limit, offset, includeTotal: true };
+    for (const typ of types) {
+      for (const rec of await this.queryType(space, typ, offset + limit)) {
+        const id = text(rec.id);
+        if (id && !recGone(rec)) rows.push({ id, name: recName(rec), type: typ, snippet: "", modified: recModified(rec) });
+      }
+    }
+    rows.sort((a, b) => (a.modified < b.modified ? 1 : a.modified > b.modified ? -1 : 0));
+    const slice = rows.slice(offset);
+    return { rows: slice.slice(0, limit), next: slice.length > limit ? offset + limit : 0 };
+  }
+
+  // queryType asks for the newest records of one type, the first limit of them.
+  private async queryType(space: string, typ: string, limit: number): Promise<Rec[]> {
+    const body: Record<string, unknown> = { filter: { "any.type": typ }, sort: ["-modifiedAt"], limit, offset: 0 };
     let r: any;
     try {
       r = await this.call("POST", spacePath(space) + "/objects/query", body);
     } catch (e) {
       if ((e as AnyError).status !== 400) throw e;
-      delete body.sort; // the app did not take the sort: ask again without it and sort here
+      delete body.sort; // the app did not take the sort: ask again without it (the listing is sorted here)
       r = await this.call("POST", spacePath(space) + "/objects/query", body);
     }
-    const records: Rec[] = Array.isArray(r.records) ? r.records : [];
-    const rows: PageRow[] = [];
-    for (const rec of records) {
-      const id = text(rec.id);
-      if (id && !recGone(rec)) rows.push({ id, name: recName(rec), snippet: "", modified: recModified(rec) });
-    }
-    rows.sort((a, b) => (a.modified < b.modified ? 1 : a.modified > b.modified ? -1 : 0));
-    return { rows, next: r.hasNext && records.length ? offset + records.length : 0 };
+    return Array.isArray(r.records) ? r.records : [];
   }
 }
 

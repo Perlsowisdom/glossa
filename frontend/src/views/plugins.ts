@@ -103,7 +103,7 @@ export function pluginsSection(): { el: HTMLElement; show: () => void; focus: ()
         h("ul", {}, p.permissions.map((x) => h("li", {}, x)))),
       toggleSwitch({
         label: p.kind === "theme" ? `Offer ${p.name} in Appearance` : `Use ${p.name}`, checked: p.enabled,
-        hint: p.kind === "theme" ? "A theme only changes colours and fonts." : stopped ? "Turn it off and on again to restart it." : "Off until you turn it on.",
+        hint: p.kind === "theme" ? "A theme only changes colours and fonts." : stopped ? "Turn it off and on again to restart it." : p.enabled ? undefined : "Off until you turn it on.",
         onChange: async (on) => { await attempt(() => run(on ? "plugin.enable" : "plugin.disable", { id: p.id })); await applyInstalledThemes(); void show(); },
       }));
     if (p.enabled && p.kind !== "theme") {
