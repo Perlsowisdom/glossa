@@ -48,4 +48,10 @@ describe("pane menu", () => {
     expect(g[0].items.map((i) => i.id)).toContain("bibles");
     expect(paneMenu({ ...all, contents: true })[0].items[0].id).toBe("contents");
   });
+  it("offers Scroll and Page by page for a book, greying the one in use", () => {
+    const items = paneMenu({ ...all, layout: "pages" })[0].items;
+    expect(items.find((i) => i.id === "layout-scroll")).toMatchObject({ label: "Scroll through the book", disabled: false });
+    expect(items.find((i) => i.id === "layout-pages")).toMatchObject({ label: "Page by page", disabled: true });
+    expect(paneMenu(all)[0].items.map((i) => i.id)).not.toContain("layout-scroll");
+  });
 });

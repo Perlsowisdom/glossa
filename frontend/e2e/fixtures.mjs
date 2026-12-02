@@ -172,3 +172,39 @@ export function bibleEpub(title = "E2E Hebrew Bible", verses = false) {
     ["OEBPS/psa.xhtml", page(`<h2>The Book of Psalms</h2>${psalm(83, "O God, do not keep silence.")}${psalm(84, "How lovely are Your dwellings, LORD of armies.")}${psalm(85, "You favored Your land, LORD.")}`)],
   ]);
 }
+
+// longEpub is a book of several chapters, each long enough to fill a few screens, so a test can scroll it from the
+// first chapter to the last. Each chapter starts "Opening words of chapter N."
+export function longEpub(title = "E2E Long Scroll Book", chapters = 8, paragraphs = 30) {
+  const uid = title.toLowerCase().replace(/[^a-z0-9]+/g, "-");
+  const ids = Array.from({ length: chapters }, (_, i) => i + 1);
+  const body = (n) => `<?xml version="1.0" encoding="UTF-8"?>
+<html xmlns="http://www.w3.org/1999/xhtml"><head><title>Chapter ${n}</title></head><body>
+<h2 id="c${n}">Chapter ${n}</h2>
+<p id="first${n}">Opening words of chapter ${n}.</p>
+${Array.from({ length: paragraphs }, (_, i) => `<p>Chapter ${n}, paragraph ${i + 1}: grace and mercy, and the hope that does not disappoint, are given freely to all who ask.</p>`).join("\n")}
+</body></html>`;
+  return zip([
+    ["mimetype", "application/epub+zip"],
+    ["META-INF/container.xml", `<?xml version="1.0"?>
+<container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container">
+  <rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles>
+</container>`],
+    ["OEBPS/content.opf", `<?xml version="1.0" encoding="UTF-8"?>
+<package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="uid">
+  <metadata xmlns:dc="http://purl.org/dc/elements/1.1/">
+    <dc:identifier id="uid">urn:uuid:${uid}</dc:identifier><dc:title>${title}</dc:title>
+    <dc:creator>The Test Harness</dc:creator><dc:rights>Public domain</dc:rights>
+  </metadata>
+  <manifest>
+    <item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/>
+${ids.map((n) => `    <item id="c${n}" href="ch${n}.xhtml" media-type="application/xhtml+xml"/>`).join("\n")}
+  </manifest>
+  <spine>${ids.map((n) => `<itemref idref="c${n}"/>`).join("")}</spine>
+</package>`],
+    ["OEBPS/nav.xhtml", `<?xml version="1.0" encoding="UTF-8"?>
+<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops"><body>
+<nav epub:type="toc"><ol>${ids.map((n) => `<li><a href="ch${n}.xhtml">Chapter ${n}</a></li>`).join("")}</ol></nav></body></html>`],
+    ...ids.map((n) => [`OEBPS/ch${n}.xhtml`, body(n)]),
+  ]);
+}

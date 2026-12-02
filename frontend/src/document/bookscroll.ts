@@ -35,6 +35,32 @@ export async function grow(c: BookCtx, dir: 1 | -1) {
   if (seq === c.loadSeq) syncScroll(c);
 }
 
+// prune unloads sections far from the view, so a long book does not pile up in memory. A section
+// goes only when it is well outside what grow keeps loaded, so it can not be fetched and dropped
+// in turn. Anything removed above the view is made up for, so the text does not move.
+export function prune(c: BookCtx) {
+  if (c.text.children.length <= 4) return;
+  const bt = c.body.getBoundingClientRect().top;
+  const far = c.body.clientHeight * 4;
+  const cur = [...c.text.children].find((k) => Number((k as HTMLElement).dataset.sec) === c.section) as HTMLElement | undefined;
+  const was = cur?.getBoundingClientRect().top ?? 0;
+  let above = false;
+  while (c.text.children.length > 4) {
+    const first = c.text.firstElementChild as HTMLElement;
+    if (first === cur || first.getBoundingClientRect().bottom > bt - far) break;
+    c.store.delete(Number(first.dataset.sec));
+    first.remove();
+    above = true;
+  }
+  while (c.text.children.length > 4) {
+    const last = c.text.lastElementChild as HTMLElement;
+    if (last === cur || last.getBoundingClientRect().top < bt + c.body.clientHeight + far) break;
+    c.store.delete(Number(last.dataset.sec));
+    last.remove();
+  }
+  if (above && cur) c.body.scrollTop += cur.getBoundingClientRect().top - was;
+}
+
 // syncScroll updates the place shown while scrolling, and loads or draws what is coming.
 export function syncScroll(c: BookCtx) {
   if (!c.book || !scrolling(c)) return;
@@ -51,6 +77,7 @@ export function syncScroll(c: BookCtx) {
     const room = c.body.clientHeight * 1.5;
     if (c.body.scrollHeight - c.body.scrollTop - c.body.clientHeight < room) void grow(c, 1);
     if (c.body.scrollTop < room) void grow(c, -1);
+    prune(c);
   } else if (c.slots.size) {
     const y = bt - c.pdfBox.getBoundingClientRect().top + c.body.clientHeight * 0.35;
     const n = pageAtOffset([...c.slots.values()].map((sl) => sl.offsetTop), y);

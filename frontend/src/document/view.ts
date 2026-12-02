@@ -30,6 +30,7 @@ export interface DocMenu {
   bibles?(anchor: HTMLElement): void; // the list of Bibles, opened from the version part of the tab, or in Read mode the top bar (studygrid.ts)
   passage?(anchor: HTMLElement): void; // the book and chapter chooser, opened from the passage part of the tab (studygrid.ts)
   ink?: { writing(): boolean; shown(): boolean; toggleWriting(): void; toggleShown(): void } | null; // a PDF: ink on its pages
+  layout?: { current(): "pages" | "scroll"; set(l: "pages" | "scroll"): void }; // a book: Pages or Scroll
 }
 
 export interface DocView {

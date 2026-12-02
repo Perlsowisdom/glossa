@@ -480,6 +480,7 @@ export function studyGrid(o: StudyGridOptions) {
       bibles: !!menu.bibles && folded(ui?.tools),
       contents: !!menu.contents && folded(ui?.contents),
       ink: menu.ink ? { writing: menu.ink.writing(), shown: menu.ink.shown() } : undefined,
+      layout: menu.layout?.current(),
     });
     const run: Record<string, () => void> = {
       search: later(() => menu.search?.(anchor)),
@@ -490,6 +491,8 @@ export function studyGrid(o: StudyGridOptions) {
       },
       bibles: later(() => menu.bibles?.(anchor)),
       contents: later(() => menu.contents?.(anchor)),
+      "layout-scroll": () => menu.layout?.set("scroll"),
+      "layout-pages": () => menu.layout?.set("pages"),
       "ink-write": () => menu.ink?.toggleWriting(),
       "ink-show": () => menu.ink?.toggleShown(),
       "split-right": () => { const sp = spec(); if (sp) setGrid(insertTab(g, sp, paneId, "right")); },
