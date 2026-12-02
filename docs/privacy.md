@@ -406,3 +406,11 @@ turns out to run too long is stopped and shown as "Stopped: took too long".
 A theme can set only Glossa's colours, sizes and font names. Everything else in its stylesheet, including every
 `url()` that is not a font file bundled in the theme and every `@import`, is removed when you install it, and the
 install screen lists what was removed, so a theme sends nothing anywhere.
+
+## Spell checking (T58)
+
+Settings → Writing → "Check spelling" is on by default and kept on this device only. Glossa sends nothing for it and
+ships no dictionary: the checking is done by your operating system's own spell checker, in your system's language,
+through the web view that draws Glossa's window. Your words and your personal dictionary stay with the system.
+For this, the window's own right-click menu (with suggestions and "Add to dictionary") is on in notes, sermons,
+titles and the chat box, and hidden everywhere else.

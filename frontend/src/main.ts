@@ -13,6 +13,7 @@ import { applyInstalledThemes } from "./themes";
 import { button, h } from "./dom";
 import { closePopover } from "./popover";
 import { closeMarking } from "./marking";
+import { keepNativeMenuForWriting } from "./spellcheck";
 import { rail } from "./shell/rail";
 import { rightRail } from "./shell/rightrail";
 import { PLACES, PlaceId, isView, placeForKey, placeOf, viewLabel } from "./shellwords";
@@ -247,5 +248,6 @@ function boot(tries = 10) {
 
 // The theme is set before the first paint, so a Light choice never flashes dark.
 applyTheme();
+keepNativeMenuForWriting();
 onPrefs(applyTheme);
 window.addEventListener("load", () => boot());

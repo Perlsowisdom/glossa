@@ -4,6 +4,7 @@
 // verses to quote (through document.quote, so each Bible's licence applies) and a month calendar.
 
 import { activeDoc } from "./activedoc";
+import { proseField } from "./spellcheck";
 import { Module, Ref, run } from "./api";
 import { installedBibles } from "./bibles";
 import { bibleBooks, type BibleBook } from "./biblebooks";
@@ -68,8 +69,8 @@ export interface TitleOptions {
 
 // titleBox is a large title typed straight into: one line, no box. Enter moves on to the text.
 export function titleBox(o: TitleOptions) {
-  const el = h("div", { class: `page-title${o.compact ? " compact" : ""}`, contenteditable: "plaintext-only", role: "textbox",
-    "aria-label": o.label, "data-placeholder": o.placeholder, spellcheck: "true" });
+  const el = proseField(h("div", { class: `page-title${o.compact ? " compact" : ""}`, contenteditable: "plaintext-only", role: "textbox",
+    "aria-label": o.label, "data-placeholder": o.placeholder }));
   el.textContent = o.value;
   const sync = () => el.toggleAttribute("data-empty", !el.textContent);
   sync();

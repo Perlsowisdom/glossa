@@ -12,6 +12,7 @@
 // heading's section and changes a heading's level.
 
 import { $createParagraphNode, $getNodeByKey, $getRoot, $isElementNode, $isParagraphNode, COMMAND_PRIORITY_HIGH, COMMAND_PRIORITY_LOW, createEditor as createLexical, DRAGOVER_COMMAND, DROP_COMMAND, KEY_BACKSPACE_COMMAND, KEY_DOWN_COMMAND, KEY_TAB_COMMAND, PASTE_COMMAND, SELECTION_CHANGE_COMMAND } from "lexical";
+import { proseField } from "../spellcheck";
 import { createEmptyHistoryState, registerHistory } from "@lexical/history";
 import { externalURL, followsLink } from "./linkclick";
 import { $toggleLink, LinkNode, TOGGLE_LINK_COMMAND } from "@lexical/link";
@@ -57,7 +58,7 @@ export function createEditor(host: HTMLElement, opts: EditorOptions = {}): RichE
   const content = doc.createElement("div");
   content.className = "rich-text";
   content.contentEditable = "true";
-  content.spellcheck = true;
+  proseField(content);
   content.setAttribute("role", "textbox");
   content.setAttribute("aria-multiline", "true");
   content.setAttribute("aria-label", opts.label ?? "Text");
