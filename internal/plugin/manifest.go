@@ -72,6 +72,20 @@ type Button struct {
 	Label string `json:"label"`
 	// When is "" (always), "ready" (only while the plugin's ready() says yes) or "notReady" (only while it says no).
 	When string `json:"when,omitempty"`
+	// Action "syncAll" makes the button run the plugin's sync and ask it to look at everything again, not only what
+	// changed (the sync's reason is "all"), and show the same summary as Sync now. Needs the sync permission.
+	Action string `json:"action,omitempty"`
+}
+
+// SyncWords are the words and the default of a plugin that joins Sync now and the sync when Glossa opens, for one
+// that does not "sync" in both directions (a plugin that only brings things in says "Import from X now").
+type SyncWords struct {
+	// Button is the card's button, such as "Import from Readwise now". The default is "Sync with <name> now".
+	Button string `json:"button,omitempty"`
+	// OpenLabel is the switch for the sync when Glossa opens. The default is "Sync with <name> when Glossa opens".
+	OpenLabel string `json:"openLabel,omitempty"`
+	// OnOpen says whether that switch starts on (the default) or off. The person can always change it.
+	OnOpen *bool `json:"onOpen,omitempty"`
 }
 
 // Card is a plugin's settings card.
@@ -96,10 +110,11 @@ type Manifest struct {
 	Icon        string   `json:"icon,omitempty"`
 	Description string   `json:"description,omitempty"`
 	// Sends is one plain sentence saying exactly what the plugin sends and where. Settings → Privacy shows it.
-	Sends    string `json:"sends,omitempty"`
-	Links    string `json:"links,omitempty"` // "device" or "library", with the links permission
-	Menus    []Menu `json:"menus,omitempty"`
-	Settings *Card  `json:"settings,omitempty"`
+	Sends    string     `json:"sends,omitempty"`
+	Links    string     `json:"links,omitempty"` // "device" or "library", with the links permission
+	Menus    []Menu     `json:"menus,omitempty"`
+	Settings *Card      `json:"settings,omitempty"`
+	Sync     *SyncWords `json:"sync,omitempty"`
 }
 
 var (
@@ -407,6 +422,18 @@ func (m Manifest) validateInterface() []string {
 			}
 		}
 	}
+	if m.Sync != nil {
+		for _, w := range []struct{ what, text string }{{"The sync button", m.Sync.Button}, {"The sync switch", m.Sync.OpenLabel}} {
+			if w.text != "" {
+				if msg := CheckWords(w.what, w.text, 60); msg != "" {
+					bad("%s", msg)
+				}
+			}
+		}
+		if p, _ := NewPerms(m.Permissions); !p.Has(PermSync) {
+			bad("It sets the words of the sync, so the plugin must ask for the sync permission.")
+		}
+	}
 	if m.Settings == nil {
 		return out
 	}
@@ -471,6 +498,11 @@ func (m Manifest) validateInterface() []string {
 		}
 		if b.When != "" && b.When != "ready" && b.When != "notReady" {
 			bad("The button %q has the condition %q; use ready or notReady.", b.Label, b.When)
+		}
+		if b.Action != "" && b.Action != "syncAll" {
+			bad("The button %q has the action %q; only \"syncAll\" is known.", b.Label, b.Action)
+		} else if b.Action != "" && !perms.Has(PermSync) {
+			bad("The button %q syncs, so the plugin must ask for the sync permission.", b.Label)
 		}
 	}
 	if (len(m.Menus) > 0 || len(m.Settings.Buttons) > 0) && m.Main == "" {

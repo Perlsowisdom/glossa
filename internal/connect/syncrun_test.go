@@ -263,3 +263,26 @@ func TestASkippedSyncIsQuietAndLastSyncedIsKeptOnThisDevice(t *testing.T) {
 		t.Fatal("the time would travel to other devices")
 	}
 }
+
+// A connection that only brings things in can start with the sync at open turned off, and can be asked to look at
+// everything again; the person can still turn the switch on.
+func TestASourceCanStartWithTheSyncAtOpenOffAndBeAskedForEverything(t *testing.T) {
+	f := &fakeSyncer{usable: true, outcome: SyncOutcome{Checked: 3, UpdatedHere: 1}}
+	g := newRunnerRig(t)
+	g.svc.AddSyncProvider(func() []SyncSource {
+		return []SyncSource{{ID: "in", Name: "Inbound", Syncer: f, OnOpenOff: true}}
+	})
+	var out StartOut
+	if err := g.run(t, "connect.sync_start", nil, &out); err != nil || len(f.calls) != 0 {
+		t.Fatalf("it synced at open although its default is off: %v %v", f.calls, err)
+	}
+	var l []SyncInfo
+	g.run(t, "connect.sync_list", nil, &l)
+	if len(l) != 1 || l[0].OnOpen {
+		t.Fatalf("%+v", l)
+	}
+	var run SyncRun
+	if err := g.run(t, "connect.sync_now", SyncNowParams{ID: "in", All: true}, &run); err != nil || len(f.calls) != 1 || f.calls[0] != SyncAll || run.Message != "Synced 3 with Inbound: 1 updated here" {
+		t.Fatalf("%v %+v %v", f.calls, run, err)
+	}
+}

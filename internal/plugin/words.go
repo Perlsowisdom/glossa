@@ -43,7 +43,7 @@ func DescribePerm(s string) string {
 	}
 	switch p.Kind {
 	case PermItemsRead:
-		return "Read your notes, sermons, documents and book highlights."
+		return "Read your notes, sermons, documents and book highlights, and the titles and authors of your books."
 	case PermItemsWrite:
 		return "Read and change your notes and sermons. It can't delete anything."
 	case PermLinks:

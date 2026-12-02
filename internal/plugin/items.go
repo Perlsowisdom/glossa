@@ -10,7 +10,7 @@ import (
 // The only commands a plugin's items permissions reach. There is no delete, restore or purge here, and
 // nothing in the bin is touched: a deleted item reads as "in the bin" and is left alone.
 var (
-	itemsReadCommands  = map[string]bool{"note.list": true, "note.get": true, "document.list": true, "document.get": true, "highlight.list": true}
+	itemsReadCommands  = map[string]bool{"note.list": true, "note.get": true, "document.list": true, "document.get": true, "highlight.list": true, "library.items": true}
 	itemsWriteCommands = map[string]bool{"note.create": true, "note.update": true, "document.create": true, "document.update": true}
 )
 
@@ -110,6 +110,36 @@ func (r *Runtime) itemsList(ctx context.Context, kindName string, opts map[strin
 	return mapList(v, func(h map[string]any) map[string]any { return highlightForPlugin(h, notes) }), nil
 }
 
+const maxBookList = 1000
+
+// booksList is glossa.items.books: the library's books by title, with what is needed to tell one book from
+// another and nothing more (its title, subtitle and authors). It reads the catalogue only, never a book's contents.
+func (r *Runtime) booksList(ctx context.Context, opts map[string]any) (any, error) {
+	p := map[string]any{"limit": maxBookList, "offset": 0}
+	if n, _ := opts["limit"].(float64); n >= 1 && n < maxBookList {
+		p["limit"] = int(n)
+	}
+	if n, _ := opts["offset"].(float64); n >= 1 {
+		p["offset"] = int(n)
+	}
+	copyIf(p, "text", opts["query"])
+	v, err := r.runItem(ctx, "library.items", p)
+	if err != nil {
+		return nil, err
+	}
+	list, _ := obj(v)["items"].([]any)
+	out := []map[string]any{}
+	for _, e := range list {
+		b := obj(e)
+		authors := []any{}
+		if a, ok := b["authors"].([]any); ok {
+			authors = a
+		}
+		out = append(out, map[string]any{"id": b["id"], "kind": "book", "title": str(b["title"]), "subtitle": str(b["subtitle"]), "authors": authors})
+	}
+	return out, nil
+}
+
 // notesForBooks reads the notes of the books the highlights are in, by book id, so each highlight carries its notes.
 func (r *Runtime) notesForBooks(ctx context.Context, highlights any) map[string][]map[string]any {
 	out := map[string][]map[string]any{}
@@ -190,7 +220,7 @@ func (r *Runtime) itemsGet(ctx context.Context, kindName, id string) (any, error
 // The fields a plugin may set, by the name it uses and the name the command uses.
 var (
 	noteFields     = map[string]string{"title": "title", "body": "body", "tags": "tags"}
-	noteCreateOnly = map[string]string{"passage": "ref", "folderId": "folder_id"}
+	noteCreateOnly = map[string]string{"passage": "ref", "folderId": "folder_id", "bookId": "item_id"}
 	docFields      = map[string]string{"title": "title", "body": "body", "docKind": "kind", "passage": "passage", "preachedOn": "preached_on", "theme": "theme"}
 	docCreateOnly  = map[string]string{"folderId": "folder_id"}
 )
@@ -227,6 +257,9 @@ func (r *Runtime) itemsCreate(ctx context.Context, kindName string, fields map[s
 		p, err := pickFields(fields, noteFields, noteCreateOnly)
 		if err != nil {
 			return nil, err
+		}
+		if p["item_id"] != nil {
+			p["locator"] = map[string]any{"section": 1} // a note on a book as a whole: the first section, where the book's notes panel lists it
 		}
 		v, err := r.runItem(ctx, "note.create", p)
 		if err != nil {

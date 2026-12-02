@@ -105,6 +105,11 @@ func (r *Runtime) installServices(g *goja.Object) {
 		kind, opts := r.argString(call, 0, "The kind"), r.argMap(call, 1)
 		return r.async(func(ctx context.Context) (any, error) { return r.itemsList(ctx, kind, opts) })
 	})
+	set(items, "books", func(call goja.FunctionCall) goja.Value {
+		r.need(PermItemsRead, PermItemsWrite)
+		opts := r.argMap(call, 0)
+		return r.async(func(ctx context.Context) (any, error) { return r.booksList(ctx, opts) })
+	})
 	set(items, "get", func(call goja.FunctionCall) goja.Value {
 		r.need(PermItemsRead, PermItemsWrite)
 		kind, id := r.argString(call, 0, "The kind"), r.argString(call, 1, "The id")
@@ -140,7 +145,46 @@ func (r *Runtime) installServices(g *goja.Object) {
 		if v := call.Argument(0); !goja.IsUndefined(v) && !goja.IsNull(v) {
 			kind = r.linkKind(v.String())
 		}
-		return r.async(func(ctx context.Context) (any, error) { return r.linkStore().List(ctx, r.m.Links, r.m.ID, kind) })
+		prefix := str(r.argMap(call, 1)["prefix"])
+		return r.async(func(ctx context.Context) (any, error) {
+			if prefix != "" {
+				return r.linkStore().ListPrefix(ctx, r.m.Links, r.m.ID, kind, prefix)
+			}
+			return r.linkStore().List(ctx, r.m.Links, r.m.ID, kind)
+		})
+	})
+	set(links, "batch", func(call goja.FunctionCall) goja.Value {
+		r.need(PermLinks)
+		in := r.argMap(call, 0)
+		var setL []Link
+		var rem []LinkKey
+		sets, _ := in["set"].([]any)
+		removes, _ := in["remove"].([]any)
+		if len(sets)+len(removes) > maxLinkBatch {
+			r.throw("a batch of links is up to %d changes", maxLinkBatch)
+		}
+		for _, e := range sets {
+			m := obj(e)
+			l := Link{Kind: r.linkKind(str(m["kind"])), ItemID: str(m["itemId"]), OutsideID: str(m["outsideId"]), Fingerprint: str(m["fingerprint"])}
+			if l.ItemID == "" || l.OutsideID == "" || len(l.OutsideID) > 500 || len(l.Fingerprint) > 500 {
+				r.throw("a link needs an item id and an outsideId of up to 500 characters")
+			}
+			if m["extra"] != nil {
+				raw, _ := json.Marshal(m["extra"])
+				if len(raw) > 16<<10 {
+					r.throw("a link's extra data is too big")
+				}
+				l.Extra = raw
+			}
+			setL = append(setL, l)
+		}
+		for _, e := range removes {
+			m := obj(e)
+			rem = append(rem, LinkKey{Kind: r.linkKind(str(m["kind"])), ItemID: str(m["itemId"])})
+		}
+		return r.async(func(ctx context.Context) (any, error) {
+			return nil, r.linkStore().Batch(ctx, r.m.Links, r.m.ID, setL, rem)
+		})
 	})
 	set(links, "set", func(call goja.FunctionCall) goja.Value {
 		r.need(PermLinks)
@@ -322,6 +366,8 @@ func (r *Runtime) mustValue(v any) goja.Value {
 }
 
 var errNoSecret = errors.New("no secret")
+
+const maxLinkBatch = 2000
 
 // secretStore wraps the keychain so that a missing key reads as errNoSecret.
 func (r *Runtime) secretStore() secretSlot {
