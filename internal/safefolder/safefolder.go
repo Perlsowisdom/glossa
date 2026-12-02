@@ -1,7 +1,8 @@
 // Package safefolder is the one place that says whether a path is inside a folder the person chose. The
 // Obsidian connection and the plugin host's folder permission both go through it. A path is refused when it
 // leaves the folder: "..", an absolute path, a drive or stream name, and any folder on the way that is a link
-// (a symbolic link, or on Windows a junction) pointing outside it. Nothing here deletes or renames a file.
+// (a symbolic link, or on Windows a junction) pointing outside it. Write never deletes or renames a file; syncops.go
+// has the few extra calls a sync plugin gets with the folder:sync permission.
 package safefolder
 
 import (
