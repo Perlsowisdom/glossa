@@ -40,6 +40,10 @@ func (m *Manager) Prepare(ctx context.Context, env *command.Env) {
 		slog.Warn("could not carry Readwise over to its plugin; it will be tried again next time", "error", err)
 		delete(m.prepared, env.Store)
 	}
+	if err := m.migrateObsidian(ctx, env); err != nil {
+		slog.Warn("could not carry Obsidian over to its plugin; it will be tried again next time", "error", err)
+		delete(m.prepared, env.Store)
+	}
 }
 
 // builtinSeen is the file that remembers which built-in plugins were offered on this device, so one that was
