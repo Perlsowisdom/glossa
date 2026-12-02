@@ -23,7 +23,7 @@ runs until you turn it on.
 
 ## Plugins that ship with Glossa
 
-Some plugins come inside Glossa (Any is the first; Readwise and Obsidian follow). Each is installed, turned off, the first
+Some plugins come inside Glossa: Any, Readwise and Obsidian. Each is installed, turned off, the first
 time a library is used on a device, with no download. The person turns it on in Settings → Plugins. Remove deletes its
 code, settings and key and, if the person agrees, keeps its links; a removed one stays removed and is offered under
 "Included with Glossa", where Add back puts it back. Their source is TypeScript in `plugins/<id>/src` in the repository,
