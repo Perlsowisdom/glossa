@@ -93,3 +93,27 @@ export function versionLine(info: UpdateInfo, newer: boolean): string {
   if (newer && info.latest) return `Version ${info.latest} is available. You have ${info.current}.`;
   return `You have version ${info.current}.`;
 }
+
+// releasePage is the page on GitHub that says what is new in a version (the same page the download opens).
+export function releasePage(version: string): string {
+  return `https://github.com/Perlsowisdom/glossa/releases/tag/v${version}`;
+}
+
+// helpVersionLine says which version is running, at the top of the Help popover.
+export function helpVersionLine(current: string): string {
+  return `You have Glossa ${current}.`;
+}
+
+export const CHECKS_OFF_LINE = "Update checks are off.";
+
+// checkResultText says in one plain line what a check found.
+export function checkResultText(r: { newer?: boolean; latest?: string; message?: string }): string {
+  if (r.message) return r.message;
+  return r.newer && r.latest ? `Version ${r.latest} is available.` : "You have the newest version.";
+}
+
+// checkFailure says in one plain sentence that a check did not work, and why: no command name, no code.
+export function checkFailure(message: string): string {
+  const why = message.replace(/^[a-z_]+\.[a-z_.]+: /, "").replace(/\.$/, "");
+  return `Couldn’t check: ${why}.`;
+}
