@@ -1,0 +1,41 @@
+{
+  "id": "readwise",
+  "name": "Readwise",
+  "version": "1.0.0",
+  "author": "Glossa",
+  "licence": "MIT OR Apache-2.0",
+  "minGlossa": "0.7.0",
+  "apiVersion": 1,
+  "kind": "connection",
+  "main": "main.js",
+  "description": "Bring your Readwise highlights in as notes, one for each source, on the library book when its title and author match, and keep them up to date.",
+  "sends": "Glossa sends your Readwise token to readwise.io to check it and to ask for your highlights (after the first import, with the time of the last one, so only newer highlights come back); it only reads, and nothing from your library, books or notes is sent.",
+  "permissions": ["items.read", "items.write", "links", "settings", "secret", "sync", "net:readwise.io"],
+  "links": "library",
+  "menus": [
+    { "id": "syncNow", "label": "Import from Readwise now", "where": ["work"], "when": "ready", "action": "sync" }
+  ],
+  "sync": {
+    "button": "Import from Readwise now",
+    "openLabel": "Import from Readwise when Glossa opens",
+    "onOpen": false
+  },
+  "settings": {
+    "fields": [
+      {
+        "id": "token",
+        "type": "secret",
+        "label": "Readwise token",
+        "help": "Copy your access token from the Access token page at readwise.io. It is kept in your system keychain and never shown again."
+      },
+      { "id": "last", "type": "text", "label": "Last import", "hidden": true },
+      { "id": "resume", "type": "text", "label": "Where an import stopped", "hidden": true },
+      { "id": "report", "type": "text", "label": "What the last preview or import said", "hidden": true }
+    ],
+    "buttons": [
+      { "id": "test", "label": "Check the token" },
+      { "id": "preview", "label": "Preview", "when": "ready" },
+      { "id": "again", "label": "Import everything again", "when": "ready", "action": "syncAll" }
+    ]
+  }
+}
