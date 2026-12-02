@@ -456,3 +456,46 @@ the file), plus the id of the vault so the plugin does not forget them. It turns
 connection was on. It never overwrites or displaces a link the plugin already has, the marker is written last, so it is safe to run
 twice, and `obsidian_links` stays, unused, for one release. Settings → Connections already hides a connection once a plugin with its
 id is installed.
+
+## Addendum, 2 December 2026: what T52a decided (Proposed)
+
+T52a is the first half of step 5 of the order of work: the `sync` kind, folder sync as the built-in sync plugin, and moving people over. T52b removes what the core no longer needs and updates Settings → Sync and the docs.
+
+### What the host gained (step 1)
+
+- **The `sync` kind.** A plugin with `"kind": "sync"` is a transport. It answers six handlers, the calls of `Transport` in `internal/sync/transport`: `list`, `read`, `create`, `replace` (rename over an existing file, which the engine's join marker needs; the text above said five), `remove` and `removeAll`, with the same meanings and errors (`ErrNotExist`, `ErrExists`, `ErrFolderMissing`; `ErrDiskFull` too). An error it throws can carry a `code` (`not_exist`, `exists`, `folder_missing`, `disk_full`), which the host maps to those errors; any other failure is shown as a problem in the plugin. A Go adapter, `plugin.SyncTransport`, turns a running sync plugin into a `sync.Transport`. It serialises calls, checks every name before the plugin sees it (the folder transport's rules: no `..`, no backslash, never the sync root for `RemoveAll`) and every answer before the engine does (names in a listing are plain names).
+- **`Transport` and its errors moved to `internal/sync/transport`.** The plugin host implements the interface without importing the engine, and the engine's tests can import the plugin host. `internal/sync` re-exports the same types and values.
+- **What a sync plugin never gets.** It cannot ask for `items.read`, `items.write`, `links`, `sync`, `cite` or the plain `folder` permission (the manifest check says so in words), and the runtime drops them anyway and gives the plugin no items or links, whatever its files say. It sees names below the sync root and encrypted bytes. The encryption, the password, the change records, the merge rules and the bin rules stay in `internal/sync`; the password is never given to a plugin, and the sync engine still refuses any file whose contents do not check out, so a plugin that lies cannot put text into the library.
+- **A narrow permission, `folder:sync`.** Only a sync plugin may ask for it. It gives `glossa.syncFolder`: make a file that is not there (through a temporary file renamed into place, so a reader never sees half of it), replace one by renaming over it, read, list, delete a file and delete a folder with what is in it, all in the folder the person picked, through `safefolder` (no `..`, no drive or stream names, no folder on the way that is a link, no link ever followed, a link met while deleting is removed and not followed, never the chosen folder itself). `safefolder.Write`, which the plain `folder` permission uses, is unchanged, so that permission still cannot delete or rename. The install screen says: "Keep Glossa's encrypted sync files in one folder you choose: make, replace and delete them there. It sees only their names and scrambled contents, and nothing outside that folder."
+- **One sync plugin is active at a time.** The device keeps the id of the one in use in `sync_state` ("transport"); empty means the folder is used directly. Switching changes only that: the sync password, the keys, the device id and the history are the library's and are kept. Where the plugin looks is the plugin's own folder setting on this device, which the sync commands read each time, so choosing another folder in the plugin's settings makes the next sync open that folder, where the password is checked against its key file before anything is written. (Settings → Sync and a way to pick another sync plugin are T52b's.)
+
+### Large files (step 1)
+
+Sync carries books and modules as chunks of 4 MB (at most 64 MB). They do not pass through JavaScript strings. A file that is read is held by the host and the plugin is given a handle (`{handle, size}`); a file to make is given the same way. The plugin passes handles on, in its answer to `read` and as the argument of `glossa.syncFolder.create`, and cannot look inside them: the contents are encrypted and are all a transport needs not to see. The host holds at most 8 handles and 256 MB for a plugin, and lets go of them when the call ends. Measured for 50 MB, created and read back, with the folder-sync plugin: about 50 MB of heap above the start in 0.24 s as a handle, against 531 MB in 1.4 s as one base64 string through JavaScript (`TestFiftyMegabytesAsAHandleOrAsAString`). A whole 50 MB book synced between two devices peaks at 25 MB (upload) and 17 MB (download) above the start on both transports.
+
+The cost of this design: a sync plugin that must put bytes on the network cannot, yet, because `glossa.net.fetch` carries text bodies of up to 5 MB and there is no way to turn a handle into pieces. A network transport (WebDAV, any-sync) needs that, and is a later step.
+
+### The plugin (step 2)
+
+`plugins/foldersync` is built into `internal/plugin/builtin/foldersync` like the others, with the same bundle check. It asks only for `folder:sync` (not `settings`: its one field is a folder field, which `folder:sync` covers). Its settings card has one field, the folder. Its `sends` sentence says nothing leaves this computer through Glossa. It puts the files under `Glossa Sync` inside that folder, and each handler is one call to `glossa.syncFolder` with the name below `Glossa Sync`. The errors are the same as the folder transport's: a folder that is gone (a USB drive unplugged, a cloud folder not yet synced) or not chosen is `ErrFolderMissing`.
+
+**Proof.** Every test in `internal/sync` runs twice, on `FolderTransport` and on the plugin (the test transport is a parameter, chosen in `TestMain`; `GLOSSA_SYNC_TRANSPORT=folder` or `plugin` runs one). Every one passes on both. A test with one library on each transport over the same folder syncs both ways, compacts and carries on. The plugin makes the suite about three times slower (88 s against 26 s). One e2e check runs two copies of the app on one test folder through the plugin.
+
+### Moving people over (step 3)
+
+- On the first start after the update the plugin is installed (turned off). If folder sync was set up, the same step points the plugin at the same folder, turns it on and records it as the transport: same folder, password, device id and history, nothing uploaded again. It runs before the first sync command and from `plugin.list`, and is safe to run twice and on every device. A folder that is not there at that moment is kept as it is and sync shows its usual "folder missing" state; nothing is reset. A device whose plugin the person removed is left syncing through the folder directly, and is moved if the plugin is added back.
+- `sync.setup` now sets the plugin up and turns it on (so setting sync up for the first time works as before), and puts everything back if setup fails. `sync.stop` forgets the transport as well as the folder.
+
+### Differences from today
+
+- Syncing goes through a plugin the person can turn off in Settings → Plugins. With it off, a sync says so in words and keeps every setting; turning it on again carries on.
+- A sync plugin that stops responding is stopped by the host; a call may take up to 10 minutes, against 2 for other plugins, because a 64 MB piece may be going to a slow drive.
+- `sync.preview` of a folder not yet set up reads that folder directly, read-only; every write goes through the plugin.
+- `FolderTransport` stays in `internal/sync`, used when this device has no folder-sync plugin and by the tests.
+
+### What T52b must know
+
+- Remove `FolderTransport` and the direct paths in `internal/sync/commands.go` (`NewFolder` in `engine`, `transport` and `setup`, and `sync.preview` of a new folder) once nothing needs them; the tests' `folderTransport` and the first pass of `TestMain` go with them (the `testTransport` parameter stays).
+- Settings → Sync still asks for a folder, because `sync.setup` still does. The plugin's folder is the one that counts: `sync.status` reports it. Offering a choice of sync plugins, and the plugin's own card, belongs in Settings → Sync.
+- Settings → Privacy lists only `connection` plugins; a sync plugin that uses the network will need to be listed there when one exists. The kind badge for `sync` is "Sync".
+- `docs/plugins.md` and `docs/glossa.d.ts` document the kind, the permission and `glossa.syncFolder` (done here); `docs/glossa.d.ts` is checked against the glossa object by a test.

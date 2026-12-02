@@ -15,7 +15,7 @@ interface Field { id: string; type: "text" | "secret" | "select" | "checkbox" | 
 interface CardField extends Field { value?: unknown; set: boolean }
 interface Card { id: string; name: string; fields: CardField[]; buttons: { id: string; label: string; action?: string }[]; status: { text: string; tone?: string }[]; problem?: string }
 interface Info {
-  id: string; name: string; version: string; author: string; licence: string; kind: "connection" | "tool" | "theme"; description?: string;
+  id: string; name: string; version: string; author: string; licence: string; kind: "connection" | "tool" | "sync" | "theme"; description?: string;
   enabled: boolean; not_reviewed: boolean; built_in: boolean; permissions: string[]; status?: string; status_text?: string;
   card?: { fields?: Field[]; buttons?: unknown[] }; can_sync: boolean; links: number; sync_words?: { button?: string; openLabel?: string };
 }
@@ -28,7 +28,7 @@ interface SyncInfo { id: string; name: string; usable: boolean; on_open: boolean
 
 const put = (el: HTMLElement, ...c: (Node | string | null)[]) => el.append(...c.filter((x): x is Node | string => x !== null));
 
-const KIND_WORDS: Record<Info["kind"], string> = { connection: "Connection", tool: "Tool", theme: "Theme" };
+const KIND_WORDS: Record<Info["kind"], string> = { connection: "Connection", tool: "Tool", sync: "Sync", theme: "Theme" };
 
 export function pluginsSection(): { el: HTMLElement; show: () => void; focus: () => void } {
   const msg = new Message();

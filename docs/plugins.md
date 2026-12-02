@@ -23,7 +23,7 @@ runs until you turn it on.
 
 ## Plugins that ship with Glossa
 
-Some plugins come inside Glossa: Any, Readwise and Obsidian. Each is installed, turned off, the first
+Some plugins come inside Glossa: Any, Readwise, Obsidian and Folder sync. Each is installed, turned off, the first
 time a library is used on a device, with no download. The person turns it on in Settings → Plugins. Remove deletes its
 code, settings and key and, if the person agrees, keeps its links; a removed one stays removed and is offered under
 "Included with Glossa", where Add back puts it back. Their source is TypeScript in `plugins/<id>/src` in the repository,
@@ -61,7 +61,7 @@ bundled to the one file Glossa embeds by `npm run build` in `plugins/` (esbuild)
 | `licence` | An SPDX name such as `MIT` or `Apache-2.0`. |
 | `minGlossa` | The oldest Glossa it works with. A newer requirement than the running Glossa is refused. |
 | `apiVersion` | `1`. |
-| `kind` | `connection` (links to something outside Glossa), `tool` (anything else), or `theme`. |
+| `kind` | `connection` (links to something outside Glossa), `tool` (anything else), `sync` (a place to keep Glossa's encrypted sync files: see "A sync plugin" below), or `theme`. |
 | `main` / `theme` | The `.js` file of code, or for a theme the `.css` file. |
 | `permissions` | What the plugin asks for (below). Anything not listed is refused. |
 | `links` | `"device"` or `"library"`, when the plugin asks for `links`. Device links stay on this computer; library links travel with the library. |
@@ -84,6 +84,7 @@ Each is enforced inside Glossa. A call the plugin did not declare throws an erro
 | `net:loopback:<port>` | Plain HTTP to `127.0.0.1` or `localhost` on that port, for programs on this computer. | Talk to a program on this computer (port N). |
 | `net:loopback:ask` | The person types the address of one program on this computer in the plugin's card (a `loopback` field). After that, and only for that one port, the plugin may talk to it. Never another port, never another computer. | Talk to one program on this computer, at an address you type in its settings. |
 | `folder` | Read and write text files in one folder the person picks in the plugin's settings card. No delete, no rename, no links, no `..`. | Read and write files in one folder you choose. |
+| `folder:sync` | **Only a `sync` plugin.** Make, replace and delete Glossa's encrypted sync files in one folder the person picks in the plugin's settings card: `glossa.syncFolder`. No `..`, no links followed, never outside that folder. A sync plugin may not ask for `folder`. | Keep Glossa's encrypted sync files in one folder you choose: make, replace and delete them there. It sees only their names and scrambled contents, and nothing outside that folder. |
 | `secret` | One slot in the computer's password store. | Keep one key or password in your computer's password store. |
 | `settings` | The plugin's own settings, as declared. | Keep its own settings. |
 | `sync` | Join "Sync now" and the sync when Glossa opens. | Join "Sync now" and the sync when Glossa opens. |
@@ -140,6 +141,7 @@ glossa.items.create("note", { title, body, tags, passage });   glossa.items.upda
 glossa.links.get(kind, id);  glossa.links.set(kind, id, { outsideId, fingerprint, extra });  glossa.links.list(kind, { prefix });  glossa.links.batch({ set: [...], remove: [...] });  glossa.links.remove(kind, id);
 glossa.net.fetch(url, { method, headers, body, waitOnLimit })   // resolves to { status, ok, headers, body }
 glossa.folder.info();  glossa.folder.list(path);  glossa.folder.read(path);  glossa.folder.write(path, text);
+glossa.syncFolder.list(dir);  glossa.syncFolder.read(name);  glossa.syncFolder.create(name, bytes);  glossa.syncFolder.replace(from, to);  glossa.syncFolder.remove(name);  glossa.syncFolder.removeAll(dir);   // a sync plugin only
 glossa.secret.get();  glossa.secret.set(value);  glossa.secret.clear();
 glossa.settings.get(key);  glossa.settings.set(key, value);  glossa.settings.all();
 glossa.sync.hash(...parts);  glossa.sync.decide(glossaNow, glossaThen, theirsNow, theirsThen, same);  glossa.sync.excerpt(a, b);
@@ -166,6 +168,39 @@ glossa.ui.notice(text);  glossa.ui.dialog(form);  glossa.ui.stateChanged();
   plugin itself still cannot delete or rename anything.
 - Highlights are handed over in a plain shape (`text`, `passage`, `style`, `bookId`, `notes`). That shape is made
   in one place so it can follow ADR 0018 later.
+
+## A sync plugin
+
+A plugin of kind `sync` is where Glossa keeps the encrypted files of device sync (ADR 0005, ADR 0017), so a plugin can sync through
+something other than a folder. Glossa does everything that protects the library: the encryption and the password, the change records,
+the merge rules and the bin rules. The plugin sees **names below the sync root and encrypted bytes**, nothing else: it cannot ask for
+`items.read`, `items.write`, `links`, `sync`, `cite` or `folder` (the check says so), and it is given no items. One sync plugin is in
+use on a device at a time.
+
+It registers six handlers, with the meanings and errors of `Transport` in `internal/sync/transport`. A name is a slash-separated
+path below the sync root; the plugin chooses where the root is (the built-in Folder sync puts it in a `Glossa Sync` folder inside the
+folder the person picked).
+
+| Handler | Does | Throws |
+| --- | --- | --- |
+| `list({ dir })` | The entries `{ name, dir, size }` directly in a folder. A folder that is not there is empty. | `folder_missing` when the whole location is gone |
+| `read({ name })` | The file, as the `SyncBytes` that `glossa.syncFolder.read` returns. | `not_exist` |
+| `create({ name, data })` | Make a new file all at once, so nobody sees half of it. | `exists` when one is there |
+| `replace({ from, to })` | Rename a file over the one at the new name in one step. | `not_exist` when `from` is missing |
+| `remove({ name })` | Delete a file. A file that is not there is not an error. | |
+| `removeAll({ dir })` | Delete a folder and everything in it. | |
+
+An error carries its meaning in a `code` property: `not_exist`, `exists`, `folder_missing` (a USB drive unplugged, a cloud folder not
+synced yet, nothing chosen) or `disk_full`. `glossa.syncFolder` throws errors that already have them, so a folder plugin can let them
+through; Glossa shows any other failure as a problem in the plugin.
+
+**Large files.** Sync carries books and modules in pieces of 4 MB (at most 64 MB), too much to push through a JavaScript string. The
+contents of a file are therefore held by Glossa and the plugin gets a **handle** (`{ handle, size }`): `read` returns the one
+`glossa.syncFolder.read` gave, and `create` receives one to hand to `glossa.syncFolder.create`. A handle cannot be opened by the
+plugin, lasts for one call, and Glossa holds at most 8 of them and 256 MB for a plugin. A sync plugin that has to send bytes over the
+network cannot do so yet: `glossa.net.fetch` has text bodies only.
+
+`plugins/foldersync/src/main.ts` is the whole of the built-in one and the smallest example.
 
 ## The declared interface
 
