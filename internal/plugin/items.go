@@ -12,7 +12,7 @@ import (
 // The only commands a plugin's items permissions reach. There is no delete, restore or purge here, and
 // nothing in the bin is touched: a deleted item reads as "in the bin" and is left alone.
 var (
-	itemsReadCommands  = map[string]bool{"note.list": true, "note.get": true, "document.list": true, "document.get": true, "highlight.list": true, "library.items": true}
+	itemsReadCommands = map[string]bool{"note.list": true, "note.get": true, "document.list": true, "document.get": true, "highlight.list": true, "library.items": true}
 	// note.move is only reached through items.update with a passage: it attaches a note to other verses or frees it.
 	itemsWriteCommands = map[string]bool{"note.create": true, "note.update": true, "note.move": true, "document.create": true, "document.update": true}
 )

@@ -143,7 +143,7 @@ func TestTheObsidianMoveIsSafeToRunTwiceAndNeverLosesALink(t *testing.T) {
 	// A link the plugin already has is not overwritten, whatever the old table says; one that is only in the old table is added.
 	n2 := g.note("Delta", "fourth", "")
 	g.oldLink("note", n, "Notes/Gamma-old.md", "old", "old") // the plugin has a link for this note already
-	g.oldLink("note", n2, "Notes/Gamma.md", "old", "old")   // the plugin has a link for this file already
+	g.oldLink("note", n2, "Notes/Gamma.md", "old", "old")    // the plugin has a link for this file already
 	g.prepareAgain()
 	g.prepareAgain()
 	var kept Link
