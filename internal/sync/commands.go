@@ -173,6 +173,9 @@ func (m *manager) where(ctx context.Context, env *command.Env) (folder, tid stri
 		return folder, "", err
 	}
 	loc, err := m.loc.Plugins.SyncLocation(ctx, env, tid)
+	if isPluginMissing(err) {
+		return folder, tid, command.Errorf("not_found", "The sync plugin that keeps your sync files is not on this device. Add it back in Settings → Sync.")
+	}
 	if err != nil {
 		return folder, tid, err
 	}
