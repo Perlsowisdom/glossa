@@ -198,6 +198,20 @@ func newRWRig(t *testing.T) *rwRig { return newRWRigWith(t, "") }
 
 func newRWRigWith(t *testing.T, budget string) *rwRig {
 	t.Helper()
+	g := newRWBare(t, budget)
+	ctx := context.Background()
+	if _, err := g.m.addBack(ctx, g.env, IDParams{ID: "readwise"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := g.m.enable(ctx, g.env, IDParams{ID: "readwise"}); err != nil {
+		t.Fatal(err)
+	}
+	return g
+}
+
+// newRWBare is a library with nothing installed yet, as on the first start after an update.
+func newRWBare(t *testing.T, budget string) *rwRig {
+	t.Helper()
 	reg := command.NewRegistry()
 	core.Register(reg)
 	library.Register(reg)
@@ -208,13 +222,6 @@ func newRWRigWith(t *testing.T, budget string) *rwRig {
 		Sleep: func(ctx context.Context, d time.Duration) error { g.waits = append(g.waits, d); return ctx.Err() }}
 	g.m.Limits = Limits{Step: 5 * time.Second, Call: 30 * time.Second, DialogWait: 10 * time.Second, MaxPending: 16, MaxCode: MaxCodeBytes}
 	t.Cleanup(g.m.Close)
-	ctx := context.Background()
-	if _, err := g.m.addBack(ctx, g.env, IDParams{ID: "readwise"}); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := g.m.enable(ctx, g.env, IDParams{ID: "readwise"}); err != nil {
-		t.Fatal(err)
-	}
 	return g
 }
 
