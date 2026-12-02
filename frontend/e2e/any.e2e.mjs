@@ -69,6 +69,7 @@ const checks = [
       const c = card(page);
       await c.waitFor();
       t.assert.equal(await c.getByRole("switch", { name: "Use Any" }).isChecked(), false, "Any is off at first");
+      t.assert.ok((await c.innerText()).includes("Off until you turn it on."), "the switch says it is off while off");
       t.assert.ok((await c.innerText()).includes("Included"), "it is marked as one that comes with Glossa");
       await c.locator("details.plugin-perms summary").click();
       const perms = await c.locator("details.plugin-perms").innerText();
@@ -106,6 +107,7 @@ const checks = [
       await input.fill(app.any.address);
       await c.locator("[data-field-save=address]").click();
       await c.locator(".plugin-status", { hasText: "Any is running (2 spaces are available), but Glossa is not paired with it yet." }).waitFor({ timeout: 20000 });
+      t.assert.ok(!(await c.innerText()).includes("Off until you turn it on."), "the switch says nothing about being off while it is on");
       t.assert.ok((await c.innerText()).includes("other programs on this computer can reach it too"), "says Any does not check which apps connect");
       for (const q of app.any.requests()) t.assert.ok(q === "GET /v1/spaces" || q === "GET /v1/health", `asked before pairing: ${q}`);
       t.assert.equal(await c.locator("[data-plugin-button=unpair]").count(), 0);
@@ -317,6 +319,7 @@ const checks = [
       const pick = dialog(t);
       await pick.locator("select").waitFor({ timeout: 20000 });
       t.assert.deepEqual((await pick.locator("select option").allInnerTexts()).sort(), ["Mercy sermon · Sermon notes", "Sermon seed"]);
+      await shot1536(t, "t49a-import-1536x816.png");
       await pick.locator("select").selectOption({ label: "Sermon seed" });
       await pick.locator("[data-plugin-ok]").click();
       await flash(t, "Brought in from Any as a new note.").waitFor({ timeout: 20000 });
