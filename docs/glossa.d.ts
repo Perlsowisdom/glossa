@@ -124,12 +124,18 @@ interface GlossaItems {
   get(kind: "note" | "sermon" | "document" | "highlight", id: string): Promise<Item>;
   /** Make a note or a sermon. Needs items.write. */
   create(kind: "note" | "sermon" | "document", fields: ItemFields): Promise<Item>;
-  /** Change a note or a sermon. Needs items.write. Nothing in the bin is changed, and nothing can be deleted. */
+  /** Change a note or a sermon. Needs items.write. Nothing in the bin is changed, and nothing can be deleted. A note's `passage` moves it to
+   *  that passage; `""` frees it, so it belongs to no passage. */
   update(kind: "note" | "sermon" | "document", id: string, fields: ItemFields): Promise<Item>;
+  /** Each text as Glossa writes the passage it names ("Jn 3:16" becomes "John 3:16"), or "" where Glossa cannot read it as a passage. Up to 200 at a
+   *  time. Changes nothing. */
+  passages(texts: string[]): Promise<string[]>;
 }
 
 interface ListOptions {
   limit?: number;
+  /** Skip this many of the newest first, to read on past one page (the offset and the limit together stay under 50,000). */
+  offset?: number;
   /** Only items on this Bible passage, such as "Rom 8:1". */
   passage?: string;
   /** Notes and highlights: only those in this library book. */
@@ -147,6 +153,8 @@ interface ItemFields {
   tags?: string[];
   /** Bible passage (a note: where it is attached; a sermon: its main passage). */
   passage?: string;
+  /** Sermons only: all its passages, in order (instead of `passage`); `[]` clears them. */
+  passages?: string[];
   /** Sermons only. */
   docKind?: "sermon" | "lesson" | "study";
   /** Sermons only: YYYY-MM-DD. */
@@ -271,7 +279,23 @@ interface FolderEntry {
   size: number;
 }
 
+interface FolderInfo {
+  /** False until the person has picked a folder. */
+  chosen: boolean;
+  /** The folder, as a full path on this computer. */
+  path: string;
+  /** The folder's own name. */
+  name: string;
+  /** A short name for this folder: the same folder gives the same id, and another folder another. Compare it with the one you kept to notice
+   *  that the person chose a different folder. */
+  id: string;
+  /** Empty when the folder can be used. Otherwise a sentence for the person: the folder is gone, or Glossa may not write in it. */
+  problem: string;
+}
+
 interface GlossaFolder {
+  /** Which folder is chosen, and whether it can be used. It never throws for a folder that is missing or not writable: see `problem`. */
+  info(): Promise<FolderInfo>;
   /** The files and folders directly inside a folder ("" is the chosen folder). Links are left out. */
   list(path?: string): Promise<FolderEntry[]>;
   /** A text file (up to 5 MB). */

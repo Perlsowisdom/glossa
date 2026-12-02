@@ -136,10 +136,10 @@ See `glossa.d.ts` for the exact types. In short:
 ```js
 glossa.register({ ready, menu, button, status, sync, resolve }); // once, while loading
 glossa.items.list("note", { limit: 50 });   glossa.items.get("note", id);   glossa.items.books({ limit, offset, query });
-glossa.items.create("note", { title, body, tags, passage });   glossa.items.update("note", id, { body });
+glossa.items.create("note", { title, body, tags, passage });   glossa.items.update("note", id, { body });   glossa.items.passages(["Jn 3:16"]);
 glossa.links.get(kind, id);  glossa.links.set(kind, id, { outsideId, fingerprint, extra });  glossa.links.list(kind, { prefix });  glossa.links.batch({ set: [...], remove: [...] });  glossa.links.remove(kind, id);
 glossa.net.fetch(url, { method, headers, body, waitOnLimit })   // resolves to { status, ok, headers, body }
-glossa.folder.list(path);  glossa.folder.read(path);  glossa.folder.write(path, text);
+glossa.folder.info();  glossa.folder.list(path);  glossa.folder.read(path);  glossa.folder.write(path, text);
 glossa.secret.get();  glossa.secret.set(value);  glossa.secret.clear();
 glossa.settings.get(key);  glossa.settings.set(key, value);  glossa.settings.all();
 glossa.sync.hash(...parts);  glossa.sync.decide(glossaNow, glossaThen, theirsNow, theirsThen, same);  glossa.sync.excerpt(a, b);
@@ -156,6 +156,14 @@ glossa.ui.notice(text);  glossa.ui.dialog(form);  glossa.ui.stateChanged();
   `items.create("note", { bookId })` makes a note on that book as a whole. `links.batch` writes up to 2000 link changes in one step
   (all or none), and `links.list(kind, { prefix })` reads the links whose item id starts with the prefix, for a plugin that keeps
   many small records as links of its own.
+- `items.list(kind, { limit, offset })` reads on past one page (newest first), so a plugin can go through everything. `items.update` with a note's
+  `passage` moves the note to that passage (`""` frees it), and a sermon takes `passages`, all its passages in order. `items.passages(texts)` says how
+  Glossa writes each passage a text names (`"Jn 3:16"` is `"John 3:16"`), or `""` for one it cannot read, so a plugin can compare passages the way
+  Glossa does. None of this can delete.
+- `folder.info()` says whether the person has picked a folder, its path and name, whether it can be used (`problem` is a sentence when it is gone or
+  cannot be written to), and an `id` that stays the same for the same folder: keep it, and a plugin notices when the person picks another folder
+  (and forgets what it remembered about the old one). It makes and removes one empty file to find out whether the folder can be written to; the
+  plugin itself still cannot delete or rename anything.
 - Highlights are handed over in a plain shape (`text`, `passage`, `style`, `bookId`, `notes`). That shape is made
   in one place so it can follow ADR 0018 later.
 

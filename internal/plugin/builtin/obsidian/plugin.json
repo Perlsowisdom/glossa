@@ -1,0 +1,50 @@
+{
+  "id": "obsidian",
+  "name": "Obsidian",
+  "version": "1.0.0",
+  "author": "Glossa",
+  "licence": "MIT OR Apache-2.0",
+  "minGlossa": "0.7.0",
+  "apiVersion": 1,
+  "kind": "connection",
+  "main": "main.js",
+  "description": "Send notes and sermons to your Obsidian vault as Markdown files, bring the vault's Markdown files in as notes, and keep them in step both ways.",
+  "sends": "Nothing leaves this computer: Glossa only reads and writes Markdown files in the Obsidian vault folder you choose (the notes and sermons you pick go into one folder of it, and the files you point it at are read); it never uses the network and never deletes a file.",
+  "permissions": ["folder", "settings", "links", "items.read", "items.write", "sync"],
+  "links": "device",
+  "menus": [
+    { "id": "send", "label": "Send to Obsidian", "linkedLabel": "Update in Obsidian", "where": ["note", "sermon"], "when": "ready" },
+    { "id": "syncNow", "label": "Sync with Obsidian now", "where": ["work"], "when": "ready", "action": "sync" }
+  ],
+  "sync": {
+    "onOpen": false
+  },
+  "settings": {
+    "fields": [
+      {
+        "id": "vault",
+        "type": "folder",
+        "label": "Obsidian vault folder",
+        "help": "The folder on this computer that holds your vault. Glossa only reads and writes Markdown files inside it and never deletes a file. Choosing another vault forgets which notes were linked to files; the files stay where they are."
+      },
+      {
+        "id": "subfolder",
+        "type": "text",
+        "label": "Folder in the vault",
+        "help": "Notes and sermons you send go here, one file each. Leave it empty for “Glossa”, or type a dot for the vault itself."
+      },
+      { "id": "vaultId", "type": "text", "label": "Which vault the links belong to", "hidden": true },
+      { "id": "lastExport", "type": "text", "label": "Last export", "hidden": true },
+      { "id": "lastImport", "type": "text", "label": "Last import", "hidden": true },
+      { "id": "report", "type": "text", "label": "What the last export or import said", "hidden": true }
+    ],
+    "buttons": [
+      { "id": "check", "label": "Check the vault" },
+      { "id": "exportAll", "label": "Export all notes and sermons", "when": "ready", "action": "syncAll" },
+      { "id": "exportChosen", "label": "Choose what to export…", "when": "ready" },
+      { "id": "import", "label": "Import", "when": "ready" },
+      { "id": "importOther", "label": "Import from another folder…", "when": "ready" },
+      { "id": "importAll", "label": "Import the whole vault", "when": "ready" }
+    ]
+  }
+}

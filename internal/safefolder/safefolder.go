@@ -5,6 +5,8 @@
 package safefolder
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"io/fs"
 	"os"
@@ -51,6 +53,32 @@ func Open(path string) (*Root, error) {
 
 // Dir is the folder, absolute.
 func (r *Root) Dir() string { return r.dir }
+
+// ID is a short name for the folder at path (the same folder gives the same ID, however the path is spelled), so a
+// plugin can tell when the person chose another one. It does not need the folder to exist.
+func ID(path string) string {
+	abs, err := filepath.Abs(path)
+	if err != nil {
+		abs = path
+	}
+	if real, err := filepath.EvalSymlinks(abs); err == nil {
+		abs = real
+	}
+	sum := sha256.Sum256([]byte(abs))
+	return hex.EncodeToString(sum[:8])
+}
+
+// CanWrite checks that a file can be made in the folder. It makes a temporary file and removes it again, so it leaves
+// nothing behind.
+func (r *Root) CanWrite() error {
+	f, err := os.CreateTemp(r.dir, ".glossa-check-*")
+	if err != nil {
+		return err
+	}
+	name := f.Name()
+	f.Close()
+	return os.Remove(name)
+}
 
 // IsLink tells whether a file or folder is a link: a symbolic link, or on Windows a junction (which Go
 // reports as irregular).

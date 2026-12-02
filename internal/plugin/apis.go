@@ -5,7 +5,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
+	"path/filepath"
 	"sort"
 	"strings"
 	"unicode"
@@ -125,6 +127,11 @@ func (r *Runtime) installServices(g *goja.Object) {
 		kind, id, fields := r.argString(call, 0, "The kind"), r.argString(call, 1, "The id"), r.argMap(call, 2)
 		return r.async(func(ctx context.Context) (any, error) { return r.itemsUpdate(ctx, kind, id, fields) })
 	})
+	set(items, "passages", func(call goja.FunctionCall) goja.Value {
+		r.need(PermItemsRead, PermItemsWrite)
+		list := r.argAny(call, 0)
+		return r.async(func(ctx context.Context) (any, error) { return itemsPassages(list) })
+	})
 	_ = g.Set("items", items)
 
 	links := vm.NewObject()
@@ -233,6 +240,10 @@ func (r *Runtime) installServices(g *goja.Object) {
 	_ = g.Set("net", netObj)
 
 	folder := vm.NewObject()
+	set(folder, "info", func(call goja.FunctionCall) goja.Value {
+		r.need(PermFolder)
+		return r.async(func(ctx context.Context) (any, error) { return r.folderInfo(ctx) })
+	})
 	set(folder, "list", func(call goja.FunctionCall) goja.Value {
 		r.need(PermFolder)
 		rel := ""
@@ -511,6 +522,42 @@ func (r *Runtime) openFolder(ctx context.Context) (*safefolder.Root, error) {
 		return nil, errors.New("no folder is chosen yet. The person picks one in this plugin's settings")
 	}
 	return root, err
+}
+
+// folderInfo is glossa.folder.info: which folder is chosen, and whether it can be used. It never throws for a folder
+// that is not chosen, is gone or cannot be written to: it says so in "problem", in words for the person.
+func (r *Runtime) folderInfo(ctx context.Context) (any, error) {
+	out := map[string]any{"chosen": false, "path": "", "name": "", "id": "", "problem": ""}
+	if r.svc.Folder == nil {
+		return out, nil
+	}
+	p, err := r.svc.Folder.Path(ctx, r.m.ID)
+	if err != nil {
+		return nil, err
+	}
+	if strings.TrimSpace(p) == "" {
+		return out, nil
+	}
+	abs, err := filepath.Abs(p)
+	if err != nil {
+		abs = p
+	}
+	out["chosen"], out["path"], out["name"], out["id"] = true, abs, filepath.Base(abs), safefolder.ID(abs)
+	root, err := safefolder.Open(abs)
+	if err == nil {
+		out["path"] = root.Dir()
+		err = root.CanWrite()
+	}
+	switch {
+	case err == nil:
+	case errors.Is(err, fs.ErrNotExist):
+		out["problem"] = "The folder is not there any more. Choose it again."
+	case errors.Is(err, fs.ErrPermission):
+		out["problem"] = "Glossa is not allowed to write in the folder. Check its permissions or choose another folder."
+	default:
+		out["problem"] = "That is not a folder Glossa can use. Choose another."
+	}
+	return out, nil
 }
 
 func (r *Runtime) folderList(ctx context.Context, rel string) (any, error) {

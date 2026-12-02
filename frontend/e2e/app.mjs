@@ -199,13 +199,13 @@ function setUpdateSettings(db, row = UPDATES_OFF) {
   }
 }
 
-// forgetOldAny takes what the Go connections to Any and Readwise kept out of the library copy, so the first start does not
+// forgetOldAny takes what the Go connections to Any, Readwise and Obsidian kept out of the library copy, so the first start does not
 // carry it into the plugin and turn it on: a check that tests that move writes its own rows (any.e2e.mjs).
 function forgetOldAny(db) {
   const d = new DatabaseSync(db);
   try {
-    d.prepare("DELETE FROM settings WHERE key LIKE 'connect.any%' OR key LIKE 'connect.readwise%' OR key = 'plugin.device.migrations'").run();
-    for (const t of ["readwise_highlights", "readwise_sources"]) {
+    d.prepare("DELETE FROM settings WHERE key LIKE 'connect.any%' OR key LIKE 'connect.readwise%' OR key LIKE 'connect.obsidian%' OR key = 'plugin.device.migrations'").run();
+    for (const t of ["readwise_highlights", "readwise_sources", "obsidian_links"]) {
       try { d.prepare(`DELETE FROM ${t}`).run(); } catch { /* a library that is not migrated yet has no such table */ }
     }
   } finally {
