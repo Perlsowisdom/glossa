@@ -66,6 +66,7 @@ bundled to the one file Glossa embeds by `npm run build` in `plugins/` (esbuild)
 | `permissions` | What the plugin asks for (below). Anything not listed is refused. |
 | `links` | `"device"` or `"library"`, when the plugin asks for `links`. Device links stay on this computer; library links travel with the library. |
 | `menus`, `settings` | The declared interface (below). |
+| `sync` | Optional words and a default for a plugin that joins Sync now: `{ "button": "Import from Readwise now", "openLabel": "Import from Readwise when Glossa opens", "onOpen": false }`. A connection that only brings things in says so here; `onOpen: false` starts the sync when Glossa opens turned off (the person can turn it on). |
 
 `Check` (the same code the install screen runs, and the one the in-app assistant will use) reads the folder, says
 in plain words what is wrong, and does a trial load of the code in a runtime that has no permissions at all.
@@ -76,7 +77,7 @@ Each is enforced inside Glossa. A call the plugin did not declare throws an erro
 
 | Permission | What it allows | How it is worded on the install screen |
 | --- | --- | --- |
-| `items.read` | Read notes, sermons (every kind of document) and highlights with the notes in the same place. | Read your notes, sermons, documents and book highlights. |
+| `items.read` | Read notes, sermons (every kind of document) and highlights with the notes in the same place, and the titles and authors of the library's books (`items.books`; never a book's contents). | Read your notes, sermons, documents and book highlights, and the titles and authors of your books. |
 | `items.write` | Everything in `items.read`, and create and change notes and sermons. **Never delete.** An item in the bin is neither read nor changed. | Read and change your notes and sermons. It can't delete anything. |
 | `links` | Remember which Glossa item matches which outside item. Removing a link never removes an item. | Remember which of your items match which items outside Glossa. |
 | `net:<host>` | HTTPS to that exact host: no scheme, port or wildcard in the permission. | Talk to `<host>`. |
@@ -134,10 +135,10 @@ See `glossa.d.ts` for the exact types. In short:
 
 ```js
 glossa.register({ ready, menu, button, status, sync, resolve }); // once, while loading
-glossa.items.list("note", { limit: 50 });   glossa.items.get("note", id);
+glossa.items.list("note", { limit: 50 });   glossa.items.get("note", id);   glossa.items.books({ limit, offset, query });
 glossa.items.create("note", { title, body, tags, passage });   glossa.items.update("note", id, { body });
-glossa.links.get(kind, id);  glossa.links.set(kind, id, { outsideId, fingerprint, extra });  glossa.links.list();  glossa.links.remove(kind, id);
-glossa.net.fetch(url, { method, headers, body })   // resolves to { status, ok, headers, body }
+glossa.links.get(kind, id);  glossa.links.set(kind, id, { outsideId, fingerprint, extra });  glossa.links.list(kind, { prefix });  glossa.links.batch({ set: [...], remove: [...] });  glossa.links.remove(kind, id);
+glossa.net.fetch(url, { method, headers, body, waitOnLimit })   // resolves to { status, ok, headers, body }
 glossa.folder.list(path);  glossa.folder.read(path);  glossa.folder.write(path, text);
 glossa.secret.get();  glossa.secret.set(value);  glossa.secret.clear();
 glossa.settings.get(key);  glossa.settings.set(key, value);  glossa.settings.all();
@@ -145,10 +146,16 @@ glossa.sync.hash(...parts);  glossa.sync.decide(glossaNow, glossaThen, theirsNow
 glossa.ui.notice(text);  glossa.ui.dialog(form);  glossa.ui.stateChanged();
 ```
 
-- `net.fetch` sets `User-Agent: Glossa/<version>`. HTTPS goes only to the declared hosts and a redirect may not
+- `net.fetch` sets `User-Agent: Glossa/<version>`. With `waitOnLimit: true`, a 429 (slow down) answer with a `Retry-After` of up to
+  90 seconds makes Glossa wait and ask again (3 times and 100 seconds at most) before handing over the last reply, because a plugin
+  has no timers. HTTPS goes only to the declared hosts and a redirect may not
   leave them. A host name that points at this computer or a private network is refused.
 - `sync.decide` is the one rule every connection uses to decide which side wins: compare each side with its
   fingerprint from the last sync. `"ask"` means both changed, and the item goes to the conflict list.
+- `items.books` lists the library's books (`id`, `title`, `subtitle`, `authors`) so a plugin can match an outside item to one, and
+  `items.create("note", { bookId })` makes a note on that book as a whole. `links.batch` writes up to 2000 link changes in one step
+  (all or none), and `links.list(kind, { prefix })` reads the links whose item id starts with the prefix, for a plugin that keeps
+  many small records as links of its own.
 - Highlights are handed over in a plain shape (`text`, `passage`, `style`, `bookId`, `notes`). That shape is made
   in one place so it can follow ADR 0018 later.
 
@@ -192,6 +199,10 @@ updated here, 1 needs you". Conflicts go to one list where the person keeps Glos
 your `resolve({ kind, itemId, choice })` handler carries that out. A `disabled()` handler, if you register one, runs
 when the person turns the plugin off (the switch is never held up by it). The card also shows "Last synced: …" (kept on this
 device) and the switch for the sync when Glossa opens.
+
+A button in the card can say `"action": "syncAll"` (needs `sync`): it runs the same sync with the reason `"all"` (look at everything
+again, not only what changed) and shows the same summary. A conflict can carry `choices`, the words of its three choices, when
+"Keep Glossa's / Keep <name>'s / Keep both" does not fit.
 
 A few more things a sync result can say:
 - `changed`: the Glossa items the sync changed. A note that is open reloads, or, when the person has unsaved edits in
@@ -238,7 +249,10 @@ entry for `note`, and a `secret` field in `settings`.
 - Install it from the folder and look at the install screen: that is what a person will see.
 - Never point a test at a real account. Run a small fake service on a free local port, declare
   `net:loopback:<port>`, and use `http://127.0.0.1:<port>`.
-- Glossa's own tests do the same: fake services on free loopback ports, never the real network.
+- Glossa's own tests do the same: fake services on free loopback ports, never the real network. To test a plugin that talks to a
+  real host (`net:readwise.io`) without changing its code, start Glossa with `GLOSSA_PLUGIN_HOSTS=readwise.io=127.0.0.1:<port>`: the
+  declared host is then reached at that address on this computer. Only an address on this computer is accepted, and only for a host
+  the plugin declared.
 
 ## What Glossa promises
 

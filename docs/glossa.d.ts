@@ -20,7 +20,7 @@ interface Glossa {
   /** Write a line to Glossa's problem log (never shown, and any key you hold is blanked out). */
   log(...parts: unknown[]): void;
 
-  /** Notes, sermons and highlights. Needs items.read (to read) or items.write (to read and change). */
+  /** Notes, sermons and highlights, and the titles and authors of the library's books. Needs items.read (to read) or items.write (to read and change). */
   readonly items: GlossaItems;
   /** What this plugin remembers about which Glossa item matches which outside item. Needs links. */
   readonly links: GlossaLinks;
@@ -65,13 +65,17 @@ interface PluginHandlers {
   /** Lines to show on the settings card. */
   status?(): StatusLine[] | Promise<StatusLine[]>;
   /** "Sync now", and the sync when Glossa opens. Needs the sync permission. */
-  sync?(call: { reason: "now" | "start" }): SyncResult | Promise<SyncResult>;
+  sync?(call: { reason: SyncReason }): SyncResult | Promise<SyncResult>;
   /** The person chose how to settle a conflict from a sync. */
   resolve?(call: { kind: ItemKind; itemId: string; choice: "glossa" | "theirs" | "both" }): unknown | Promise<unknown>;
   /** The person turned the plugin off. Forget what should not outlive that (it has a few seconds). It never stops
    *  the switch, and settings, key and links are kept as they are unless you change them here. */
   disabled?(): unknown | Promise<unknown>;
 }
+
+/** Why a sync runs: "now" (the person pressed Sync now), "start" (Glossa opened) or "all" (a button the plugin declared with
+ *  `"action": "syncAll"`: look at everything again, not only what changed since the last sync). */
+type SyncReason = "now" | "start" | "all";
 
 interface StatusLine {
   text: string;
@@ -103,6 +107,9 @@ interface SyncConflict {
   title: string;
   glossaExcerpt: string;
   theirsExcerpt: string;
+  /** Words for the three choices, when the usual ones ("Keep Glossa's", "Keep <name>'s", "Keep both") don't fit. Keys are
+   *  "glossa", "theirs" and "both". A label is up to 40 characters and a hint up to 200. */
+  choices?: Partial<Record<"glossa" | "theirs" | "both", { label: string; hint?: string }>>;
   /** True when the outside item is gone. The person is offered "Send again" (choice "glossa") and "Unlink"
    *  (choice "theirs") instead of the usual three. Nothing is deleted. */
   removed?: boolean;
@@ -111,6 +118,8 @@ interface SyncConflict {
 interface GlossaItems {
   /** List notes, sermons (every kind of document) or highlights, newest first. At most 500. */
   list(kind: "note" | "sermon" | "document" | "highlight", options?: ListOptions): Promise<Item[]>;
+  /** The library's books by title, with only what tells one book from another. Catalogue details only, never a book's contents. */
+  books(options?: { limit?: number; offset?: number; query?: string }): Promise<BookItem[]>;
   /** One item. An item in the bin is refused. */
   get(kind: "note" | "sermon" | "document" | "highlight", id: string): Promise<Item>;
   /** Make a note or a sermon. Needs items.write. */
@@ -146,9 +155,21 @@ interface ItemFields {
   theme?: string;
   /** Only when creating. */
   folderId?: string;
+  /** Notes only, and only when creating: a library book (from `items.books`) to put the note on as a whole. A note is on a book or on a
+   *  passage, not both. */
+  bookId?: string;
 }
 
 type Item = NoteItem | SermonItem | HighlightItem;
+
+interface BookItem {
+  id: string;
+  kind: "book";
+  title: string;
+  subtitle: string;
+  /** The people credited as authors, in the order the catalogue has them. */
+  authors: string[];
+}
 
 interface NoteItem {
   id: string;
@@ -206,7 +227,11 @@ interface LinkRecord {
 
 interface GlossaLinks {
   get(kind: ItemKind, itemId: string): Promise<LinkRecord | null>;
-  list(kind?: ItemKind): Promise<LinkRecord[]>;
+  /** Every link, or those of one kind. `prefix` keeps only links whose item id starts with it. */
+  list(kind?: ItemKind, options?: { prefix?: string }): Promise<LinkRecord[]>;
+  /** Make, change and remove several links in one step (up to 2000 changes): all of them or none. As with `set`, an outside item
+   *  matches one Glossa item. */
+  batch(changes: { set?: { kind: ItemKind; itemId: string; outsideId: string; fingerprint?: string; extra?: unknown }[]; remove?: { kind: ItemKind; itemId: string }[] }): Promise<void>;
   /** Make or change a link. An outside item matches one Glossa item: a link that held it before is dropped. */
   set(kind: ItemKind, itemId: string, link: { outsideId: string; fingerprint?: string; extra?: unknown }): Promise<void>;
   /** Remove a link. The item stays. */
@@ -218,6 +243,9 @@ interface FetchOptions {
   headers?: Record<string, string>;
   /** Text to send. */
   body?: string;
+  /** When the service answers 429 (slow down) with a Retry-After of up to 90 seconds, Glossa waits and asks again, up to 3 times
+   *  and 100 seconds in all, and then gives you the last reply as it is. A plugin has no timers, so this is how it waits. */
+  waitOnLimit?: boolean;
 }
 
 interface FetchReply {

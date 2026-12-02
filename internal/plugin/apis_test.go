@@ -77,6 +77,25 @@ func (l *memLinks) List(_ context.Context, s, p, k string) ([]Link, error) {
 	}
 	return out, nil
 }
+func (l *memLinks) ListPrefix(ctx context.Context, s, p, k, prefix string) ([]Link, error) {
+	all, _ := l.List(ctx, s, p, k)
+	out := []Link{}
+	for _, v := range all {
+		if strings.HasPrefix(v.ItemID, prefix) {
+			out = append(out, v)
+		}
+	}
+	return out, nil
+}
+func (l *memLinks) Batch(ctx context.Context, s, p string, set []Link, remove []LinkKey) error {
+	for _, r := range remove {
+		_ = l.Remove(ctx, s, p, r.Kind, r.ItemID)
+	}
+	for _, v := range set {
+		_ = l.Set(ctx, s, p, v)
+	}
+	return nil
+}
 func (l *memLinks) Set(_ context.Context, s, p string, v Link) error {
 	l.mu.Lock()
 	defer l.mu.Unlock()

@@ -146,30 +146,31 @@ func (e entry) grantedNow() []string {
 
 // Info is a plugin as the interface shows it.
 type Info struct {
-	ID          string   `json:"id"`
-	Name        string   `json:"name"`
-	Version     string   `json:"version"`
-	Author      string   `json:"author"`
-	Licence     string   `json:"licence"`
-	Kind        Kind     `json:"kind" enum:"connection,tool,theme"`
-	Description string   `json:"description,omitempty"`
-	Sends       string   `json:"sends,omitempty" desc:"One plain sentence: exactly what it sends and where"`
-	Enabled     bool     `json:"enabled"`
-	NotReviewed bool     `json:"not_reviewed" desc:"Installed from a file, not from the reviewed store"`
-	BuiltIn     bool     `json:"built_in" desc:"Came with Glossa"`
-	Permissions []string `json:"permissions" desc:"What it can do, in plain words"`
-	Status      string   `json:"status,omitempty" enum:"stopped" desc:"stopped when Glossa stopped it"`
-	StatusText  string   `json:"status_text,omitempty"`
-	Menus       []Menu   `json:"menus,omitempty"`
-	Card        *Card    `json:"card,omitempty"`
-	CanSync     bool     `json:"can_sync" desc:"It joins Sync now and the sync when Glossa opens"`
-	Links       int      `json:"links" desc:"How many links to outside items it keeps"`
+	ID          string     `json:"id"`
+	Name        string     `json:"name"`
+	Version     string     `json:"version"`
+	Author      string     `json:"author"`
+	Licence     string     `json:"licence"`
+	Kind        Kind       `json:"kind" enum:"connection,tool,theme"`
+	Description string     `json:"description,omitempty"`
+	Sends       string     `json:"sends,omitempty" desc:"One plain sentence: exactly what it sends and where"`
+	Enabled     bool       `json:"enabled"`
+	NotReviewed bool       `json:"not_reviewed" desc:"Installed from a file, not from the reviewed store"`
+	BuiltIn     bool       `json:"built_in" desc:"Came with Glossa"`
+	Permissions []string   `json:"permissions" desc:"What it can do, in plain words"`
+	Status      string     `json:"status,omitempty" enum:"stopped" desc:"stopped when Glossa stopped it"`
+	StatusText  string     `json:"status_text,omitempty"`
+	Menus       []Menu     `json:"menus,omitempty"`
+	Card        *Card      `json:"card,omitempty"`
+	CanSync     bool       `json:"can_sync" desc:"It joins Sync now and the sync when Glossa opens"`
+	SyncWords   *SyncWords `json:"sync_words,omitempty" desc:"The words of its sync button and switch, when they are not the usual ones"`
+	Links       int        `json:"links" desc:"How many links to outside items it keeps"`
 }
 
 func (m *Manager) info(ctx context.Context, env *command.Env, e entry) Info {
 	i := Info{ID: e.Manifest.ID, Name: e.Manifest.Name, Version: e.Manifest.Version, Author: e.Manifest.Author, Licence: e.Manifest.Licence,
 		Kind: e.Manifest.Kind, Description: e.Manifest.Description, Sends: e.Manifest.Sends, Enabled: e.State.Enabled, NotReviewed: e.State.NotReviewed, BuiltIn: e.State.BuiltIn,
-		Permissions: DescribePerms(e.Manifest.Permissions), Menus: e.Manifest.Menus, Card: e.Manifest.Settings,
+		Permissions: DescribePerms(e.Manifest.Permissions), Menus: e.Manifest.Menus, Card: e.Manifest.Settings, SyncWords: e.Manifest.Sync,
 		CanSync: contains(e.Manifest.Permissions, PermSync) && e.State.Enabled}
 	if env != nil && env.Store != nil {
 		i.Links, _ = StoreLinks{Store: env.Store}.CountLinks(ctx, e.Manifest.ID)

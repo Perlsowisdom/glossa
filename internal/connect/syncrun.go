@@ -27,6 +27,7 @@ type SyncReason string
 const (
 	SyncNow   SyncReason = "now"   // the person pressed Sync now
 	SyncStart SyncReason = "start" // once when Glossa opens
+	SyncAll   SyncReason = "all"   // Sync now, looking at everything again and not only what changed (a button the plugin declared)
 )
 
 // Conflict is an item that changed on both sides. Glossa asks the person, with the two excerpts.
@@ -37,9 +38,18 @@ type Conflict struct {
 	Title         string `json:"title"`
 	GlossaExcerpt string `json:"glossa_excerpt"`
 	TheirsExcerpt string `json:"theirs_excerpt"`
+	// Choices words the three choices for this item when the connection's own words fit better than the usual ones
+	// (a connection that only brings things in: "Use Readwise's text", "Keep mine"). Keys are glossa, theirs and both.
+	Choices map[string]ChoiceWords `json:"choices,omitempty"`
 	// Removed is set when the other side's item is gone (deleted or in its bin). The person is then offered
 	// "Send again" (choice glossa) and "Unlink" (choice theirs) instead of the usual three. Nothing is deleted.
 	Removed bool `json:"removed,omitempty"`
+}
+
+// ChoiceWords is one choice's label and the sentence under it.
+type ChoiceWords struct {
+	Label string `json:"label"`
+	Hint  string `json:"hint,omitempty"`
 }
 
 // ItemRef names a Glossa item.
@@ -84,6 +94,8 @@ type SyncSource struct {
 	ID     string
 	Name   string
 	Syncer Syncer
+	// OnOpenOff makes the sync when Glossa opens start turned off for this connection (the person can turn it on).
+	OnOpenOff bool
 }
 
 // SyncProvider lists the sources at the moment of asking, so plugins turned on or off are found.
@@ -184,20 +196,20 @@ func (r *Runner) find(id string) (SyncSource, bool) {
 const syncOpenPrefix = "connect.sync_on_open."
 
 // onOpen reads the per-device switch "Sync with <name> when Glossa opens". It is on unless turned off.
-func (r *Runner) onOpen(ctx context.Context, env *command.Env, id string) bool {
+func (r *Runner) onOpen(ctx context.Context, env *command.Env, id string, dflt bool) bool {
 	if env == nil || env.Store == nil {
 		return false
 	}
 	var raw string
 	err := env.Store.QueryRow(ctx, `SELECT value_json FROM settings WHERE key = ?`, syncOpenPrefix+id).Scan(&raw)
 	if errors.Is(err, sql.ErrNoRows) || err != nil {
-		return true
+		return dflt
 	}
 	var v struct {
 		On bool `json:"on"`
 	}
 	if json.Unmarshal([]byte(raw), &v) != nil {
-		return true
+		return dflt
 	}
 	return v.On
 }
@@ -281,7 +293,7 @@ func (r *Runner) run(ctx context.Context, env *command.Env, src SyncSource, reas
 	}
 	if out.Skipped != "" {
 		res.Skipped = out.Skipped
-		if reason == SyncNow {
+		if reason != SyncStart {
 			res.Message = out.Skipped
 		}
 		r.mu.Lock()
@@ -355,7 +367,7 @@ func (r *Runner) Start(ctx context.Context, env *command.Env) []SyncRun {
 	r.mu.Unlock()
 	var runs []SyncRun
 	for _, src := range r.sources() {
-		if !r.onOpen(ctx, env, src.ID) || !src.Syncer.Usable(ctx, env) {
+		if !r.onOpen(ctx, env, src.ID, !src.OnOpenOff) || !src.Syncer.Usable(ctx, env) {
 			continue
 		}
 		res, err := r.run(ctx, env, src, SyncStart)
@@ -389,12 +401,18 @@ func (r *Runner) list(ctx context.Context, env *command.Env, _ struct{}) ([]Sync
 		r.mu.Lock()
 		last, n := r.last[s.ID], len(r.conflicts[s.ID])
 		r.mu.Unlock()
-		out = append(out, SyncInfo{ID: s.ID, Name: s.Name, Usable: s.Syncer.Usable(ctx, env), OnOpen: r.onOpen(ctx, env, s.ID), Last: last, LastAt: r.lastAt(ctx, env, s.ID), Conflicts: n})
+		out = append(out, SyncInfo{ID: s.ID, Name: s.Name, Usable: s.Syncer.Usable(ctx, env), OnOpen: r.onOpen(ctx, env, s.ID, !s.OnOpenOff), Last: last, LastAt: r.lastAt(ctx, env, s.ID), Conflicts: n})
 	}
 	return out, nil
 }
 
-func (r *Runner) syncNow(ctx context.Context, env *command.Env, p IDParams) (SyncRun, error) {
+// SyncNowParams chooses the connection and whether to look at everything again.
+type SyncNowParams struct {
+	ID  string `json:"id" required:"true" desc:"Connection ID, from connect.sync_list"`
+	All bool   `json:"all,omitempty" desc:"Look at everything again, not only what changed since the last sync (for a connection that offers it, such as importing everything from Readwise again)"`
+}
+
+func (r *Runner) syncNow(ctx context.Context, env *command.Env, p SyncNowParams) (SyncRun, error) {
 	r.prep(ctx, env)
 	src, ok := r.find(p.ID)
 	if !ok {
@@ -403,7 +421,11 @@ func (r *Runner) syncNow(ctx context.Context, env *command.Env, p IDParams) (Syn
 	if !src.Syncer.Usable(ctx, env) {
 		return SyncRun{}, command.Errorf("off", "%s is not ready to sync. Turn it on and finish its settings first.", src.Name)
 	}
-	res, err := r.run(ctx, env, src, SyncNow)
+	reason := SyncNow
+	if p.All {
+		reason = SyncAll
+	}
+	res, err := r.run(ctx, env, src, reason)
 	if err != nil {
 		var ce *command.Error
 		if errors.As(err, &ce) {

@@ -53,3 +53,24 @@ func CleanLoopback(s string) (string, int, error) {
 	}
 	return host + ":" + strconv.Itoa(n), n, nil
 }
+
+// HostMapEnv is for tests of the whole app. It points a host a plugin declared at a program on this computer:
+// "readwise.io=127.0.0.1:41234" (several, separated by commas). Only addresses on this computer are accepted (see
+// CleanLoopback), so what a plugin sends can never be redirected to another machine this way, and a plugin that
+// did not declare the host cannot use it.
+const HostMapEnv = "GLOSSA_PLUGIN_HOSTS"
+
+// ParseHostMap reads the value of HostMapEnv, leaving out anything that is not host=address-on-this-computer.
+func ParseHostMap(s string) map[string]string {
+	out := map[string]string{}
+	for _, part := range strings.Split(s, ",") {
+		host, addr, ok := strings.Cut(strings.TrimSpace(part), "=")
+		if !ok || host == "" {
+			continue
+		}
+		if clean, _, err := CleanLoopback(addr); err == nil {
+			out[strings.ToLower(strings.TrimSpace(host))] = clean
+		}
+	}
+	return out
+}

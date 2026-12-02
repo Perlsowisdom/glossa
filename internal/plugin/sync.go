@@ -22,7 +22,8 @@ func (m *Manager) SyncSources() []connect.SyncSource {
 	var out []connect.SyncSource
 	for _, e := range m.installed() {
 		if e.State.Enabled && e.Manifest.Kind != KindTheme && contains(e.State.Granted, PermSync) {
-			out = append(out, connect.SyncSource{ID: e.Manifest.ID, Name: e.Manifest.Name, Syncer: pluginSyncer{m, e.Manifest.ID}})
+			off := e.Manifest.Sync != nil && e.Manifest.Sync.OnOpen != nil && !*e.Manifest.Sync.OnOpen
+			out = append(out, connect.SyncSource{ID: e.Manifest.ID, Name: e.Manifest.Name, Syncer: pluginSyncer{m, e.Manifest.ID}, OnOpenOff: off})
 		}
 	}
 	return out
@@ -89,6 +90,10 @@ func (p pluginSyncer) Sync(ctx context.Context, env *command.Env, reason connect
 			GlossaExcerpt string `json:"glossaExcerpt"`
 			TheirsExcerpt string `json:"theirsExcerpt"`
 			Removed       bool   `json:"removed"`
+			Choices       map[string]struct {
+				Label string `json:"label"`
+				Hint  string `json:"hint"`
+			} `json:"choices"`
 		} `json:"conflicts"`
 	}
 	if err := json.Unmarshal(raw, &r); err != nil {
@@ -110,8 +115,17 @@ func (p pluginSyncer) Sync(ctx context.Context, env *command.Env, reason connect
 		if CheckWords("A conflict's title", c.Title, 200) != "" {
 			c.Title = "(untitled)"
 		}
+		var words map[string]connect.ChoiceWords
+		for k, w := range c.Choices {
+			if (k == "glossa" || k == "theirs" || k == "both") && CheckWords("A choice", w.Label, 40) == "" && (w.Hint == "" || CheckWords("A choice's hint", w.Hint, 200) == "") {
+				if words == nil {
+					words = map[string]connect.ChoiceWords{}
+				}
+				words[k] = connect.ChoiceWords{Label: w.Label, Hint: w.Hint}
+			}
+		}
 		out.Conflicts = append(out.Conflicts, connect.Conflict{Kind: c.Kind, ItemID: c.ItemID, Title: c.Title,
-			GlossaExcerpt: oneLine(c.GlossaExcerpt, 300), TheirsExcerpt: oneLine(c.TheirsExcerpt, 300), Removed: c.Removed})
+			GlossaExcerpt: oneLine(c.GlossaExcerpt, 300), TheirsExcerpt: oneLine(c.TheirsExcerpt, 300), Removed: c.Removed, Choices: words})
 	}
 	p.m.invalidate(p.id)
 	return out, nil

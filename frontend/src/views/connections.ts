@@ -27,6 +27,10 @@ export function connectionsSection(): { el: HTMLElement; show: () => void; focus
     let infos: ConnectionInfo[];
     try {
       infos = await run<ConnectionInfo[]>("connect.list");
+      // A connection that has moved into a plugin is in Settings → Plugins, not here.
+      const plugins = await run<{ installed: { id: string }[] }>("plugin.list").catch(() => ({ installed: [] as { id: string }[] }));
+      const moved = new Set(plugins.installed.map((p) => p.id));
+      infos = infos.filter((c) => !moved.has(c.id));
     } catch (e) {
       return say(failureText(e), "error");
     }

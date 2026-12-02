@@ -32,8 +32,18 @@ type Link struct {
 type Links interface {
 	Get(ctx context.Context, scope, plugin, kind, itemID string) (*Link, error)
 	List(ctx context.Context, scope, plugin, kind string) ([]Link, error)
+	// ListPrefix lists the links of one kind whose item id starts with prefix.
+	ListPrefix(ctx context.Context, scope, plugin, kind, prefix string) ([]Link, error)
+	// Batch makes, changes and removes several links in one step: all of them, or none.
+	Batch(ctx context.Context, scope, plugin string, set []Link, remove []LinkKey) error
 	Set(ctx context.Context, scope, plugin string, l Link) error
 	Remove(ctx context.Context, scope, plugin, kind, itemID string) error
+}
+
+// LinkKey names one link.
+type LinkKey struct {
+	Kind   string `json:"kind"`
+	ItemID string `json:"itemId"`
 }
 
 // Settings keeps a plugin's settings as one JSON object per plugin and scope.
@@ -63,6 +73,11 @@ type NetConfig struct {
 	MaxResponse int64             // bytes (default 8 MB)
 	MaxRequest  int64             // bytes (default 5 MB)
 	Timeout     time.Duration     // for one request (default 30 s)
+	// HostMap sends a declared host to a program on this computer, for tests: "readwise.io" -> "127.0.0.1:41234".
+	// Only an address on this computer is ever used (see ParseHostMap).
+	HostMap map[string]string
+	// Sleep replaces the wait used for a service's Retry-After (tests).
+	Sleep func(context.Context, time.Duration) error
 }
 
 // StoreLinks keeps links in library.db (the plugin_links table).
@@ -92,11 +107,19 @@ func (s StoreLinks) Get(ctx context.Context, scope, plugin, kind, itemID string)
 }
 
 func (s StoreLinks) List(ctx context.Context, scope, plugin, kind string) ([]Link, error) {
+	return s.ListPrefix(ctx, scope, plugin, kind, "")
+}
+
+func (s StoreLinks) ListPrefix(ctx context.Context, scope, plugin, kind, prefix string) ([]Link, error) {
 	q := linkSelect + ` WHERE scope = ? AND plugin_id = ?`
 	args := []any{scope, plugin}
 	if kind != "" {
 		q += ` AND kind = ?`
 		args = append(args, kind)
+	}
+	if prefix != "" {
+		q += ` AND substr(item_id, 1, ?) = ?`
+		args = append(args, len([]rune(prefix)), prefix)
 	}
 	rows, err := s.Store.Query(ctx, q+` ORDER BY kind, item_id LIMIT 20000`, args...)
 	if err != nil {
@@ -134,34 +157,70 @@ func (s StoreLinks) keys(ctx context.Context, q string, args ...any) ([]store.Ro
 // Set makes or changes a link. Another item holding the same outside id loses its link, so an outside item
 // has one match.
 func (s StoreLinks) Set(ctx context.Context, scope, plugin string, l Link) error {
+	return s.Batch(ctx, scope, plugin, []Link{l}, nil)
+}
+
+// Batch makes, changes and removes links in one write: all of them, or none. As with Set, another item holding
+// an outside id that is set here loses its link.
+func (s StoreLinks) Batch(ctx context.Context, scope, plugin string, set []Link, remove []LinkKey) error {
+	var others []store.Row
+	for _, l := range set {
+		o, err := s.keys(ctx, `SELECT scope, plugin_id, kind, item_id FROM plugin_links WHERE scope = ? AND plugin_id = ? AND outside_id = ? AND NOT (kind = ? AND item_id = ?)`,
+			scope, plugin, l.OutsideID, l.Kind, l.ItemID)
+		if err != nil {
+			return err
+		}
+		others = append(others, o...)
+	}
+	return s.Store.Write(ctx, "plugin.link", func(tx *store.Tx) error {
+		gone := map[[2]string]bool{}
+		for _, k := range others {
+			id := [2]string{str(k["kind"]), str(k["item_id"])}
+			if gone[id] {
+				continue
+			}
+			gone[id] = true
+			if err := tx.Delete("plugin_links", k); err != nil && !errors.Is(err, store.ErrNotFound) {
+				return err
+			}
+		}
+		for _, r := range remove {
+			key := store.Row{"scope": scope, "plugin_id": plugin, "kind": r.Kind, "item_id": r.ItemID}
+			if _, err := tx.Get("plugin_links", key); errors.Is(err, store.ErrNotFound) {
+				continue
+			} else if err != nil {
+				return err
+			}
+			if err := tx.Delete("plugin_links", key); err != nil {
+				return err
+			}
+		}
+		for _, l := range set {
+			if err := putLink(tx, scope, plugin, l); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+}
+
+func putLink(tx *store.Tx, scope, plugin string, l Link) error {
 	extra := string(l.Extra)
 	if extra == "" || extra == "null" {
 		extra = "{}"
 	}
-	others, err := s.keys(ctx, `SELECT scope, plugin_id, kind, item_id FROM plugin_links WHERE scope = ? AND plugin_id = ? AND outside_id = ? AND NOT (kind = ? AND item_id = ?)`,
-		scope, plugin, l.OutsideID, l.Kind, l.ItemID)
-	if err != nil {
+	key := store.Row{"scope": scope, "plugin_id": plugin, "kind": l.Kind, "item_id": l.ItemID}
+	fields := store.Row{"outside_id": l.OutsideID, "fingerprint": l.Fingerprint, "extra_json": extra, "updated_at": time.Now().UnixMilli()}
+	if _, err := tx.Get("plugin_links", key); errors.Is(err, store.ErrNotFound) {
+		row := store.Row{"scope": scope, "plugin_id": plugin, "kind": l.Kind, "item_id": l.ItemID}
+		for k, v := range fields {
+			row[k] = v
+		}
+		return tx.Create("plugin_links", row)
+	} else if err != nil {
 		return err
 	}
-	return s.Store.Write(ctx, "plugin.link", func(tx *store.Tx) error {
-		for _, k := range others {
-			if err := tx.Delete("plugin_links", k); err != nil {
-				return err
-			}
-		}
-		key := store.Row{"scope": scope, "plugin_id": plugin, "kind": l.Kind, "item_id": l.ItemID}
-		fields := store.Row{"outside_id": l.OutsideID, "fingerprint": l.Fingerprint, "extra_json": extra, "updated_at": time.Now().UnixMilli()}
-		if _, err := tx.Get("plugin_links", key); errors.Is(err, store.ErrNotFound) {
-			row := store.Row{"scope": scope, "plugin_id": plugin, "kind": l.Kind, "item_id": l.ItemID}
-			for k, v := range fields {
-				row[k] = v
-			}
-			return tx.Create("plugin_links", row)
-		} else if err != nil {
-			return err
-		}
-		return tx.Update("plugin_links", key, fields)
-	})
+	return tx.Update("plugin_links", key, fields)
 }
 
 // Remove removes one link. It never touches an item.

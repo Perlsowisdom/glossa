@@ -26,7 +26,18 @@ type FetchInit struct {
 	Method  string            `json:"method"`
 	Headers map[string]string `json:"headers"`
 	Body    string            `json:"body"`
+	// WaitOnLimit: when the service answers 429 (slow down) with a Retry-After of up to 90 seconds, Glossa waits and asks
+	// again, up to 3 times and 100 seconds in all, then hands over the last reply as it is. A plugin has no timers.
+	WaitOnLimit bool `json:"waitOnLimit"`
 }
+
+// Limits on waiting for a service that said to slow down.
+const (
+	maxRetries   = 3
+	maxRetryWait = 90 * time.Second
+	maxWaitTotal = 100 * time.Second
+	defaultWait  = 60 * time.Second // when a 429 names no time: the limit is usually per minute
+)
 
 // FetchReply is what glossa.net.fetch resolves to.
 type FetchReply struct {
@@ -37,6 +48,8 @@ type FetchReply struct {
 }
 
 type netClient struct {
+	mapped  map[string]string // declared host -> an address on this computer (tests)
+	ports   map[int]bool      // the ports of mapped
 	perms   Perms
 	version string
 	cfg     NetConfig
@@ -60,7 +73,15 @@ func newNetClient(p Perms, version string, cfg NetConfig) *netClient {
 	if cfg.Timeout <= 0 {
 		cfg.Timeout = 30 * time.Second
 	}
-	c := &netClient{perms: p, version: version, cfg: cfg, lim: newLimiter(cfg.Rate, cfg.Burst)}
+	c := &netClient{perms: p, version: version, cfg: cfg, lim: newLimiter(cfg.Rate, cfg.Burst), mapped: map[string]string{}, ports: map[int]bool{}}
+	for host, addr := range cfg.HostMap {
+		if clean, port, err := CleanLoopback(addr); err == nil { // only an address on this computer is ever used
+			c.mapped[strings.ToLower(host)], c.ports[port] = clean, true
+		}
+	}
+	if cfg.Sleep == nil {
+		c.cfg.Sleep = sleepCtx
+	}
 	var rt http.RoundTripper = cfg.Transport
 	if rt == nil {
 		rt = &http.Transport{
@@ -139,7 +160,7 @@ func (c *netClient) checkDial(network, address string, _ syscall.RawConn) error 
 		return nil
 	}
 	if ip.IsLoopback() {
-		if n, _ := strconv.Atoi(port); c.perms.Ports[n] {
+		if n, _ := strconv.Atoi(port); c.perms.Ports[n] || c.ports[n] {
 			return nil
 		}
 		return errors.New("that address is on this computer, and the plugin didn't ask for it")
@@ -171,6 +192,48 @@ func (c *netClient) fetch(ctx context.Context, rawURL string, in FetchInit) (Fet
 	if int64(len(in.Body)) > c.cfg.MaxRequest {
 		return FetchReply{}, errors.New("what was to be sent is too big")
 	}
+	if target, ok := c.mapped[strings.ToLower(u.Hostname())]; ok && u.Scheme == "https" {
+		u.Scheme, u.Host = "http", target // a test points a declared host at a program on this computer
+	}
+	waited := time.Duration(0)
+	for attempt := 0; ; attempt++ {
+		rep, err := c.once(ctx, method, u, in)
+		if err != nil {
+			return FetchReply{}, err
+		}
+		if rep.Status != 429 || !in.WaitOnLimit || attempt >= maxRetries {
+			return rep, nil
+		}
+		wait := defaultWait
+		if n, err := strconv.Atoi(strings.TrimSpace(rep.Headers["retry-after"])); err == nil && n >= 0 {
+			wait = time.Duration(n) * time.Second
+		}
+		if wait > maxRetryWait || waited+wait > maxWaitTotal {
+			return rep, nil
+		}
+		if wait == 0 {
+			wait = time.Millisecond
+		}
+		waited += wait
+		if err := c.cfg.Sleep(ctx, wait); err != nil {
+			return FetchReply{}, netError(err, u.Hostname())
+		}
+	}
+}
+
+func sleepCtx(ctx context.Context, d time.Duration) error {
+	t := time.NewTimer(d)
+	defer t.Stop()
+	select {
+	case <-t.C:
+		return nil
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+}
+
+// once makes one request and reads its reply.
+func (c *netClient) once(ctx context.Context, method string, u *url.URL, in FetchInit) (FetchReply, error) {
 	var body io.Reader
 	if in.Body != "" {
 		body = strings.NewReader(in.Body)

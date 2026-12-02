@@ -1,7 +1,7 @@
 // The plain words around a plugin's sync: the button, when it last ran, and what the person may choose for an
 // item that needs them. Pure, so the words are tested without the interface.
 
-export interface SyncConflict { source: string; kind: string; item_id: string; title: string; glossa_excerpt: string; theirs_excerpt: string; removed?: boolean }
+export interface SyncConflict { source: string; kind: string; item_id: string; title: string; glossa_excerpt: string; theirs_excerpt: string; removed?: boolean; choices?: Partial<Record<Choice["choice"], { label: string; hint?: string }>> }
 
 export const syncButton = (name: string): string => `Sync with ${name} now`;
 
@@ -39,7 +39,14 @@ export interface Choice { choice: "glossa" | "theirs" | "both"; label: string; h
 
 // choicesFor: the usual three for an item that changed on both sides; for an item whose page is gone, "Send again"
 // or "Unlink", and nothing is deleted either way.
-export function choicesFor(c: Pick<SyncConflict, "removed">, name: string): Choice[] {
+export function choicesFor(c: Pick<SyncConflict, "removed" | "choices">, name: string): Choice[] {
+  return usualChoices(c, name).map((o) => {
+    const w = c.removed ? undefined : c.choices?.[o.choice]; // a connection words its own choices when the usual ones do not fit it
+    return w?.label ? { choice: o.choice, label: w.label, hint: w.hint ?? o.hint } : o;
+  });
+}
+
+function usualChoices(c: Pick<SyncConflict, "removed">, name: string): Choice[] {
   if (c.removed) {
     return [
       { choice: "glossa", label: "Send again", hint: `Makes a new page in ${name} from what is here.` },
