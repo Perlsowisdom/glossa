@@ -31,6 +31,11 @@ export function reanchorPopover(from: HTMLElement, to: HTMLElement): void {
   if (current?.anchor === from) current.move(to);
 }
 
+// refitPopover places the open popover again, for content that grew after it opened (so it stays on screen).
+export function refitPopover(): void {
+  if (current) current.move(current.anchor);
+}
+
 export function closePopover(refocus = false): void {
   current?.close(refocus);
 }

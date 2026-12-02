@@ -6,6 +6,7 @@
 
 import { Message, onEvent, run } from "./api";
 import { button, h } from "./dom";
+import { refitPopover } from "./popover";
 import { plain } from "./syncstate";
 import { CHECKS_OFF_LINE, NO_KEY_LINE, UpdateInfo, checkFailure, checkResultText, helpVersionLine, installFailure, noticeHelp, noticeTitle, releasePage, shortNotes, updateAction } from "./updatewords";
 
@@ -173,13 +174,13 @@ export function updateSection(openSettings: () => void): HTMLElement {
     }
     const check = button("Check for updates", () => {
       check.disabled = true;
-      void checkForUpdates().then((text) => paint(text));
+      void checkForUpdates().then((text) => paint(text)).then(refitPopover);
     }, { class: "link" });
     box.replaceChildren(
       h("p", {}, helpVersionLine(info.current)),
       h("div", { class: "row wrap" }, check),
       h("p", { class: "hint" }, note));
   };
-  void paint();
+  void paint().then(refitPopover); // the section fills in after Help has opened, so place Help again
   return box;
 }
