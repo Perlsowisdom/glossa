@@ -419,3 +419,40 @@ folder to import from is `folder.list`, walked folder by folder. Five things wer
   `Jn 3:16` is the same note as one that says `John 3:16`. It reads nothing and changes nothing.
 - **`offset` in `items.list`.** The commands have none, so the host asks for everything up to the end of the page and cuts the
   front off (offset and limit together stay under 50,000). "Export all notes" goes through every note, not the newest 500.
+- **What did not need adding.** Renaming a file (the Go connection never did: a file renamed in Obsidian is found again by its
+  `glossa_id`, and Glossa leaves the name it chose), reading file times (never used), and the vault plus a subfolder (the plugin's
+  own setting, checked to stay inside the vault).
+
+### The plugin (step 2)
+
+- `plugins/obsidian` (TypeScript, built into `internal/plugin/builtin/obsidian`), asking for `folder`, `settings`, `links` (device:
+  a vault path belongs to one computer), `items.read`, `items.write` and `sync`. Its `sends` sentence says nothing leaves this
+  computer, and it has no network permission.
+- It does what the Go connection did, with the same words: the vault and the folder in it (default "Glossa", a dot for the vault);
+  notes and sermons as Markdown with the same front matter and file names; import from the folder, another folder or the whole
+  vault (wikilinks to words, embeds left as text, front matter used when present); "Send to Obsidian" / "Update in Obsidian" in a
+  note's and sermon's menu; both sides compared with what each was at the last sync; the conflict list with *Use Obsidian's text*,
+  *Keep Glossa's text* and *Keep both*; the card's status without the network.
+- **How it is kept.** A note or sermon with a file is a link of kind `note` or `sermon` (device scope): the outside id is the file's
+  path in the vault, the fingerprint is what Glossa's side said at the last sync, and the extra holds what the file said. The folder
+  in the vault, the id of the vault the links belong to, and the last export and import are per-device settings.
+- **Differs from the Go connection.**
+  - It joins the shared runner. "Sync with Obsidian now" brings in new and changed files from the folder, then goes through every
+    note that has a file; the sync when Glossa opens starts **off**, as nothing in Obsidian ran by itself before. "Export all notes
+    and sermons" is the runner's "look at everything again": it also sends sermons, and brings in changes it finds.
+  - "Choose what to export…" is a form (notes, sermons or both, and words in the title) in place of a list with check boxes: a form
+    has at most 12 fields.
+  - A note that changed on both sides is listed by a sync, not by opening the card; Send to Obsidian asks at once, as before.
+  - A link (shortcut or junction) in the vault is left out without a line saying so; the host never shows links.
+  - A file whose note was deleted is left alone only while the plugin still has its link; the host cannot tell a note in the bin from
+    one that never existed. A file from another library with the same id is made into a note, as before.
+  - A folder with more than 5000 entries shows its first 5000 to a plugin.
+
+### Moving people over (step 3)
+
+One more migration in the same first-start step. When the Obsidian plugin is installed it carries over the vault and the folder in
+it, the last export and import, and every `obsidian_links` row into device links (path, the hash of Glossa's side, and the hash of
+the file), plus the id of the vault so the plugin does not forget them. It turns the plugin on and the old connection off when the
+connection was on. It never overwrites or displaces a link the plugin already has, the marker is written last, so it is safe to run
+twice, and `obsidian_links` stays, unused, for one release. Settings → Connections already hides a connection once a plugin with its
+id is installed.
