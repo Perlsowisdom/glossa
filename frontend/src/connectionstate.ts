@@ -1,7 +1,7 @@
 // What is usable, as one pure rule (T46 part 1). Connection entries in menus appear only when their
 // connection is usable:
 //   Obsidian: turned on, with a vault and no problem.
-//   Readwise, Zotero: turned on, with a key where one is needed.
+//   Zotero: turned on, with a key where one is needed.
 // A plugin's entry is usable when the plugin is on and its ready() says yes (the app host answers that).
 
 import { ConnectionInfo } from "./connectwords";

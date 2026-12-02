@@ -43,7 +43,7 @@ check covers it any more (the Go side still does).
 | `m2`: the ten-step journey (passage, note with highlight, collection rule, sermon with outline, print and export, restart) | Go for each part; the end-to-end journey, Print or export and the collection rule screen are **lost** |
 | `fromlogos`, `logos`, `zccel`, `zgutenberg`: From Logos list, free copies, import preview and import | Go (`internal/logosimport`, `internal/gutenberg`); these screens are **lost** |
 | `assistant` (4), `qol` Assistant provider check: chat with a fake server | Go for tools and limits; the chat interface is **lost** |
-| `readwise`, `obsidian`, `connect`: connection cards and imports | Go; the screens are **lost** |
+| `obsidian`, `connect`: connection cards and imports | Go; the screens are **lost** (Readwise is a plugin now, see `plugins`) |
 | `any` (7 others), `plugins` (4 others): send dialog, import and conflicts, sync at start, Remove and Add back, theme plugin, migration | Go (`internal/plugin`); dup of the kept Any and plugin checks |
 | `bibles` (8 others): SWORD install, tab details, narrow window, keyboard | dup of the kept version and passage checks; SWORD install is Go (`internal/bible`) and is **lost** in the interface |
 | `book` (2 others), `bookscroll` (3 others): Study pane EPUB, a PDF opens, Scroll position, menu switch, PDF Scroll | dup |
