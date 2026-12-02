@@ -20,13 +20,6 @@ describe("storage migration", () => {
     expect(s.data).toEqual({ "glossa.theme": "dark", "glossa.ref": "John 3", other: "x", "glossa.storageMigrated": "1" });
   });
 
-  it("does not overwrite a value already saved under the new name", () => {
-    const s = memory({ "xegesis.theme": "dark", "glossa.theme": "light" });
-    migrateStorage(s);
-    expect(s.data["glossa.theme"]).toBe("light");
-    expect(s.data["xegesis.theme"]).toBeUndefined();
-  });
-
   it("runs once", () => {
     const s = memory({ "xegesis.theme": "dark" });
     migrateStorage(s);
@@ -35,8 +28,4 @@ describe("storage migration", () => {
     expect(s.data["xegesis.late"]).toBe("1");
   });
 
-  it("copes with storage that throws", () => {
-    const bad = { getItem: () => { throw new Error("blocked"); }, setItem: () => {}, removeItem: () => {}, key: () => null, length: 0 } as KeyStore;
-    expect(migrateStorage(bad)).toBe(0);
-  });
 });

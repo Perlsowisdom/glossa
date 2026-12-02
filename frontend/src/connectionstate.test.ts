@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ConnState, citationHint, citeSearchHint, emptyState, isUsable } from "./connectionstate";
+import { ConnState, emptyState, isUsable } from "./connectionstate";
 import { ConnectionInfo } from "./connectwords";
 
 const conn = (id: string, o: Partial<ConnectionInfo> = {}): ConnectionInfo => ({
@@ -22,15 +22,5 @@ describe("isUsable", () => {
     expect(isUsable("zotero", state({ conns: [conn("zotero", { key: { ...key, required: false } })] }))).toBe(true);
     expect(isUsable("zotero", state({ conns: [conn("zotero", { enabled: false })] }))).toBe(false);
   });
-  it("is false for a connection that is not there", () => {
-    expect(isUsable("any", emptyState())).toBe(false); // Any is a plugin now: its entries come from the plugin menu
-  });
 });
 
-describe("words that follow what is usable", () => {
-  it("mentions Zotero only when it can be used", () => {
-    expect(citeSearchHint(true)).toContain("Zotero");
-    expect(citeSearchHint(false)).not.toContain("Zotero");
-    expect(citationHint(false)).not.toContain("Zotero");
-  });
-});

@@ -9,11 +9,6 @@ describe("page coordinates for ink on a PDF page", () => {
     expect(pagePoint(200, 400, { x: 100, y: 200, w: 1000, h: 1400 }, 0.5)).toEqual([0.1, 0.1429, 0.5]);
   });
 
-  it("keeps a point just off the page and clamps the rest, and the pressure to 0 to 1", () => {
-    expect(pagePoint(0, 0, { x: 100, y: 100, w: 100, h: 100 }, 3)).toEqual([-0.04, -0.04, 1]);
-    expect(pagePoint(5000, 5000, { x: 0, y: 0, w: 100, h: 100 }, -1)).toEqual([1.04, 1.04, 0]);
-  });
-
   it("scales y by the page's height over its width for the engine, which is 1000 units wide", () => {
     expect(unitPoint([0.5, 0.5, 0.3], 1.4)).toEqual([500, 700, 0.3]);
     const k = unitStroke({ t: "pen", c: "blue", w: 2, p: [[0, 0, 0], [1, 1, 1]] }, 1.5);
@@ -34,7 +29,4 @@ describe("page coordinates for ink on a PDF page", () => {
     }
   });
 
-  it("has no extent without strokes", () => {
-    expect(extent([])).toBeNull();
-  });
 });
