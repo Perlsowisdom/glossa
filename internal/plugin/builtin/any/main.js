@@ -174,14 +174,16 @@
       const r = await this.call("POST", spacePath(space) + "/properties/" + enc(id) + "/set/" + enc(owner), { patch });
       return rejections(r);
     }
-    // pages lists or searches the pages of one space. A listing is newest change first.
-    async pages(space, query, offset, limit) {
-      const typ = await this.pageType(space);
+    // pages lists or searches the pages of one space whose type is one of types (the plain page and the space's own
+    // supertags). A listing is newest change first. Any filters by one type at a time, so each type is asked for on
+    // its own and the answers are put together here.
+    async pages(space, query, offset, limit, types) {
+      const want = new Set(types);
+      const rows = [];
       if (query.trim()) {
-        const r2 = await this.call("POST", spacePath(space) + "/search", { query, limit: Math.min(offset + limit, 100), filter: { "any.type": typ } });
-        const rows2 = [];
+        const r = await this.call("POST", spacePath(space) + "/search", { query, limit: Math.min(offset + limit, 100) });
         const seen = /* @__PURE__ */ new Set();
-        for (const h of Array.isArray(r2.hits) ? r2.hits : []) {
+        for (const h of Array.isArray(r.hits) ? r.hits : []) {
           const id = String(h.objectId || "");
           if (!id || seen.has(id)) continue;
           seen.add(id);
@@ -192,13 +194,25 @@
             if (isKind(e, "notFound")) continue;
             throw e;
           }
-          if (recGone(rec)) continue;
-          rows2.push({ id, name: recName(rec), snippet: String(h.data || "").trim(), modified: recModified(rec) });
+          if (recGone(rec) || !want.has(recType(rec))) continue;
+          rows.push({ id, name: recName(rec), type: recType(rec), snippet: String(h.data || "").trim(), modified: recModified(rec) });
         }
-        const slice = rows2.slice(offset);
-        return { rows: slice.slice(0, limit), next: slice.length > limit ? offset + limit : 0 };
+        const slice2 = rows.slice(offset);
+        return { rows: slice2.slice(0, limit), next: slice2.length > limit ? offset + limit : 0 };
       }
-      const body = { filter: { "any.type": typ }, sort: ["-modifiedAt"], limit, offset, includeTotal: true };
+      for (const typ of types) {
+        for (const rec of await this.queryType(space, typ, offset + limit)) {
+          const id = text(rec.id);
+          if (id && !recGone(rec)) rows.push({ id, name: recName(rec), type: typ, snippet: "", modified: recModified(rec) });
+        }
+      }
+      rows.sort((a, b) => a.modified < b.modified ? 1 : a.modified > b.modified ? -1 : 0);
+      const slice = rows.slice(offset);
+      return { rows: slice.slice(0, limit), next: slice.length > limit ? offset + limit : 0 };
+    }
+    // queryType asks for the newest records of one type, the first limit of them.
+    async queryType(space, typ, limit) {
+      const body = { filter: { "any.type": typ }, sort: ["-modifiedAt"], limit, offset: 0 };
       let r;
       try {
         r = await this.call("POST", spacePath(space) + "/objects/query", body);
@@ -207,14 +221,7 @@
         delete body.sort;
         r = await this.call("POST", spacePath(space) + "/objects/query", body);
       }
-      const records = Array.isArray(r.records) ? r.records : [];
-      const rows = [];
-      for (const rec of records) {
-        const id = text(rec.id);
-        if (id && !recGone(rec)) rows.push({ id, name: recName(rec), snippet: "", modified: recModified(rec) });
-      }
-      rows.sort((a, b) => a.modified < b.modified ? 1 : a.modified > b.modified ? -1 : 0);
-      return { rows, next: r.hasNext && records.length ? offset + records.length : 0 };
+      return Array.isArray(r.records) ? r.records : [];
     }
   };
   function statusError(status2, raw) {
@@ -893,7 +900,9 @@
     });
     if (!first) return;
     const space = spaces.length > 1 ? String(first.space) : spaces[0].id;
-    const found = await cl.pages(space, String(first.query || ""), 0, 100);
+    const types = await supertags(cl, space);
+    const tagName = new Map(types.map((t2) => [t2.id, t2.name]));
+    const found = await cl.pages(space, String(first.query || ""), 0, 100, types.map((t2) => t2.id));
     if (!found.rows.length) return say("No pages found.");
     const linkBy = /* @__PURE__ */ new Map();
     for (const l of await glossa.links.list()) {
@@ -902,7 +911,8 @@
     }
     const options = found.rows.slice(0, 100).map((p) => {
       const l = linkBy.get(p.id);
-      return { value: p.id, label: plain(p.name, 56) + (l ? l.kind === "sermon" ? " (already a sermon)" : " (already a note)" : "") };
+      const tag = p.type !== types[0].id && tagName.get(p.type) ? " · " + tagName.get(p.type) : "";
+      return { value: p.id, label: plain(p.name, 56) + tag + (l ? l.kind === "sermon" ? " (already a sermon)" : " (already a note)" : "") };
     });
     const second = await glossa.ui.dialog({
       title: "Import from Any",

@@ -697,6 +697,42 @@ func TestImportAPageAsANoteThenUpdateIt(t *testing.T) {
 	}
 }
 
+// TestImportListsPagesOfEverySupertagAndKeepsTheType: a page with a supertag is in the list, named with it, and
+// bringing it in keeps the supertag, so a later send does not reset it to Plain page.
+func TestImportListsPagesOfEverySupertagAndKeepsTheType(t *testing.T) {
+	g := newAnyRig(t)
+	g.pair("Study")
+	g.fake.add(spaceA, "Plain one", "text")
+	romans := g.fake.addTyped(spaceA, "Romans 8", "Sermon text", sermonType)
+	g.fake.addTyped(spaceA, "Call Ann", "a task", taskType)
+	g.dialogs = nil
+	g.mustMenu("import", "work", "", &script{page: "Romans 8"})
+	labels := map[string]bool{}
+	for _, o := range g.dialogs[1].Fields[0].Options {
+		labels[o.Label] = true
+	}
+	for _, want := range []string{"Plain one", "Romans 8 · Sermon notes", "Call Ann · Task"} {
+		if !labels[want] {
+			t.Fatalf("%q is not in the list: %+v", want, g.dialogs[1].Fields[0].Options)
+		}
+	}
+	var id string
+	for _, x := range g.notes() {
+		if x.Title == "Romans 8" {
+			id = x.ID
+		}
+	}
+	if id == "" {
+		t.Fatal("the page was not brought in")
+	}
+	// A change in Glossa is sent: the page keeps its supertag.
+	g.setNote(id, map[string]any{"body": "changed in Glossa"})
+	g.mustMenu("send", "note", id, &script{})
+	if g.fake.page(romans).Markdown != "changed in Glossa" || g.fake.page(romans).Type != sermonType {
+		t.Fatalf("%q %q", g.fake.page(romans).Markdown, g.fake.page(romans).Type)
+	}
+}
+
 func TestImportWhenThePageIsGoneOrThereAreNone(t *testing.T) {
 	g := newAnyRig(t)
 	g.pair("Study")
@@ -714,17 +750,20 @@ func TestImportWhenThePageIsGoneOrThereAreNone(t *testing.T) {
 	if !anyHas(notes, "That page was deleted in Any.") || len(g.notes()) != 0 {
 		t.Fatal(notes)
 	}
-	// A page with another supertag is not on the list of plain pages.
+	// A page with another supertag is listed too, with its supertag after its title.
 	n := g.note("Typed", "x", "Rom 8:1")
 	g.mustMenu("send", "note", n, &script{supertag: "Task"})
 	g.dialogs = nil
 	g.mustMenu("import", "work", "", &script{})
-	if len(g.dialogs) > 0 && len(g.dialogs) == 2 && len(g.dialogs[1].Fields[0].Options) != 0 {
-		for _, o := range g.dialogs[1].Fields[0].Options {
-			if strings.Contains(o.Label, "Typed") {
-				t.Fatal("a typed page is listed among plain pages")
-			}
-		}
+	if len(g.dialogs) < 2 {
+		t.Fatal("no list of pages")
+	}
+	listed := false
+	for _, o := range g.dialogs[1].Fields[0].Options {
+		listed = listed || strings.HasPrefix(o.Label, "Typed · Task")
+	}
+	if !listed {
+		t.Fatalf("a typed page is not listed with its supertag: %+v", g.dialogs[1].Fields[0].Options)
 	}
 }
 
