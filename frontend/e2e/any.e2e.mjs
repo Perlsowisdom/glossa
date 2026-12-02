@@ -303,7 +303,8 @@ const checks = [
       await putAnyInState(app, { on: true });
       await pairAny(app);
       app.any.forget();
-      // Import: the picker in My work.
+      // Import: the picker in My work. A page of a supertag is in the list too, with its supertag after its title.
+      app.any.seed("space-study", "Mercy sermon", "A sermon on mercy.", "bafy-sermon-type");
       app.any.seed("space-study", "Sermon seed", "A thought on **mercy**.");
       app.any.seed("space-study", "Other page", "nothing to do with it");
       await toMyWork(t);
@@ -315,7 +316,8 @@ const checks = [
       await find.locator("[data-plugin-ok]").click();
       const pick = dialog(t);
       await pick.locator("select").waitFor({ timeout: 20000 });
-      t.assert.deepEqual(await pick.locator("select option").allInnerTexts(), ["Sermon seed"]);
+      t.assert.deepEqual((await pick.locator("select option").allInnerTexts()).sort(), ["Mercy sermon · Sermon notes", "Sermon seed"]);
+      await pick.locator("select").selectOption({ label: "Sermon seed" });
       await pick.locator("[data-plugin-ok]").click();
       await flash(t, "Brought in from Any as a new note.").waitFor({ timeout: 20000 });
       const got = (await app.run("note.list")).find((x) => x.title === "Sermon seed");
@@ -331,6 +333,10 @@ const checks = [
       await first.locator("select").waitFor({ timeout: 20000 });
       await first.locator("[data-plugin-ok]").click();
       await flash(t, "Sent to Any.").waitFor({ timeout: 20000 });
+      // Once linked, the same entry says Update in Any.
+      await openMenu(t);
+      await page.getByRole("menuitem", { name: "Update in Any" }).waitFor({ timeout: 15000 });
+      await page.keyboard.press("Escape");
       const pageId = pagesNamed(app, "Two edits")[0].id;
       await app.run("note.update", { id: n.id, body: "glossa edit" });
       app.any.edit(pageId, "Two edits", "any edit");

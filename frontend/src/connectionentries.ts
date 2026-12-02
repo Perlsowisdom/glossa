@@ -81,19 +81,29 @@ function listen(): void {
   window.addEventListener("focus", () => { if (loaded) connectionsMayHaveChanged(); });
 }
 
-// Per item: whether it already has a file in Obsidian ("Update in ..." instead of "Send to ...").
-const linked = new Map<string, { obsidian: boolean }>();
+// Per item: whether it already has a file in Obsidian ("Update in ..." instead of "Send to ..."), and the label each
+// plugin entry has for it (labels, keyed "plugin/entry", where a plugin's entry says something else once linked).
+const linked = new Map<string, { obsidian: boolean; labels?: Record<string, string> }>();
 const key = (kind: string, id: string) => `${kind}:${id}`;
 
 async function loadLinks(kind: "note" | "sermon", id: string): Promise<void> {
-  const l = { obsidian: false };
+  const l: { obsidian: boolean; labels: Record<string, string> } = { obsidian: false, labels: {} };
   try {
     if (usable("obsidian")) l.obsidian = !!(await run<ObsidianStatus>("obsidian.status", { kind, id })).item_path;
   } catch {
     /* an entry that cannot say is "Send to ..." */
   }
+  try {
+    const r = await run<{ entries: PluginEntry[] }>("plugin.menu", { where: kind, itemId: id });
+    for (const e of r.entries) l.labels[e.plugin + "/" + e.id] = e.label;
+  } catch {
+    /* an entry that cannot say keeps its own label */
+  }
   linked.set(key(kind, id), l);
 }
+
+// entryLabel is a plugin entry's label for the item the menu is for: its own, or what the plugin says once linked.
+const entryLabel = (e: PluginEntry, l?: { labels?: Record<string, string> }): string => l?.labels?.[e.plugin + "/" + e.id] ?? e.label;
 
 // runPluginHandler runs one of a plugin's handlers (a menu entry or a button): notices one at a time,
 // questions as forms, an error as one sentence. It resolves to what the plugin returned.
@@ -143,7 +153,7 @@ export function entriesFor(place: Place, o: EntryOptions): MenuLine[] {
     if (usable("obsidian")) out.push([obsidianLabel(!!get()?.obsidian), guard(() => sendToObsidian(kind, o.id!, o.msg, async () => { linked.set(key(kind, o.id!), { obsidian: true }); o.after?.(); }))]);
   }
   for (const e of state.menus[place]) {
-    out.push([e.label, () => void (async () => {
+    out.push([entryLabel(e, get()), () => void (async () => {
       if (kind && !o.id) return o.msg.info("Write something first.");
       await o.before?.();
       if (e.action === "sync") await runPluginSync(e.plugin, o.msg);
@@ -157,7 +167,7 @@ export function entriesFor(place: Place, o: EntryOptions): MenuLine[] {
 export function signature(place: Place, id: string | null | undefined): string {
   const kind = place === "note" || place === "sermon" ? place : null;
   const l = kind && id ? linked.get(key(kind, id)) : undefined;
-  return JSON.stringify([usable("obsidian"), !!l?.obsidian, state.menus[place].map((e) => e.plugin + e.id + e.label)]);
+  return JSON.stringify([usable("obsidian"), !!l?.obsidian, state.menus[place].map((e) => e.plugin + e.id + entryLabel(e, l))]);
 }
 
 // connectionMenu is what a note's or sermon's page keeps: refresh when the page opens and after a send, entries

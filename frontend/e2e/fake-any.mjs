@@ -183,8 +183,8 @@ export async function startFakeAny() {
     url: `http://127.0.0.1:${port}`,
     address: `127.0.0.1:${port}`,
     port,
-    // seed puts a page in a space and returns its id.
-    seed: (space, name, markdown) => add(space, name, markdown).id,
+    // seed puts a page in a space and returns its id. A type (a supertag's id) makes it a page of that supertag.
+    seed: (space, name, markdown, type = "") => { const o = add(space, name, markdown); o.type = type; return o.id; },
     // edit changes a page as the person would inside Any.
     edit: (id, name, markdown) => { const o = state.objs.get(id); o.name = name; o.markdown = markdown; touch(o); },
     // setVal changes a property value as the person would inside Any.

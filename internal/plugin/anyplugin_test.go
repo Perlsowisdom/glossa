@@ -733,6 +733,37 @@ func TestImportListsPagesOfEverySupertagAndKeepsTheType(t *testing.T) {
 	}
 }
 
+// TestTheMenuSaysUpdateOnceTheItemIsLinked: a note's entry says Send to Any until it is sent, then Update in Any.
+func TestTheMenuSaysUpdateOnceTheItemIsLinked(t *testing.T) {
+	g := newAnyRig(t)
+	g.pair("Study")
+	n := g.note("Linked", "x", "Rom 8:1")
+	sendLabel := func(item string) string {
+		t.Helper()
+		out, err := g.m.menu(context.Background(), g.env, MenuParams{Where: "note", ItemID: item})
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, e := range out.Entries {
+			if e.ID == "send" {
+				return e.Label
+			}
+		}
+		t.Fatalf("no send entry: %+v", out.Entries)
+		return ""
+	}
+	if got := sendLabel(n); got != "Send to Any" {
+		t.Fatal(got)
+	}
+	g.mustMenu("send", "note", n, &script{})
+	if got := sendLabel(n); got != "Update in Any" {
+		t.Fatal(got)
+	}
+	if got := sendLabel(""); got != "Send to Any" {
+		t.Fatal(got)
+	}
+}
+
 func TestImportWhenThePageIsGoneOrThereAreNone(t *testing.T) {
 	g := newAnyRig(t)
 	g.pair("Study")

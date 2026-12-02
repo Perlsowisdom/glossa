@@ -23,7 +23,7 @@
   ],
   "links": "device",
   "menus": [
-    { "id": "send", "label": "Send to Any", "where": ["note", "sermon"], "when": "ready" },
+    { "id": "send", "label": "Send to Any", "linkedLabel": "Update in Any", "where": ["note", "sermon"], "when": "ready" },
     { "id": "change", "label": "Change supertag and properties…", "where": ["note", "sermon"], "when": "ready" },
     { "id": "import", "label": "Import from Any…", "where": ["work"], "when": "ready" },
     { "id": "syncNow", "label": "Sync with Any now", "where": ["work"], "when": "ready", "action": "sync" }

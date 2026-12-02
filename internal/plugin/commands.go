@@ -577,7 +577,8 @@ func (m *Manager) clearSecret(ctx context.Context, env *command.Env, p IDParams)
 
 // MenuParams asks for the entries of one place.
 type MenuParams struct {
-	Where string `json:"where" required:"true" enum:"note,sermon,highlight,book,work" desc:"The menu: note, sermon, highlight, book or work (My work)"`
+	Where  string `json:"where" required:"true" enum:"note,sermon,highlight,book,work" desc:"The menu: note, sermon, highlight, book or work (My work)"`
+	ItemID string `json:"itemId,omitempty" desc:"The note or sermon the menu was opened on, so an entry can say what applies to it (for example Update in Any)"`
 }
 
 // MenuEntry is one entry that can be used now.
@@ -615,10 +616,20 @@ func (m *Manager) menu(ctx context.Context, env *command.Env, p MenuParams) (Men
 			if mu.When == "ready" && !usable {
 				continue
 			}
-			out.Entries = append(out.Entries, MenuEntry{Plugin: e.Manifest.ID, PluginName: e.Manifest.Name, ID: mu.ID, Label: mu.Label, Action: mu.Action})
+			label := mu.Label
+			if mu.LinkedLabel != "" && p.ItemID != "" && hasLink(ctx, env, e.Manifest.ID, p.Where, p.ItemID) {
+				label = mu.LinkedLabel
+			}
+			out.Entries = append(out.Entries, MenuEntry{Plugin: e.Manifest.ID, PluginName: e.Manifest.Name, ID: mu.ID, Label: label, Action: mu.Action})
 		}
 	}
 	return out, nil
+}
+
+// hasLink says whether the plugin has a link on this device to the item (a note or a sermon).
+func hasLink(ctx context.Context, env *command.Env, plugin, kind, item string) bool {
+	l, err := StoreLinks{Store: env.Store}.Get(ctx, "device", plugin, kind, item)
+	return err == nil && l != nil
 }
 
 // visibleButtons are the card's buttons that apply now: one with a condition shows only while ready() says so
