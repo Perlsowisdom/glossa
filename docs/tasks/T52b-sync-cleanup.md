@@ -6,6 +6,18 @@ brief and its merge commit message first.
 Read these first: `AGENTS.md`; `docs/tasks/T52a-sync-plugin.md`; ADR 0017's device-sync section and its T52a
 addendum; `frontend/src/views/settings.ts` (the Sync page) and the files it uses for sync; `internal/sync/commands.go`.
 
+## Notes from T52a (merged 2 December 2026, 7dc94bf)
+
+- The direct folder paths to remove are in `internal/sync/commands.go`: `NewFolder` in `transport()`, `setup`'s
+  fallback, and `preview` of a folder not yet set up (make preview go through the plugin, read-only).
+- `FolderTransport` stays as the tests' reference transport only if that is simplest; T52a runs the whole suite on
+  both (`TestMain`, `GLOSSA_SYNC_TRANSPORT`). Dropping the folder pass is fine; keep the `testTransport` parameter.
+- **Removing the folder-sync plugin after the move** loses its folder setting, so the next sync says it is not
+  installed. Make getting back one step: Settings → Sync says so plainly and offers "Add Folder sync back and choose
+  the folder" (or the same in one dialog). Password and history must still be kept.
+- Settings → Privacy lists only `connection` plugins; list `sync` plugins there too.
+- The "Sync" kind badge is already in `frontend/src/views/plugins.ts`.
+
 ## What to do
 
 1. **Settings → Sync** shows which sync plugin carries the files ("Folder sync" by default) and, when more than one
