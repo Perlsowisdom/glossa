@@ -1,14 +1,14 @@
 # Scope of the real-app e2e suite
 
 `npm run e2e` (in `frontend/`) drives the real desktop app. It is slow and depends on a real window, so it keeps
-**one check per feature**, a core of 31 checks in 20 files, and leaves logic to the Go and vitest tests. T62 (2
+**one check per feature**, a core of 32 checks in 21 files, and leaves logic to the Go and vitest tests. T62 (2
 December 2026) cut it from 155 checks in 41 files. The rule for new checks is in `AGENTS.md`: at most one per feature,
 and only for a path no other check covers.
 
 Run options: `--shuffle` (random file order, prints the seed), `--seed=N` (repeat an order), a word to run only
 files or checks that contain it. Every file starts after `t.reset()`; a failed check prints a state dump.
 
-## Kept (31 checks)
+## Kept (32 checks)
 
 | Area | File: check |
 | --- | --- |
@@ -24,11 +24,11 @@ files or checks that contain it. Every file starts after `t.reset()`; a failed c
 | Layout and Settings | `layout-sanity` (4): every main view fits at 900 x 700, light and dark; every Settings section reads well with the right sidebar open and closed |
 | Console | `qol2`: loading the app logs no console error and asks for no `/favicon.ico` |
 | Citations | `cite`: cite a library book and a Zotero item (fake Zotero), chips, bibliography, footnotes, switching style |
-| Plugins | `any`: Sync with Any now (fake Any) shows one summary and Last synced, lists what needs you, the choices settle it; `plugins`: a plugin from a folder shows what it asks for, asks once, starts off, its card and key work |
+| Plugins | `any`: Sync with Any now (fake Any) shows one summary and Last synced, lists what needs you, the choices settle it; `plugins`: a plugin from a folder shows what it asks for, asks once, starts off, its card and key work; `readwise` (fake Readwise): Readwise is in Plugins and not Connections, token checked, Preview changes nothing, Import from Readwise now makes the notes, an edited note goes to the list that needs you and is settled |
 | Updates | `updates` (3): the Settings section; a newer version shows the notice with Install and Later; the Help popover says which version runs and checks only when pressed |
 | Report a problem | `problems`: Help, Report a problem shows version, log lines and no paths, and follows the edits |
 
-The fake servers (`fake-any`, `fake-zotero`, `fake-styles`, `fake-releases`) and `fake-cli` (fake `claude` and
+The fake servers (`fake-any`, `fake-readwise`, `fake-zotero`, `fake-styles`, `fake-releases`) and `fake-cli` (fake `claude` and
 `codex` on the PATH, so the real ones never run) stay because kept checks or the app start-up use them.
 
 ## Removed in T62, with the reason
@@ -53,7 +53,7 @@ check covers it any more (the Go side still does).
 | `problems` (4 others) | Go (`internal/problems`) and vitest (`problemwords.test.ts`) |
 | `qol` (10), `qol2` (7), `qol3` to `qol7`, `followups`: print dialog, right sidebar, bin and delete notices, native-box ban, filters, Settings layout details, collection and plan delete | dup, **minor**, or covered by layout-sanity and the source check in vitest (`nonative.test.ts`) |
 | `cite` (1 other): Settings, Citations download switch | Go (`internal/csl`) |
-| Fixtures `logosfixture.mjs`, `logoslibrary-fixture.mjs`, `fake-readwise.mjs` | nothing uses them any more |
+| Fixtures `logosfixture.mjs`, `logoslibrary-fixture.mjs` | nothing uses them any more |
 
 Not in the real app: a Go panic that kills the process, the Save dialog (a native window), and pressing Stop part-way
 through a bulk download; all are Go tests.

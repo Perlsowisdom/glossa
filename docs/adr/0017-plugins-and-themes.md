@@ -329,3 +329,68 @@ Built in the plugin's `sync()` and `resolve()`, on the shared runner from T48.
 - **Differs from the Go connection.** Turning the switch off unpairs, as before, through a `disabled()` handler the host now
   calls. The menu says "Send to Any" for a linked item too. The page picker is two forms (search words, then the page) in place
   of one list with a search box and "Show more". Import lists plain pages only.
+
+## Addendum, 2 December 2026: what T50a decided (Proposed)
+
+Status: Proposed. It records what the second plugin (Readwise, T50a) needed from the host, and how people move over. The Go
+connection and its card stay until T50b.
+
+### What the host gained (step 1)
+
+Each addition is general, and is in `docs/plugins.md` and `docs/glossa.d.ts`.
+
+- **The library's books, and a note on a book.** `glossa.items.books({ limit, offset, query })` lists the library's books with
+  only their title, subtitle and authors, so a plugin can match an outside item to one (it reads the catalogue, never a book's
+  contents; it needs `items.read` or `items.write`, whose install-screen sentence now says so). `glossa.items.create("note",
+  { bookId })` makes a note on that book as a whole (the first section, where the book's notes panel lists it).
+- **Links in batches and by prefix.** `glossa.links.batch({ set, remove })` writes up to 2000 link changes in one step, all or
+  none, and `glossa.links.list(kind, { prefix })` reads only the links whose item id starts with the prefix. A plugin that keeps
+  many small records as links (Readwise keeps each highlight) needs both: a source's changes land together, and one source's
+  highlights are read without reading every highlight. Links of the library scope were already synced; nothing was needed there.
+- **Waiting out "slow down".** `net.fetch(url, { waitOnLimit: true })`: on a 429 with a `Retry-After` of up to 90 seconds, Glossa
+  waits and asks again (3 times and 100 seconds in all), then hands over the last reply. A plugin has no timers.
+- **A host a test can point at a fake.** `GLOSSA_PLUGIN_HOSTS=readwise.io=127.0.0.1:<port>` sends a host the plugin declared to a
+  program on this computer. Only an address on this computer is accepted (the same check as a typed address), the plugin must
+  have declared the host, and nothing else is changed; it replaces `GLOSSA_READWISE_URL`, with the same guarantee that a token can
+  never be sent anywhere but this computer by it.
+- **Words for a connection that only brings things in.** A manifest `sync` block sets the card's button ("Import from Readwise
+  now") and the switch ("Import from Readwise when Glossa opens"), and `onOpen: false` starts that switch off (the runner's
+  `SyncSource.OnOpenOff`). A card button can say `"action": "syncAll"`: it runs the sync with the new reason `"all"` ("look at
+  everything again") and shows the same summary. A conflict can carry `choices`, the words of its three choices.
+
+### The plugin (step 2)
+
+- `plugins/readwise` (TypeScript, built into `internal/plugin/builtin/readwise`), asking for `net:readwise.io`, `secret`,
+  `settings`, `links` (library), `items.read`, `items.write` and `sync`. It makes only two requests, both GET: the token check and
+  the export.
+- It does what the Go connection did, with the same words: the token check; the preview and the import (one note per source,
+  on the library book when the title and authors agree, the matching ported as it was, ambiguous cases left alone); incremental
+  imports by `updatedAfter`; "Import everything again", which also takes out highlights deleted in Readwise; a note edited in
+  Glossa is never overwritten (it goes to the shared list with *Use Readwise's text*, *Keep mine* (and stop updating) and *Keep
+  both*); a note the person deleted is not made again; "Last imported" and the status without the network.
+- **How it is kept.** A source is a link of kind `note` (the item is the note; the extra holds the state, the book, the details to
+  rebuild the note and whether a conflict is waiting; the fingerprint is the hash of the note as Glossa wrote it). A highlight is a
+  link of kind `highlight` whose item id is `<source id>/<highlight id>` (Glossa has no highlight item for it). Both are of the
+  library scope, so a second device finds the same notes. The time of the last import and what is left of an import that ran long
+  are per-device settings.
+- **Differs from the Go connection.**
+  - It joins the shared runner: "Import from Readwise now" has the runner's one summary ("Synced 4 with Readwise: 4 updated here"),
+    "Last synced" and the list that needs you. The sync when Glossa opens starts **off**, as importing always was a thing the
+    person did.
+  - The card's Preview writes its sentences as lines on the card; an import does too.
+  - A note waiting for a decision is listed when an import finds it (and again by the next import, until settled), not when the card
+    opens: the runner's list is what the latest sync found.
+  - An import that runs past about a minute and a half stops, remembers where, and the next one carries on (a plugin call may not
+    run past two minutes); the last-import time moves only when an import reaches the end.
+  - A reply from Readwise bigger than 8 MB (the host's limit on a reply) fails with a plain sentence; the Go connection read up to 64 MB.
+
+### Moving people over (step 3)
+
+One migration per device, run by the same first-start step that installs the built-in plugins (it never blocks start, and it runs
+again next time if it failed). When the Readwise plugin is installed it carries over the token (from `connect.readwise.key` to the
+plugin's slot, the old one removed), the last import time, and every `readwise_sources` and `readwise_highlights` row into links
+(state, note hash, highlight text and the book kept, so the first import sees no false change and a note kept or deleted stays
+so). It turns the plugin on and the old connection off when the connection was on, so two importers never make two notes. It
+never overwrites or displaces a link the plugin already has, and the marker is written last, so it is safe to run twice and on two
+devices. `readwise_sources` and `readwise_highlights` stay, unused, for one release. Settings → Connections no longer lists a
+connection once a plugin with its id is installed.
