@@ -257,6 +257,6 @@ open was dropped, duplicates were merged, and the dates of the original notes ar
   something like that implemented to manage plugins." Likely shape: an Installed list with a switch per plugin and a
   search box; the plugins that come with Glossa in their own group; each plugin's options on its own page in the
   Settings list (under a "Plugins" heading), not stacked cards; Browse with search, details, Install and Update; one
-  switch to turn all plugins off. Overlaps T54 (the store); where it goes in the order is the user's call.
+  switch to turn all plugins off. **Built together with T54 (the store)**, the user chose on 2 December.
 - **T64: redesign the Settings page** once the plugin work is finished. "The UX/UI is pretty terrible." Start from a
   review of the current page (structure, wording, spacing, narrow windows) and agree a design with the user first.
