@@ -245,7 +245,7 @@ const checks = [
       await t.type(" And more.");
       await t.saved();
       await openMenu(t);
-      await page.getByRole("menuitem", { name: "Send to Any" }).click();
+      await page.getByRole("menuitem", { name: "Update in Any" }).click();
       await flash(t, "Updated in Any.").waitFor({ timeout: 20000 });
       t.assert.equal(await page.locator("dialog[open]").count(), 0, "the saved choice should need no question");
       const after = pagesNamed(app, "Romans note");
@@ -288,7 +288,7 @@ const checks = [
       await t.type(" Again.");
       await t.saved();
       await openMenu(t);
-      await page.getByRole("menuitem", { name: "Send to Any" }).click();
+      await page.getByRole("menuitem", { name: "Update in Any" }).click();
       await flash(t, "Updated in Any.").waitFor({ timeout: 20000 });
       await flash(t, "Any didn’t accept").waitFor({ timeout: 15000 });
       t.assert.ok(pagesNamed(app, "Second note")[0].markdown.includes("Again."), "the text was not sent because a property was refused");
@@ -348,7 +348,7 @@ const checks = [
       await openNoteById(t, n.id);
       const ask = async () => {
         await openMenu(t);
-        await page.getByRole("menuitem", { name: "Send to Any" }).click();
+        await page.getByRole("menuitem", { name: "Update in Any" }).click();
         await dialog(t).waitFor({ timeout: 20000 });
       };
       await ask();
