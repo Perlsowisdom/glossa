@@ -394,3 +394,28 @@ so). It turns the plugin on and the old connection off when the connection was o
 never overwrites or displaces a link the plugin already has, and the marker is written last, so it is safe to run twice and on two
 devices. `readwise_sources` and `readwise_highlights` stay, unused, for one release. Settings → Connections no longer lists a
 connection once a plugin with its id is installed.
+
+## Addendum, 2 December 2026: what T51a decided (Proposed)
+
+Status: Proposed. It records what the third plugin (Obsidian, T51a) needed from the host, and how people move over. The Go
+connection and its card stay until T51b.
+
+### What the host gained (step 1)
+
+I compared the Go connection with the `folder` permission as it was. The vault is one folder and the subfolder is a path inside it,
+reading and writing text files and making folders already work, the Go connection never renamed or deleted a file, and listing a
+folder to import from is `folder.list`, walked folder by folder. Five things were missing; each is general, and is in
+`docs/plugins.md` and `docs/glossa.d.ts`. The folder limits are unchanged: nothing outside the chosen folder, no delete, no rename.
+
+- **`glossa.folder.info()`.** Says whether a folder is chosen, its path and name, and `problem`, a sentence when it is gone or
+  Glossa may not write in it (the Go card's "Ready" check). To know that, the host makes one empty file in the folder and removes
+  it at once; the plugin itself still cannot delete. It also returns an `id` that is the same for the same folder and different for
+  another. The Go connection forgot its links when the vault changed; the plugin cannot read the folder setting, so it keeps the
+  `id` and compares.
+- **A note's passage through `items.update`.** A note's `passage` moves the note (`note.move`, which is allowed only here) and `""`
+  frees it. A sermon takes `passages`, all of them in order, on create and update. The Go connection did both.
+- **`glossa.items.passages(texts)`.** Gives each text as Glossa writes the passage it names (`"Jn 3:16"` is `"John 3:16"`), or
+  `""` for one Glossa cannot read. The fingerprint of a note includes its passages as Glossa writes them, so a file that says
+  `Jn 3:16` is the same note as one that says `John 3:16`. It reads nothing and changes nothing.
+- **`offset` in `items.list`.** The commands have none, so the host asks for everything up to the end of the page and cuts the
+  front off (offset and limit together stay under 50,000). "Export all notes" goes through every note, not the newest 500.

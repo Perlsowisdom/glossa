@@ -5,19 +5,45 @@ import (
 	"encoding/json"
 	"fmt"
 	"strings"
+
+	"github.com/Perlsowisdom/glossa/internal/verse"
 )
 
 // The only commands a plugin's items permissions reach. There is no delete, restore or purge here, and
 // nothing in the bin is touched: a deleted item reads as "in the bin" and is left alone.
 var (
 	itemsReadCommands  = map[string]bool{"note.list": true, "note.get": true, "document.list": true, "document.get": true, "highlight.list": true, "library.items": true}
-	itemsWriteCommands = map[string]bool{"note.create": true, "note.update": true, "document.create": true, "document.update": true}
+	// note.move is only reached through items.update with a passage: it attaches a note to other verses or frees it.
+	itemsWriteCommands = map[string]bool{"note.create": true, "note.update": true, "note.move": true, "document.create": true, "document.update": true}
 )
 
 const (
 	maxItemList = 500
 	maxBodySize = 2 << 20
+	// A list can be read further than one page with an offset; offset and limit together stay under this.
+	maxItemReach = 50000
+	maxPassages  = 200
 )
+
+// itemsPassages is glossa.items.passages: each text as Glossa writes the passage it names ("Jn 3:16" is "John 3:16"), or
+// "" when Glossa cannot read it as a passage. It changes nothing.
+func itemsPassages(in any) ([]string, error) {
+	list, ok := in.([]any)
+	if !ok {
+		return nil, fmt.Errorf("give a list of passages")
+	}
+	if len(list) > maxPassages {
+		return nil, fmt.Errorf("at most %d passages at a time", maxPassages)
+	}
+	out := make([]string, len(list))
+	for i, v := range list {
+		s, _ := v.(string)
+		if r, err := verse.Parse(strings.TrimSpace(s)); err == nil && len(s) < 200 {
+			out[i] = r.String()
+		}
+	}
+	return out, nil
+}
 
 // runItem runs one allowed command and returns its result as plain JSON values.
 func (r *Runtime) runItem(ctx context.Context, cmd string, params any) (any, error) {
@@ -77,6 +103,23 @@ func (r *Runtime) itemsList(ctx context.Context, kindName string, opts map[strin
 		return nil, err
 	}
 	limit := clampLimit(opts["limit"])
+	offset := 0
+	if n, _ := opts["offset"].(float64); n >= 1 {
+		offset = int(min(n, float64(maxItemReach-limit)))
+	}
+	if offset <= 0 {
+		return r.listKind(ctx, kind, opts, limit)
+	}
+	// The commands have no offset: ask for everything up to the end of the page and cut the front off.
+	list, err := r.listKind(ctx, kind, opts, offset+limit)
+	if err != nil {
+		return nil, err
+	}
+	return sliceFrom(list, offset, limit), nil
+}
+
+// listKind asks the command for the newest limit items of a kind.
+func (r *Runtime) listKind(ctx context.Context, kind string, opts map[string]any, limit int) (any, error) {
 	switch kind {
 	case "note":
 		p := map[string]any{"limit": limit}
@@ -108,6 +151,18 @@ func (r *Runtime) itemsList(ctx context.Context, kindName string, opts map[strin
 	}
 	notes := r.notesForBooks(ctx, v)
 	return mapList(v, func(h map[string]any) map[string]any { return highlightForPlugin(h, notes) }), nil
+}
+
+func sliceFrom(list any, offset, limit int) any {
+	items, _ := list.([]map[string]any)
+	if offset >= len(items) {
+		return []map[string]any{}
+	}
+	items = items[offset:]
+	if len(items) > limit {
+		items = items[:limit]
+	}
+	return items
 }
 
 const maxBookList = 1000
@@ -221,7 +276,7 @@ func (r *Runtime) itemsGet(ctx context.Context, kindName, id string) (any, error
 var (
 	noteFields     = map[string]string{"title": "title", "body": "body", "tags": "tags"}
 	noteCreateOnly = map[string]string{"passage": "ref", "folderId": "folder_id", "bookId": "item_id"}
-	docFields      = map[string]string{"title": "title", "body": "body", "docKind": "kind", "passage": "passage", "preachedOn": "preached_on", "theme": "theme"}
+	docFields      = map[string]string{"title": "title", "body": "body", "docKind": "kind", "passage": "passage", "passages": "passages", "preachedOn": "preached_on", "theme": "theme"}
 	docCreateOnly  = map[string]string{"folderId": "folder_id"}
 )
 
@@ -288,7 +343,15 @@ func (r *Runtime) itemsUpdate(ctx context.Context, kindName, id string, fields m
 	}
 	switch kind {
 	case "note":
-		p, err := pickFields(fields, noteFields)
+		// A note's passage is changed by moving it; the other fields are an update.
+		passage, hasPassage := fields["passage"]
+		rest := map[string]any{}
+		for k, v := range fields {
+			if k != "passage" {
+				rest[k] = v
+			}
+		}
+		p, err := pickFields(rest, noteFields)
 		if err != nil {
 			return nil, err
 		}
@@ -299,6 +362,15 @@ func (r *Runtime) itemsUpdate(ctx context.Context, kindName, id string, fields m
 		v, err := r.runItem(ctx, "note.update", p)
 		if err != nil {
 			return nil, err
+		}
+		if hasPassage {
+			mv := map[string]any{"id": id, "free": true}
+			if s, _ := passage.(string); strings.TrimSpace(s) != "" {
+				mv = map[string]any{"id": id, "ref": s}
+			}
+			if v, err = r.runItem(ctx, "note.move", mv); err != nil {
+				return nil, err
+			}
 		}
 		return noteForPlugin(obj(v)), nil
 	case "sermon":
