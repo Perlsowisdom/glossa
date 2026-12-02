@@ -15,7 +15,7 @@ import {
 import { loadPref, onPrefs, prefs, savePref, setPrefs } from "../state";
 import { onSync, syncNow } from "../syncstate";
 import { reportProblem } from "../problems";
-import { onUpdateReady, updateReady } from "../updates";
+import { onUpdateReady, updateReady, updateSection } from "../updates";
 import { indicator } from "../syncwords";
 
 export interface RailHooks {
@@ -97,6 +97,21 @@ export function rail(shell: HTMLElement, hooks: RailHooks) {
   };
   onUpdateReady(paintUpdate);
   paintUpdate();
+
+  // The ? button gets a dot while a newer version is ready, with a tooltip that says so.
+  const paintHelp = () => {
+    const ready = !!updateReady();
+    helpBtn.classList.toggle("rail-has-update", ready);
+    if (ready) {
+      helpBtn.title = "Help (update ready)";
+      helpBtn.setAttribute("aria-label", "Help (update ready)");
+    } else {
+      helpBtn.removeAttribute("title");
+      helpBtn.removeAttribute("aria-label");
+    }
+  };
+  onUpdateReady(paintHelp);
+  paintHelp();
 
   const nav = h("nav", { class: "rail", "aria-label": "Places" },
     h("div", { class: "rail-top" }, [...links.values()], grid),
@@ -243,6 +258,7 @@ function helpContent(hooks: RailHooks): HTMLElement {
     ["Ctrl+,", "Settings"],
   ];
   return h("div", { class: "pop-body help" },
+    updateSection(() => { closePopover(); hooks.settings("updates"); }),
     h("h2", { class: "pop-title" }, "Keyboard shortcuts"),
     h("dl", { class: "keys" }, keys.map(([k, what]) => [h("dt", {}, h("kbd", {}, k)), h("dd", {}, what)])),
     h("div", { class: "pop-links" },

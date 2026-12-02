@@ -70,6 +70,13 @@ const noticeShown = (t) => until(t, async () => ((await banner(t).count()) ? ban
 const keyed = async (t) => (await t.app.run("update.settings.get")).key_set;
 const titleOf = (v, k) => (k ? `Glossa ${v} is ready.` : `Glossa ${v} is out.`);
 const actOf = (k) => (k ? "Install and restart" : "Open the download page");
+// The ? button is named "Help", or "Help (update ready)" while a newer version waits; the popover is its .help box.
+const helpButton = (t) => t.app.page.getByRole("button", { name: /^Help( \(update ready\))?$/ });
+const helpBox = (t) => t.app.page.locator(".pop-body.help .help-update");
+async function helpOpen(t) {
+  await helpButton(t).click();
+  await t.app.page.locator(".pop-body.help").waitFor();
+}
 
 export default [
   {
@@ -301,6 +308,72 @@ export default [
       t.assert.ok(!app.releases.requests.slice(before).some((p) => p.endsWith("-setup.exe")), "the installer was never asked for");
       t.assert.equal(await app.page.locator(".shell").count(), 1, "the app is still open");
       await t.shot();
+    },
+  },
+  {
+    row: "Updates: the Help popover says which version is running, and a check asks GitHub only when pressed",
+    shot: "m3-updates-help-check.png",
+    async run(t) {
+      const { app } = t;
+      app.releases.set({ stable: null, releases: [] });
+      await startFresh(t, null);
+      await helpOpen(t);
+      const info = await app.run("update.settings.get");
+      t.assert.ok((await helpBox(t).innerText()).includes(`You have Glossa ${info.current}.`), await helpBox(t).innerText());
+      t.assert.equal(await app.page.getByRole("button", { name: "Help (update ready)", exact: true }).count(), 0, "no dot while nothing is ready");
+      const before = app.releases.requests.length;
+      await helpBox(t).getByRole("button", { name: "Check for updates" }).click();
+      await helpBox(t).getByText("You have the newest version.").waitFor();
+      t.assert.ok(app.releases.requests.length > before, "the check asked GitHub once it was pressed");
+      await t.shot();
+    },
+  },
+  {
+    row: "Updates: with a newer version the Help popover offers Install and What's new, the ? button has a dot, and What's new opens the release page",
+    shot: "m3-updates-help.png",
+    async run(t) {
+      const { app } = t;
+      app.releases.set({ stable: "0.8.0", releases: LIST_NEWER });
+      await startFresh(t, null);
+      await noticeShown(t);
+      const k = await keyed(t);
+      const dot = app.page.getByRole("button", { name: "Help (update ready)", exact: true });
+      await dot.waitFor();
+      t.assert.equal(await dot.getAttribute("title"), "Help (update ready)", "the tooltip says so");
+      await app.resize(1536, 816);
+      await helpOpen(t);
+      const box = helpBox(t);
+      const text = await box.innerText();
+      t.assert.ok(text.includes(titleOf("0.9.0-beta.2", k)), text);
+      t.assert.equal(await box.getByRole("button", { name: actOf(k) }).count(), 1, "the same action as the notice");
+      t.assert.equal(await box.getByRole("button", { name: "What’s new" }).count(), 1);
+      t.assert.equal(await box.getByRole("button", { name: "Check for updates" }).count(), 0, "no check line while one is ready");
+      await t.shot();
+      // What's new opens the release page (caught here, as in the download-page row).
+      await app.page.evaluate(() => { window.__opened = null; window.runtime.BrowserOpenURL = (u) => { window.__opened = u; }; });
+      await box.getByRole("button", { name: "What’s new" }).click();
+      const opened = await until(t, () => app.page.evaluate(() => window.__opened), "the release page to open");
+      t.assert.equal(opened, "https://github.com/Perlsowisdom/glossa/releases/tag/v0.9.0-beta.2");
+      t.assert.ok(!app.releases.requests.some((p) => p.endsWith("-setup.exe")), "the installer was never asked for");
+      t.assert.equal(await app.page.locator(".shell").count(), 1, "the app is still open");
+      await app.resize(1480, 950);
+    },
+  },
+  {
+    row: "Updates: with updates off the Help popover says so and opens Settings, Updates",
+    shot: "m3-updates-help-off.png",
+    async run(t) {
+      const { app } = t;
+      app.releases.reset();
+      await startFresh(t, '{"enabled":false,"asked":true}');
+      await helpOpen(t);
+      t.assert.ok((await helpBox(t).innerText()).includes("Update checks are off."), await helpBox(t).innerText());
+      t.assert.equal(await helpBox(t).getByRole("button", { name: "Check for updates" }).count(), 0, "no check while off");
+      await t.shot();
+      await helpBox(t).getByRole("button", { name: "Open Settings, Updates" }).click();
+      const sec = app.page.locator(".settings-section:visible");
+      await sec.getByRole("heading", { name: "Updates" }).waitFor();
+      t.assert.equal(app.releases.requests.length, 0, "nothing was asked of GitHub");
     },
   },
 ];

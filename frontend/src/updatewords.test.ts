@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CHANNELS, NO_KEY_LINE, channelHint, installFailure, lastCheckedText, lastErrorText, noticeHelp, noticeTitle, shortNotes, updateAction, versionLine } from "./updatewords";
+import { CHANNELS, NO_KEY_LINE, channelHint, checkFailure, checkResultText, helpVersionLine, installFailure, lastCheckedText, lastErrorText, noticeHelp, noticeTitle, releasePage, shortNotes, updateAction, versionLine } from "./updatewords";
 
 const now = new Date("2026-11-12T12:00:00Z");
 
@@ -82,5 +82,23 @@ describe("lastErrorText", () => {
   });
   it("says the check did not work, and why", () => {
     expect(lastErrorText("api.github.com answered 500 Internal Server Error")).toBe("The last check did not work: api.github.com answered 500 Internal Server Error.");
+  });
+});
+
+describe("Help popover update words", () => {
+  it("names the release page for a version", () => {
+    expect(releasePage("0.9.0-beta.2")).toBe("https://github.com/Perlsowisdom/glossa/releases/tag/v0.9.0-beta.2");
+  });
+  it("says which version is running", () => {
+    expect(helpVersionLine("0.8.0")).toBe("You have Glossa 0.8.0.");
+  });
+  it("says what a check found", () => {
+    expect(checkResultText({ newer: false })).toBe("You have the newest version.");
+    expect(checkResultText({ newer: true, latest: "0.9.0" })).toBe("Version 0.9.0 is available.");
+    expect(checkResultText({ newer: false, message: "Updates are off." })).toBe("Updates are off.");
+  });
+  it("says a failed check in one plain sentence", () => {
+    expect(checkFailure("update.check: could not reach GitHub.")).toBe("Couldn’t check: could not reach GitHub.");
+    expect(checkFailure("no network")).toBe("Couldn’t check: no network.");
   });
 });

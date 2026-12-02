@@ -7,7 +7,7 @@
 import { Message, onEvent, run } from "./api";
 import { button, h } from "./dom";
 import { plain } from "./syncstate";
-import { NO_KEY_LINE, UpdateInfo, installFailure, noticeHelp, noticeTitle, shortNotes, updateAction } from "./updatewords";
+import { CHECKS_OFF_LINE, NO_KEY_LINE, UpdateInfo, checkFailure, checkResultText, helpVersionLine, installFailure, noticeHelp, noticeTitle, releasePage, shortNotes, updateAction } from "./updatewords";
 
 export interface Available {
   version: string;
@@ -74,7 +74,7 @@ export async function restartToUpdate(msg: Message): Promise<void> {
 }
 
 // openDownload opens the new version's download in the browser (macOS and Linux).
-function openDownload(url: string) {
+export function openDownload(url: string) {
   const rt = (window as unknown as { runtime?: { BrowserOpenURL?: (u: string) => void } }).runtime;
   if (rt?.BrowserOpenURL) rt.BrowserOpenURL(url);
   else window.open(url, "_blank", "noopener");
@@ -122,4 +122,64 @@ export async function startUpdates(): Promise<void> {
     return;
   }
   await refreshUpdates();
+}
+
+// checkForUpdates runs the check that Settings → Updates runs, and says what it found in one line.
+export async function checkForUpdates(): Promise<string> {
+  try {
+    const r = await run<{ newer?: boolean; latest?: string; message?: string }>("update.check");
+    await refreshUpdates();
+    return checkResultText(r);
+  } catch (e) {
+    return checkFailure(plain(e).text);
+  }
+}
+
+// updateSection is the top of the Help popover: the newer version with its two buttons, or the version
+// with a check the person presses. It reads the settings only; nothing is asked of GitHub until the
+// check is pressed. openSettings opens Settings → Updates.
+export function updateSection(openSettings: () => void): HTMLElement {
+  const box = h("div", { class: "help-update" });
+  const paint = async (note = "") => {
+    let info: UpdateInfo | undefined;
+    try {
+      info = await run<UpdateInfo>("update.settings.get");
+    } catch {
+      info = undefined; // the Store build has no updater: only the version line
+    }
+    if (!info) {
+      const app = await run<{ version: string }>("app.info").catch(() => undefined);
+      box.replaceChildren(h("p", { class: "hint" }, app ? helpVersionLine(app.version) : ""));
+      return;
+    }
+    const latest = info.latest;
+    if (info.enabled && info.newer && latest) {
+      const noKey = !info.key_set && !info.manual;
+      const msg = new Message();
+      box.replaceChildren(
+        h("p", {}, h("strong", {}, noticeTitle(latest, noKey))),
+        h("div", { class: "row wrap" },
+          button(updateAction(info.manual, noKey), () => void restartToUpdate(msg), { class: "primary" }),
+          button("What’s new", () => openDownload(releasePage(latest)), { class: "link" })),
+        msg.el);
+      return;
+    }
+    if (!info.enabled) {
+      box.replaceChildren(
+        h("p", {}, helpVersionLine(info.current)),
+        h("p", { class: "hint" }, CHECKS_OFF_LINE),
+        button("Open Settings, Updates", openSettings, { class: "link" }));
+      return;
+    }
+    const check = button("Check for updates", () => {
+      check.disabled = true;
+      void checkForUpdates().then((text) => paint(text));
+    }, { class: "link" });
+    box.replaceChildren(
+      h("p", {}, helpVersionLine(info.current)),
+      h("div", { class: "row wrap" }, check),
+      h("p", { class: "hint" }, note));
+  };
+  void paint();
+  return box;
 }
