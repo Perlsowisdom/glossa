@@ -4,6 +4,7 @@
 // Before the first message to a provider, a panel shows what is sent and where (ADR 0009, 0011).
 
 import { Message, RunError, onEvent, run } from "../api";
+import { proseField } from "../spellcheck";
 import { activeDoc } from "../activedoc";
 import { AssistantConfig, AssistantEvent, FoundRef, ToolLine, draftParts, linkRefs, runningLabel, segments } from "../assistantwords";
 import { button, clear, h } from "../dom";
@@ -37,7 +38,7 @@ export function chatPanel() {
   const tools = new Map<string, HTMLDetailsElement>();
 
   const log = h("div", { class: "chat-log", "aria-live": "polite", "aria-label": "Conversation" });
-  const input = h("textarea", { class: "chat-input", rows: 2, placeholder: "Ask about the passage, your notes or your books…", "aria-label": "Your question" });
+  const input = proseField(h("textarea", { class: "chat-input", rows: 2, placeholder: "Ask about the passage, your notes or your books…", "aria-label": "Your question" }));
   const send = h("button", { type: "button", class: "primary chat-send" }, "Send");
   const where = h("p", { class: "hint chat-context" });
   const saveBtn = button("Save as note", () => void saveChat(), { class: "ghost-btn text", disabled: true });

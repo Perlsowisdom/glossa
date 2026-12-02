@@ -24,6 +24,7 @@ import { applyInstalledThemes, chooseTheme, chosenThemeId } from "../themes";
 import { dataSection } from "./data";
 import { logosSection } from "./logos";
 import { readingControls } from "./reader";
+import { setSpell, spellOn } from "../spellcheck";
 import { syncSection } from "./sync";
 import { refreshUpdates, restartToUpdate } from "../updates";
 import { CHANNELS, Channel, NO_KEY_LINE, UpdateInfo, channelHint, lastCheckedText, lastErrorText, updateAction, versionLine } from "../updatewords";
@@ -43,6 +44,7 @@ const GROUPS: { label: string; pages: Page[] }[] = [
   {
     label: "General", pages: [
       { id: "appearance", label: "Appearance", make: appearancePage },
+      { id: "writing", label: "Writing", make: writingPage },
       { id: "sidebar", label: "Right sidebar", make: sidebarPage },
       { id: "online", label: "Bibles online", make: apiBiblePage },
       { id: "privacy", label: "Privacy", make: privacyPage },
@@ -164,6 +166,16 @@ function appearancePage(): PageView {
       }));
     },
   };
+}
+
+function writingPage(): PageView {
+  const el = pageEl("Writing", null,
+    h("div", { class: "settings-card" }, toggleSwitch({
+      label: "Check spelling", checked: spellOn(),
+      hint: "Underline misspelt words in notes, sermons, titles and the chat box, in your computer's language. It uses your computer's own dictionary and sends nothing anywhere. Kept on this device.",
+      onChange: (on) => setSpell(on),
+    })));
+  return { el };
 }
 
 const TOOL_HINTS: Record<ToolId, string> = {

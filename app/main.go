@@ -236,6 +236,10 @@ func main() {
 		OnShutdown:  app.shutdown,
 		Bind:        []any{app},
 		DragAndDrop: &options.DragAndDrop{EnableFileDrop: true, DisableWebViewDrop: true},
+		// The web view's own right-click menu is where spelling suggestions and "Add to dictionary" come
+		// from, and the page cannot get them any other way. It is on for the whole window; the interface
+		// hides it everywhere except in writing fields (frontend/src/spellcheck.ts).
+		EnableDefaultContextMenu: true,
 	})
 	if err != nil {
 		log.Fatal(err)
