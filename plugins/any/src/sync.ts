@@ -15,7 +15,7 @@ import { session } from "./state";
 // two minutes). The links are taken oldest first, so every link gets its turn.
 const BUDGET_MS = 100000;
 
-export async function syncAll(reason: "now" | "start"): Promise<SyncResult> {
+export async function syncAll(reason: "now" | "start" | "all"): Promise<SyncResult> {
   const links = (await glossa.links.list()).filter((l) => l.kind === "note" || l.kind === "sermon");
   let cl;
   try {
