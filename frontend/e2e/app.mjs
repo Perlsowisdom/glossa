@@ -23,7 +23,6 @@ import { chromium } from "playwright-core";
 import { startFakeStyles } from "./fake-styles.mjs";
 import { startFakeZotero } from "./fake-zotero.mjs";
 import { startFakeAny } from "./fake-any.mjs";
-import { startFakeReadwise } from "./fake-readwise.mjs";
 import { startFakeReleases } from "./fake-releases.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -249,8 +248,6 @@ export async function startApp({ build: doBuild = true, port, sweep: doSweep = t
   // or an address typed in its card: a check types the fake's address, and every reset sets the plugin's usual
   // addresses to none (restoreSettings), so a real Any on this computer is never asked.
   const anyApp = await startFakeAny();
-  // ... and this fake Readwise, never readwise.io.
-  const readwise = await startFakeReadwise();
   // Downloaded citation styles come from this fake, never from GitHub.
   const styles = await startFakeStyles();
   // Updates come from this fake GitHub, never from the real one.
@@ -279,7 +276,6 @@ export async function startApp({ build: doBuild = true, port, sweep: doSweep = t
         GLOSSA_KEYRING_SERVICE: keyring,
         GLOSSA_ZOTERO_LOCAL_URL: zotero.localUrl,
         GLOSSA_ZOTERO_WEB_URL: zotero.webUrl,
-        GLOSSA_READWISE_URL: readwise.url,
         GLOSSA_CSL_LIST_URL: styles.listUrl,
         GLOSSA_CSL_RAW_URL: styles.rawUrl,
         GLOSSA_UPDATE_ENDPOINT: releases.endpointUrl,
@@ -367,7 +363,6 @@ export async function startApp({ build: doBuild = true, port, sweep: doSweep = t
     library: lib,
     zotero,
     any: anyApp,
-    readwise,
     styles,
     releases,
     log: () => log,
@@ -412,7 +407,6 @@ export async function startApp({ build: doBuild = true, port, sweep: doSweep = t
       await app.run("plugin.remove", { id: "any", keep_links: false }).catch(() => {});
       await app.run("plugin.add_back", { id: "any" }).catch((e) => remember(`restore Any: ${e.message}`));
       await app.run("plugin.set_setting", { id: "any", key: "candidates", value: [] }).catch((e) => remember(`restore Any: ${e.message}`));
-      app.readwise.reset();
       const conns = (await app.run("connect.list").catch(() => null)) ?? [];
       for (const was of b.connections ?? []) {
         const now = conns.find((x) => x.id === was.id);
@@ -478,7 +472,6 @@ export async function startApp({ build: doBuild = true, port, sweep: doSweep = t
       } finally {
         await zotero.close().catch(() => {});
         await anyApp.close().catch(() => {});
-        await readwise.close().catch(() => {});
         await styles.close().catch(() => {});
         await releases.close().catch(() => {});
         await removeRun(run);

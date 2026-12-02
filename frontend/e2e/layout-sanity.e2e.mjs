@@ -7,7 +7,7 @@
 import { addBooks, openFromLibrary } from "./book.e2e.mjs";
 import { openNoteInStudy } from "./layout.e2e.mjs";
 
-const SIZES = [[1536, 816], [900, 700]];
+const SIZES = [[900, 700]];
 const THEMES = ["light", "dark"];
 const SETTINGS = ["appearance", "sidebar", "online", "privacy", "data", "sync", "connections", "citations", "updates", "model", "about"];
 

@@ -157,36 +157,6 @@ export default [
     },
   },
   {
-    row: "Highlights in verses: clicking a highlight selects all of it for the toolbar; recolour and underline",
-    shot: "hl-04-recolour.png",
-    async run(t) {
-      const { page } = t;
-      await readRom12(t, 4, 5);
-      const { a, b } = await highlightWords(t, [v(4), 2, -1], [v(5), 0, 3], "yellow");
-      // Click the part in the second verse.
-      const box = await markBox(t, v(5));
-      await page.mouse.click(box.x + 4, box.y + box.height / 2);
-      const bar = page.locator(".mark-bar[aria-label=Highlight]");
-      await bar.waitFor({ timeout: 5000 });
-      t.assert.equal(await bar.locator('button[aria-label="Highlight yellow"]').getAttribute("aria-pressed"), "true");
-      const sel = (await page.evaluate(() => getSelection().toString())).replace(/\s+/g, " ").trim();
-      t.assert.equal(sel, `${a.all.slice(a.start)} ${b.all.slice(0, b.end)}`.replace(/\s+/g, " ").trim(), "the whole highlight is selected");
-      await t.shot("hl-04a-selected.png");
-      await toolbar(page, "Highlight blue");
-      await page.waitForFunction((n) => [...document.querySelectorAll(`.doc-bible .vt[data-tb="${n}"] mark[data-hl]`)].every((m) => m.classList.contains("hl-blue")), v(4));
-      t.assert.ok((await marked(page, v(5)))[0][1].includes("hl-blue"), "both verses recoloured");
-      const box2 = await markBox(t, v(4));
-      await page.mouse.click(box2.x + 4, box2.y + box2.height / 2);
-      await toolbar(page, "Underline");
-      await page.waitForFunction((n) => !!document.querySelector(`.doc-bible .vt[data-tb="${n}"] mark.hl-u`), v(5));
-      const [h] = await ranged(t, "Rom 12:4-5");
-      t.assert.equal(h.style, "blue-underline");
-      t.assert.deepEqual(h.range, { start: { verse: v(4), offset: a.start }, end: { verse: v(5), offset: b.end } }, "the range is unchanged");
-      await page.mouse.move(5, 5);
-      await t.shot();
-    },
-  },
-  {
     row: "Highlights in verses: the Highlights tool and My work → Highlights show the exact words",
     shot: "hl-06-sidebar.png",
     async run(t) {

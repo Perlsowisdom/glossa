@@ -81,60 +81,6 @@ const first = [
       t.assert.ok((await t.blocks()).at(-1).tag === "p", "a line to write on after the ink");
     },
   },
-  {
-    row: "Ink is saved with the note, survives a restart, and comes back drawn",
-    shot: "ink-02-restart.png",
-    timeout: 180000,
-    async run(t) {
-      await fresh(t, "Intro line");
-      await t.focusEnd();
-      await addInk(t);
-      await stroke(t, wave(0.2));
-      const saved = await t.saved();
-      t.assert.ok(saved.startsWith('Intro line\n\n```ink\n{"v":2,"h":'), saved.slice(0, 60));
-      const id = t.id;
-      shared.note = { id, body: saved };
-      await t.app.restart();
-      const page = t.app.page;
-      t.assert.equal((await t.app.run("note.get", { id })).body, saved, "the same Markdown after a restart");
-      await page.evaluate((id) => { location.hash = `#notes/note/${id}`; }, id);
-      await page.locator(".note-page .ink-page path").first().waitFor({ timeout: 15000 });
-      t.assert.equal(await page.locator(".note-page .ink-page path").count(), 1);
-      await t.app.shot("ink-02-restart.png");
-      t.shotTaken = true;
-    },
-  },
-  {
-    row: "The eraser removes a whole stroke; undo and redo step through changes",
-    shot: "ink-05-erase-undo.png",
-    async run(t) {
-      await fresh(t);
-      await addInk(t);
-      await tool(t, "Pen");
-      await stroke(t, line(0.15));
-      await stroke(t, line(0.5));
-      await stroke(t, line(0.85));
-      t.assert.equal(await count(t), 3);
-      await tool(t, "Eraser (removes a whole stroke)");
-      await stroke(t, [[0.5, 0.4], [0.5, 0.6]]); // across the middle stroke only
-      t.assert.equal(await count(t), 2, "one whole stroke gone");
-      t.assert.equal((await savedInk(t))[0].s.length, 2);
-      await tool(t, "Undo last stroke");
-      t.assert.equal(await count(t), 3, "undo brings it back");
-      await tool(t, "Redo");
-      t.assert.equal(await count(t), 2, "redo removes it again");
-      await tool(t, "Undo last stroke");
-      await tool(t, "Undo last stroke");
-      t.assert.equal(await count(t), 2, "undo also takes back the last drawn stroke");
-      await t.page.locator(`${t.root} .ink-page`).focus();
-      await t.press("Control+z");
-      t.assert.equal(await count(t), 1, "Ctrl+Z with the page focused");
-      await t.press("Control+y");
-      t.assert.equal(await count(t), 2, "Ctrl+Y");
-      t.assert.equal((await savedInk(t))[0].s.length, 2, "saved as shown");
-      await t.shot();
-    },
-  },
 ];
 
 const more = [

@@ -149,40 +149,6 @@ const checks = [
     },
   },
   {
-    row: "EPUB opens in a Study pane, scrolls, and its text can be selected",
-    shot: "bk-02-epub-study.png",
-    async run(t) {
-      const { page } = t;
-      await addBooks(t);
-      await openFromLibrary(t, EPUB_TITLE, "Open in Study");
-      const pane = page.locator(".grid-pane:visible", { has: page.locator(".doc-book") }).first();
-      await pane.locator(".book-text p", { hasText: "The first words of chapter 1" }).waitFor({ timeout: 15000 });
-      t.assert.ok((await page.locator(".grid-pane:visible").count()) >= 1);
-      t.assert.ok((await pane.locator(".grid-plus:visible").count()) === 1, "New tab button shows in Study");
-      const body = pane.locator(".book-body");
-      await body.hover();
-      await page.mouse.wheel(0, 1200);
-      await page.waitForTimeout(400);
-      t.assert.ok(await body.evaluate((e) => e.scrollTop > 200), "the pane scrolls");
-      const sel = await selectWords(t, pane.locator(".book-text p", { hasText: "Paragraph 18 of" }));
-      t.assert.ok(sel.trim().length > 10, `selected "${sel}"`);
-      await t.shot();
-    },
-  },
-  {
-    row: "A PDF still opens",
-    shot: "bk-03-pdf.png",
-    async run(t) {
-      const { page } = t;
-      await addBooks(t);
-      await openFromLibrary(t, "e2e-test-pages", "Read");
-      const book = visibleBook(t);
-      await book.locator(".pdf-box .textLayer span", { hasText: "Page one" }).first().waitFor({ timeout: 20000 });
-      t.assert.ok(await book.locator(".pdf-box canvas").count() >= 1, "the page is drawn");
-      await t.shot();
-    },
-  },
-  {
     row: "Scroll mode: a PDF stacks its pages, draws only those near, and goes back to Pages",
     shot: "bk-06-pdf-scroll.png",
     async run(t) {

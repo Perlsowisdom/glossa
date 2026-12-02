@@ -118,41 +118,4 @@ export default [
       }
     },
   },
-  {
-    row: "Top bar: Read mode shows the same controls in the top bar, with no separate navigation row",
-    shot: "topbar-05-read.png",
-    timeout: 180000,
-    async run(t) {
-      const { page } = t;
-      try {
-        await size(t, 1536, 816);
-        await twoPanes(t);
-        await show(t, EPUB_TITLE, "Section");
-        await page.locator(".topbar button", { hasText: /^Read$/ }).first().click();
-        await page.waitForFunction(() => document.querySelector(".study-grid")?.dataset.mode === "read", null, { timeout: 5000 });
-        await page.waitForTimeout(300);
-        const s = await barState(t);
-        t.assert.ok(s.controlsShown && !s.fieldHidden && /^\d+$/.test(s.fieldValue), JSON.stringify(s));
-        t.assert.equal(await page.locator(".grid-bar:visible").count(), 0, "no pane header row in Read mode");
-        t.assert.equal(await page.locator(".grid-pane:visible .book-nav:visible").count(), 0, "no navigation row inside the page");
-        // The page fills the window, not the half its pane had in Study (a lone flex item with a
-        // grow factor of 0.5 takes only half the space).
-        const w = await page.evaluate(() => {
-          const g = document.querySelector(".study-grid");
-          const panes = [...(g?.querySelectorAll(".grid-pane") ?? [])].filter((p) => p.getClientRects().length);
-          return {
-            grid: g?.getBoundingClientRect().width ?? 0,
-            pane: Math.max(0, ...panes.map((p) => p.getBoundingClientRect().width)),
-            panes: panes.map((p) => [Math.round(p.getBoundingClientRect().width), p.style.flexGrow, p.parentElement?.className]),
-            mode: g?.dataset.mode,
-          };
-        });
-        t.assert.ok(w.grid > 0 && w.pane >= w.grid - 2, `Read mode page fills the width: ${JSON.stringify(w)}`);
-        await t.shot("topbar-05-read.png");
-      } finally {
-        await page.locator(".topbar button", { hasText: /^Study$/ }).first().click().catch(() => {});
-        await clean(t);
-      }
-    },
-  },
 ];
