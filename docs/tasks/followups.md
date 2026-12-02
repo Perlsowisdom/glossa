@@ -250,3 +250,13 @@ open was dropped, duplicates were merged, and the dates of the original notes ar
 - **T60: continuous (infinite) scrolling when reading books**, as an option beside pages, for EPUB (and PDF if it fits).
 - **T61: updates in the ? (help) menu.** "Updates should also show up in the question section." Show "Update ready"
   (with Install and restart) or "Check for updates", and the current version, in the help menu at the bottom of the rail.
+
+### Asked for by the user, 2 December 2026
+
+- **T63: plugin management like Obsidian's.** "I really like obsidian's plugin management system, and would like
+  something like that implemented to manage plugins." Likely shape: an Installed list with a switch per plugin and a
+  search box; the plugins that come with Glossa in their own group; each plugin's options on its own page in the
+  Settings list (under a "Plugins" heading), not stacked cards; Browse with search, details, Install and Update; one
+  switch to turn all plugins off. Overlaps T54 (the store); where it goes in the order is the user's call.
+- **T64: redesign the Settings page** once the plugin work is finished. "The UX/UI is pretty terrible." Start from a
+  review of the current page (structure, wording, spacing, narrow windows) and agree a design with the user first.
