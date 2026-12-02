@@ -8,7 +8,7 @@ import { exportPicker } from "../obsidianaction";
 import {
   CHOICES, Choice, ObsidianConflict, ObsidianExport, ObsidianImport, ObsidianStatus, exportText, importText, lastText, resolvedText, vaultText,
 } from "../obsidianwords";
-import { excerptText } from "../readwisewords";
+import { excerptText } from "../excerpt";
 import { button, clear, field, h } from "../dom";
 import { workChanged } from "../work";
 

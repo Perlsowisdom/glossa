@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { plainText, shortText } from "./readwisewords";
+import { plainText, shortText } from "./excerpt";
 
 describe("plainText", () => {
   it("drops the header's emphasis and links, rules and quote marks", () => {
@@ -8,7 +8,7 @@ describe("plainText", () => {
   });
 });
 
-describe("shortText and excerptText", () => {
+describe("shortText", () => {
   it("cuts at a word and says so", () => {
     expect(shortText("one two three four five", 12)).toBe("one two…");
     expect(shortText("short", 12)).toBe("short");

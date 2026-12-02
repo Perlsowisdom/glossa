@@ -15,10 +15,8 @@ describe("isUsable", () => {
     expect(isUsable("obsidian", state({ conns: on, obsidian: { vault: true, problem: false } }))).toBe(true);
     expect(isUsable("obsidian", state({ conns: [conn("obsidian", { enabled: false })], obsidian: { vault: true, problem: false } }))).toBe(false);
   });
-  it("needs a key for Readwise, and only where one is required for Zotero", () => {
-    const key = { label: "Token", help: "", required: true };
-    expect(isUsable("readwise", state({ conns: [conn("readwise", { key })] }))).toBe(false);
-    expect(isUsable("readwise", state({ conns: [conn("readwise", { key, key_set: true })] }))).toBe(true);
+  it("needs a key only where one is required for Zotero", () => {
+    const key = { label: "Key", help: "", required: true };
     expect(isUsable("zotero", state({ conns: [conn("zotero", { key: { ...key, required: false } })] }))).toBe(true);
     expect(isUsable("zotero", state({ conns: [conn("zotero", { enabled: false })] }))).toBe(false);
   });
