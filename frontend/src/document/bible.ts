@@ -13,7 +13,7 @@ import {
 } from "../helpers";
 import { icon } from "../icons";
 import { addToList } from "../listpicker";
-import { bibleTitle, canRemove, pickBible, toggleBible } from "../bibletabwords";
+import { bibleTitle, booksOf, canRemove, groupBooks, matchBooks, pickBible, toggleBible } from "../bibletabwords";
 import { renderMarkup } from "../markup";
 import { chapterOsis, chapterToggle } from "../chapterwords";
 import { closePopover, togglePopover } from "../popover";
@@ -599,9 +599,63 @@ export function bibleDoc(host: DocHost): DocView {
     { label: "Matches", side: "below" });
   }
 
+  // The book and chapter chooser, opened from the passage part of this pane's tab: a box for a reference,
+  // the books of the shown Bibles, and a book's chapters. Esc goes back from chapters to books, then closes.
+  function openPassage(anchor: HTMLElement) {
+    togglePopover(anchor, () => {
+      const have = booksOf(chosen().map((id) => modules.find((m) => m.id === id)?.books ?? []));
+      const at = parsed ? verseParts(parsed.start) : null;
+      const input = h("input", { type: "text", placeholder: "Type a passage, e.g. John 3:16", autocomplete: "off", spellcheck: "false", "aria-label": "Type a passage" });
+      const note = h("p", { class: "ref-note bad", "aria-live": "polite" });
+      const form = h("form", { class: "contents-form" }, input);
+      const body = h("div", { class: "passage-body" });
+      const root = h("div", { class: "pop-body contents-pop passage-pop" }, form, note, body);
+      let picked: Book | null = null;
+      const bookBtn = (b: Book) => button(b.name, () => showChapters(b),
+        { class: `book-btn${at && b.number === at.book ? " on" : ""}`, "aria-current": at && b.number === at.book ? "true" : null, "data-osis": b.osis });
+      const showBooks = (typed = "") => {
+        picked = null;
+        const match = matchBooks(books, typed).filter((b) => !have || have.has(b.osis));
+        if (match.length) return void clear(body, h("div", { class: "book-matches" }, match.map(bookBtn)));
+        const g = groupBooks(books, have);
+        const group = (title: string, list: Book[]) => (list.length ? h("section", { class: "book-group", "aria-label": title },
+          h("p", { class: "contents-title" }, title), h("div", { class: "book-list" }, list.map(bookBtn))) : null);
+        clear(body, [group("Old Testament", g.old), group("New Testament", g.new), group("Deuterocanon", g.extra),
+          g.old.length + g.new.length + g.extra.length ? null : h("p", { class: "hint" }, "The Bible shown has no books to choose from.")]);
+      };
+      const showChapters = (b: Book) => {
+        picked = b;
+        const back = button("‹ Books", () => { showBooks(input.value.trim()); body.querySelector<HTMLElement>(`[data-osis="${b.osis}"]`)?.focus(); }, { class: "link" });
+        clear(body, [back, chapterGrid(b.name, b.chapters, at && at.book === b.number ? at.chapter : 0, (c) => void go(`${b.name} ${c}`))]);
+        body.querySelector<HTMLElement>(".chapter-btn.on, .chapter-btn")?.focus();
+      };
+      form.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const v = input.value.trim();
+        if (!v) return;
+        const p = await run<Ref>("verse.parse", { ref: v }).catch(() => null);
+        if (!p) return void (note.textContent = "Nothing by that name here.");
+        closePopover(true);
+        void go(p.display);
+      });
+      input.addEventListener("input", () => { note.textContent = ""; showBooks(input.value.trim()); });
+      root.addEventListener("keydown", (e) => {
+        if (e.key !== "Escape" || !picked) return;
+        e.preventDefault();
+        e.stopPropagation();
+        const back = picked;
+        showBooks(input.value.trim());
+        (body.querySelector<HTMLElement>(`[data-osis="${back.osis}"]`) ?? input).focus();
+      });
+      showBooks();
+      return root;
+    }, { label: "Choose the passage", side: "below", className: "doc-pop" });
+  }
+
   const menu = {
     find,
     bibles: openBibles,
+    passage: openPassage,
     search(anchor: HTMLElement) {
       const q = h("input", { type: "search", "aria-label": "Search in these Bibles", placeholder: "Words to find", autocomplete: "off" });
       const form = h("form", { class: "pop-body", role: "search" }, h("h2", { class: "pop-title" }, "Search in this"), q);

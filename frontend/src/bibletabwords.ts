@@ -1,3 +1,5 @@
+import type { Book } from "./helpers";
+
 // Words and choices for a Bible tab's version control: the tab reads "ESV · Isaiah 64", and the "ESV"
 // part opens the list of Bibles. Pure functions, so they are unit-tested (bibletabwords.test.ts).
 
@@ -40,4 +42,42 @@ export function toggleBible(chosen: string[], id: string, installed: string[]): 
 // canRemove says whether a chosen Bible may be taken out of the side-by-side view.
 export function canRemove(chosen: string[]): boolean {
   return chosen.length > 1;
+}
+
+// passageLabel is what a screen reader says for the passage control ("Isaiah 64" is the passage part of the tab).
+export function passageLabel(passage: string): string {
+  return `Change passage (${passage})`;
+}
+
+export interface BookGroups {
+  old: Book[];
+  new: Book[];
+  extra: Book[]; // the deuterocanon
+}
+
+// groupBooks sorts the books in Bible order into the Old Testament, the New Testament and the deuterocanon.
+// have is the OSIS IDs of the books the shown Bibles hold; null offers every book. A book is only offered when
+// some shown Bible has it.
+export function groupBooks(books: Book[], have: Set<string> | null): BookGroups {
+  const out: BookGroups = { old: [], new: [], extra: [] };
+  for (const b of [...books].sort((a, c) => a.number - c.number)) {
+    if (have && !have.has(b.osis)) continue;
+    (b.number <= 39 ? out.old : b.number <= 66 ? out.new : out.extra).push(b);
+  }
+  return out;
+}
+
+// booksOf joins the books held by the shown Bibles. A Bible that does not list its books holds all of them,
+// so the result is null (no limit).
+export function booksOf(lists: string[][]): Set<string> | null {
+  if (lists.length === 0 || lists.some((l) => !l || l.length === 0)) return null;
+  return new Set(lists.flat());
+}
+
+// matchBooks narrows the books to those whose name or OSIS ID starts with what was typed (at most limit).
+// Nothing is matched once a chapter number has been typed: that is a reference, not a book.
+export function matchBooks(books: Book[], typed: string, limit = 8): Book[] {
+  const q = typed.trim().toLowerCase();
+  if (!q || /\d\s*$/.test(q)) return [];
+  return books.filter((b) => b.name.toLowerCase().startsWith(q) || b.osis.toLowerCase().startsWith(q)).slice(0, limit);
 }

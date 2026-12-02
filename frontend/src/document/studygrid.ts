@@ -10,7 +10,7 @@ import { segmented, segmentedValue } from "../controls";
 import { button, clear, h } from "../dom";
 import { icon } from "../icons";
 import { closePopover, openPopover, reanchorPopover, togglePopover } from "../popover";
-import { splitBibleTitle, versionLabel } from "../bibletabwords";
+import { passageLabel, splitBibleTitle, versionLabel } from "../bibletabwords";
 import { loadPref, navigate, onPassage, savePref, setPassage, state } from "../state";
 import {
   Grid, MAX_PANES, MoveTarget, GridNode, PRESET_COLUMNS, PRESET_ROWS, MAX_SIBLINGS, Split, isSplit, Pane, Tab, TabSpec, Zone, activeTab, applyPreset, closePane, closeTab, dropTab,
@@ -231,7 +231,7 @@ export function studyGrid(o: StudyGridOptions) {
 
     // The tabs are drawn again on every change; the keyboard stays on the one it was on.
     const f = document.activeElement as HTMLElement | null;
-    const keep = f && ui.tabs.contains(f) ? (f.dataset.ver ? `[data-ver="${f.dataset.ver}"]` : f.dataset.tab ? `[data-tab="${f.dataset.tab}"]` : "") : "";
+    const keep = f && ui.tabs.contains(f) ? (f.dataset.ver ? `[data-ver="${f.dataset.ver}"]` : f.dataset.pass ? `[data-pass="${f.dataset.pass}"]` : f.dataset.tab ? `[data-tab="${f.dataset.tab}"]` : "") : "";
     clear(ui.tabs, p.tabs.map((t) => tabButton(p, t)));
     if (keep) ui.tabs.querySelector<HTMLElement>(keep)?.focus();
     const strip = ui.tabs.parentElement!;
@@ -277,12 +277,13 @@ export function studyGrid(o: StudyGridOptions) {
 
   // openVersions opens a Bible tab's list of Bibles under its version control. A tab that is not
   // shown yet is selected first, which mounts its view.
-  function openVersions(p: Pane, t: Tab, anchor: HTMLElement) {
+  function openVersions(p: Pane, t: Tab, anchor: HTMLElement, which: "bibles" | "passage" = "bibles") {
+    const attr = which === "bibles" ? "data-ver" : "data-pass";
     if (t.id !== p.active) {
       setGrid(selectTab(g, t.id));
-      anchor = uis.get(p.id)?.tabs.querySelector<HTMLElement>(`[data-ver="${t.id}"]`) ?? anchor;
+      anchor = uis.get(p.id)?.tabs.querySelector<HTMLElement>(`[${attr}="${t.id}"]`) ?? anchor;
     }
-    mounted.get(t.id)?.view.menu?.bibles?.(anchor);
+    mounted.get(t.id)?.view.menu?.[which]?.(anchor);
   }
 
   // versionButton is the "ESV ▾" control. It lives in the Bible's tab, and in Read mode (which draws
@@ -303,13 +304,29 @@ export function studyGrid(o: StudyGridOptions) {
     return vb;
   }
 
+  // passageButton is the "Isaiah 64 ▾" control beside the version button: it opens the book and chapter chooser.
+  function passageButton(p: Pane, t: Tab, passage: string, on: boolean): HTMLElement {
+    const pb = h("button", { type: "button", class: "grid-tab-pass", "aria-haspopup": "dialog", "aria-expanded": "false", tabindex: on ? "0" : "-1",
+      "aria-label": passageLabel(passage), title: `${passageLabel(passage)} (Alt+↑)`, draggable: "true", "data-pass": t.id },
+    h("span", { class: "grid-tab-pass-text" }, passage), h("span", { class: "grid-tab-caret", "aria-hidden": "true" }, "▾"));
+    pb.addEventListener("click", (e) => {
+      e.stopPropagation();
+      openVersions(p, t, pb, "passage");
+    });
+    const key = `pass:${t.id}`;
+    const old = versionBtns.get(key);
+    versionBtns.set(key, pb);
+    if (old) reanchorPopover(old, pb);
+    return pb;
+  }
+
   function tabButton(p: Pane, t: Tab): HTMLElement {
     const on = t.id === p.active;
     const label = tabLabel(t);
     const parts = t.kind === "bible" ? splitBibleTitle(label) : null;
-    const hint = parts ? `${label}. Alt+↓ changes the Bible.` : label;
+    const hint = parts ? `${label}. Alt+↓ changes the Bible. Alt+↑ changes the passage.` : label;
     const b = h("button", { type: "button", role: "tab", class: "grid-tab-btn", "aria-selected": String(on), tabindex: on ? "0" : "-1",
-      title: hint, "aria-label": label, draggable: "true", "data-tab": t.id }, h("span", { class: "grid-tab-label" }, parts ? parts.rest : label));
+      title: hint, "aria-label": label, draggable: "true", "data-tab": t.id }, h("span", { class: "grid-tab-label" }, parts ? "·" : label));
     const dragStart = (e: DragEvent) => {
       setDragging({ tabId: t.id });
       e.dataTransfer?.setData(DRAG_TYPE, t.id);
@@ -330,6 +347,9 @@ export function studyGrid(o: StudyGridOptions) {
       } else if (parts && e.altKey && e.key === "ArrowDown") {
         e.preventDefault();
         openVersions(p, t, uis.get(p.id)?.tabs.querySelector<HTMLElement>(`[data-ver="${t.id}"]`) ?? b);
+      } else if (parts && e.altKey && e.key === "ArrowUp") {
+        e.preventDefault();
+        openVersions(p, t, uis.get(p.id)?.tabs.querySelector<HTMLElement>(`[data-pass="${t.id}"]`) ?? b, "passage");
       }
     };
     b.addEventListener("click", () => setGrid(selectTab(g, t.id)));
@@ -344,15 +364,19 @@ export function studyGrid(o: StudyGridOptions) {
     });
     // A Bible tab: the version is its own button, so the tab is a group of two buttons and the close button.
     const ver = parts ? versionButton(p, t, parts.version, on, "tab") : null;
-    if (ver) {
-      ver.addEventListener("auxclick", (e) => { if (e.button === 1) setGrid(closeTab(g, t.id)); });
-      ver.addEventListener("keydown", keys);
-      ver.addEventListener("dragstart", dragStart);
-      ver.addEventListener("dragend", endDrag);
-    } else {
-      versionBtns.delete(`tab:${t.id}`);
+    const pass = parts ? passageButton(p, t, parts.rest, on) : null;
+    for (const c of [ver, pass]) {
+      if (!c) continue;
+      c.addEventListener("auxclick", (e) => { if (e.button === 1) setGrid(closeTab(g, t.id)); });
+      c.addEventListener("keydown", keys);
+      c.addEventListener("dragstart", dragStart);
+      c.addEventListener("dragend", endDrag);
     }
-    return h("span", { class: `grid-tab${on ? " on" : ""}${parts ? " has-ver" : ""}`, role: "presentation" }, ver, b, x);
+    if (!parts) {
+      versionBtns.delete(`tab:${t.id}`);
+      versionBtns.delete(`pass:${t.id}`);
+    }
+    return h("span", { class: `grid-tab${on ? " on" : ""}${parts ? " has-ver" : ""}`, role: "presentation" }, ver, b, pass, x);
   }
 
   function paneUI(paneId: string): PaneUI {
