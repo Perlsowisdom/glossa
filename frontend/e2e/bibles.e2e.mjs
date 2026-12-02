@@ -205,8 +205,133 @@ export default [
       await t.shot();
     },
   },
+  // T59: the book and chapter are chosen from the Bible's tab, beside the version.
   {
-    row: "T47: a narrow window keeps the passage on the tab with a tappable version button; dragging a tab still splits the pane",
+    row: "T59: a Bible tab has a passage button that opens the books under the tab; a book then a chapter opens it and the tab label changes",
+    shot: "t59-01-passage-chooser-1536x816.png",
+    async run(t) {
+      const { page } = t;
+      await t.app.resize(1536, 816);
+      await t.settled();
+      const pass = page.locator(".grid-tab.on .grid-tab-pass:visible").first();
+      await pass.waitFor({ timeout: 10000 });
+      t.assert.equal(await page.locator(".grid-tab button button").count(), 0, "no button inside a button");
+      t.assert.equal(await pass.getAttribute("aria-haspopup"), "dialog");
+      t.assert.equal(await pass.getAttribute("aria-expanded"), "false");
+      t.assert.equal(await pass.getAttribute("aria-label"), "Change passage (John 3)");
+      t.assert.match(await pass.getAttribute("title"), /Alt\+↑/, "the button's hint names the key");
+      t.assert.ok((await page.locator(".place-input:visible").count()) >= 1, "the place box stays in the pane");
+      await pass.click();
+      const pop = page.locator(".popover");
+      await pop.waitFor({ timeout: 5000 });
+      t.assert.equal(await pass.getAttribute("aria-expanded"), "true");
+      t.assert.ok(await page.evaluate(() => document.activeElement?.getAttribute("aria-label") === "Type a passage"), "the reference box has the keyboard");
+      const p = await pass.boundingBox();
+      const b = await pop.boundingBox();
+      t.assert.ok(b.y >= p.y + p.height - 1 && b.y < p.y + p.height + 20, `under the tab: ${b.y} vs ${p.y + p.height}`);
+      t.assert.ok(Math.abs(b.x - p.x) < 40, `at the tab: ${b.x} vs ${p.x}`);
+      t.assert.ok((await pop.locator(".book-group").count()) >= 2, "an Old and a New Testament group");
+      t.assert.match(await pop.locator(".book-group").first().getAttribute("aria-label"), /Old Testament/);
+      t.assert.equal((await pop.locator(".book-btn.on").textContent()).trim(), "John", "the current book is marked");
+      // Only books the shown Bible has.
+      const shown = await page.locator(".doc-bible .vt:visible").first().getAttribute("data-module");
+      const mods = await t.app.run("bible.modules", { kind: "all" });
+      const have = mods.find((m) => m.id === shown)?.books ?? [];
+      const osis = await pop.locator(".book-btn").evaluateAll((els) => els.map((e) => e.getAttribute("data-osis")));
+      t.assert.ok(osis.length > 0, "books are offered");
+      if (have.length) t.assert.deepEqual([...osis].sort(), [...have].sort(), "exactly the books this Bible has");
+      await t.shot();
+      // A book, then a chapter.
+      const other = pop.locator(".book-btn:not(.on)").first();
+      const name = (await other.textContent()).trim();
+      await other.click();
+      t.assert.ok((await pop.locator(".chapter-btn").count()) >= 1, "the chapters are shown");
+      await pop.locator(".chapter-btn").first().click();
+      await pop.waitFor({ state: "detached", timeout: 5000 });
+      await page.waitForFunction((n) => document.querySelector(".grid-tab.on .grid-tab-pass-text")?.textContent === n + " 1", name, { timeout: 10000 });
+      t.assert.match(await page.locator(".grid-tab.on .grid-tab-btn").first().getAttribute("aria-label"), new RegExp(` · ${name} 1$`));
+      t.assert.ok(await page.evaluate(() => document.activeElement?.classList.contains("grid-tab-pass")), "the keyboard goes back to the passage button");
+    },
+  },
+  {
+    row: "T59: Esc goes back from chapters to books, then closes; a typed reference works; the version button still works",
+    shot: "t59-02-chapters.png",
+    async run(t) {
+      const { page } = t;
+      const pass = page.locator(".grid-tab.on .grid-tab-pass:visible").first();
+      const pop = page.locator(".popover");
+      await pass.click();
+      await pop.locator(".book-btn").first().click();
+      await pop.locator(".chapter-btn").first().waitFor({ timeout: 5000 });
+      await t.shot();
+      await page.keyboard.press("Escape");
+      await pop.locator(".book-btn").first().waitFor({ timeout: 5000 });
+      t.assert.equal(await pop.locator(".chapter-btn").count(), 0, "back at the books");
+      await page.keyboard.press("Escape");
+      await pop.waitFor({ state: "detached", timeout: 5000 });
+      // Typing a reference.
+      await pass.click();
+      await page.keyboard.type("John 3:16");
+      await page.keyboard.press("Enter");
+      await pop.waitFor({ state: "detached", timeout: 5000 });
+      await page.waitForFunction(() => document.querySelector(".grid-tab.on .grid-tab-pass-text")?.textContent === "John 3:16", null, { timeout: 10000 });
+      // A book name typed narrows the books.
+      await pass.click();
+      await page.keyboard.type("Jo");
+      t.assert.ok((await pop.locator(".book-matches .book-btn").count()) >= 1, "typing a name finds the book");
+      await page.keyboard.press("Escape");
+      await pop.waitFor({ state: "detached", timeout: 5000 });
+      // The version button is unchanged.
+      await page.locator(".grid-tab.on .grid-tab-ver").click();
+      await page.locator(".popover .bible-row").first().waitFor({ timeout: 5000 });
+      await page.keyboard.press("Escape");
+      await pop.waitFor({ state: "detached", timeout: 5000 });
+    },
+  },
+  {
+    row: "T59: an inactive tab's passage button selects the tab and opens the chooser; Alt+Up opens it; the arrow keys still move between tabs",
+    shot: "t59-03-inactive-tab.png",
+    async run(t) {
+      const { page } = t;
+      const tabs = page.locator(".grid-tab.has-ver");
+      const pop = page.locator(".popover");
+      t.assert.ok((await tabs.count()) >= 2, "two Bible tabs");
+      const on = await page.evaluate(() => [...document.querySelectorAll(".grid-tab.has-ver")].findIndex((e) => e.classList.contains("on")));
+      const off = on === 0 ? 1 : 0;
+      await tabs.nth(off).locator(".grid-tab-pass").click();
+      await pop.locator(".book-btn").first().waitFor({ timeout: 5000 });
+      t.assert.ok(await tabs.nth(off).evaluate((e) => e.classList.contains("on")), "the tab is on");
+      t.assert.equal(await tabs.nth(off).locator(".grid-tab-pass").getAttribute("aria-expanded"), "true");
+      await t.shot();
+      await page.keyboard.press("Escape");
+      await pop.waitFor({ state: "detached", timeout: 5000 });
+      // The rest of an inactive tab only selects it.
+      await tabs.nth(on).locator(".grid-tab-btn").click();
+      await page.waitForFunction((i) => document.querySelectorAll(".grid-tab.has-ver")[i]?.classList.contains("on"), on, { timeout: 5000 });
+      t.assert.equal(await pop.count(), 0, "only selected");
+      // Alt+Up on a focused tab; Alt+Down still opens the Bibles.
+      await page.locator(".grid-tab.on .grid-tab-btn").focus();
+      await page.keyboard.press("Alt+ArrowUp");
+      await pop.locator(".book-btn").first().waitFor({ timeout: 5000 });
+      await page.keyboard.press("Escape");
+      await pop.waitFor({ state: "detached", timeout: 5000 });
+      await page.locator(".grid-tab.on .grid-tab-btn").focus();
+      await page.keyboard.press("Alt+ArrowDown");
+      await pop.locator(".bible-row").first().waitFor({ timeout: 5000 });
+      await page.keyboard.press("Escape");
+      await pop.waitFor({ state: "detached", timeout: 5000 });
+      await page.locator(".grid-tab.on .grid-tab-btn").focus();
+      await page.keyboard.press("ArrowRight");
+      await page.waitForFunction((i) => !document.querySelectorAll(".grid-tab.has-ver")[i]?.classList.contains("on"), on, { timeout: 5000 });
+      // Back to John 3 for the next check.
+      await page.locator(".grid-tab.on .grid-tab-pass").click();
+      await page.keyboard.type("John 3");
+      await page.keyboard.press("Enter");
+      await page.waitForFunction(() => document.querySelector(".grid-tab.on .grid-tab-pass-text")?.textContent === "John 3", null, { timeout: 10000 });
+    },
+  },
+  {
+    row: "T47 and T59: a narrow window keeps the passage on the tab with tappable version and passage buttons; dragging a tab still splits the pane",
     shot: "t47-06-narrow-800.png",
     async run(t) {
       const { page } = t;
@@ -215,10 +340,11 @@ export default [
       const m = await page.evaluate(() => {
         const on = document.querySelector(".grid-tab.on");
         const r = (sel) => on.querySelector(sel).getBoundingClientRect();
-        return { ver: r(".grid-tab-ver").height, verW: r(".grid-tab-ver").width, tab: r(".grid-tab-btn").width, text: on.querySelector(".grid-tab-label").textContent };
+        return { ver: r(".grid-tab-ver").height, verW: r(".grid-tab-ver").width, pass: r(".grid-tab-pass").height, passW: r(".grid-tab-pass").width, text: on.querySelector(".grid-tab-pass-text").textContent, tabW: on.getBoundingClientRect().width };
       });
       t.assert.ok(m.ver >= 28 && m.verW >= 28, JSON.stringify(m));
-      t.assert.ok(m.tab >= 40 && /John 3/.test(m.text), `the passage stays on the tab: ${JSON.stringify(m)}`);
+      t.assert.ok(m.pass >= 28 && m.passW >= 28 && /John 3/.test(m.text), `the passage stays on the tab: ${JSON.stringify(m)}`);
+      t.assert.ok(m.tabW <= 12 * 16 + 2, `the tab does not grow: ${JSON.stringify(m)}`);
       await t.shot();
       await t.app.resize(1480, 950);
       await t.settled();
