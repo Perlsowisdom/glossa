@@ -12,6 +12,7 @@ export interface SyncStatus {
   unlocked: boolean; password_saved: boolean; last_sync?: number; pending_changes: number; conflicts: number;
   folder_bytes?: number; devices?: SyncDevice[]; folder_error?: string; books?: SyncBooks; progress?: SyncProgress;
   automatic: boolean; syncing: boolean; last_error?: string; last_error_code?: string;
+  transport?: string; plugin_missing?: boolean;
 }
 export interface SyncSummary { changes: number; created: number; updated: number; deleted: number; purged: number; conflicts: number }
 export interface SyncPreview {
