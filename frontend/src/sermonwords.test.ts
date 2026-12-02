@@ -1,7 +1,15 @@
 import { describe, expect, it } from "vitest";
+import { cleanPoints } from "./sermonwords";
+
+describe("sermon words", () => {
+  it("cleans points", () => {
+    expect(cleanPoints([{ h: "  God   works " }, { h: "", ref: " " }, { h: "", ref: "Rom 8:31", level: 2 }]))
+      .toEqual([{ h: "God works", ref: "", level: 1 }, { h: "", ref: "Rom 8:31", level: 2 }]);
+  });
+});
 
 import { parseMarkdown } from "./editor/markdown";
-import { moveSection, outlineOf } from "./sermonwords";
+import { migrateOutline, moveSection, outlineOf } from "./sermonwords";
 
 describe("the outline is the headings", () => {
   const md = [
@@ -30,5 +38,10 @@ describe("the outline is the headings", () => {
     expect(moveSection(levels, 1, 8)).toEqual([0, 5, 6, 7, 1, 2, 3, 4]);
     expect(moveSection(levels, 1, 3)).toEqual([0, 1, 2, 3, 4, 5, 6, 7]);
     expect(moveSection(levels, 4, 1)).toEqual([0, 4, 1, 2, 3, 5, 6, 7]);
+  });
+  it("migrates an older outline into headings", () => {
+    const points = [{ h: "What we know", ref: "Rom 8:28" }, { h: "A new point", ref: "Rom 8:31", level: 2 as const }, { h: "", ref: "Rom 8:38" }];
+    expect(migrateOutline(points, blocks)).toBe("### A new point\n\n[Rom 8:31](#passage/Rom%208%3A31)\n\n## Rom 8:38");
+    expect(migrateOutline([], blocks)).toBe("");
   });
 });

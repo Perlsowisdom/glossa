@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { Book, Filters, applyFilters } from "./librarywords";
+import { Book, Filters, applyFilters, options } from "./librarywords";
 
 const books: Book[] = [
   { id: "1", title: "Institutes", authors: ["John Calvin"], year: 1559, type: "Theology", tradition: "Reformed", licence_name: "Public domain" },
@@ -17,6 +17,13 @@ describe("filter combination", () => {
     const f: Filters = { type: ["Bible", "Commentary (New Testament)"], tradition: ["Reformed"] };
     expect(ids(applyFilters(books, f))).toEqual(["2", "5"]);
     expect(ids(applyFilters(books, { ...f, era: ["1500 to 1699"] }))).toEqual(["2"]);
+  });
+});
+
+describe("options", () => {
+  it("counts each value given the other facets", () => {
+    const got = options(books, "type", { tradition: ["Reformed"] }, ["Bible", "Commentary (New Testament)", "Theology"]);
+    expect(got).toEqual([{ value: "Commentary (New Testament)", count: 2 }, { value: "Theology", count: 1 }]);
   });
 });
 
