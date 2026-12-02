@@ -68,6 +68,9 @@ export function bibleDoc(host: DocHost): DocView {
 
   const words = { onRef: (osis: string) => void go(osis) };
   let modules: Module[] = [];
+  let loaded = false;
+  let markLoaded: () => void = () => {};
+  const loading = new Promise<void>((done) => { markLoaded = done; });
   let books: Book[] = [];
   let parsed: Ref | null = null;
   let neighbours: { prev: string | null; next: string | null } = { prev: null, next: null };
@@ -602,6 +605,8 @@ export function bibleDoc(host: DocHost): DocView {
   // The book and chapter chooser, opened from the passage part of this pane's tab: a box for a reference,
   // the books of the shown Bibles, and a book's chapters. Esc goes back from chapters to books, then closes.
   function openPassage(anchor: HTMLElement) {
+    // A tab that has only just been shown is still loading its Bibles and books: wait for them.
+    if (!loaded) return void loading.then(() => { if (alive) openPassage(anchor); });
     togglePopover(anchor, () => {
       const have = booksOf(chosen().map((id) => modules.find((m) => m.id === id)?.books ?? []));
       const at = parsed ? verseParts(parsed.start) : null;
@@ -703,6 +708,8 @@ export function bibleDoc(host: DocHost): DocView {
 
   void (async () => {
     [modules, books] = await Promise.all([bibleModules(), bibleBooks()]);
+    loaded = true;
+    markLoaded();
     if (!alive) return;
     renderPicker();
     await read(host.ref());
