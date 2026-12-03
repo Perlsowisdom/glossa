@@ -62,32 +62,79 @@ export function providerLine(c: AssistantConfig): string {
 }
 
 export interface Segment {
-  kind: "text" | "draft";
+  kind: "text" | "draft" | "plugin";
   text: string;
   open?: boolean; // a draft still being written
 }
 
-const FENCE = /^```draft[^\n]*\n/m;
+// A fence opens with three or more backticks and the word draft or plugin, and closes with a line of at least as many.
+const FENCE = /^(`{3,})(draft|plugin)[^\n]*\n/m;
 
-// segments splits a reply into text and ```draft blocks.
+// segments splits a reply into text, ```draft blocks (Markdown to keep) and ```plugin blocks (a plugin or theme).
 export function segments(reply: string): Segment[] {
   const out: Segment[] = [];
   let rest = reply;
+  const keep = () => out.filter((s) => s.kind !== "text" || s.text.trim());
   for (;;) {
     const m = FENCE.exec(rest);
     if (!m) break;
+    const kind = m[2] as "draft" | "plugin";
     if (m.index > 0) out.push({ kind: "text", text: rest.slice(0, m.index) });
     rest = rest.slice(m.index + m[0].length);
-    const end = /^```\s*$/m.exec(rest);
+    const end = new RegExp("^`{" + m[1].length + ",}\\s*$", "m").exec(rest);
     if (!end) {
-      out.push({ kind: "draft", text: rest, open: true });
-      return out.filter((s) => s.kind === "draft" || s.text.trim());
+      out.push({ kind, text: rest, open: true });
+      return keep();
     }
-    out.push({ kind: "draft", text: rest.slice(0, end.index).replace(/\n$/, "") });
+    out.push({ kind, text: rest.slice(0, end.index).replace(/\n$/, "") });
     rest = rest.slice(end.index + end[0].length);
   }
   if (rest) out.push({ kind: "text", text: rest });
-  return out.filter((s) => s.kind === "draft" || s.text.trim());
+  return keep();
+}
+
+export interface DraftFile {
+  path: string;
+  content: string;
+}
+
+const HEADER = /^=== (.+?) ===\s*$/;
+
+// pluginFiles reads the files of a ```plugin block: each starts with a line "=== path ===" and runs to the next one.
+// Paths are not judged here; Glossa's own code refuses an unsafe one before anything is written.
+export function pluginFiles(body: string): DraftFile[] {
+  const files: DraftFile[] = [];
+  let cur: { path: string; lines: string[] } | null = null;
+  const done = () => {
+    if (cur) files.push({ path: cur.path, content: cur.lines.join("\n").replace(/\n+$/, "") + (cur.lines.some((l) => l.trim()) ? "\n" : "") });
+  };
+  for (const line of body.replace(/\r\n/g, "\n").split("\n")) {
+    const h = HEADER.exec(line);
+    if (h) {
+      done();
+      cur = { path: h[1].trim(), lines: [] };
+    } else cur?.lines.push(line);
+  }
+  done();
+  return files;
+}
+
+// draftFilesText is the files written back as the block's text, for Copy.
+export function draftFilesText(files: DraftFile[]): string {
+  return files.map((f) => `=== ${f.path} ===\n${f.content.replace(/\n$/, "")}`).join("\n") + "\n";
+}
+
+// draftManifest reads the name, kind and description from a draft's plugin.json, when it is there and whole.
+export function draftManifest(files: DraftFile[]): { name: string; kind: string; id: string; description: string } | null {
+  const f = files.find((x) => x.path === "plugin.json");
+  if (!f) return null;
+  try {
+    const m = JSON.parse(f.content) as Record<string, unknown>;
+    const text = (v: unknown) => (typeof v === "string" ? v : "");
+    return { name: text(m.name), kind: text(m.kind), id: text(m.id), description: text(m.description) };
+  } catch {
+    return null;
+  }
 }
 
 // draftParts is a draft's title (its first heading, or its first words) and its body without
@@ -131,6 +178,7 @@ export function runningLabel(name: string): string {
     read_book: "Reading the book", list_notes: "Looking through your notes", read_note: "Reading a note",
     list_sermons: "Looking through your sermons", read_sermon: "Reading a sermon", list_highlights: "Looking through your highlights",
     passage_report: "Gathering a passage report", word_report: "Gathering a word report", look_up_word: "Looking up the word",
+    plugin_authoring_guide: "Reading the guide to writing plugins", check_plugin_draft: "Checking the draft",
   };
   return (words[name] ?? "Working") + "…";
 }
