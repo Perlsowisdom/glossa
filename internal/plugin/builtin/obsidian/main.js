@@ -835,12 +835,16 @@
       }
       const gh = itemHash(it);
       if (!fv) {
-        const rel = link ? link.path : await this.newPath(this.sub, safeName(titleOrFirstLine(it)));
+        let rel = link ? link.path : await this.newPath(this.sub, safeName(titleOrFirstLine(it)));
         let w;
-        try {
-          w = await this.writeItem(it, rel, "");
-        } catch (e) {
-          throw withPath(rel, e);
+        for (let tries = 0; ; tries++) {
+          try {
+            w = await this.writeItem(it, rel, "");
+            break;
+          } catch (e) {
+            if (link || tries >= 20 || !(e instanceof FileError && e.problem === "notFile")) throw withPath(rel, e);
+            rel = await this.newPath(this.sub, safeName(titleOrFirstLine(it)));
+          }
         }
         out.path = rel;
         out.state = "written";

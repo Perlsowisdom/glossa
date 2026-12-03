@@ -258,7 +258,11 @@ func TestACodeOnAnErrorBecomesTheEnginesError(t *testing.T) {
 }
 
 func TestADiskThatIsFullIsSaidSo(t *testing.T) {
-	for _, errno := range []syscall.Errno{syscall.ENOSPC, 112, 39} {
+	full := []syscall.Errno{syscall.ENOSPC}
+	if runtime.GOOS == "windows" {
+		full = append(full, 112, 39)
+	}
+	for _, errno := range full {
 		var ce *codedError
 		if err := syncError(&fs.PathError{Op: "write", Path: "x", Err: errno}); !errors.As(err, &ce) || ce.code != CodeDiskFull {
 			t.Errorf("%v gave %v", errno, err)

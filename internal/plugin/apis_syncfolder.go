@@ -151,7 +151,7 @@ func syncError(err error) error {
 		return &codedError{code: CodeNotExist, msg: "There is no such file.", err: err}
 	case errors.Is(err, fs.ErrExist):
 		return &codedError{code: CodeExists, msg: "That file is already there.", err: err}
-	case errors.As(err, &errno) && (errno == syscall.ENOSPC || errno == 112 || errno == 39):
+	case errors.As(err, &errno) && (errno == syscall.ENOSPC || isWindowsDiskFull(errno)):
 		return &codedError{code: CodeDiskFull, msg: "The disk is full.", err: err}
 	}
 	return err

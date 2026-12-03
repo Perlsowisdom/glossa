@@ -8,7 +8,7 @@
 
 import { FileView, Item, Kind, Targets, convertLinks, fileHash, itemHash, normBody, render, view } from "./model";
 import { Link, Links, itemKey, plain, subfolderOf, get } from "./state";
-import { Vault, explainFile, isMissing } from "./vault";
+import { FileError, Vault, explainFile, isMissing } from "./vault";
 import { fold, safeName } from "./names";
 import { loadItem, newFrom, pull } from "./glossa-items";
 
@@ -167,12 +167,17 @@ export class Run {
     }
     const gh = itemHash(it);
     if (!fv) {
-      const rel = link ? link.path : await this.newPath(this.sub, safeName(titleOrFirstLine(it))); // it was there once: write it back
+      let rel = link ? link.path : await this.newPath(this.sub, safeName(titleOrFirstLine(it))); // it was there once: write it back
       let w: FileView;
-      try {
-        w = await this.writeItem(it, rel, "");
-      } catch (e) {
-        throw withPath(rel, e);
+      for (let tries = 0; ; tries++) {
+        try {
+          w = await this.writeItem(it, rel, "");
+          break;
+        } catch (e) {
+          // A link the folder listing leaves out can sit on a new file's name: never write through it, take the next free name instead.
+          if (link || tries >= 20 || !(e instanceof FileError && e.problem === "notFile")) throw withPath(rel, e);
+          rel = await this.newPath(this.sub, safeName(titleOrFirstLine(it)));
+        }
       }
       out.path = rel;
       out.state = "written";
