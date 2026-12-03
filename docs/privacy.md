@@ -413,9 +413,23 @@ Glossa, with no files, network, processes or window of its own. **What it can re
   library, per device or per library as the plugin declares. Per-device ones are never sent to another device.
 
 Plugins are stored on this device under Glossa's data folder, never in the library. A plugin from a file is marked
-"Not reviewed". **This version of Glossa fetches nothing from a plugin store**: no plugin, theme or list is
-downloaded, and no request is made about you. Installing is only from a folder or `.zip` you choose. A plugin that
-turns out to run too long is stopped and shown as "Stopped: took too long".
+"Not reviewed". A plugin that turns out to run too long is stopped and shown as "Stopped: took too long".
+
+**The store (T54a).** Off until you press "Browse plugins and themes" in Settings → Plugins; nothing is fetched before
+that, and Glossa never checks the store in the background.
+
+| When | What is fetched |
+|---|---|
+| You press Browse plugins and themes (`store.index`) | `https://raw.githubusercontent.com/Perlsowisdom/glossa-plugins/main/index.json`: the reviewed list, up to 2 MB |
+| You press Install or Update, before the install screen (`store.check`), and again when you approve (`store.install`) | The list again, and the plugin's `.zip` (up to 20 MB) from the address the list gives: a GitHub release file |
+
+Only HTTPS, and only GitHub's own hosts (github.com, raw.githubusercontent.com and the hosts GitHub sends a release file
+on to, such as objects.githubusercontent.com and release-assets.githubusercontent.com); a redirect to any other host is
+refused. Each request is a plain GET with `User-Agent: Glossa`, no cookies and nothing about you or your library; GitHub
+sees your IP address and which files you asked for. The download is checked against the size and SHA-256 in the
+reviewed list before it is opened, and a file that does not match installs nothing. A plugin from the store is not
+marked "Not reviewed", but it asks for permissions and is installed turned off like any other. Installing from a folder or
+`.zip` you choose is as before. There is no setting to turn the store off, because nothing uses it until you open it.
 
 A theme can set only Glossa's colours, sizes and font names. Everything else in its stylesheet, including every
 `url()` that is not a font file bundled in the theme and every `@import`, is removed when you install it, and the
