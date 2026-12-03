@@ -21,11 +21,15 @@ import (
 func Register(r *command.Registry, dir string, s secrets.Store, builtin fs.FS) *Manager {
 	m := NewManager(dir, s, r, builtin)
 	m.Net.HostMap = ParseHostMap(appdir.Getenv(HostMapEnv))
+	m.Store = StoreConfigFromEnv()
 	r.OnClose(m.Close)
 	r.Add(
 		command.Define("plugin.list", "List the installed plugins and themes with their switches, what each can do in plain words, and the ones that come with Glossa and can be added back.", false, m.list),
 		command.Define("plugin.check_file", "Check a plugin folder or .zip the person chose, and say what it is, what it asks for, what is wrong with it, and whether it is an update. Installs nothing.", false, m.checkFile),
 		command.Define("plugin.install", "Install a plugin or theme from a folder or .zip after the person has seen what it asks for. It is installed turned off. Needs approved: true.", false, m.install),
+		command.Define("store.index", "List the plugins and themes in the reviewed store, with whether each is installed, has an update, asks for more permissions in an update, or needs a newer Glossa. Fetches the store's list from GitHub; sends nothing about you.", false, m.storeIndex),
+		command.Define("store.check", "Download one plugin or theme from the store, check its size and fingerprint against the reviewed list, and say what it is and what it asks for. Installs nothing.", false, m.storeCheck),
+		command.Define("store.install", "Install or update a plugin or theme from the store after the person has seen what it asks for. It is installed turned off (an update keeps its switch, settings, key and links). Needs approved: true and the sha256 from store.check.", false, m.storeInstall),
 		command.Define("plugin.add_back", "Put back a plugin that comes with Glossa and was removed. Nothing is downloaded.", false, m.addBack),
 		command.Define("plugin.enable", "Turn an installed plugin or theme on.", false, m.enable),
 		command.Define("plugin.disable", "Turn an installed plugin or theme off. Its settings, key and links are kept.", false, m.disable),
@@ -171,16 +175,34 @@ func (m *Manager) install(ctx context.Context, env *command.Env, p InstallParams
 		return Info{}, command.Errorf("bad_params", "%v", err)
 	}
 	defer os.RemoveAll(dir)
-	return m.finishInstall(ctx, env, dir, false)
+	return m.finish(ctx, env, dir, fromFile)
 }
 
+// origin is where an install came from. Only a file is "Not reviewed": the store lists reviewed plugins, and
+// the ones that ship with Glossa are Glossa's own.
+type origin int
+
+const (
+	fromFile origin = iota
+	fromBuiltIn
+	fromStore
+)
+
 func (m *Manager) finishInstall(ctx context.Context, env *command.Env, dir string, builtIn bool) (Info, error) {
+	if builtIn {
+		return m.finish(ctx, env, dir, fromBuiltIn)
+	}
+	return m.finish(ctx, env, dir, fromFile)
+}
+
+func (m *Manager) finish(ctx context.Context, env *command.Env, dir string, from origin) (Info, error) {
+	builtIn := from == fromBuiltIn
 	res := m.checkStaged(dir, builtIn)
 	if !res.OK() {
 		return Info{}, command.Errorf("bad_params", "it cannot be installed: %s", strings.Join(res.Problems, " "))
 	}
 	id := res.Manifest.ID
-	state := installState{NotReviewed: !builtIn, BuiltIn: builtIn, Granted: res.Manifest.Permissions, InstalledAt: m.now()}
+	state := installState{NotReviewed: from == fromFile, BuiltIn: builtIn, Granted: res.Manifest.Permissions, InstalledAt: m.now()}
 	if res.Manifest.Kind == KindTheme {
 		state.Enabled = true // a theme runs no code, and is only offered in Settings → Appearance
 	}
@@ -188,7 +210,6 @@ func (m *Manager) finishInstall(ctx context.Context, env *command.Env, dir strin
 		state.Enabled = cur.State.Enabled // an update keeps its switch
 		state.BuiltIn = cur.State.BuiltIn || builtIn
 		state.AskedPort = cur.State.AskedPort
-		state.NotReviewed = cur.State.NotReviewed && !builtIn || !builtIn
 		m.stop(id)
 		if err := os.RemoveAll(m.pluginDir(id)); err != nil {
 			return Info{}, err

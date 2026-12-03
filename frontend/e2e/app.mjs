@@ -25,6 +25,7 @@ import { startFakeZotero } from "./fake-zotero.mjs";
 import { startFakeAny } from "./fake-any.mjs";
 import { startFakeReadwise } from "./fake-readwise.mjs";
 import { startFakeReleases } from "./fake-releases.mjs";
+import { startFakeStore } from "./fake-store.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 export const repo = resolve(here, "..", "..");
@@ -258,6 +259,9 @@ export async function startApp({ build: doBuild = true, port, sweep: doSweep = t
   const styles = await startFakeStyles();
   // Updates come from this fake GitHub, never from the real one.
   const releases = await startFakeReleases();
+  // The plugin store's list and downloads come from this fake, never from GitHub: one plugin, the example the
+  // assistant's authoring guide ships.
+  const store = await startFakeStore([join(repo, "internal", "assistant", "authoring", "example-tool")]);
   const opened = join(run, "opened.txt");
   const profile = join(run, "webview");
   mkdirSync(profile, { recursive: true });
@@ -287,6 +291,7 @@ export async function startApp({ build: doBuild = true, port, sweep: doSweep = t
         GLOSSA_CSL_RAW_URL: styles.rawUrl,
         GLOSSA_UPDATE_ENDPOINT: releases.endpointUrl,
         GLOSSA_UPDATE_RELEASES_URL: releases.releasesUrl,
+        GLOSSA_STORE_INDEX_URL: store.indexUrl,
         ...(noKey ? { GLOSSA_UPDATE_NO_KEY: "1" } : {}),
         // "Open as GitHub issue" and "Open the log folder" write what they would open to this file instead
         // of starting a browser or a file manager (app/problems.go).
@@ -373,6 +378,7 @@ export async function startApp({ build: doBuild = true, port, sweep: doSweep = t
     readwise,
     styles,
     releases,
+    store,
     log: () => log,
     // opened lists what the app was asked to open ("url <address>" or "folder <path>") since the last clearOpened.
     opened: () => (existsSync(opened) ? readFileSync(opened, "utf8").split("\n").map((l) => l.trim()).filter(Boolean) : []),
@@ -487,6 +493,7 @@ export async function startApp({ build: doBuild = true, port, sweep: doSweep = t
         await readwise.close().catch(() => {});
         await styles.close().catch(() => {});
         await releases.close().catch(() => {});
+        await store.close().catch(() => {});
         await removeRun(run);
       }
     },

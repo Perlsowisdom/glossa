@@ -24,6 +24,12 @@ interface Check {
   manifest: { id: string; name: string; version: string; author: string; licence: string; kind: Info["kind"]; description?: string };
   problems: string[]; permissions: string[]; dropped?: string[]; not_reviewed: boolean; installed: boolean; from_version?: string; more_permissions?: string[];
 }
+interface StoreItem {
+  id: string; name: string; kind: Info["kind"]; version: string; author: string; licence: string; description: string; permissions: string[];
+  min_glossa: string; size: number; sha256: string; installed: boolean; installed_version?: string; update: boolean; more_permissions?: string[]; needs_newer_glossa: boolean;
+}
+interface StoreList { items: StoreItem[]; skipped: { id?: string; reason: string }[] }
+interface StoreCheck extends Check { sha256: string }
 interface SyncInfo { id: string; name: string; usable: boolean; on_open: boolean; last?: string; last_at?: number; conflicts: number }
 
 const put = (el: HTMLElement, ...c: (Node | string | null)[]) => el.append(...c.filter((x): x is Node | string => x !== null));
@@ -35,9 +41,14 @@ export function pluginsSection(): { el: HTMLElement; show: () => void; focus: ()
   const attention = h("div", { class: "plugin-attention" });
   const installed = h("div", { class: "plugin-list" });
   const included = h("div", { class: "plugin-included" });
+  const storeList = h("div", { class: "store-list", "data-store": "list" });
+  const browse = h("div", { class: "settings-card" },
+    h("p", { class: "hint" }, "Plugins and themes that a person at Glossa has reviewed. Opening the list fetches it from GitHub (the store’s own page) and sends nothing about you."),
+    h("div", { class: "row" }, button("Browse plugins and themes", (e) => void openStore(e.currentTarget as HTMLButtonElement), { "data-plugin": "browse" })));
   const el = h("div", { class: "plugins" }, msg.el, attention,
     h("h3", {}, "Installed"), installed,
     h("h3", {}, "Included with Glossa"), included,
+    h("h3", {}, "Browse plugins and themes"), browse, storeList,
     h("h3", {}, "Install from file"),
     h("div", { class: "settings-card" },
       h("p", { class: "hint" }, "For plugins and themes you wrote or were given as a folder or a .zip file. Glossa shows what it asks for first, and it starts turned off."),
@@ -68,6 +79,71 @@ export function pluginsSection(): { el: HTMLElement; show: () => void; focus: ()
     try {
       msg.info("");
       return await fn();
+    } catch (e) {
+      msg.error(e);
+      return null;
+    }
+  }
+
+  // Browse: fetch the store's list (only now), and list what it holds with Install or Update.
+  async function openStore(b: HTMLButtonElement) {
+    b.disabled = true;
+    msg.info("Fetching the list…");
+    try {
+      const list = await run<StoreList>("store.index");
+      msg.info("");
+      drawStore(list);
+    } catch (e) {
+      clear(storeList);
+      msg.error(e);
+    } finally {
+      b.disabled = false;
+    }
+  }
+
+  function drawStore(list: StoreList) {
+    clear(storeList,
+      list.items.length ? list.items.map((it) => storeRow(it, list)) : h("p", { class: "hint", "data-store": "empty" }, "The store lists nothing yet."),
+      list.skipped.length ? h("p", { class: "hint" }, `${list.skipped.length} listing${list.skipped.length === 1 ? "" : "s"} could not be read and left out.`) : null);
+  }
+
+  function storeRow(it: StoreItem, list: StoreList): HTMLElement {
+    const action = it.needs_newer_glossa
+      ? h("p", { class: "hint" }, `It needs Glossa ${it.min_glossa} or newer.`)
+      : it.installed && !it.update ? badge("Installed", "")
+      : button(it.update ? "Update" : "Install", async (e) => {
+        const b = e.currentTarget as HTMLButtonElement;
+        b.disabled = true;
+        const done = await fromStore(it);
+        b.disabled = false;
+        if (done) {
+          Object.assign(it, { installed: true, installed_version: it.version, update: false, more_permissions: undefined });
+          drawStore(list);
+          void show();
+        }
+      }, { "data-store-install": it.id, "aria-label": `${it.update ? "Update" : "Install"} ${it.name}` });
+    return h("section", { class: "settings-card plugin-card", "data-store-item": it.id, "aria-label": it.name },
+      h("div", { class: "connection-head" }, h("h4", {}, it.name), h("span", { class: "plugin-version" }, `Version ${it.version}`), badge(KIND_WORDS[it.kind], ""),
+        it.update ? badge(`Update from ${it.installed_version}`, "warn") : null),
+      h("p", { class: "hint" }, `By ${it.author}. Licence: ${it.licence}.`),
+      h("p", {}, it.description),
+      h("details", { class: "plugin-perms" }, h("summary", {}, it.permissions.length ? "What it can do" : "It asks for no permissions"),
+        h("ul", {}, it.permissions.map((x) => h("li", {}, x)))),
+      it.update && it.more_permissions?.length ? h("p", { class: "msg warn" }, "This update asks for more than before. You will be asked again.") : null,
+      h("div", { class: "row" }, action));
+  }
+
+  // Install or update from the store: download and check it, show the install screen, ask once.
+  async function fromStore(it: StoreItem): Promise<Info | null> {
+    try {
+      msg.info(`Downloading ${it.name}…`);
+      const chk = await run<StoreCheck>("store.check", { id: it.id });
+      msg.info("");
+      if (!(await installScreen(chk, FROM_STORE))) return null;
+      const done = await run<Info>("store.install", { id: it.id, sha256: chk.sha256, approved: true });
+      flash(`${done.name} is installed${done.kind === "theme" ? "." : " and turned off."}`);
+      await applyInstalledThemes();
+      return done;
     } catch (e) {
       msg.error(e);
       return null;
@@ -264,6 +340,7 @@ export function pluginsSection(): { el: HTMLElement; show: () => void; focus: ()
 }
 
 const FROM_FILE = "It comes from a file, so nobody at Glossa has reviewed it. Only install it if you trust where it came from.";
+const FROM_STORE = "It comes from the Glossa store, where a person at Glossa reviews every plugin and theme before it is listed. Glossa checked that the file is the one that was reviewed.";
 export const FROM_ASSISTANT = "The assistant wrote it, so nobody at Glossa has reviewed it. Only install it if you trust what it does.";
 
 // installFromPath is Install from file for a folder or .zip at path: check it, show the install screen (Not reviewed,
@@ -288,15 +365,19 @@ function installScreen(c: Check, from: string): Promise<boolean> {
   return new Promise((resolve) => {
     const m = c.manifest;
     const ok = c.problems.length === 0;
+    // A reviewed update shows only what is new; everything else it asks for, the person has approved before.
+    const reviewedUpdate = c.not_reviewed === false && c.installed;
     const dlg = h("dialog", { class: "any-dialog plugin-install", "aria-labelledby": "plugin-install-h" });
     put(dlg,
       h("h3", { id: "plugin-install-h" }, ok ? `${c.installed ? "Update" : "Install"} ${m.name}?` : `${m.name || "This plugin"} cannot be installed`),
-      h("p", { class: "row wrap" }, badge(KIND_WORDS[m.kind] ?? "Plugin", ""), badge("Not reviewed", "warn"),
+      h("p", { class: "row wrap" }, badge(KIND_WORDS[m.kind] ?? "Plugin", ""), c.not_reviewed !== false ? badge("Not reviewed", "warn") : badge("Reviewed", ""),
         h("span", { class: "hint" }, ` Version ${m.version}${c.from_version ? `, replacing ${c.from_version}` : ""}. By ${m.author}. Licence: ${m.licence}.`)),
       m.description ? h("p", {}, m.description) : null,
       c.problems.length ? h("div", { class: "plugin-problems" }, h("h4", {}, "What is wrong"), h("ul", {}, c.problems.map((p) => h("li", {}, p)))) : null,
-      c.permissions.length ? h("div", { class: "plugin-permissions" }, h("h4", {}, "It asks to"), h("ul", {}, c.permissions.map((p) => h("li", {}, p)))) : (m.kind === "theme" ? null : h("p", { class: "hint" }, "It asks for nothing.")),
-      c.more_permissions?.length ? h("p", { class: "msg warn plugin-more" }, `This update asks for more than before: ${c.more_permissions.join(" ")}`) : null,
+      reviewedUpdate
+        ? h("div", { class: "plugin-permissions" }, c.more_permissions?.length ? [h("h4", {}, "This update also asks to"), h("ul", {}, c.more_permissions.map((p) => h("li", {}, p)))] : h("p", { class: "hint" }, "It asks for nothing new."))
+        : c.permissions.length ? h("div", { class: "plugin-permissions" }, h("h4", {}, "It asks to"), h("ul", {}, c.permissions.map((p) => h("li", {}, p)))) : (m.kind === "theme" ? null : h("p", { class: "hint" }, "It asks for nothing.")),
+      !reviewedUpdate && c.more_permissions?.length ? h("p", { class: "msg warn plugin-more" }, `This update asks for more than before: ${c.more_permissions.join(" ")}`) : null,
       c.dropped?.length ? h("div", { class: "plugin-dropped" }, h("h4", {}, "Left out of the theme"), h("p", { class: "hint" }, "A theme can only set Glossa’s colours, sizes and fonts."), h("ul", {}, c.dropped.map((d) => h("li", {}, d)))) : null,
       h("p", { class: "hint" }, from),
       h("div", { class: "row end" },

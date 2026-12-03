@@ -525,3 +525,49 @@ It takes the draft's files and returns plain findings: it writes them to a tempo
 ### What T53b must document
 
 The trigger and why; the draft format; that a check is the install check plus `Lint`; the limits; that the guide is a tool result the person can open; where Save as and Install draft go; and that the assistant only writes drafts.
+
+## Addendum, 3 December 2026: what T54a decided (Proposed)
+
+T54a is the first part of the store (step 7 of the order of work): the store's core in Glossa and the contents of the store repository. T63a builds the plugin manager screens, including Browse, on top of it; Settings → Plugins has one plain "Browse plugins and themes" button until then.
+
+### The index format
+
+`index.json` in `Perlsowisdom/glossa-plugins` (kept next to `index.schema.json`, which the pull request check validates it against):
+
+```json
+{ "format": 1, "plugins": [ { "id", "name", "kind", "version", "author", "licence", "description",
+  "permissions": [], "url", "sha256", "size", "minGlossa" } ] }
+```
+
+- `format` is a number. Glossa reads format 1 and refuses a list in any other format with a message that says to update Glossa; a change older versions cannot read raises it, a new optional field does not.
+- `kind` is `connection`, `tool`, `sync` or `theme`. `permissions` is the list from the plugin's own `plugin.json`, and a theme's is empty. `description` is one line, up to 300 characters.
+- `url` is a `.zip` attached to a GitHub release (`https://github.com/<owner>/<repo>/releases/download/<tag>/<file>.zip`), `sha256` is the file's SHA-256 in lower-case hex, and `size` is its size in bytes (at most 20 MB). `size` is an addition to the list in "The store" above: Glossa stops reading after that many bytes, so a file that is longer than the index says is never taken in full.
+- The zip holds the plugin's files at its top level (or in one folder); `scripts/pack.mjs` makes it the same way every time.
+- Glossa skips and reports an entry that does not parse or breaks a rule (an id that belongs to a built-in plugin, a duplicate id, an unknown permission, a download address that is not allowed). One bad entry never hides the rest.
+
+### The hosts and the limits
+
+- **Only HTTPS, and only GitHub:** `raw.githubusercontent.com` for the list, `github.com` for a release file, and the hosts GitHub sends a release file on to (`objects.githubusercontent.com`, `release-assets.githubusercontent.com`, `github-releases.githubusercontent.com`). A redirect is followed at most five times and only to one of those hosts; an address with a user name or an unusual port is refused. A test build can point the list at a fake on this computer (`GLOSSA_STORE_INDEX_URL`, `http://` and loopback only, the same rule as the update test addresses); anything else in that variable is ignored, so a release build cannot be sent elsewhere.
+- **Limits:** the list up to 2 MB and 30 seconds; a download up to 20 MB (the most an installed plugin may hold) and 5 minutes; no cookies; one GET with `User-Agent: Glossa` and nothing about the person (no library data, no ids). Listed in `docs/privacy.md`.
+- **A named network feature (ADR 0009), off until used:** nothing is fetched until the person presses Browse; Glossa does not check the store in the background. Install and Update fetch the list again and then the file.
+
+### Checking and installing
+
+- `store.index` returns each entry with what this Glossa knows: installed (and which version), an update is listed, the update's new permissions in plain words, and whether it needs a newer Glossa (a development build counts as newest).
+- `store.check` downloads the file, checks its size and SHA-256 against the index **before opening it**, unpacks it with the same safe unzip as Install from file, runs the same check, and refuses a plugin whose id, kind, version or permissions differ from the entry's. `store.install` repeats all that, requires `approved: true` and the SHA-256 the person was shown (so approval is for exactly that file, even if the list changes in between), and installs through the same path as Install from file. Any refusal says plainly that nothing was installed and leaves no files.
+- **How "reviewed" is recorded.** `install.json` already holds `not_reviewed`. A file, a folder and an assistant draft set it; a store install does not, so it shows no "Not reviewed" badge. Nothing is recorded about the store as a source, and the badge is a statement about this install, not about the plugin: a plugin installed from a file and later updated from the store is reviewed, and the reverse is not. The install screen's text for a store install says a person at Glossa reviews every listing and that Glossa checked the file is the one reviewed. Everything else is unchanged: the permission list, the person's approval, and a plugin lands turned off (a theme is on, as any theme is).
+- **Updates.** An update is offered when the listed version is newer than the installed one; the same or an older version is refused. When it asks for more, the install screen asks again and shows only what is new. An update keeps the plugin's settings, key and links, and keeps it on or off as it was; the approved permissions become the new list.
+
+### The store repository
+
+`index.json`, `index.schema.json`, `allowed-licences.json` (the one place the licence list lives), `themes/sample-slate/`, `scripts/pack.mjs` and `scripts/check.mjs`, `README.md` and `LICENSE` (MIT). `.github/workflows/check.yml` runs on every pull request on a standard GitHub-hosted runner, with no secrets and nothing paid: the checker's tests, then the index against the schema, the licence list, the permissions, each download's size and SHA-256, and each zip's `plugin.json` against its entry.
+
+### Open decision: which licences the store lists
+
+The list in `allowed-licences.json` is a proposal, permissive licences only: MIT, Apache-2.0, BSD-2-Clause, BSD-3-Clause, ISC, Zlib, 0BSD, Unlicense. ADR 0017 says OSI-approved with permissive preferred. Whether to also list weak-copyleft licences (MPL-2.0, LGPL) or strong copyleft (GPL) is the user's decision; changing it is a one-file change in the store repository, with no change to Glossa.
+
+### What T63a must know
+
+- The commands are `store.index`, `store.check` and `store.install`; the interface in `frontend/src/views/plugins.ts` (`openStore`, `fromStore`) is a placeholder to replace. `installScreen` shows "Not reviewed" unless the check says `not_reviewed: false`, and shows only the new permissions for a reviewed update.
+- Call `store.index` only when Browse is opened. Show `skipped` if you want to; show `needs_newer_glossa` as a reason Install is not offered.
+- Errors have the codes `store_unavailable` (no network, bad answer, list too big or in a newer format), `store_mismatch` (size, hash, id, kind, version or permissions differ) and `store_changed` (the listing changed after the person looked); all carry plain sentences.
