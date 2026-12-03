@@ -1,0 +1,14 @@
+{
+  "id": "word-count",
+  "name": "Word count",
+  "version": "1.0.0",
+  "author": "Glossa",
+  "licence": "MIT OR Apache-2.0",
+  "minGlossa": "0.7.0",
+  "apiVersion": 1,
+  "kind": "tool",
+  "main": "main.js",
+  "description": "Says how many words a note or sermon has.",
+  "permissions": ["items.read"],
+  "menus": [{ "id": "count", "label": "Count the words", "where": ["note", "sermon"] }]
+}

@@ -124,6 +124,10 @@ func Register(r *command.Registry, keys secrets.Store, opts ...Option) {
 		command.Define("assistant.cancel", "Stop the reply a chat is writing.", false, s.cancel),
 		command.Define("assistant.conversation", "Show a chat of this session: its questions, replies and tool calls.", false, s.conversation),
 		command.Define("assistant.save", "Keep a chat of this session as a note.", true, s.save),
+		command.Define("assistant.draft.check", "Check a plugin or theme draft the assistant wrote, the way the install screen does: manifest, permissions in words, a trial load with no permissions, a theme's stylesheet. Installs nothing.", false, s.draftCheck),
+		command.Define("assistant.draft.stage", "Write a plugin or theme draft to a temporary folder, so Install from file (plugin.check_file, then plugin.install after the person approves) can take it. Installs nothing.", false, s.draftStage),
+		command.Define("assistant.draft.discard", "Remove a folder assistant.draft.stage made.", false, s.draftDiscard),
+		command.Define("assistant.draft.save", "Save a plugin or theme draft as a new folder or a .zip file the person chose.", false, s.draftSave),
 	)
 }
 

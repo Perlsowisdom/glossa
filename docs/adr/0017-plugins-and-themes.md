@@ -499,3 +499,29 @@ The cost of this design: a sync plugin that must put bytes on the network cannot
 - Settings → Sync still asks for a folder, because `sync.setup` still does. The plugin's folder is the one that counts: `sync.status` reports it. Offering a choice of sync plugins, and the plugin's own card, belongs in Settings → Sync.
 - Settings → Privacy lists only `connection` plugins; a sync plugin that uses the network will need to be listed there when one exists. The kind badge for `sync` is "Sync".
 - `docs/plugins.md` and `docs/glossa.d.ts` document the kind, the permission and `glossa.syncFolder` (done here); `docs/glossa.d.ts` is checked against the glossa object by a test.
+
+## Addendum, 3 December 2026: what T53a decided (Proposed)
+
+T53a is the first half of step 6 of the order of work: the assistant writes plugins and themes as drafts. T53b writes the docs and the help text.
+
+### How the authoring context is loaded
+
+- **A tool the model calls, `plugin_authoring_guide` (kind `plugin` or `theme`).** Not a switch in the chat and not a keyword match on the question. Why: it needs no change to what an ordinary chat sends (the system prompt gains one sentence, about 200 characters, saying to call the tool when asked for a plugin or theme); it works the same for every provider, because the tool list is the one list that the API-key and local-model providers send and that the Claude Code and Codex tools get through `glossa mcp-assistant`; and the model decides from the person's own words, in any language, where a keyword list would miss. The cost is one extra round trip, and the two new tool definitions (about 1.1 KB) go with every chat request.
+- **What it returns, embedded in the binary.** `docs/plugins.md` without the parts that do not help (the plugins that ship with Glossa, sync plugins, testing by hand, the privacy promise), `docs/glossa.d.ts`, the permission list built from the host's own constants and the install screen's words (`plugin.DescribePerm`), a small example plugin; for a theme, `docs/themes.md`, the token list from `plugin.ThemeTokens` and a small example theme. The examples live in `internal/assistant/authoring/` and a test runs them through the install check, so they cannot go stale. `docs/embed.go` embeds the three guides; nothing reads the repository at run time.
+- **Size.** Measured: 39 KB for a plugin (about 10,000 tokens), 8 KB for a theme. A test keeps each under 48 KB and says to trim the examples first. The guide is a tool result, so it is shown to the person as a line that opens to exactly what was sent, like every tool result (ADR 0011).
+
+### The check tool, `check_plugin_draft`
+
+It takes the draft's files and returns plain findings: it writes them to a temporary folder, runs `plugin.Check` (the manifest, the permissions in plain words, a trial load of the code with no permissions, a theme's stylesheet against the allowed tokens, with what the filter would drop reported as problems) and removes the folder. It uses no network and installs nothing; it never calls a command. One addition to the host: `plugin.Lint`, which the install screen does not use, reports what a trial load cannot show: a handler the manifest needs (`menu`, `button`, `sync`, the six of a sync plugin) that the code did not register, and a call to part of `glossa` that does not exist (found by reading the code with comments and quoted text left out, against what the runtime's `glossa` object really holds). The test runs it over every shipped plugin and finds nothing.
+
+### Drafts
+
+- **Format.** One fenced block, ```` ```plugin ````, holding every file, each starting with a line `=== path ===` and then the file exactly as it is. A plugin and a theme are the same block; the card reads the kind from `plugin.json`. A file containing a line of three backticks is handled by opening the block with four. It streams well (the card shows "Draft (being written)…" and fills in), and nothing needs escaping, which JSON would.
+- **Paths and size.** The draft is cleaned in Go before anything is written (`CleanDraft`): the install code's own rule for a name (`plugin.SafeEntryName`: no `..`, drive, backslash, stream name or leading slash), no Windows reserved names or trailing dots, no repeated name in another case, and the install limits (200 files, 5 MB a file, 20 MB).
+- **The card.** Name, kind, what it asks for in plain words, the files folded, the check's findings, and **Install draft**, **Save as…** (a folder or a `.zip`) and **Copy**. The card calls `assistant.draft.check`, the same function the tool uses.
+- **Install draft** writes the files to a temporary folder (`assistant.draft.stage`) and passes its path to the existing Install from file path: `plugin.check_file`, the install screen with "Not reviewed" and the permission list, and `plugin.install` only after the person presses Install. It lands turned off (a theme is on, as any theme is). The folder is removed afterwards (`assistant.draft.discard`, which only removes folders `stage` made). The install screen is the same function Install from file uses; it was moved out of Settings → Plugins, not changed.
+- **What the assistant cannot do.** No tool runs a command, so none can install, turn on or grant anything. A test fails if a tool is named like an install, if a plugin tool runs any command, or if a tool the registry shows writes.
+
+### What T53b must document
+
+The trigger and why; the draft format; that a check is the install check plus `Lint`; the limits; that the guide is a tool result the person can open; where Save as and Install draft go; and that the assistant only writes drafts.
