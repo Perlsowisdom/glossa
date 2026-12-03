@@ -96,6 +96,18 @@ theme sets the same names. A test checks that this list and `style.css` match.
 | `--hl-pink-bg` | Pink highlight fill |
 | `--hl-purple-bg` | Purple highlight fill |
 
+## Asking the assistant to write one
+
+The in-app assistant (Settings → Assistant) can write a theme. Ask in the chat, for example "make a theme in soft
+greens with a larger reading font". The assistant reads Glossa's theme guide only when it needs it; the chat shows
+that as a line you can open to see exactly what was sent (about 8 KB).
+
+The result is a draft card with the name, the files (folded away until you open them), the check's findings, and
+**Install draft**, **Save as…** (a folder or a `.zip`) and **Copy**. The check is the stylesheet check described above,
+and it installs nothing. **Install draft** opens the usual install screen, marked **Not reviewed**, and nothing is
+installed until you press Install. The theme is then switched on, as every installed theme is, and shows in Settings
+→ Appearance. The assistant only writes drafts: it cannot install, turn on or grant anything.
+
 ## A small example
 
 ```css
