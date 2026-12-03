@@ -44,6 +44,8 @@ type Manager struct {
 	// Net and Limits tune the plugins' runtimes; zero values are the defaults.
 	Net    NetConfig
 	Limits Limits
+	// Store says where the store's list comes from; the zero value is the real store.
+	Store StoreConfig
 
 	prepMu   sync.Mutex
 	prepared map[*store.Store]bool // the libraries Prepare has run for in this session
