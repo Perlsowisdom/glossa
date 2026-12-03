@@ -106,6 +106,8 @@ open was dropped, duplicates were merged, and the dates of the original notes ar
   `=== path ===` format that the card reads. [3 Dec]
 - The draft check (`plugin.Lint`) finds only the missing handlers and unknown `glossa` calls it can see in the code.
   A draft that passes can still fail when it runs. Nothing checks a written plugin's behaviour. [3 Dec]
+- A drafted plugin's manifest can name "Glossa" as its author, so the install screen says "By Glossa" for something the assistant wrote ("Not reviewed" still shows). Mark assistant drafts plainly, for example "Written by the assistant" in place of the author. [3 Dec]
+- `docs/store/listing.md` and `features.md` say the assistant "only reads" and writes drafts to insert; mention plugin and theme drafts when the store copy is next updated. [3 Dec]
 - The `plugin_authoring_guide` examples are checked by a test, but nobody has measured how well models write plugins
   from the guide, or whether the guide's 39 KB holds up on small local models. [3 Dec]
 
