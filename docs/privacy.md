@@ -142,7 +142,7 @@ details.
 | --- | --- |
 | The Model page lists models, after a key is saved (`assistant.models`) | `GET <address>/models` |
 | You press Test connection (`assistant.test`) | `GET <address>/models`; when the server has no model list, one `POST <address>/chat/completions` with the message "Reply with the word OK." and nothing of yours |
-| You send a question (`assistant.chat`) | `POST <address>/chat/completions`, streamed, once per step of the reply. It holds the model name, Glossa's instructions to the model, the conversation so far (your questions with the passage and the note or sermon open when you asked: their reference, title and ID), the list of read-only tools, and each tool's result |
+| You send a question (`assistant.chat`) | `POST <address>/chat/completions`, streamed, once per step of the reply. It holds the model name, Glossa's instructions to the model, the conversation so far (your questions with the passage and the note or sermon open when you asked: their reference, title and ID), the list of tools (the read-only ones, and the two that help write a plugin or theme), and each tool's result |
 
 ### Claude Code and Codex (T36b)
 
@@ -157,7 +157,7 @@ quoting limits apply.
 | --- | --- |
 | The Model page opens, or you ask `assistant.cli.detect` | Looks for `claude` and `codex` on PATH and runs each with `--version`. No network from Glossa |
 | You press Test connection | Nothing is run or sent; it reports the version found |
-| You send a question | Runs the tool with no window, in an empty temporary folder, with the question, Glossa's instructions and the chat so far on its standard input, and a config naming Glossa's own `mcp-assistant` mode. That mode offers only the read-only tools, each result passing the licence gate; the tool's own file, shell and web tools are switched off. Pressing Stop ends the tool and everything it started |
+| You send a question | Runs the tool with no window, in an empty temporary folder, with the question, Glossa's instructions and the chat so far on its standard input, and a config naming Glossa's own `mcp-assistant` mode. That mode offers only the assistant's tools (the read-only ones, and the two that help write a plugin or theme), each result passing the licence gate; the tool's own file, shell and web tools are switched off. Pressing Stop ends the tool and everything it started |
 
 The privacy panel shows the exact command and what is sent to it before your first message to each tool.
 
@@ -166,6 +166,12 @@ your notes, sermons and highlights, and reports. Text from works with a licence 
 rules as quoting into a note: open texts in full, limited texts only up to their quoting limit, and
 personal copies of books **never to an online provider**, only to a model on this computer. Each tool
 call shows in the chat as a line you can open to see exactly what was sent.
+
+Writing a plugin or theme: when you ask for one, the assistant reads Glossa's guide to writing it (about 39 KB for a
+plugin, 8 KB for a theme). The guide is a tool result, so it goes to the provider you chose with your question, as
+any tool result does. It holds no part of your library, and no library content is added for this. The draft check
+runs on this computer, in a temporary folder that is removed afterwards, and uses no network. Glossa installs nothing
+for the assistant: a draft is installed only when you press Install on the install screen.
 
 Before your first message to a provider (and again if its address changes), the chat shows what is sent
 and where, and sends nothing until you press Send. What the provider does with it is governed by its own

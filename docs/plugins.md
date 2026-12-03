@@ -68,8 +68,8 @@ bundled to the one file Glossa embeds by `npm run build` in `plugins/` (esbuild)
 | `menus`, `settings` | The declared interface (below). |
 | `sync` | Optional words and a default for a plugin that joins Sync now: `{ "button": "Import from Readwise now", "openLabel": "Import from Readwise when Glossa opens", "onOpen": false }`. A connection that only brings things in says so here; `onOpen: false` starts the sync when Glossa opens turned off (the person can turn it on). |
 
-`Check` (the same code the install screen runs, and the one the in-app assistant will use) reads the folder, says
-in plain words what is wrong, and does a trial load of the code in a runtime that has no permissions at all.
+`Check` (the same code the install screen runs, and the one the in-app assistant's draft check uses) reads the folder,
+says in plain words what is wrong, and does a trial load of the code in a runtime that has no permissions at all.
 
 ## Permissions
 
@@ -288,6 +288,30 @@ glossa.register({
 
 with `permissions` of `["items.read", "links", "secret", "net:notes.example.com"]`, `"links": "device"`, a `menus`
 entry for `note`, and a `secret` field in `settings`.
+
+## Asking the assistant to write one
+
+The in-app assistant (Settings → Assistant) can write a plugin or a theme for you. Ask in the chat, in your own
+words: for example "write a plugin that counts the words in my sermons" or "make a theme with a dark blue
+background". Only ask when you want one; ordinary questions do not load any of this.
+
+- **The assistant reads Glossa's guide only when it needs it.** The guide is a tool result, so the chat shows a line
+  for it that you can open to see exactly what was sent. It is about 39 KB for a plugin and 8 KB for a theme.
+- **The result is a draft.** The chat shows a card with the name, what the plugin asks for in plain words, the files
+  (folded away until you open them), the check's findings, and three buttons: **Install draft**, **Save as…** (a
+  folder or a `.zip`) and **Copy**. A draft is one block of text with every file in it, each file starting with a
+  line `=== path ===`. It is refused if a file name is unsafe or it goes over the install limits (200 files, 5 MB a
+  file, 20 MB in all).
+- **The check** is the install check above, plus two things a trial load cannot show: a handler the manifest asks
+  for (a `menu`, `button` or `sync` entry) that the code never registers, and a call to a part of `glossa` that does
+  not exist. A theme's stylesheet is checked as in `themes.md`. The check installs nothing and uses no network.
+- **Install draft** opens the usual install screen, marked **Not reviewed**, with the list of permissions. Nothing is
+  installed until you press Install. The screen says the assistant wrote it. A plugin starts turned off; a theme is
+  switched on, as every installed theme is.
+- **Save as…** writes the files out, so you can read and change them, and install them later from the folder or the
+  `.zip` with Install from file.
+
+The assistant only writes drafts. It cannot install, turn on or grant anything, and no tool in the chat can.
 
 ## Testing a plugin
 

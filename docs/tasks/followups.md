@@ -101,6 +101,13 @@ open was dropped, duplicates were merged, and the dates of the original notes ar
   builds, where the Wails binary may need a display to start. [5 Nov]
 - The Not found state is checked in e2e by hiding the fake `codex`; the install links open through
   `runtime.BrowserOpenURL`, which e2e does not click. [5 Nov]
+- Writing plugins and themes (T53a) has been tested only with the fake model in e2e. Not yet tried with a real
+  provider, Claude Code or Codex: whether each one calls `plugin_authoring_guide`, and writes a draft in the
+  `=== path ===` format that the card reads. [3 Dec]
+- The draft check (`plugin.Lint`) finds only the missing handlers and unknown `glossa` calls it can see in the code.
+  A draft that passes can still fail when it runs. Nothing checks a written plugin's behaviour. [3 Dec]
+- The `plugin_authoring_guide` examples are checked by a test, but nobody has measured how well models write plugins
+  from the guide, or whether the guide's 39 KB holds up on small local models. [3 Dec]
 
 ### Ink
 
