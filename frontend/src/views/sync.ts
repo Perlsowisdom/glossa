@@ -17,6 +17,19 @@ interface Strength { score: number; ok: boolean; hint: string; min_length: numbe
 interface SyncResult { pulled: { changes: number; conflicts: number }; pushed: number; blobs: { uploaded: number; downloaded: number; failed?: { name: string; error: string }[] } }
 
 const STRENGTH_WORDS = ["Too short", "Weak", "Fair", "Good", "Strong"];
+const FOLDER_SYNC = "foldersync";
+
+interface SyncPluginInfo { id: string; name: string }
+
+// syncPlugins lists the sync plugins installed on this device (plugin.list, kind sync).
+async function syncPlugins(): Promise<SyncPluginInfo[]> {
+  try {
+    const r = await run<{ installed: { id: string; name: string; kind: string }[] }>("plugin.list");
+    return r.installed.filter((p) => p.kind === "sync").map((p) => ({ id: p.id, name: p.name }));
+  } catch {
+    return [];
+  }
+}
 
 function hasData(counts: Record<string, number>): boolean {
   return countsText(counts) !== "nothing yet";
@@ -33,7 +46,7 @@ export function syncSection(): { el: HTMLElement; show: () => void; focus: () =>
     if (!s) return void clear(body, h("p", { class: "hint" }, "Sync is not available: no library is open."));
     if (!s.configured) return void setup(s);
     if (!s.last_sync) return void finishSetup(s);
-    manage(s);
+    manage(s, await syncPlugins());
   }
 
   // Setup -----------------------------------------------------------------------------------------
@@ -215,7 +228,52 @@ export function syncSection(): { el: HTMLElement; show: () => void; focus: () =>
 
   // After setup -------------------------------------------------------------------------------------
 
-  function manage(s: SyncStatus) {
+  // transportCard says which sync plugin keeps the files, lets the person choose another one when there is one, and offers to
+  // add folder sync back when the plugin was removed. Switching keeps the password and the history (ADR 0017).
+  function transportCard(s: SyncStatus, plugins: SyncPluginInfo[], msg: Message): HTMLElement {
+    if (s.plugin_missing) {
+      const back = button("Add Folder sync back and choose the folder", async () => {
+        if (busy) return;
+        busy = true;
+        try {
+          const id = s.transport || FOLDER_SYNC;
+          await run("plugin.add_back", { id });
+          const dir = await msg.attempt(() => pick("folder", "Choose the folder your sync service already copies"));
+          if (!dir) return;
+          await run("plugin.set_setting", { id, key: "folder", value: dir });
+          await run("plugin.enable", { id });
+          notice = "Folder sync is back on this device, using the folder you chose. Your password and history are kept.";
+          await show();
+        } catch (e) {
+          failed(msg, e);
+        } finally {
+          busy = false;
+        }
+      }, { class: "primary", "data-sync": "add-back" });
+      return h("div", { class: "settings-card sync-transport", "data-sync-transport": "missing" },
+        settingRow("Folder sync is not on this device", "Glossa keeps your sync files through Folder sync, and it was removed. Nothing is lost: your library, password and history are unchanged. Add it back and choose the folder again.", back));
+    }
+    const current = plugins.find((p) => p.id === s.transport);
+    const sel = h("select", { id: "sync-plugin", "aria-label": "Sync plugin" },
+      plugins.map((p) => h("option", { value: p.id, selected: p.id === s.transport }, p.name))) as HTMLSelectElement;
+    sel.addEventListener("change", async () => {
+      try {
+        await run("sync.use_plugin", { plugin: sel.value });
+        notice = "Sync now goes through the plugin you chose. Your password and history are kept.";
+        await show();
+      } catch (e) {
+        failed(msg, e);
+        void show();
+      }
+    });
+    const folderSettings = button("Open its settings", () => { location.hash = "#settings/plugins"; });
+    return h("div", { class: "settings-card sync-transport", "data-sync-transport": s.transport || "folder" },
+      settingRow(current ? `Files kept by ${current.name}` : "Files kept in the folder",
+        plugins.length > 1 ? "Choose the sync plugin that keeps your sync files. Switching keeps your sync password and history. If the password is not remembered on this device, Glossa asks for it once." : "The sync plugin keeps the files in the folder you chose. Its folder is set in its own settings.",
+        plugins.length > 1 ? sel : folderSettings, "sync-plugin"));
+  }
+
+  function manage(s: SyncStatus, plugins: SyncPluginInfo[]) {
     const msg = new Message();
     if (notice) msg.ok(notice);
     notice = "";
@@ -298,6 +356,7 @@ export function syncSection(): { el: HTMLElement; show: () => void; focus: () =>
 
     clear(body,
       s.unlocked ? null : unlockForm(s),
+      transportCard(s, plugins, msg),
       h("div", { class: "settings-card" }, auto),
       h("div", { class: "row wrap" }, now,
         h("span", { class: "sync-state" }, s.syncing ? badge("Syncing…") : problem ? badge("Problem", "bad") : badge("Up to date", "ok"))),

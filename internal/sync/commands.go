@@ -49,6 +49,7 @@ func Register(r *command.Registry, keys secrets.Store, where ...Locations) {
 	r.Add(
 		command.Define("sync.password.strength", "Rate a sync password: whether it is long enough, and a hint for choosing a better one. Sends nothing anywhere.", false, passwordStrength),
 		command.Define("sync.setup", "Choose the folder to sync through and its password. Makes a new sync folder, or joins one another device made. Does not merge anything yet: run sync.preview, then sync.now.", false, m.setup),
+		command.Define("sync.use_plugin", "Choose which installed sync plugin keeps the sync files on this device. The password and the history are kept; the folder is the one that plugin's settings name. Refused while a sync runs.", false, m.usePlugin),
 		command.Define("sync.unlock", "Enter the sync password again after starting Glossa, so syncing can continue.", false, m.unlock),
 		command.Define("sync.preview", "Show what the next sync would do on each side, without changing this library or the folder. Use it before the first sync on a device that already has data.", false, m.preview),
 		command.Define("sync.now", "Sync with the folder: read what other devices wrote, then write this device's changes. If any file is damaged or missing, nothing is applied.", true, m.now),
@@ -172,6 +173,9 @@ func (m *manager) where(ctx context.Context, env *command.Env) (folder, tid stri
 		return folder, "", err
 	}
 	loc, err := m.loc.Plugins.SyncLocation(ctx, env, tid)
+	if isPluginMissing(err) {
+		return folder, tid, command.Errorf("not_found", "The sync plugin that keeps your sync files is not on this device. Add it back in Settings → Sync.")
+	}
 	if err != nil {
 		return folder, tid, err
 	}
@@ -252,6 +256,14 @@ type Status struct {
 	Syncing        bool          `json:"syncing" desc:"A sync is running now"`
 	LastError      string        `json:"last_error,omitempty" desc:"Why the last sync failed, in plain words"`
 	LastErrorCode  string        `json:"last_error_code,omitempty"`
+	Transport      string        `json:"transport,omitempty" desc:"The sync plugin that keeps the files on this device (from plugin.list, kind sync). Empty: the folder is used directly"`
+	PluginMissing  bool          `json:"plugin_missing,omitempty" desc:"The sync plugin that keeps the files is not on this device (the person removed it). Add it back, then choose the folder"`
+}
+
+// isPluginMissing says the sync plugin that keeps the files is not installed on this device.
+func isPluginMissing(err error) bool {
+	var ce *command.Error
+	return errors.As(err, &ce) && ce.Code == "not_found"
 }
 
 func (m *manager) setup(ctx context.Context, env *command.Env, p SetupParams) (Status, error) {
@@ -261,7 +273,9 @@ func (m *manager) setup(ctx context.Context, env *command.Env, p SetupParams) (S
 	if st, err := os.Stat(p.Folder); err != nil || !st.IsDir() {
 		return Status{}, fail(ErrFolderMissing)
 	}
-	// The folder is reached through the built-in folder-sync plugin when this device has it, and directly when the person removed it.
+	// The folder is reached through the built-in folder-sync plugin. Without it on this device, setup stops and says how to
+	// add it back; a new setup must not quietly bypass the plugin (ADR 0017). With no plugin host at all (the engine's own
+	// tests), the folder is used directly.
 	var t Transport = NewFolder(p.Folder)
 	tid, undo := "", func() {}
 	if m.loc.Plugins != nil {
@@ -270,9 +284,10 @@ func (m *manager) setup(ctx context.Context, env *command.Env, p SetupParams) (S
 		if err != nil {
 			return Status{}, fail(err)
 		}
-		if id != "" {
-			tid, undo, t, p.Folder = id, u, m.loc.Plugins.SyncTransport(env, id), folder
+		if id == "" {
+			return Status{}, command.Errorf("plugin_missing", "Folder sync is not on this device. Add it back in Settings → Sync, then choose the folder.")
 		}
+		tid, undo, t, p.Folder = id, u, m.loc.Plugins.SyncTransport(env, id), folder
 	}
 	oldFolder, _, _ := env.Store.SyncState(ctx, stateFolder)
 	oldTid, _, _ := env.Store.SyncState(ctx, stateTransport)
@@ -327,6 +342,46 @@ func (m *manager) setup(ctx context.Context, env *command.Env, p SetupParams) (S
 	m.lastErr, m.lastCode = "", ""
 	m.mu.Unlock()
 	done = true
+	return m.status(ctx, env, struct{}{})
+}
+
+type UsePluginParams struct {
+	Plugin string `json:"plugin" required:"true" desc:"The sync plugin, an installed one of kind sync (from plugin.list)"`
+}
+
+// usePlugin makes another installed sync plugin the one that keeps the files on this device. Only the transport changes: the
+// password, the keys, the device id and the history are the library's and stay as they are (ADR 0017). The folder is the one
+// that plugin's own settings name, so the next sync looks there, and checks the password against it before anything is written.
+func (m *manager) usePlugin(ctx context.Context, env *command.Env, p UsePluginParams) (Status, error) {
+	if err := needStore(env); err != nil {
+		return Status{}, err
+	}
+	if m.loc.Plugins == nil {
+		return Status{}, command.Errorf("unavailable", "sync plugins are not available here")
+	}
+	if folder, _, _ := env.Store.SyncState(ctx, stateFolder); folder == "" {
+		return Status{}, command.Errorf("not_configured", "sync is not set up; run sync.setup")
+	}
+	if _, err := m.loc.Plugins.SyncLocation(ctx, env, p.Plugin); err != nil {
+		if isPluginMissing(err) {
+			return Status{}, command.Errorf("plugin_missing", "That sync plugin is not installed on this device.")
+		}
+		return Status{}, fail(err)
+	}
+	m.mu.Lock()
+	busy := m.syncing
+	if !busy {
+		if err := env.Store.SetSyncState(ctx, stateTransport, p.Plugin); err != nil {
+			m.mu.Unlock()
+			return Status{}, err
+		}
+		m.eng, m.st, m.fold, m.tid = nil, nil, "", "" // the next use opens the library through the new plugin
+		m.lastErr, m.lastCode = "", ""
+	}
+	m.mu.Unlock()
+	if busy {
+		return Status{}, command.Errorf("busy", "a sync is running; switch sync plugins when it has finished")
+	}
 	return m.status(ctx, env, struct{}{})
 }
 
@@ -490,9 +545,14 @@ func (m *manager) status(ctx context.Context, env *command.Env, _ struct{}) (Sta
 	if !s.Configured {
 		return s, nil
 	}
+	s.Transport, _, _ = env.Store.SyncState(ctx, stateTransport)
 	tid := ""
-	if f, t, werr := m.where(ctx, env); werr == nil { // with a sync plugin, the folder is the one its settings name
+	f, t, werr := m.where(ctx, env) // with a sync plugin, the folder is the one its settings name
+	switch {
+	case werr == nil:
 		folder, tid, s.Folder = f, t, f
+	case isPluginMissing(werr):
+		s.PluginMissing, tid = true, t
 	}
 	if v, _, _ := env.Store.SyncState(ctx, autoOff); v == "" {
 		s.Automatic = true
@@ -513,7 +573,7 @@ func (m *manager) status(ctx context.Context, env *command.Env, _ struct{}) (Sta
 	if cs, err := env.Store.SyncConflicts(ctx, false); err == nil {
 		s.Conflicts = len(cs)
 	}
-	if s.Unlocked {
+	if s.Unlocked && !s.PluginMissing {
 		if e, _, err := m.engine(ctx, env, "", ""); err != nil {
 			s.FolderError = err.Error()
 		} else if u, err := e.Devices(ctx); err != nil {

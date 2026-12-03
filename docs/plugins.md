@@ -175,7 +175,9 @@ A plugin of kind `sync` is where Glossa keeps the encrypted files of device sync
 something other than a folder. Glossa does everything that protects the library: the encryption and the password, the change records,
 the merge rules and the bin rules. The plugin sees **names below the sync root and encrypted bytes**, nothing else: it cannot ask for
 `items.read`, `items.write`, `links`, `sync`, `cite` or `folder` (the check says so), and it is given no items. One sync plugin is in
-use on a device at a time.
+use on a device at a time. Settings → Sync shows which one keeps the files and lets the person choose another when more than
+one is installed (`sync.use_plugin`). Switching keeps the sync password and history. If the plugin in use is removed, the
+next sync says so, and Settings → Sync offers to add it back and choose its folder again.
 
 It registers six handlers, with the meanings and errors of `Transport` in `internal/sync/transport`. A name is a slash-separated
 path below the sync root; the plugin chooses where the root is (the built-in Folder sync puts it in a `Glossa Sync` folder inside the

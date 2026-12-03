@@ -1,8 +1,8 @@
 // T52a: device sync through the built-in folder-sync plugin, between two real apps. Two copies of the app run at once, each on its
 // own library copy (its own device), with one temporary folder standing in for the folder a sync service copies. The plugin is in
 // Settings → Plugins and is on; a note made on one app appears on the other, and one made on the other comes back. Nothing here touches
-// your own library or a real cloud folder. (The Sync page's own screens are T52b's; this goes through the same commands they use.)
-// Screenshot: t52a-sync-plugin.png
+// your own library or a real cloud folder. Settings → Sync then names the plugin that keeps the files (T52b).
+// Screenshots: t52a-sync-plugin.png, t52b-settings-sync.png (run at 1536 x 816: GLOSSA_E2E_SIZE=1536x816)
 
 import { existsSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -64,6 +64,13 @@ export default [
         await card.getByRole("switch", { name: /Use Folder sync/ }).waitFor();
         await a.shot("t52a-sync-plugin.png");
         t.shotTaken = true;
+
+        // Settings → Sync on A says which sync plugin keeps the files, and the plugin's folder is one link away.
+        await a.page.evaluate(() => { location.hash = "#settings/sync"; });
+        const transport = a.page.locator("[data-sync-transport]");
+        await transport.waitFor({ timeout: 30000 });
+        t.assert.equal(await transport.getAttribute("data-sync-transport"), "foldersync", "the Sync page names the folder-sync plugin");
+        await a.shot("t52b-settings-sync.png");
       } finally {
         for (const inst of [a, b]) await inst?.run("sync.stop").catch((e) => errors.push(String(e)));
         for (const inst of [a, b]) await inst?.stop().catch((e) => errors.push(String(e)));

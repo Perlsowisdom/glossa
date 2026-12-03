@@ -159,6 +159,18 @@ open was dropped, duplicates were merged, and the dates of the original notes ar
 ### Other
 
 
+### Sync plugins (T52b, 2 December 2026)
+
+- The preview of a folder that is not set up yet still reads that folder directly, read-only. Going through the plugin would
+  mean writing its folder setting first, which a preview must not do. A decision for later.
+- A device whose folder sync was removed before the move still syncs through the folder directly (no plugin on the device).
+  That path stays until such devices are gone; the tests use the folder transport as their reference.
+- Switching the sync plugin asks for the sync password once when it is not remembered: the switch does not keep the key in
+  memory. Keeping it would change how the password is held, so it is left as it is.
+- Network sync plugins (WebDAV and the like) need a way to send a large file's pieces over the network; `glossa.net.fetch`
+  carries text only (ADR 0017's T52a addendum).
+
+
 ## Fixed
 
 - Sermons (T41): the editor shows Preached (a calendar) and Theme under Details; both are saved through `document.update`

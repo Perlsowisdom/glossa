@@ -56,8 +56,8 @@ type Plugins interface {
 	SyncLocation(ctx context.Context, env *command.Env, id string) (string, error)
 	// UseFolderSync makes the built-in folder-sync plugin the one that keeps the sync files on this device, pointed at the folder,
 	// turned on. It returns the plugin's id and the folder as the plugin keeps it, and a function that puts everything back as it was
-	// (for a setup that fails). The id is "" when this device has no folder-sync plugin (the person removed it): the folder is then
-	// used directly.
+	// (for a setup that fails). The id is "" when this device has no folder-sync plugin (the person removed it): setup then stops
+	// and says how to add it back.
 	UseFolderSync(ctx context.Context, env *command.Env, folder string) (id, kept string, undo func(), err error)
 }
 

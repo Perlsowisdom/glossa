@@ -324,11 +324,14 @@ your notes and Any's pages are kept in `library.db` on this device only (the plu
 your other devices; unpairing, turning Any off, or removing the plugin (when you choose to keep its links) keeps them, so
 pairing again or adding it back finds the same pages.
 
-## Sync through a folder (T20)
+## Sync through a folder (T20, T52)
 
 Glossa itself sends nothing over the network for sync, and has no server or account. When you set it up
-(`sync.setup`, Settings → Sync), Glossa reads and writes encrypted files in a `Glossa Sync` folder inside a
-folder you choose. If that folder is one your own sync service (OneDrive, Dropbox, Google Drive, iCloud,
+(`sync.setup`, Settings → Sync), Glossa reads and writes encrypted files through the sync plugin that keeps them:
+Folder sync by default (Settings → Plugins). It writes a `Glossa Sync` folder inside a folder you choose.
+A sync plugin sees only the names of those files and their encrypted contents: it never gets your notes, your
+password or a key, and Glossa refuses a file that does not check out. Another sync plugin, if you install one,
+sees the same and nothing more. Glossa's own encryption, merge and bin rules stay in Glossa. If that folder is one your own sync service (OneDrive, Dropbox, Google Drive, iCloud,
 Syncthing) copies between your devices, that service moves the files, under its own terms. Glossa never
 contacts it.
 

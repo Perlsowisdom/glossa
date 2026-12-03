@@ -38,9 +38,6 @@ func NewFolder(folder string) *FolderTransport {
 	return &FolderTransport{folder: folder, root: filepath.Join(folder, RootName)}
 }
 
-// Folder is the folder the user chose.
-func (f *FolderTransport) Folder() string { return f.folder }
-
 func (f *FolderTransport) check() error {
 	st, err := os.Stat(f.folder)
 	if err != nil || !st.IsDir() {

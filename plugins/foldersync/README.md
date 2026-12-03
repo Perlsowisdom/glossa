@@ -20,3 +20,9 @@ the folder you chose. It cannot read or change anything else on the computer.
 
 A plugin of kind `sync` answers the same six calls (`list`, `read`, `create`, `replace`, `remove`, `removeAll`); see
 `docs/plugins.md`. This one is the smallest example: it passes each call to `glossa.syncFolder`.
+
+## In Glossa
+
+Its folder is set in its card in Settings → Plugins; Settings → Sync links there. If it is removed, sync keeps its password and
+history and says so; Settings → Sync offers "Add Folder sync back and choose the folder", which puts it back and asks for the
+folder again.
