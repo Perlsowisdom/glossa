@@ -613,7 +613,7 @@ function modelPage(): PageView {
   const el = pageEl("Model", null,
     h("div", { class: "provider-row" }, h("span", {}, "Provider"), current, change),
     chips, saved, details, msg.el,
-    h("p", { class: "hint" }, "Online services use a key you get from them, kept in your system keychain. Claude Code and Codex use the account already set up for them on this computer. A local model runs entirely on this computer. The assistant only reads your library; anything it writes comes as a draft for you to insert."));
+    h("p", { class: "hint" }, "Online services use a key you get from them, kept in your system keychain. Claude Code and Codex use the account already set up for them on this computer. A local model runs entirely on this computer. The assistant only reads your library. What it writes comes as a draft: text to insert, or a plugin or theme that you check and install yourself."));
   return { el, show };
 }
 
