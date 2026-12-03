@@ -36,8 +36,8 @@ export default [
         await row.waitFor({ timeout: 15000 });
         t.assert.equal(app.store.asked("/index.json"), 1);
         t.assert.equal(app.store.asked("/dl/"), 0, "a file was downloaded before Install was pressed");
-        t.assert.ok((await row.innerText()).includes("Word count"));
-        await row.scrollIntoViewIfNeeded();
+        t.assert.ok((await row.innerText()).toLowerCase().includes("word count"));
+        await page.getByRole("heading", { name: "Browse plugins and themes", level: 3 }).evaluate((h) => h.scrollIntoView({ block: "start" }));
         await shot1536(t, "t54a-browse-1536x816.png");
 
         // Install downloads the file, then shows the install screen: what it asks for, and no "Not reviewed".

@@ -44,12 +44,11 @@ export function pluginsSection(): { el: HTMLElement; show: () => void; focus: ()
   const storeList = h("div", { class: "store-list", "data-store": "list" });
   const browse = h("div", { class: "settings-card" },
     h("p", { class: "hint" }, "Plugins and themes that a person at Glossa has reviewed. Opening the list fetches it from GitHub (the store’s own page) and sends nothing about you."),
-    h("div", { class: "row" }, button("Browse plugins and themes", (e) => void openStore(e.currentTarget as HTMLButtonElement), { "data-plugin": "browse" })),
-    storeList);
+    h("div", { class: "row" }, button("Browse plugins and themes", (e) => void openStore(e.currentTarget as HTMLButtonElement), { "data-plugin": "browse" })));
   const el = h("div", { class: "plugins" }, msg.el, attention,
     h("h3", {}, "Installed"), installed,
     h("h3", {}, "Included with Glossa"), included,
-    h("h3", {}, "Browse plugins and themes"), browse,
+    h("h3", {}, "Browse plugins and themes"), browse, storeList,
     h("h3", {}, "Install from file"),
     h("div", { class: "settings-card" },
       h("p", { class: "hint" }, "For plugins and themes you wrote or were given as a folder or a .zip file. Glossa shows what it asks for first, and it starts turned off."),
