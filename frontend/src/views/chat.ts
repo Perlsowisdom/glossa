@@ -3,13 +3,15 @@
 // exactly what was sent, references become verse chips and drafts become cards the person inserts.
 // Before the first message to a provider, a panel shows what is sent and where (ADR 0009, 0011).
 
-import { Message, RunError, onEvent, run } from "../api";
+import { Message, RunError, onEvent, pick, run, saveFile } from "../api";
 import { proseField } from "../spellcheck";
 import { activeDoc } from "../activedoc";
-import { AssistantConfig, AssistantEvent, FoundRef, ToolLine, draftParts, linkRefs, runningLabel, segments } from "../assistantwords";
+import { AssistantConfig, AssistantEvent, DraftFile, FoundRef, ToolLine, draftFilesText, draftManifest, draftParts, linkRefs, pluginFiles, runningLabel, segments } from "../assistantwords";
 import { button, clear, h } from "../dom";
+import { actionsMenu } from "../docpage";
 import { renderMarkdown } from "../editor/render";
 import { navigate, state } from "../state";
+import { FROM_ASSISTANT, installFromPath } from "./plugins";
 
 interface Turn {
   el: HTMLElement; // the reply's container
@@ -145,6 +147,7 @@ export function chatPanel() {
     let i = 0;
     clear(t.body, segments(t.text).map((s) => {
       if (s.kind === "draft") return draftCard(s.text, !!s.open && !final);
+      if (s.kind === "plugin") return pluginCard(s.text, !!s.open && !final);
       const md = refs ? linkRefs(s.text, refs[i++] ?? []) : s.text;
       const out = renderMarkdown(md);
       for (const a of out.querySelectorAll<HTMLAnchorElement>("a.md-link[href^='#passage/']")) {
@@ -206,6 +209,75 @@ export function chatPanel() {
       renderMarkdown(md),
       open ? null : h("div", { class: "row wrap draft-actions" }, into, fresh, copy),
       note.el);
+  }
+
+  // pluginCard is a plugin or theme the assistant wrote. It is only a draft: Install draft goes through the same
+  // install screen as Install from file ("Not reviewed", what it asks for, the person's yes) and lands turned off.
+  function pluginCard(body: string, open: boolean): HTMLElement {
+    const files = pluginFiles(body);
+    const man = draftManifest(files);
+    const theme = man?.kind === "theme";
+    const note = new Message();
+    const findings = h("div", { class: "draft-findings" });
+    const card = h("section", { class: "draft-card plugin-draft", "aria-label": theme ? "Theme draft" : "Plugin draft", "data-draft": "plugin" },
+      h("p", { class: "draft-label" }, `${theme ? "Theme" : "Plugin"} draft${open ? " (being written)…" : ""}`),
+      man?.name ? h("h4", { class: "draft-name" }, man.name) : null,
+      man?.description ? h("p", {}, man.description) : null,
+      findings,
+      h("details", { class: "draft-files" }, h("summary", {}, `Files (${files.length})`),
+        files.map((f) => h("div", { class: "draft-file" }, h("p", { class: "hint" }, h("code", {}, f.path)), h("pre", {}, f.content)))));
+    if (open) return card;
+    void checkFindings(files, findings, note);
+    card.append(h("div", { class: "row wrap draft-actions" },
+      button("Install draft", () => void installDraft(files, note), { class: "primary", "data-draft-install": "1" }),
+      button("Save as…", (e) => saveMenu(e.currentTarget as HTMLElement, files, man?.id || "plugin-draft", note), { "aria-haspopup": "menu" }),
+      button("Copy", async () => {
+        try {
+          await navigator.clipboard.writeText(draftFilesText(files));
+          note.ok("Copied.");
+        } catch {
+          note.info("Could not copy here; open the files and select the text instead.");
+        }
+      })), note.el);
+    return card;
+  }
+
+  async function checkFindings(files: DraftFile[], into: HTMLElement, note: Message) {
+    const c = await note.attempt(() => run<{ kind: string; permissions: string[]; problems: string[] }>("assistant.draft.check", { files }));
+    if (!c) return;
+    clear(into,
+      c.permissions.length ? h("div", { class: "plugin-permissions" }, h("h4", {}, "It asks to"), h("ul", {}, c.permissions.map((p) => h("li", {}, p))))
+        : h("p", { class: "hint" }, c.kind === "theme" ? "A theme sets Glossa’s colours, sizes and fonts, and asks for nothing." : "It asks for nothing."),
+      c.problems.length ? h("div", { class: "plugin-problems" }, h("h4", {}, "What the check found"), h("ul", {}, c.problems.map((p) => h("li", {}, p))))
+        : h("p", { class: "hint" }, "The check found no problems."));
+  }
+
+  // installDraft hands the files to Install from file as a folder: Glossa checks them again, shows the install screen
+  // and installs only if the person approves there. The folder is removed afterwards.
+  async function installDraft(files: DraftFile[], note: Message) {
+    const staged = await note.attempt(() => run<{ path: string }>("assistant.draft.stage", { files }));
+    if (!staged) return;
+    try {
+      const done = await installFromPath(staged.path, note, FROM_ASSISTANT);
+      if (done) note.ok(`${done.name} is installed${done.kind === "theme" ? "." : " and turned off. Turn it on in Settings → Plugins when you want it."}`);
+    } finally {
+      await run("assistant.draft.discard", { path: staged.path }).catch(() => {});
+    }
+  }
+
+  function saveMenu(anchor: HTMLElement, files: DraftFile[], id: string, note: Message) {
+    const save = async (format: "folder" | "zip") => {
+      let to = "";
+      try {
+        to = format === "folder" ? await pick("folder", "Choose where to save the plugin’s folder") : await saveFile("Save the plugin as a .zip file", `${id}.zip`, "zip");
+      } catch (e) {
+        return note.error(e);
+      }
+      if (!to) return;
+      const out = await note.attempt(() => run<{ path: string }>("assistant.draft.save", { files, format, to }));
+      if (out) note.ok(`Saved to ${out.path}.`);
+    };
+    actionsMenu(anchor, "Save the draft as", [["A folder…", () => void save("folder")], ["A .zip file…", () => void save("zip")]]);
   }
 
   // privacy shows, before the first message to a provider, what is sent and where.

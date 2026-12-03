@@ -76,7 +76,8 @@ func num(desc string) map[string]any { return map[string]any{"type": "integer", 
 // maxResult bounds any one result's characters, so one call cannot fill the model's context.
 const maxResult = 12000
 
-// Tools lists the assistant's tools. None of them writes.
+// Tools lists the assistant's tools. None writes to the library or installs anything: the guide only reads, and
+// a draft check works in a temporary folder it removes.
 func Tools() []Tool {
 	return []Tool{
 		{ToolDef{"search_library", "Search the text of the books in the user's library. Returns matching places with a short snippet.",
@@ -100,6 +101,11 @@ func Tools() []Tool {
 			obj(map[string]any{"word": str("e.g. G26, ἀγάπη or love")}, "word")}, wordReport},
 		{ToolDef{"look_up_word", "Look up a Strong's number or an original-language word in the user's lexicons and dictionaries.",
 			obj(map[string]any{"word": str("e.g. G26 or ἀγάπη")}, "word")}, lookUpWord},
+		{ToolDef{"plugin_authoring_guide", "Read the guide to writing a Glossa plugin or theme: the manifest, the permissions, the glossa calls, the stylesheet rules, an example and how to hand over the draft. Call it first when the person asks for a plugin or a theme.",
+			obj(map[string]any{"kind": map[string]any{"type": "string", "enum": []string{"plugin", "theme"}, "description": "plugin for code that adds a tool or a connection; theme for colours and fonts"}}, "kind")}, pluginAuthoringGuide},
+		{ToolDef{"check_plugin_draft", "Check a plugin or theme draft the way Glossa's install screen would: plugin.json, the permissions it asks for, a trial load of the code with no permissions, and a theme's stylesheet. It installs nothing.",
+			obj(map[string]any{"files": map[string]any{"type": "array", "description": "The draft's files",
+				"items": obj(map[string]any{"path": str("A plain path such as plugin.json or main.js"), "content": str("The file's text")}, "path", "content")}}, "files")}, checkPluginDraft},
 	}
 }
 

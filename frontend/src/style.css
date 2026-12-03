@@ -196,6 +196,13 @@ kbd { font-family: inherit; font-size: .8rem; border: 1px solid var(--line); bor
 .draft-card { border: 1px solid var(--chip-line); background: var(--panel); border-radius: 10px; padding: 8px 12px; }
 .draft-label { margin: 0 0 4px; font-size: .75rem; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
 .draft-actions { margin-top: 6px; }
+.plugin-draft .draft-name { margin: 0 0 2px; font-size: 1rem; }
+.plugin-draft h4 { margin: 6px 0 2px; font-size: .85rem; }
+.plugin-draft ul { margin: 2px 0 6px 18px; padding: 0; }
+.plugin-draft .plugin-problems h4 { color: var(--warn); }
+.draft-files { margin-top: 4px; }
+.draft-files summary { cursor: pointer; color: var(--muted); font-size: .85rem; }
+.draft-file pre { margin: 0 0 6px; max-height: 14em; overflow: auto; font-size: .78rem; white-space: pre-wrap; overflow-wrap: anywhere; }
 .privacy-panel { border: 1px solid var(--fill); background: var(--bg); border-radius: 10px; padding: 10px 12px; }
 .privacy-panel h3 { margin-top: 0; }
 .privacy-panel { min-width: 0; overflow-wrap: anywhere; }
