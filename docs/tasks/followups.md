@@ -174,8 +174,6 @@ open was dropped, duplicates were merged, and the dates of the original notes ar
   repository. ADR 0017, T54a addendum. [3 Dec]
 - The store's list is not signed in v1. Each download is pinned by the SHA-256 in the list, which is fetched over HTTPS from
   GitHub. Signing the list is a later step. [3 Dec]
-- The sample theme `themes/sample-slate` is in the store's `index.json` with a placeholder download address until the
-  coordinator makes its release and pushes the store repository. Browse cannot install it before then. [3 Dec]
 - The download hosts are fixed in the Go code (GitHub's own, and the hosts GitHub sends release files on to). If GitHub starts
   sending files to another host, those installs are refused until the list in the code changes. [3 Dec]
 - Update badges come only from the list Browse fetched in this session, by design: nothing is fetched in the background. If
