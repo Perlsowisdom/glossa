@@ -21,6 +21,50 @@ Install it from Settings → Plugins → "Install from file". Glossa shows what 
 it **Not reviewed**, because only the store lists reviewed plugins. It starts turned off. Nothing in a plugin
 runs until you turn it on.
 
+## Managing plugins and themes
+
+Settings → Plugins is where you manage them. From top to bottom:
+
+- **Use plugins and themes.** One switch that turns every plugin and theme off at once, for example when one
+  misbehaves. While it is off, no plugin code runs: no plugin menus, buttons or status lines, no themes, and no sync
+  through a sync plugin, so Folder sync stops too. Each plugin keeps its own switch, so turning this back on puts
+  everything as it was. It stays off after a restart. (The command is `plugin.all_off`, with `off` set to `true` or
+  `false`.)
+- **Installed.** One row per plugin and theme on this device: its name, kind, version, a short description and a
+  switch. A search box filters the list as you type. Badges: **Not reviewed**, **Included** (it came with Glossa) and
+  **Update available** (see Browse). The plugins that came with Glossa are under **Included with Glossa**. One you
+  removed is listed there with **Add back**, which puts it back without a download.
+- **Each plugin's own page.** A plugin with settings has its own page in the Settings list, under a **Plugins**
+  heading below Glossa's own pages. It holds the plugin's fields, key, buttons and status lines, what it can do in
+  plain words, **Update** when a newer version is known, its switch and **Remove**. A plugin that is off still has its
+  page, with a line saying so. A plugin with no settings has no page; its row in Installed has **Remove**.
+- **Install from file**, as described above.
+
+**Browse plugins and themes** (a button in Installed) shows the store's list of reviewed plugins and themes.
+
+- Opening Browse is the only time Glossa fetches the store's list. One line on the page says so. Nothing about you is
+  sent.
+- Search the list, filter it by kind (Connections, Tools, Sync or Themes), and press **Details** on a row to see its
+  version, author, licence, what it asks for and the Glossa version it needs.
+- **Install** puts the plugin in your list after the same permission screen as any install. It starts turned off. A
+  theme is switched on, as every theme is.
+- **Update** appears, on a row or on a plugin's own page, only when Browse has shown a newer version in this session.
+  Glossa does not check in the background. An update keeps the plugin's settings, key and links, and keeps it on or off
+  as it was. If the new version asks for more permissions, the screen asks again and shows only the new ones.
+- A plugin that needs a newer Glossa shows "It needs Glossa X or newer" in place of Install.
+
+**Not reviewed** means that nobody at Glossa has checked this copy. Files, folders and the assistant's drafts carry it.
+A plugin installed from the store does not: a person reviewed its listing before it was listed, and Glossa checks that
+the file you install is the file that was reviewed. The badge describes this install, not the plugin. A plugin installed
+from the store and later updated from a file is not reviewed; one installed from a file and later updated from the store
+is.
+
+**Submitting a plugin or theme to the store.** Submit it by pull request to the store repository,
+<https://github.com/Perlsowisdom/glossa-plugins>. Its README says how: a release `.zip`, an entry in the index file with
+the file's SHA-256, and the pull request. A check runs on every pull request, and a maintainer reviews every submission.
+Nothing is listed without that review. Which licences the store accepts is still being decided, so read the README for
+the list in use.
+
 ## Plugins that ship with Glossa
 
 Some plugins come inside Glossa: Any, Readwise, Obsidian and Folder sync. Each is installed, turned off, the first
@@ -325,5 +369,5 @@ The assistant only writes drafts. It cannot install, turn on or grant anything, 
 
 ## What Glossa promises
 
-See `privacy.md`, "Plugins". In one line: a plugin reaches only what it declared and the person approved, and
-nothing is fetched from a store by this version of Glossa.
+See `privacy.md`, "Plugins and themes". In one line: a plugin reaches only what it declared and the person approved.
+The store's list is fetched from GitHub only when the person opens Browse, and nothing about the person is sent.

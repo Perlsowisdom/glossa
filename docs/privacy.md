@@ -413,10 +413,13 @@ Glossa, with no files, network, processes or window of its own. **What it can re
   library, per device or per library as the plugin declares. Per-device ones are never sent to another device.
 
 Plugins are stored on this device under Glossa's data folder, never in the library. A plugin from a file is marked
-"Not reviewed". A plugin that turns out to run too long is stopped and shown as "Stopped: took too long".
+"Not reviewed". A plugin that turns out to run too long is stopped and shown as "Stopped: took too long". The switch
+"Use plugins and themes" at the top of Settings → Plugins stops all plugin code; while it is off, no plugin sends anything.
 
-**The store (T54a).** Off until you press "Browse plugins and themes" in Settings → Plugins; nothing is fetched before
-that, and Glossa never checks the store in the background.
+**The store (T54a, T63a).** Off until you press "Browse plugins and themes" (the button in Settings → Plugins, under
+Installed); nothing is fetched before that, and Glossa never checks the store in the background. The "Update available"
+badge uses the list that Browse fetched last in this session; nothing is fetched to show it. Pressing Update fetches as
+the table below says.
 
 | When | What is fetched |
 |---|---|

@@ -9,7 +9,8 @@
 - Reading plans with progress
 - Add your own books and PDFs, or download free Bibles from open catalogues
 - Print and export with the right credit lines and quoting limits
-- Optional AI assistant that reads your library and suggests drafts (off until you choose a provider)
+- Optional AI assistant that reads your library, suggests drafts, and can draft plugins and themes (off until you choose a provider)
+- Plugins and themes: one switch turns them all off, and a reviewed list to browse and install from (fetched only when opened)
 - Backups and exports in open formats: your data is never locked in
 - No accounts, no tracking, no usage statistics
 - Free and open source, MIT or Apache-2.0

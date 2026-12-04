@@ -15,6 +15,13 @@ my-theme/
 Install it from Settings → Plugins → "Install from file". It shows as "Not reviewed", and then appears in
 Settings → Appearance, where choosing it applies it at once. The choice is kept on this device.
 
+Themes are also in Settings → Plugins, under Installed, each with a switch of its own. A theme is switched on when it
+is installed. While the **Use plugins and themes** switch at the top of that page is off, no theme is applied and
+Glossa shows its own colours; turning the switch back on applies the chosen theme again.
+
+Themes from the store are listed under Browse plugins and themes (filter: Themes). A store theme is not marked
+"Not reviewed", because a person at Glossa reviewed its listing. See `plugins.md`, "Managing plugins and themes".
+
 ## What Glossa keeps from the stylesheet
 
 Glossa reads the stylesheet when the theme is installed and **drops everything else**, then lists what it
