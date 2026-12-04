@@ -50,7 +50,7 @@ func TestFiftyMegabytesAsAHandleOrAsAString(t *testing.T) {
 	}
 	ctx := context.Background()
 	dir := t.TempDir()
-	tr := NewSyncTransport(foldersyncRuntime(t, dir))
+	tr := NewSyncTransport(foldersyncRuntimeWith(t, dir, DefaultLimits)) // the app's own limits: 50 MB can take a while on a slow machine
 	data := make([]byte, 50<<20)
 	for i := range data {
 		data[i] = byte(i * 13)

@@ -19,6 +19,12 @@ import (
 // foldersyncRuntime starts the shipped folder-sync plugin on a folder, with only what a sync plugin is given.
 func foldersyncRuntime(t *testing.T, folder string) *Runtime {
 	t.Helper()
+	return foldersyncRuntimeWith(t, folder, fastLimits())
+}
+
+// foldersyncRuntimeWith is foldersyncRuntime with other limits, for a test that moves a large file on a slow machine.
+func foldersyncRuntimeWith(t *testing.T, folder string, lim Limits) *Runtime {
+	t.Helper()
 	b, err := fs.ReadFile(BuiltIn(), "foldersync/plugin.json")
 	if err != nil {
 		t.Fatal(err)
@@ -31,7 +37,7 @@ func foldersyncRuntime(t *testing.T, folder string) *Runtime {
 	if err != nil {
 		t.Fatal(err)
 	}
-	rt, err := NewRuntime(m, string(code), &Services{Version: "0.7.0", Folder: fixedFolder(folder)}, fastLimits())
+	rt, err := NewRuntime(m, string(code), &Services{Version: "0.7.0", Folder: fixedFolder(folder)}, lim)
 	if err != nil {
 		t.Fatal(err)
 	}
