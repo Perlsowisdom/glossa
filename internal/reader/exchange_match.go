@@ -6,9 +6,9 @@ import (
 	"strings"
 
 	"github.com/Perlsowisdom/glossa/internal/annotations"
+	"github.com/Perlsowisdom/glossa/internal/bookmatch"
 	"github.com/Perlsowisdom/glossa/internal/command"
 	"github.com/Perlsowisdom/glossa/internal/library"
-	"github.com/Perlsowisdom/glossa/internal/logosimport"
 	"github.com/Perlsowisdom/glossa/internal/store"
 )
 
@@ -74,7 +74,7 @@ func (s *service) bookMatch(ctx context.Context, env *command.Env, id, how strin
 }
 
 // findBook looks for the library book a file is about: one the person confirmed before, then the same ISBN, then the
-// same title and author by From Logos's rules (logosimport.MatchAll). It never guesses past that.
+// same title and author by From Logos's rules (bookmatch.MatchAll). It never guesses past that.
 func (s *service) findBook(ctx context.Context, env *command.Env, a annotations.About) (BookMatch, bool) {
 	keys := matchKeys(a)
 	for _, k := range keys {
@@ -116,7 +116,7 @@ func (s *service) findBook(ctx context.Context, env *command.Env, a annotations.
 	if strings.TrimSpace(a.Title) == "" {
 		return BookMatch{}, false
 	}
-	var free []logosimport.FreeItem
+	var free []bookmatch.FreeItem
 	for offset := 0; ; offset += 1000 {
 		res, err := s.reg.Run(ctx, env, "library.items", []byte(`{"limit":1000,"offset":`+itoa(offset)+`}`))
 		if err != nil {
@@ -131,13 +131,13 @@ func (s *service) findBook(ctx context.Context, env *command.Env, a annotations.
 			if it.Subtitle != "" {
 				name += ": " + it.Subtitle
 			}
-			free = append(free, logosimport.FreeItem{Source: "library", ID: it.ID, Name: name, About: strings.Join(it.Authors, "; "), Language: it.Language, Kind: "any", Installed: true})
+			free = append(free, bookmatch.FreeItem{Source: "library", ID: it.ID, Name: name, About: strings.Join(it.Authors, "; "), Language: it.Language, Kind: "any", Installed: true})
 		}
 		if len(list.Items) < 1000 {
 			break
 		}
 	}
-	got := logosimport.MatchAll([]logosimport.Book{{Title: a.Title, Authors: strings.Join(a.Creator, "; "), Type: "text.monograph"}}, free)
+	got := bookmatch.MatchAll([]bookmatch.Book{{Title: a.Title, Authors: strings.Join(a.Creator, "; "), Type: "text.monograph"}}, free)
 	if m, ok := got[0]; ok {
 		return s.bookMatch(ctx, env, m.Item.ID, "title")
 	}
