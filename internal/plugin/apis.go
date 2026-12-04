@@ -32,6 +32,7 @@ var permWords = map[string]string{
 	PermSecret:     "permission to keep a key",
 	PermSettings:   "permission to keep settings",
 	PermSync:       "permission to take part in sync",
+	PermCite:       "permission to offer sources to cite",
 }
 
 // need throws unless one of the permissions was declared.
@@ -362,13 +363,6 @@ func (r *Runtime) installServices(g *goja.Object) {
 		return r.mustValue(map[string]string{"glossa": syncutil.Excerpt(x, 300), "theirs": syncutil.Excerpt(y, 300)})
 	})
 	_ = g.Set("sync", sync)
-
-	cite := vm.NewObject()
-	set(cite, "sources", func(call goja.FunctionCall) goja.Value {
-		r.throw("Offering sources to cite is not yet supported.")
-		return goja.Undefined()
-	})
-	_ = g.Set("cite", cite)
 }
 
 func (r *Runtime) mustValue(v any) goja.Value {

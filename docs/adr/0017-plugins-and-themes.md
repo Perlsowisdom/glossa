@@ -593,3 +593,39 @@ T63a turns Settings → Plugins into the manager the user asked for ("plugin man
 ### What T63b must document
 
 The master switch and what it stops; Installed, its search and the group of included plugins with Add back; a plugin's own page and where it is in Settings; Browse, its details view and the one line about fetching; that Update appears after Browse has been opened; and `plugin.all_off` for the command reference.
+
+## Addendum, 4 December 2026: what T55a decided (Proposed)
+
+Status: Proposed. It records how Zotero became a plugin (T55a) and what the host gained to make that possible: the `cite` permission. The Go
+connection and its card stay until T55b. ADR 0017 said: "The citation engine and styles stay in the core; the plugin supplies sources to it
+through a `cite` permission, so other reference managers could do the same."
+
+### The `cite` permission (step 1)
+
+- **What a plugin does.** A plugin with `cite` registers one handler, `cite(call)`, and answers four questions (`docs/glossa.d.ts`):
+  `{ op: "items", query?, collection?, start?, limit }` (a page of its sources, or those that match words in a title, author or year),
+  `{ op: "collections" }`, `{ op: "item", key }` (one source as CSL-JSON) and `{ op: "changed", keys, since }` (has the library moved on since
+  the version Glossa kept a copy at? Answer `{ notModified: true }`, or send what is still there). Every source is `{ key, csl }`. A plugin that
+  does not know a source throws an error with `code` "not_found"; one that wants the person to read a sentence throws with `plain = true`. The
+  old `glossa.cite.sources()` stub is gone.
+- **The core keeps everything about citing**: the engine, the styles, the picker, the `[@prefix:key]` syntax and the `cite_items` kept copies. The
+  plugin is only asked. It cannot write to `cite_items` or anything else through this permission, and with only `cite` it cannot reach items, links
+  or the network either. `internal/cite` calls the active plugins through a small `Provider` interface (`cite.SetProviders`, set by the plugin
+  host when it is registered, so any registry that holds both finds them); the resolver in `internal/export` shares it.
+- **Every item is checked.** What a plugin returns goes through `csljson.Sanitize` before it is kept or drawn: more than 64 KB, no id, or a type
+  that is not lower-case words with dashes refuses the item; text is cut (2,000 characters, 20,000 for an abstract or note), a list of names is cut
+  to 200, and fields CSL-JSON does not know are dropped. The id is always made `<plugin id>:<key>` by the core, whatever the plugin wrote, and a key
+  must be letters, digits, `_`, `.` and `-` (up to 64). An item that fails is left out and the rest of the page is used. A whole answer over 8 MB is refused.
+- **Keys and prefixes.** A source's prefix is the plugin's id, so documents keep citing `[@zotero:ABCD2345]`. A plugin whose id is one of the core's
+  prefixes (`lib`, `bible`, `manual`) is refused with a plain sentence at install, and the ids of the built-in plugins stay reserved to them as
+  before. Glossa's writing format reads only the prefixes it knows, so that ordinary text such as `[@note:3]` stays text (an existing test keeps
+  that); `cite.SourcePrefixes` lists them (only `zotero` now). A plugin with another id that asks for `cite` is refused ("cannot offer sources yet")
+  until its prefix is added to that list, `internal/cite/markdown.go` and `frontend/src/editor/citeformat.ts`: one reviewed change, so a plugin
+  cannot put its own markers into people's documents.
+- **`internal/cite/sources.go` asks the active plugins** instead of the `zotero.*` commands, with the same behaviour: kept copies first, then the
+  plugin's own list or search; the "kept" mark; a note in plain words when a plugin cannot be reached (and the kept copies still shown); `cite.keep`
+  keeps a copy when a citation is added and leaves an existing copy alone if the plugin cannot be reached; a document renders from the kept copy
+  with the plugin off or unreachable. New: `cite.refresh` (was `zotero.refresh`) updates the kept copies of every active plugin, asking only
+  whether its library changed (`changed`, with the version each copy was taken at).
+- **The install screen** says, for `cite`: "Offer sources for you to cite in your writing. It tells Glossa about them and can't change anything
+  else." Nothing about "Not reviewed", the approval or the limits changed.

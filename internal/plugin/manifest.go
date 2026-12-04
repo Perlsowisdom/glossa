@@ -14,6 +14,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/Perlsowisdom/glossa/internal/cite"
 	"github.com/Perlsowisdom/glossa/internal/command/core"
 )
 
@@ -370,7 +371,12 @@ func (m Manifest) validatePermissions() []string {
 			continue
 		}
 		if p.Kind == PermCite {
-			out = append(out, "The permission \"cite\" is not yet supported.")
+			switch {
+			case cite.ReservedPrefix(m.ID):
+				out = append(out, fmt.Sprintf("A plugin that offers sources to cite uses its id as the start of their keys, and %q is already used for Glossa's own sources. Choose another id.", m.ID))
+			case !cite.CanOffer(m.ID):
+				out = append(out, "Glossa can cite sources only from the plugins its writing format knows (Zotero), so a plugin cannot offer sources yet.")
+			}
 		}
 		out = append(out, m.kindPermission(p, s)...)
 	}

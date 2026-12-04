@@ -24,9 +24,10 @@ func Register(r *command.Registry, userStyles string) *Resolver {
 	r.OnClose(d.Close)
 	s := &service{rs: rs}
 	r.Add(
-		command.Define("cite.sources", "Search what can be cited: library books, installed Bibles, Zotero items (when Zotero is on, and the ones kept from earlier citations) and manual entries.", false, s.sources),
+		command.Define("cite.sources", "Search what can be cited: library books, installed Bibles, sources from plugins that offer them such as Zotero (when the plugin is on, and the ones kept from earlier citations) and manual entries.", false, s.sources),
 		command.Define("cite.source", "Say what one source is: its title and who wrote it, or why it cannot be found.", false, s.source),
 		command.Define("cite.keep", "Make sure a source can be cited later without the program it came from (a Zotero item is kept in the library). Call it when a citation is added.", true, s.keep),
+		command.Define("cite.refresh", "Update the copies kept of sources from plugins such as Zotero, asking each only whether its library changed. Needs the plugin turned on.", true, s.refresh),
 		command.Define("cite.manual_save", "Add a source by hand, or change one you added. Returns the source to cite.", true, s.manualSave),
 		command.Define("cite.manual_list", "List the sources added by hand.", false, s.manualList),
 		command.Define("cite.passage", "Check a Bible passage typed as a locator and write it with SBL abbreviations (Rom 8:28-30).", false, s.passage),
@@ -59,7 +60,7 @@ func (s *service) sources(ctx context.Context, env *command.Env, p SourcesParams
 
 // KeyParams names a source.
 type KeyParams struct {
-	Key string `json:"key" required:"true" desc:"A source key: lib:..., bible:..., zotero:... or manual:..."`
+	Key string `json:"key" required:"true" desc:"A source key: lib:..., bible:..., manual:..., or a plugin's id and key such as zotero:..."`
 }
 
 func (s *service) keep(ctx context.Context, env *command.Env, p KeyParams) (struct{}, error) {
@@ -67,6 +68,10 @@ func (s *service) keep(ctx context.Context, env *command.Env, p KeyParams) (stru
 		return struct{}{}, command.Errorf("bad_params", "%q is not a source key", p.Key)
 	}
 	return struct{}{}, s.rs.Keep(ctx, env, p.Key)
+}
+
+func (s *service) refresh(ctx context.Context, env *command.Env, _ struct{}) (RefreshResult, error) {
+	return s.rs.Refresh(ctx, env)
 }
 
 func (s *service) manualSave(ctx context.Context, env *command.Env, p Manual) (Source, error) {

@@ -194,6 +194,11 @@ func (c *netClient) fetch(ctx context.Context, rawURL string, in FetchInit) (Fet
 	}
 	if target, ok := c.mapped[strings.ToLower(u.Hostname())]; ok && u.Scheme == "https" {
 		u.Scheme, u.Host = "http", target // a test points a declared host at a program on this computer
+	} else if u.Scheme == "http" {
+		// ... and a declared port on this computer ("localhost:23119") at another one, so a test never reaches the real program
+		if target, ok := c.mapped[strings.ToLower(u.Hostname())+":"+u.Port()]; ok {
+			u.Host = target
+		}
 	}
 	waited := time.Duration(0)
 	for attempt := 0; ; attempt++ {

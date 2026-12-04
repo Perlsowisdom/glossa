@@ -132,7 +132,7 @@ Each is enforced inside Glossa. A call the plugin did not declare throws an erro
 | `secret` | One slot in the computer's password store. | Keep one key or password in your computer's password store. |
 | `settings` | The plugin's own settings, as declared. | Keep its own settings. |
 | `sync` | Join "Sync now" and the sync when Glossa opens. | Join "Sync now" and the sync when Glossa opens. |
-| `cite` | Reserved. Refused for now ("Not yet supported"). | |
+| `cite` | Offer sources to the citation engine: the plugin answers a `cite` handler (a page of sources or a search, collections, one source as CSL-JSON, "did it change"). Glossa keeps the copies, draws the citations and checks every item; the plugin cannot write anything. Its id is the start of its sources' keys (`zotero:ABCD2345`), so an id Glossa uses for its own sources (`lib`, `bible`, `manual`) is refused, and for now only the ids Glossa's writing format knows (`zotero`) can offer sources. | Offer sources for you to cite in your writing. It tells Glossa about them and can't change anything else. |
 
 Updating a plugin to a version that asks for more asks the person again.
 
@@ -365,7 +365,8 @@ The assistant only writes drafts. It cannot install, turn on or grant anything, 
 - Glossa's own tests do the same: fake services on free loopback ports, never the real network. To test a plugin that talks to a
   real host (`net:readwise.io`) without changing its code, start Glossa with `GLOSSA_PLUGIN_HOSTS=readwise.io=127.0.0.1:<port>`: the
   declared host is then reached at that address on this computer. Only an address on this computer is accepted, and only for a host
-  the plugin declared.
+  the plugin declared. The same variable can send a declared port on this computer to another one (`localhost:23119=127.0.0.1:<port>`,
+  for a plugin that talks to a program at its usual port), so a test never reaches the real program.
 
 ## What Glossa promises
 

@@ -2,7 +2,9 @@ package csljson
 
 import (
 	"encoding/json"
+	"strings"
 	"testing"
+	"unicode/utf8"
 )
 
 func TestParseWrappedAndBare(t *testing.T) {
@@ -48,5 +50,32 @@ func TestDates(t *testing.T) {
 func TestOrganisationName(t *testing.T) {
 	if (Name{Literal: "Zondervan"}).Display() != "Zondervan" {
 		t.Error("literal")
+	}
+}
+
+func TestSanitizeLimitsWhatComesFromOutside(t *testing.T) {
+	big := strings.Repeat("é", 3000)
+	it, err := Sanitize([]byte(`{"id":"x","type":"book","title":"` + big + `","abstract":"` + big + `","script":"<b>","author":[{"family":"Moo","extra":"y"}],"issued":{"literal":"` + big + `"}}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len([]rune(it.Title)) > 1000 || len(it.Title) > 2000 || len(it.Abstract) <= len(it.Title) || len(it.Abstract) > 20000 || len(it.Issued.Literal) > 2000 {
+		t.Errorf("text was not cut as it should: %d %d %d", len(it.Title), len(it.Abstract), len(it.Issued.Literal))
+	}
+	if !utf8.ValidString(it.Title) {
+		t.Error("a cut split a character")
+	}
+	var names []string
+	for i := 0; i < 300; i++ {
+		names = append(names, `{"family":"F"}`)
+	}
+	it, err = Sanitize([]byte(`{"id":"x","type":"book","author":[` + strings.Join(names, ",") + `]}`))
+	if err != nil || len(it.Author) != 200 {
+		t.Errorf("names: %d %v", len(it.Author), err)
+	}
+	for _, bad := range []string{`{"id":"","type":"book"}`, `{"id":"x","type":"<b>"}`, `{"id":"x"}`, `[1]`, `{"id":"x","type":"book","title":"` + strings.Repeat("a", MaxItemBytes) + `"}`} {
+		if _, err := Sanitize([]byte(bad)); err == nil {
+			t.Errorf("accepted %.40s", bad)
+		}
 	}
 }

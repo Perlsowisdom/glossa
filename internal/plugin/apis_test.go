@@ -183,9 +183,9 @@ func TestEveryCallThePluginDidNotDeclareThrows(t *testing.T) {
 	    "net.fetch": () => glossa.net.fetch("https://example.com/"), "folder.list": () => glossa.folder.list(""), "folder.read": () => glossa.folder.read("a"),
 	    "folder.write": () => glossa.folder.write("a", "b"), "secret.get": () => glossa.secret.get(), "secret.set": () => glossa.secret.set("k"), "secret.clear": () => glossa.secret.clear(),
 	    "settings.get": () => glossa.settings.get("mode"), "settings.set": () => glossa.settings.set("mode", "a"), "settings.all": () => glossa.settings.all(),
-	    "sync.hash": () => glossa.sync.hash("a"), "cite.sources": () => glossa.cite.sources() };
+	    "sync.hash": () => glossa.sync.hash("a") };
 	  const bad = [];
-	  for (const [name, fn] of Object.entries(calls)) { try { await fn(); bad.push(name); } catch (e) { if (!/didn't ask|not yet supported/i.test(e.message)) bad.push(name + ": " + e.message); } }
+	  for (const [name, fn] of Object.entries(calls)) { try { await fn(); bad.push(name); } catch (e) { if (!/didn't ask/i.test(e.message)) bad.push(name + ": " + e.message); } }
 	  return bad;
 	} });`)
 	out, err := call(t, r, "go", nil)
