@@ -1,7 +1,6 @@
 // A fake Zotero for the real-app checks: the local API of the Zotero app (/api/users/0/...) and the
-// web API (/keys/<key>, /users/<id>/...). The app is started with GLOSSA_ZOTERO_LOCAL_URL and
-// GLOSSA_ZOTERO_WEB_URL pointing here (see app.mjs), so a test never reaches the real Zotero on
-// localhost:23119 or api.zotero.org, whatever is installed on the computer.
+// web API (/keys/<key>, /users/<id>/...). The app is started with GLOSSA_PLUGIN_HOSTS (see app.mjs) pointing
+// localhost:23119 and api.zotero.org here, so a test never reaches the real Zotero on this computer or on zotero.org.
 //
 //   local: "ok" answers; "off" says 403, as Zotero does while "Allow other applications on this
 //          computer to communicate with Zotero" is unticked.

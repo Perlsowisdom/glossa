@@ -9,7 +9,6 @@ import { ask } from "../ask";
 import { Message, RunError, run } from "../api";
 import { AssistantConfig, CLIInfo, LOCAL_CHOICES, ONLINE_CHOICES, providerLine } from "../assistantwords";
 import { segmented, settingRow, tick, toggleSwitch } from "../controls";
-import { ConnectionInfo } from "../connectwords";
 import { badge, button, clear, field, h } from "../dom";
 import { icon } from "../icons";
 import { openLogFolder, reportProblem } from "../problems";
@@ -315,13 +314,12 @@ function privacyPage(): PageView {
 
   // Both status commands read local settings only; neither uses the network.
   async function show() {
-    const [key, cat, ai, ccel, gut, conns, plugins, styles, problemLog] = await Promise.all([
+    const [key, cat, ai, ccel, gut, plugins, styles, problemLog] = await Promise.all([
       run<KeyStatus>("apibible.status").catch(() => null),
       run<{ enabled: boolean }>("bible.sources").catch(() => null),
       run<AssistantConfig>("assistant.config.get").catch(() => null),
       run<{ enabled: boolean; works: number }>("ccel.settings").catch(() => null),
       run<{ enabled: boolean; works: number }>("gutenberg.settings").catch(() => null),
-      run<ConnectionInfo[]>("connect.list").catch(() => [] as ConnectionInfo[]),
       run<{ installed: { id: string; name: string; kind: string; enabled: boolean; sends?: string }[] }>("plugin.list").then((r) => r.installed.filter((p) => p.kind === "connection" || p.kind === "sync")).catch(() => []),
       run<{ enabled: boolean; sends: string }>("cite.styles_online").catch(() => null),
       run<{ enabled: boolean }>("problems.status").catch(() => null),
@@ -357,7 +355,6 @@ function privacyPage(): PageView {
             void show();
           },
         })),
-      ...conns.flatMap((c) => [h("dt", {}, c.name), h("dd", {}, on(c.enabled), " ", c.sends, " Turn it on or off in Connections.")]),
       ...plugins.flatMap((p) => [h("dt", {}, p.name), h("dd", {}, on(p.enabled), " ", p.sends || "Open its card in Settings → Plugins to see what it asks for.", p.kind === "sync" ? " Its folder is chosen in Settings → Plugins, and sync is set up in Settings → Sync." : " Turn it on or off in Plugins.")]),
       h("dt", {}, "Citation styles"),
       h("dd", {}, on(styles?.enabled), " ", styles?.sends ?? "", " Turn it on or off in Citations."),
@@ -448,11 +445,7 @@ function syncPage(): PageView {
 }
 
 function connectionsPage(): PageView {
-  const s = connectionsSection();
-  return {
-    el: pageEl("Connections", "Link Glossa to programs and services you already use, such as Zotero. Each one is off until you turn it on, and says exactly what it sends.", s.el),
-    show: s.show, focus: s.focus,
-  };
+  return { el: pageEl("Connections", null, connectionsSection()) };
 }
 
 function citationsPage(): PageView {

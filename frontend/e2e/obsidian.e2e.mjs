@@ -25,7 +25,7 @@ export default [
 
       // Not under Connections any more.
       await page.evaluate(() => { location.hash = "#settings/connections"; });
-      await page.locator(".settings-section:visible .connection").first().waitFor({ timeout: 15000 });
+      await page.locator(".settings-section:visible .connections-plugins").first().waitFor({ timeout: 15000 });
       t.assert.equal(await page.locator(".connection[data-connection=obsidian]").count(), 0, "Obsidian is listed under Connections");
 
       // Settings → Plugins: included, off, and nothing is offered in a note's menu until a vault is chosen.
@@ -41,7 +41,7 @@ export default [
       // Choose the vault (the folder dialog is a native window, so the setting is saved as the dialog would save it).
       await app.run("plugin.set_setting", { id: ID, key: "vault", value: vault });
       await page.evaluate(() => { location.hash = "#settings/connections"; });
-      await page.locator(".settings-section:visible .connection").first().waitFor({ timeout: 15000 });
+      await page.locator(".settings-section:visible .connections-plugins").first().waitFor({ timeout: 15000 });
       await page.evaluate(() => { location.hash = "#settings/plugin-obsidian"; });
       await card(page).locator(".plugin-status", { hasText: "Notes and sermons go to the “Glossa” folder" }).waitFor({ timeout: 15000 });
       const label = async () => (await app.run("plugin.menu", { where: "note", itemId: note.id })).entries.map((e) => e.label).join("|");

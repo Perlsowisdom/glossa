@@ -1,11 +1,9 @@
-// Connection entries in menus, shown only when usable (T46 part 1): one helper for the built-in connections
-// (Zotero) and for the menu entries plugins declare. The state is loaded once and kept; a menu is built
-// from it when it opens, and the owner of an open menu asks again and rebuilds it if the answer changed, so
-// turning a connection on while a note is open shows its entry without reopening the note.
+// Plugin entries in menus, shown only when the plugin is usable (T46 part 1). The state is loaded once and kept;
+// a menu is built from it when it opens, and the owner of an open menu asks again and rebuilds it if the answer
+// changed, so turning a plugin on while a note is open shows its entry without reopening the note.
 
 import { Message, afterCommand, onEvent, run } from "./api";
-import { ConnState, PLACES, Place, PluginEntry, emptyState, isUsable, setZoteroUsable } from "./connectionstate";
-import { ConnectionInfo } from "./connectwords";
+import { ConnState, PLACES, Place, PluginEntry, emptyState, setZoteroUsable } from "./connectionstate";
 import { closePopover } from "./popover";
 import { PluginCall, askPluginDialog, noticeQueue } from "./plugindialog";
 import { announce, syncPlugin } from "./syncaction";
@@ -17,8 +15,6 @@ let state: ConnState = emptyState();
 let zoteroPlugin = false; // the Zotero plugin is on (it offers sources to the citation picker)
 let loaded = false;
 const listeners = new Set<() => void>();
-
-export function usable(id: string): boolean { return isUsable(id, state); }
 
 // onConnectionsChanged runs fn each time the state was loaded again and differs from before.
 export function onConnectionsChanged(fn: () => void): () => void {
@@ -49,11 +45,6 @@ export function refreshConnections(): Promise<void> {
 
 async function load(): Promise<void> {
   const next = emptyState();
-  try {
-    next.conns = await run<ConnectionInfo[]>("connect.list");
-  } catch {
-    /* with no list of connections nothing is offered */
-  }
   await Promise.all(PLACES.map(async (p) => {
     next.menus[p] = await run<{ entries: PluginEntry[] }>("plugin.menu", { where: p }).then((r) => r.entries, () => []);
   }));
@@ -62,7 +53,7 @@ async function load(): Promise<void> {
   const changed = !loaded || zotero !== zoteroPlugin || JSON.stringify(next) !== JSON.stringify(state);
   state = next;
   zoteroPlugin = zotero;
-  setZoteroUsable(isUsable("zotero", next) || zotero);
+  setZoteroUsable(zotero);
   loaded = true;
   if (changed) listeners.forEach((l) => l());
 }
