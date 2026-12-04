@@ -595,3 +595,62 @@ func TestAPluginSyncHandlerJoinsTheSharedRunner(t *testing.T) {
 		t.Fatalf("the plugin was not told the choice: %v", vals)
 	}
 }
+
+func TestAllOffRunsNoPluginAndKeepsEachSwitch(t *testing.T) {
+	g := newMgr(t, nil)
+	installFixture(t, g)
+	g.keys.Set(SecretName("fixture-connection"), "k")
+	call := func() error {
+		return g.run(t, "plugin.invoke", InvokeParams{ID: "fixture-connection", Handler: "button", Arg: map[string]any{"id": "check"}}, nil)
+	}
+	if err := call(); err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	if _, err := g.m.allOff(ctx, g.env, AllOffParams{Off: true}); err != nil {
+		t.Fatal(err)
+	}
+	// No code runs: the button, the menus and the runtime itself refuse.
+	if err := call(); err == nil || !strings.Contains(err.Error(), "All plugins are turned off") {
+		t.Fatal(err)
+	}
+	var menu MenuOut
+	g.run(t, "plugin.menu", MenuParams{Where: "work"}, &menu)
+	if len(menu.Entries) != 0 || len(g.m.SyncSources()) != 0 {
+		t.Fatal("something is still offered while all plugins are off")
+	}
+	g.m.mu.Lock()
+	running := len(g.m.rts)
+	g.m.mu.Unlock()
+	if running != 0 {
+		t.Fatal("a plugin is still running")
+	}
+	// Each plugin's own switch is as it was, and the switch survives a restart.
+	var l ListOut
+	g.run(t, "plugin.list", nil, &l)
+	if !l.AllOff || len(l.Installed) != 1 || !l.Installed[0].Enabled || l.Installed[0].CanSync {
+		t.Fatalf("%+v", l)
+	}
+	again := NewManager(g.dir, g.keys, g.reg, nil)
+	if !again.AllOff() {
+		t.Fatal("the switch was not remembered")
+	}
+	// A plugin turned on while everything is off stays idle until the switch comes back.
+	g.run(t, "plugin.disable", IDParams{ID: "fixture-connection"}, nil)
+	if err := g.run(t, "plugin.enable", IDParams{ID: "fixture-connection"}, nil); err != nil {
+		t.Fatal(err)
+	}
+	if err := call(); err == nil {
+		t.Fatal("ran while all plugins are off")
+	}
+	if _, err := g.m.allOff(ctx, g.env, AllOffParams{Off: false}); err != nil {
+		t.Fatal(err)
+	}
+	if err := call(); err != nil {
+		t.Fatal("did not come back:", err)
+	}
+	g.run(t, "plugin.list", nil, &l)
+	if l.AllOff || !l.Installed[0].Enabled {
+		t.Fatalf("%+v", l)
+	}
+}

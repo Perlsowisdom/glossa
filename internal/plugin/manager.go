@@ -177,7 +177,7 @@ func (m *Manager) info(ctx context.Context, env *command.Env, e entry) Info {
 	i := Info{ID: e.Manifest.ID, Name: e.Manifest.Name, Version: e.Manifest.Version, Author: e.Manifest.Author, Licence: e.Manifest.Licence,
 		Kind: e.Manifest.Kind, Description: e.Manifest.Description, Sends: e.Manifest.Sends, Enabled: e.State.Enabled, NotReviewed: e.State.NotReviewed, BuiltIn: e.State.BuiltIn,
 		Permissions: DescribePerms(e.Manifest.Permissions), Menus: e.Manifest.Menus, Card: e.Manifest.Settings, SyncWords: e.Manifest.Sync,
-		CanSync: contains(e.Manifest.Permissions, PermSync) && e.State.Enabled}
+		CanSync: contains(e.Manifest.Permissions, PermSync) && e.State.Enabled && !m.AllOff()}
 	if env != nil && env.Store != nil {
 		i.Links, _ = StoreLinks{Store: env.Store}.CountLinks(ctx, e.Manifest.ID)
 	}
@@ -281,6 +281,9 @@ func (m *Manager) runtime(env *command.Env, id string) (*Runtime, error) {
 	if e.Manifest.Kind == KindTheme {
 		return nil, command.Errorf("bad_params", "%s is a theme and has no code", e.Manifest.Name)
 	}
+	if m.AllOff() {
+		return nil, command.Errorf("off", "All plugins are turned off. Turn them back on in Settings → Plugins first.")
+	}
 	if !e.State.Enabled {
 		return nil, command.Errorf("off", "%s is turned off. Turn it on in Settings → Plugins first.", e.Manifest.Name)
 	}
@@ -315,6 +318,30 @@ func (m *Manager) runtime(env *command.Env, id string) (*Runtime, error) {
 	}
 	m.rts[id] = &loaded{rt: rt, store: st}
 	return rt, nil
+}
+
+// allOffFile remembers, next to the plugins, that the person turned every plugin off at once. Each plugin's own
+// switch is left alone, so turning them back on puts everything as it was.
+func (m *Manager) allOffFile() string { return filepath.Join(m.dir, "all-off") }
+
+// AllOff says whether every plugin and theme is turned off at once. While it is, no plugin code runs and no theme
+// is applied.
+func (m *Manager) AllOff() bool {
+	_, err := os.Stat(m.allOffFile())
+	return err == nil
+}
+
+func (m *Manager) setAllOff(off bool) error {
+	if !off {
+		if err := os.Remove(m.allOffFile()); err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return err
+		}
+		return nil
+	}
+	if err := os.MkdirAll(m.dir, 0o755); err != nil {
+		return err
+	}
+	return os.WriteFile(m.allOffFile(), []byte("1"), 0o644)
 }
 
 // stop closes a plugin's runtime.
