@@ -284,8 +284,6 @@ export async function startApp({ build: doBuild = true, port, sweep: doSweep = t
         WEBVIEW2_USER_DATA_FOLDER: profile,
         // Keys the tests save go to their own keychain entries, never the person's.
         GLOSSA_KEYRING_SERVICE: keyring,
-        GLOSSA_ZOTERO_LOCAL_URL: zotero.localUrl,
-        GLOSSA_ZOTERO_WEB_URL: zotero.webUrl,
         GLOSSA_PLUGIN_HOSTS: `readwise.io=${new URL(readwise.url).host},api.zotero.org=${new URL(zotero.webUrl).host},localhost:23119=${new URL(zotero.localUrl).host}`,
         GLOSSA_CSL_LIST_URL: styles.listUrl,
         GLOSSA_CSL_RAW_URL: styles.rawUrl,
@@ -394,7 +392,7 @@ export async function startApp({ build: doBuild = true, port, sweep: doSweep = t
       app.baseline = {
         update: await get("update.settings.get"), ccel: await get("ccel.settings"), gutenberg: await get("gutenberg.settings"),
         assistant: await get("assistant.config.get"), sources: await get("bible.sources"),
-        connections: await get("connect.list"), cite: await get("cite.style"), citeOnline: await get("cite.styles_online"),
+        cite: await get("cite.style"), citeOnline: await get("cite.styles_online"),
       };
     },
     // restoreSettings puts them back where a check left them different. A restart, or a command that fails, never stops it.
@@ -414,7 +412,7 @@ export async function startApp({ build: doBuild = true, port, sweep: doSweep = t
       if (b.assistant && a && !same(a.provider, b.assistant.provider)) await put("assistant.config.set", { provider: b.assistant.provider });
       const s = await app.run("bible.sources").catch(() => null);
       if (b.sources && s && s.enabled !== b.sources.enabled) await put("bible.sources", { enable: b.sources.enabled });
-      // Connections: the switch and key as found, and the fake Zotero answering again.
+      // The fake Zotero answers again (the Zotero plugin reaches it).
       app.zotero.mode = "ok";
       app.any.reset();
       app.readwise.reset();
@@ -428,13 +426,6 @@ export async function startApp({ build: doBuild = true, port, sweep: doSweep = t
       await app.run("plugin.remove", { id: "any", keep_links: false }).catch(() => {});
       await app.run("plugin.add_back", { id: "any" }).catch((e) => remember(`restore Any: ${e.message}`));
       await app.run("plugin.set_setting", { id: "any", key: "candidates", value: [] }).catch((e) => remember(`restore Any: ${e.message}`));
-      const conns = (await app.run("connect.list").catch(() => null)) ?? [];
-      for (const was of b.connections ?? []) {
-        const now = conns.find((x) => x.id === was.id);
-        if (!now) continue;
-        if (now.enabled !== was.enabled) await put(was.enabled ? "connect.enable" : "connect.disable", { id: was.id });
-        if (now.key_set && !was.key_set) await put("connect.clear_key", { id: was.id });
-      }
       // Citations: the default style and the switch for downloading styles, as found.
       const cs = await app.run("cite.style").catch(() => null);
       if (b.cite && cs && cs.default !== b.cite.default) await put("cite.set_style", { style: b.cite.default });
