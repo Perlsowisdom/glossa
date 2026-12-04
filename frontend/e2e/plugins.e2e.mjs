@@ -52,6 +52,9 @@ async function installFixture(t) {
   const dlg = t.page.locator("dialog.plugin-install");
   await dlg.waitFor();
   await dlg.getByRole("button", { name: "Install", exact: true }).click();
+  await t.page.locator(`[data-plugin-row=${ID}]`).waitFor({ timeout: 15000 });
+  // Its own page (T63a): the same card, under "Plugins" in the Settings list.
+  await open(t, `#settings/plugin-${ID}`);
   await t.page.locator(`.plugin-card[data-plugin=${ID}]`).waitFor({ timeout: 15000 });
   return t.page.locator(`.plugin-card[data-plugin=${ID}]`);
 }

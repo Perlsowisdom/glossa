@@ -57,7 +57,7 @@ export default [
         t.assert.ok(!names.includes("Sync note") && !names.includes("Reply"), "a note's title is in a file name");
 
         // The plugin is in Settings → Plugins on A, turned on, with its folder.
-        await a.page.evaluate(() => { location.hash = "#settings/plugins"; });
+        await a.page.evaluate(() => { location.hash = "#settings/plugin-foldersync"; });
         const card = a.page.locator(".plugin-card[data-plugin=foldersync]");
         await card.waitFor({ timeout: 30000 });
         t.assert.ok((await card.innerText()).includes("Folder sync"), "the plugin's card");

@@ -31,6 +31,7 @@ func Register(r *command.Registry, dir string, s secrets.Store, builtin fs.FS) *
 		command.Define("store.check", "Download one plugin or theme from the store, check its size and fingerprint against the reviewed list, and say what it is and what it asks for. Installs nothing.", false, m.storeCheck),
 		command.Define("store.install", "Install or update a plugin or theme from the store after the person has seen what it asks for. It is installed turned off (an update keeps its switch, settings, key and links). Needs approved: true and the sha256 from store.check.", false, m.storeInstall),
 		command.Define("plugin.add_back", "Put back a plugin that comes with Glossa and was removed. Nothing is downloaded.", false, m.addBack),
+		command.Define("plugin.all_off", "Turn every plugin and theme off at once, or back on as each was. Each plugin's own switch is kept. While they are off no plugin runs.", false, m.allOff),
 		command.Define("plugin.enable", "Turn an installed plugin or theme on.", false, m.enable),
 		command.Define("plugin.disable", "Turn an installed plugin or theme off. Its settings, key and links are kept.", false, m.disable),
 		command.Define("plugin.remove", "Remove a plugin: its code, settings and key. Its links are kept unless keep_links is false. Notes it made stay as ordinary notes.", true, m.remove),
@@ -68,11 +69,12 @@ type Included struct {
 type ListOut struct {
 	Installed []Info     `json:"installed"`
 	Included  []Included `json:"included" desc:"Came with Glossa and removed; Add back reinstalls with no download"`
+	AllOff    bool       `json:"all_off" desc:"Every plugin and theme is turned off at once; their own switches are kept"`
 }
 
 func (m *Manager) list(ctx context.Context, env *command.Env, _ struct{}) (ListOut, error) {
 	m.Prepare(ctx, env)
-	out := ListOut{Installed: []Info{}, Included: []Included{}}
+	out := ListOut{Installed: []Info{}, Included: []Included{}, AllOff: m.AllOff()}
 	have := map[string]bool{}
 	for _, e := range m.installed() {
 		have[e.Manifest.ID] = true
@@ -271,7 +273,7 @@ func (m *Manager) setEnabled(ctx context.Context, env *command.Env, id string, o
 	if err := m.save(e); err != nil {
 		return Info{}, err
 	}
-	if on && e.Manifest.Kind != KindTheme {
+	if on && e.Manifest.Kind != KindTheme && !m.AllOff() {
 		if _, err := m.runtime(env, id); err != nil {
 			e.State.Enabled = false
 			_ = m.save(e)
@@ -280,6 +282,36 @@ func (m *Manager) setEnabled(ctx context.Context, env *command.Env, id string, o
 	}
 	m.invalidate(id)
 	return m.info(ctx, env, e), nil
+}
+
+// AllOffParams is what plugin.all_off takes.
+type AllOffParams struct {
+	Off bool `json:"off" desc:"True turns every plugin and theme off; false turns them back on as they were"`
+}
+
+// AllOffOut says where the master switch is now.
+type AllOffOut struct {
+	AllOff bool `json:"all_off"`
+}
+
+func (m *Manager) allOff(ctx context.Context, env *command.Env, p AllOffParams) (AllOffOut, error) {
+	if err := m.setAllOff(p.Off); err != nil {
+		return AllOffOut{}, command.Errorf("failed", "could not save the switch: %v", err)
+	}
+	if p.Off {
+		for _, e := range m.installed() {
+			m.stop(e.Manifest.ID) // closed without running any code of theirs
+		}
+	} else {
+		m.Prepare(ctx, env)
+		for _, e := range m.installed() {
+			if e.State.Enabled && e.Manifest.Kind != KindTheme {
+				_, _ = m.runtime(env, e.Manifest.ID) // a plugin that cannot start shows why on its page
+			}
+		}
+	}
+	m.invalidate("")
+	return AllOffOut{AllOff: p.Off}, nil
 }
 
 // callDisabled lets a plugin that registered a disabled() handler run it when the person turns it off. It never
@@ -412,7 +444,7 @@ func (m *Manager) card(ctx context.Context, env *command.Env, p IDParams) (CardO
 		}
 		out.Buttons = m.visibleButtons(ctx, env, e)
 	}
-	if e.State.Enabled && e.Manifest.Kind != KindTheme {
+	if e.State.Enabled && e.Manifest.Kind != KindTheme && !m.AllOff() {
 		rt, err := m.runtime(env, p.ID)
 		if err == nil && rt.Has("status") {
 			cctx, cancel := context.WithTimeout(ctx, 20*time.Second)
@@ -621,6 +653,9 @@ type MenuOut struct {
 func (m *Manager) menu(ctx context.Context, env *command.Env, p MenuParams) (MenuOut, error) {
 	m.Prepare(ctx, env)
 	out := MenuOut{Entries: []MenuEntry{}}
+	if m.AllOff() {
+		return out, nil
+	}
 	for _, e := range m.installed() {
 		if !e.State.Enabled || e.Manifest.Kind == KindTheme {
 			continue
@@ -663,7 +698,7 @@ func (m *Manager) visibleButtons(ctx context.Context, env *command.Env, e entry)
 	for _, b := range all {
 		conditional = conditional || b.When != ""
 	}
-	if !conditional || !e.State.Enabled || e.Manifest.Kind == KindTheme {
+	if !conditional || !e.State.Enabled || e.Manifest.Kind == KindTheme || m.AllOff() {
 		return append([]Button{}, all...)
 	}
 	ready := m.isReady(ctx, env, e, []Menu{{When: "ready"}})

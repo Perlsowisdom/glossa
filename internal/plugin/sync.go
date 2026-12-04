@@ -20,6 +20,9 @@ type pluginSyncer struct {
 // SyncSources lists the enabled plugins that can sync, for the runner.
 func (m *Manager) SyncSources() []connect.SyncSource {
 	var out []connect.SyncSource
+	if m.AllOff() {
+		return out
+	}
 	for _, e := range m.installed() {
 		if e.State.Enabled && e.Manifest.Kind != KindTheme && e.Manifest.Kind != KindSync && contains(e.State.Granted, PermSync) {
 			off := e.Manifest.Sync != nil && e.Manifest.Sync.OnOpen != nil && !*e.Manifest.Sync.OnOpen

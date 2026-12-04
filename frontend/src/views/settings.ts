@@ -19,7 +19,10 @@ import { prefs, setPrefs } from "../state";
 import { commandsView } from "./commands";
 import { citationsSection } from "./citations";
 import { connectionsSection } from "./connections";
-import { pluginsSection } from "./plugins";
+import { pageId } from "../pluginlist";
+import { Info, PluginList } from "../pluginstate";
+import { ManagerHost, pluginsSection } from "./plugins";
+import { pluginPage } from "./pluginpage";
 import { applyInstalledThemes, chooseTheme, chosenThemeId } from "../themes";
 import { dataSection } from "./data";
 import { logosSection } from "./logos";
@@ -38,7 +41,7 @@ interface KeyStatus {
 }
 
 interface PageView { el: HTMLElement; show?: () => void; focus?: () => void }
-interface Page { id: string; label: string; make: () => PageView }
+interface Page { id: string; label: string; make: (host: ManagerHost) => PageView }
 
 const GROUPS: { label: string; pages: Page[] }[] = [
   {
@@ -61,35 +64,65 @@ const GROUPS: { label: string; pages: Page[] }[] = [
 ];
 
 export function settingsView() {
-  const all = GROUPS.flatMap((g) => g.pages);
+  const staticPages = GROUPS.flatMap((g) => g.pages);
+  // Each installed plugin that has settings gets its own page, under the "Plugins" heading below Glossa's own pages.
+  let pluginPages: Page[] = [];
+  const allPages = () => [...staticPages, ...pluginPages];
   const made = new Map<string, PageView>();
   const links = new Map<string, HTMLAnchorElement>();
   const body = h("div", { class: "settings-page" });
   let current = "appearance";
 
+  const link = (p: Page) => {
+    const a = h("a", { href: `#settings/${p.id}` }, p.label);
+    a.addEventListener("click", (e) => {
+      e.preventDefault();
+      open(p.id, true);
+    });
+    links.set(p.id, a);
+    if (p.id === current) a.setAttribute("aria-current", "page");
+    return h("li", {}, a);
+  };
+  const pluginNavList = h("ul", { class: "plain" });
+  const pluginNav = h("div", { class: "settings-group", "data-settings-plugins": "1", hidden: true }, h("h2", {}, "Plugins"), pluginNavList);
   const nav = h("nav", { class: "settings-nav", "aria-label": "Settings pages" }, GROUPS.map((g) =>
     h("div", { class: "settings-group" },
       h("h2", {}, g.label),
-      h("ul", { class: "plain" }, g.pages.map((p) => {
-        const a = h("a", { href: `#settings/${p.id}` }, p.label);
-        a.addEventListener("click", (e) => {
-          e.preventDefault();
-          open(p.id, true);
-        });
-        links.set(p.id, a);
-        return h("li", {}, a);
-      })))));
+      h("ul", { class: "plain" }, g.pages.map(link)))), pluginNav);
+
+  const host: ManagerHost = {
+    changed: () => void refreshPlugins(),
+    open: (page) => open(page, true),
+    listed: (installed) => setPluginPages(installed),
+  };
+
+  function setPluginPages(installed: Info[]) {
+    const next: Page[] = installed.filter((p) => p.card && p.kind !== "theme")
+      .map((p) => ({ id: pageId(p.id), label: p.name, make: () => pluginPage(p.id, host) }));
+    if (next.map((p) => p.id + p.label).join("|") === pluginPages.map((p) => p.id + p.label).join("|")) return;
+    pluginPages = next;
+    for (const [id, pg] of made) if (id.startsWith("plugin-") && !next.some((p) => p.id === id)) { pg.el.remove(); made.delete(id); }
+    for (const id of [...links.keys()]) if (id.startsWith("plugin-")) links.delete(id);
+    clear(pluginNavList, next.map(link));
+    pluginNav.hidden = next.length === 0;
+  }
+
+  async function refreshPlugins() {
+    try {
+      setPluginPages((await run<PluginList>("plugin.list")).installed);
+    } catch { /* the pages are drawn again at the next visit */ }
+  }
 
   const el = h("div", { class: "view settings" }, h("h1", {}, "Settings"), h("div", { class: "settings-body" }, nav, body));
   // The Microsoft Store build has no updater, so the page is not offered there.
   void run("update.settings.get").catch(() => links.get("updates")?.parentElement?.setAttribute("hidden", ""));
 
   function open(id: string, focus = false) {
-    const p = all.find((x) => x.id === id) ?? all[0];
+    const p = allPages().find((x) => x.id === id) ?? staticPages[0];
     current = p.id;
     let page = made.get(p.id);
     if (!page) {
-      page = p.make();
+      page = p.make(host);
       made.set(p.id, page);
       body.append(page.el);
     }
@@ -107,14 +140,17 @@ export function settingsView() {
     el,
     show: () => {
       const asked = /^#settings\/([\w-]+)/.exec(location.hash)?.[1];
-      open(asked && all.some((p) => p.id === asked) ? asked : current);
+      const go = () => open(asked && allPages().some((p) => p.id === asked) ? asked : current);
+      // A plugin's page is only known once the list of plugins is read.
+      if (asked?.startsWith("plugin-") && !allPages().some((p) => p.id === asked)) void refreshPlugins().then(go);
+      else { go(); void refreshPlugins(); }
     },
     focus: () => links.get(current)?.focus(),
   };
 }
 
-function pluginsPage(): PageView {
-  const sec = pluginsSection();
+function pluginsPage(host: ManagerHost): PageView {
+  const sec = pluginsSection(host);
   return { el: pageEl("Plugins", "Plugins and themes add things to Glossa. Each one shows what it asks for, and stays off until you turn it on.", sec.el), show: sec.show, focus: sec.focus };
 }
 

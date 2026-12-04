@@ -571,3 +571,25 @@ The list in `allowed-licences.json` is a proposal, permissive licences only: MIT
 - The commands are `store.index`, `store.check` and `store.install`; the interface in `frontend/src/views/plugins.ts` (`openStore`, `fromStore`) is a placeholder to replace. `installScreen` shows "Not reviewed" unless the check says `not_reviewed: false`, and shows only the new permissions for a reviewed update.
 - Call `store.index` only when Browse is opened. Show `skipped` if you want to; show `needs_newer_glossa` as a reason Install is not offered.
 - Errors have the codes `store_unavailable` (no network, bad answer, list too big or in a newer format), `store_mismatch` (size, hash, id, kind, version or permissions differ) and `store_changed` (the listing changed after the person looked); all carry plain sentences.
+
+## Addendum, 3 December 2026: what T63a decided (Proposed)
+
+T63a turns Settings → Plugins into the manager the user asked for ("plugin management like Obsidian's"). The store (T54a) is unchanged.
+
+### The master switch
+
+- `plugin.all_off` (`off: true` or `false`) turns every plugin and theme off at once and back on. It is the safe way out if a plugin misbehaves.
+- It is kept in the host, in a marker file `all-off` in the plugins folder on this device, so it survives a restart. It does not touch any plugin's own switch (`install.json`): turning it back on puts everything as it was, and a plugin turned on or off while it is set keeps that choice.
+- While it is set the host starts no plugin code: `runtime()` refuses with a plain sentence, running plugins are closed without calling their `disabled()` handler, `plugin.menu` and `plugin.themes` return nothing, and sync through a plugin does not run (`SyncSources` is empty, so Sync now has no plugin source; a device whose files are kept by the Folder sync plugin does not sync until the switch is back on). `plugin.list` says `all_off`.
+- The switch is a single place for the interface to ask: it is not a per-device setting in the library, and it is not synced.
+
+### The screens
+
+- **Installed** lists every plugin and theme in one list with kind, version, a short description, badges ("Not reviewed", "Included", "Update available") and a switch, a search box that filters as the person types, and the plugins that come with Glossa in their own group, where a removed one shows "Add back" (no download). Install from file is as before.
+- **Each plugin's own page.** An installed plugin that has settings gets a page in the Settings list, under a "Plugins" heading below Glossa's own pages (address `#settings/plugin-<id>`). It holds what the card held (fields, key, buttons, status lines, Sync now and the items that need the person), what the plugin can do in plain words, Update when known, the switch, and Remove. A plugin that is off still has its page, with a line saying so. A plugin with no settings has no page; its row in Installed carries Remove.
+- **Browse** is opened from Installed; it fetches the store's list only then, after one line saying so. It has search, a filter by kind, a details view (author, licence, version, what it asks for, the Glossa it needs) and Install or Update. "An update is known" means Browse showed one this session; nothing is fetched in the background to find out.
+- The install screen, "Not reviewed", the permission approval and the plugin limits are unchanged; the install code only moved to its own file.
+
+### What T63b must document
+
+The master switch and what it stops; Installed, its search and the group of included plugins with Add back; a plugin's own page and where it is in Settings; Browse, its details view and the one line about fetching; that Update appears after Browse has been opened; and `plugin.all_off` for the command reference.

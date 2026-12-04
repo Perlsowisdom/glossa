@@ -428,6 +428,9 @@ type ThemesOut struct {
 
 func (m *Manager) themes(ctx context.Context, env *command.Env, _ struct{}) (ThemesOut, error) {
 	out := ThemesOut{Themes: []ThemeInfo{}}
+	if m.AllOff() {
+		return out, nil
+	}
 	for _, e := range m.installed() {
 		if e.Manifest.Kind != KindTheme || !e.State.Enabled {
 			continue

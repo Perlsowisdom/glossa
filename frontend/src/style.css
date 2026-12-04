@@ -1944,3 +1944,22 @@ dialog.sync-conflicts { width: min(760px, calc(100vw - 24px)); }
 dialog.sync-conflicts .plugin-conflicts { border: 0; padding: 0; }
 .plugin-install { max-width: min(600px, 92vw); }
 .plugin-install .msg.warn { color: var(--warn); }
+
+/* The plugin manager (views/plugins.ts, pluginpage.ts, pluginbrowse.ts) */
+.plugin-toolbar { gap: 8px; margin: 12px 0 4px; align-items: center; }
+.plugin-search { flex: 1 1 14rem; min-width: 0; max-width: 28rem; }
+.plugin-master { margin-bottom: 12px; }
+.plugin-master .setting { border-bottom: 0; padding: 0; }
+.plugin-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+.plugin-row.paused { opacity: .7; }
+.plugin-row-main { min-width: 0; flex: 1 1 auto; }
+.plugin-row-main .plugin-desc { margin: 4px 0 6px; }
+.plugin-row-links { gap: 12px; align-items: center; font-size: .9rem; }
+.plugin-row-switch { flex: none; padding-top: 2px; }
+button.link.danger-link { color: var(--bad); }
+.plugin-update { margin: 8px 0; gap: 12px; align-items: center; }
+.plugin-facts { display: grid; grid-template-columns: max-content 1fr; gap: 4px 16px; margin: 8px 0; }
+.plugin-facts dt { color: var(--muted); }
+.plugin-facts dd { margin: 0; }
+.plugin-off { margin: 8px 0; }
+.plugin-browse .store-list { display: grid; gap: 12px; margin-top: 8px; }
