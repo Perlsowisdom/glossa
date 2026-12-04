@@ -107,7 +107,6 @@ open was dropped, duplicates were merged, and the dates of the original notes ar
 - The draft check (`plugin.Lint`) finds only the missing handlers and unknown `glossa` calls it can see in the code.
   A draft that passes can still fail when it runs. Nothing checks a written plugin's behaviour. [3 Dec]
 - A drafted plugin's manifest can name "Glossa" as its author, so the install screen says "By Glossa" for something the assistant wrote ("Not reviewed" still shows). Mark assistant drafts plainly, for example "Written by the assistant" in place of the author. [3 Dec]
-- `docs/store/listing.md` and `features.md` say the assistant "only reads" and writes drafts to insert; mention plugin and theme drafts when the store copy is next updated. [3 Dec]
 - The `plugin_authoring_guide` examples are checked by a test, but nobody has measured how well models write plugins
   from the guide, or whether the guide's 39 KB holds up on small local models. [3 Dec]
 
@@ -168,6 +167,26 @@ open was dropped, duplicates were merged, and the dates of the original notes ar
 ### Other
 
 
+### Plugin store and manager (T54a, T63a, 3 December 2026)
+
+- The store's licence list is the user's decision. `allowed-licences.json` in `Perlsowisdom/glossa-plugins` is a proposal
+  (MIT, Apache-2.0, BSD-2-Clause, BSD-3-Clause, ISC, Zlib, 0BSD, Unlicense); changing it is a one-file change in that
+  repository. ADR 0017, T54a addendum. [3 Dec]
+- The store's list is not signed in v1. Each download is pinned by the SHA-256 in the list, which is fetched over HTTPS from
+  GitHub. Signing the list is a later step. [3 Dec]
+- The sample theme `themes/sample-slate` is in the store's `index.json` with a placeholder download address until the
+  coordinator makes its release and pushes the store repository. Browse cannot install it before then. [3 Dec]
+- The download hosts are fixed in the Go code (GitHub's own, and the hosts GitHub sends release files on to). If GitHub starts
+  sending files to another host, those installs are refused until the list in the code changes. [3 Dec]
+- Update badges come only from the list Browse fetched in this session, by design: nothing is fetched in the background. If
+  people want updates without opening Browse, that is a new network decision and needs its own ADR 0009 entry. [3 Dec]
+- Browse says how many of the store's listings could not be read and were left out, but not which ones. A maintainer cannot
+  find a broken listing from the app. [3 Dec]
+- There is no command reference in `docs/`. `plugin.all_off` and the store commands (`store.index`, `store.check`,
+  `store.install`) are described in ADR 0017 and `docs/plugins.md` only. Decide whether a command list is wanted. [3 Dec]
+- The Settings redesign (T64) must keep the Plugins section, each plugin's own page and the "Use plugins and themes" switch
+  working, or move them with the docs. [3 Dec]
+
 ### Sync plugins (T52b, 2 December 2026)
 
 - The preview of a folder that is not set up yet still reads that folder directly, read-only. Going through the plugin would
@@ -182,6 +201,10 @@ open was dropped, duplicates were merged, and the dates of the original notes ar
 
 ## Fixed
 
+- Store copy (T63b, 3 December 2026): `docs/store/listing.md` and `features.md` say the assistant can draft a plugin or theme,
+  and list plugins, themes and the store. (It was: "only reads" and drafts to insert, with no mention of plugins.)
+- Plugin docs (T63b, 3 December 2026): `docs/plugins.md` and `themes.md` describe the manager, Browse and Update; `privacy.md`
+  covers Browse and installs from the store. The T63 entry above is done and removed.
 - Sermons (T41): the editor shows Preached (a calendar) and Theme under Details; both are saved through `document.update`
   and kept after a reload (real-app check in `followups.e2e.mjs`, screenshot `followups-sermon-fields.png`).
 - Highlights tool for a book (T41): the panel has the same search as My work's Highlights, and it also matches the notes
@@ -274,10 +297,5 @@ open was dropped, duplicates were merged, and the dates of the original notes ar
 
 ### Asked for by the user, 2 December 2026
 
-- **T63: plugin management like Obsidian's.** "I really like obsidian's plugin management system, and would like
-  something like that implemented to manage plugins." Likely shape: an Installed list with a switch per plugin and a
-  search box; the plugins that come with Glossa in their own group; each plugin's options on its own page in the
-  Settings list (under a "Plugins" heading), not stacked cards; Browse with search, details, Install and Update; one
-  switch to turn all plugins off. **Built together with T54 (the store)**, the user chose on 2 December.
 - **T64: redesign the Settings page** once the plugin work is finished. "The UX/UI is pretty terrible." Start from a
   review of the current page (structure, wording, spacing, narrow windows) and agree a design with the user first.
