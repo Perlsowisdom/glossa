@@ -22,6 +22,10 @@ Read these first: `AGENTS.md`; `docs/tasks/T57a-readium-annotations.md`; ADR 001
 
 - Docs and help text only. Don't change Go code or behaviour. If the docs can't be right without a code change, stop
   and say so.
+- `docs/plugins.md` and `docs/glossa.d.ts` are sent to the assistant as its plugin-writing guide, which must stay under
+  48 KB (it was 46.5 KB on 4 December). Keep what you add to them short, and run
+  `go test ./internal/assistant/ -run TestTheGuideLoadsOnlyWhenAskedAndStaysSmall`. The user guide for highlights can
+  be as long as it needs, in its own file.
 - Run `npx tsc --noEmit` and `npx vitest run` if you touch frontend files. No new tests.
 - Never touch `%LOCALAPPDATA%\Temp\glossa-check`, `xegesis-check` or `%LOCALAPPDATA%\Programs\Glossa`.
 - Don't commit `frontend/dist`. Don't push. Never `git stash`. Never switch branches.
