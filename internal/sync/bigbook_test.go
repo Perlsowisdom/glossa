@@ -2,13 +2,17 @@ package sync
 
 import (
 	"runtime"
+	"runtime/debug"
 	gosync "sync"
 	"testing"
 	"time"
 )
 
-// peakHeap samples the heap while fn runs and returns the most it held, in bytes, above what it held before.
+// peakHeap samples the heap while fn runs and returns the most it held, in bytes, above what it held before. The collector runs
+// often while it measures, so garbage waiting to be collected (which depends on timing and differs between systems) is not
+// counted as memory the sync holds.
 func peakHeap(fn func()) uint64 {
+	defer debug.SetGCPercent(debug.SetGCPercent(10))
 	runtime.GC()
 	var base runtime.MemStats
 	runtime.ReadMemStats(&base)
