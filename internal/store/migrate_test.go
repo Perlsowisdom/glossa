@@ -100,3 +100,50 @@ func TestNothingRunsTwice(t *testing.T) {
 		t.Fatalf("recorded %d, want 2", n)
 	}
 }
+
+func TestHighlightMigrationKeepsOldHighlights(t *testing.T) {
+	db := rawDB(t)
+	before := fstest.MapFS{}
+	files, err := fs.ReadDir(migrations, "migrations")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range files {
+		if f.Name() >= "0021" {
+			continue
+		}
+		body, err := fs.ReadFile(migrations, "migrations/"+f.Name())
+		if err != nil {
+			t.Fatal(err)
+		}
+		before["migrations/"+f.Name()] = &fstest.MapFile{Data: body}
+	}
+	if err := applyMigrations(db, before, "migrations"); err != nil {
+		t.Fatal(err)
+	}
+	old := map[string]string{"h1": "yellow", "h2": "underline", "h3": "green-underline"}
+	for id, style := range old {
+		if _, err := db.Exec(`INSERT INTO anchors (id, verse_start, verse_end) VALUES (?, 43003016, 43003016)`, "a"+id); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := db.Exec(`INSERT INTO highlights (id, anchor_id, style, created_at) VALUES (?, ?, ?, 1)`, id, "a"+id, style); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := applyMigrations(db, migrations, "migrations"); err != nil {
+		t.Fatal(err)
+	}
+	for id, style := range old {
+		var got string
+		if err := db.QueryRow(`SELECT style FROM highlights WHERE id = ?`, id).Scan(&got); err != nil || got != style {
+			t.Fatalf("%s: style %q, %v; want %q", id, got, err, style)
+		}
+	}
+	// The new styles are accepted, and a highlight can carry what a file gave it.
+	if _, err := db.Exec(`INSERT INTO highlights (id, anchor_id, style, created_at) VALUES ('h4', 'ah1', 'orange-outline', 1)`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(`INSERT INTO highlight_extras (highlight_id, annotation_id, updated_at) VALUES ('h4', 'urn:uuid:1', 1)`); err != nil {
+		t.Fatal(err)
+	}
+}

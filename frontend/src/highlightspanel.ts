@@ -9,7 +9,7 @@ import { installedBibles } from "./bibles";
 import { button, clear, h } from "./dom";
 import { openInGrid } from "./document/open";
 import { icon } from "./icons";
-import { COLOURS, Colour, parseStyle } from "./markingwords";
+import { COLOURS, Colour, lookWord, parseStyle } from "./markingwords";
 import { navigate, setPassage, state } from "./state";
 import type { QuotePart, VerseRange } from "./verserange";
 
@@ -158,8 +158,8 @@ export function highlightsPanel(o: HighlightsOptions) {
       const s = parseStyle(r.style);
       const words = (r.text ?? "").trim();
       const go = h("button", { type: "button", class: "hl-row-main", title: "Go there" },
-        h("span", { class: `hl-text${s.underline ? " u" : ""}` }, words ? `“${words.length > 220 ? `${words.slice(0, 220)}…` : words}”` : h("span", { class: "untitled" }, "(no words kept)")),
-        h("span", { class: "hl-where" }, where(r), s.underline ? " · underline" : ""));
+        h("span", { class: `hl-text${s.look === "solid" ? "" : ` l-${s.look}`}` }, words ? `“${words.length > 220 ? `${words.slice(0, 220)}…` : words}”` : h("span", { class: "untitled" }, "(no words kept)")),
+        h("span", { class: "hl-where" }, where(r), s.look === "solid" ? "" : ` · ${lookWord(s.look)}`));
       go.addEventListener("click", () => void jump(r));
       const x = button("", () => void remove(r), { class: "ghost-btn hl-x", "aria-label": `Delete the highlight at ${where(r)}`, title: "Delete highlight" });
       x.append(icon("close"));

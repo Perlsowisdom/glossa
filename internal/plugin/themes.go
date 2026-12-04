@@ -27,8 +27,8 @@ var ThemeTokens = []string{
 	"--chip-bg", "--chip-line", "--chip-line-hover", "--ghost-hover",
 	"--verse", "--faint", "--saved", "--quote-bg", "--text",
 	"--pop-bg", "--pop-line", "--pop-shadow", "--bar-bg", "--bar-line",
-	"--hl-yellow", "--hl-green", "--hl-blue", "--hl-pink", "--hl-purple",
-	"--hl-yellow-bg", "--hl-green-bg", "--hl-blue-bg", "--hl-pink-bg", "--hl-purple-bg",
+	"--hl-yellow", "--hl-green", "--hl-blue", "--hl-pink", "--hl-purple", "--hl-orange",
+	"--hl-yellow-bg", "--hl-green-bg", "--hl-blue-bg", "--hl-pink-bg", "--hl-purple-bg", "--hl-orange-bg",
 }
 
 var allowedSelectors = map[string]bool{

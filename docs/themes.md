@@ -97,11 +97,13 @@ theme sets the same names. A test checks that this list and `style.css` match.
 | `--hl-blue` | Blue highlight dot |
 | `--hl-pink` | Pink highlight dot |
 | `--hl-purple` | Purple highlight dot |
+| `--hl-orange` | Orange highlight dot |
 | `--hl-yellow-bg` | Yellow highlight fill |
 | `--hl-green-bg` | Green highlight fill |
 | `--hl-blue-bg` | Blue highlight fill |
 | `--hl-pink-bg` | Pink highlight fill |
 | `--hl-purple-bg` | Purple highlight fill |
+| `--hl-orange-bg` | Orange highlight fill |
 
 ## Asking the assistant to write one
 

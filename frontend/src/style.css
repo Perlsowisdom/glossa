@@ -17,6 +17,7 @@
   --hl-yellow: #d9b43c; --hl-green: #5f9e55; --hl-blue: #4f7fbf; --hl-pink: #c4607f; --hl-purple: #8b6bbd;
   --hl-yellow-bg: rgb(240 200 70 / .38); --hl-green-bg: rgb(110 180 95 / .3); --hl-blue-bg: rgb(100 150 215 / .3);
   --hl-pink-bg: rgb(225 120 155 / .3); --hl-purple-bg: rgb(160 130 210 / .32);
+  --hl-orange: #d3803a; --hl-orange-bg: rgb(232 145 60 / .34);
   color-scheme: light;
 }
 /* Colour tokens for the dark theme: used when the system is dark and no theme is chosen
@@ -38,6 +39,7 @@
     --hl-yellow: #e0c060; --hl-green: #78b46e; --hl-blue: #6e96c8; --hl-pink: #d27896; --hl-purple: #a082c8;
     --hl-yellow-bg: rgb(224 192 96 / .38); --hl-green-bg: rgb(120 180 110 / .36); --hl-blue-bg: rgb(110 150 200 / .38);
     --hl-pink-bg: rgb(210 120 150 / .36); --hl-purple-bg: rgb(160 130 200 / .38);
+  --hl-orange: #e0974f; --hl-orange-bg: rgb(224 150 80 / .38);
     color-scheme: dark;
   }
 }
@@ -57,6 +59,7 @@
   --hl-yellow: #e0c060; --hl-green: #78b46e; --hl-blue: #6e96c8; --hl-pink: #d27896; --hl-purple: #a082c8;
   --hl-yellow-bg: rgb(224 192 96 / .38); --hl-green-bg: rgb(120 180 110 / .36); --hl-blue-bg: rgb(110 150 200 / .38);
   --hl-pink-bg: rgb(210 120 150 / .36); --hl-purple-bg: rgb(160 130 200 / .38);
+  --hl-orange: #e0974f; --hl-orange-bg: rgb(224 150 80 / .38);
   color-scheme: dark;
 }
 
@@ -595,13 +598,17 @@ mark.hl { color: inherit; border-radius: 2px; }
 .hl-blue { background: var(--hl-blue-bg); --hl: var(--hl-blue); }
 .hl-pink { background: var(--hl-pink-bg); --hl: var(--hl-pink); }
 .hl-purple { background: var(--hl-purple-bg); --hl: var(--hl-purple); }
+.hl-orange { background: var(--hl-orange-bg); --hl: var(--hl-orange); }
 .hl.hl-u, .hl-underline { background: none; text-decoration: underline 2px var(--hl, var(--accent)); text-underline-offset: 4px; }
+.hl.hl-s { background: none; text-decoration: line-through 2px var(--hl, var(--accent)); }
+.hl.hl-o { background: none; box-shadow: 0 0 0 1.5px var(--hl, var(--accent)); border-radius: 3px; }
 .hl[data-hl], mark.hl[data-mark] { cursor: pointer; border-radius: 3px; transition: filter .12s; }
 .hl[data-hl]:hover, mark.hl[data-mark]:hover { filter: brightness(1.06) saturate(1.15); }
 .hl-note { background: none; border-bottom: 2px dotted var(--accent); }
 /* Words highlighted in another Bible: the whole verse, faintly (bible.ts). */
 .hl.hl-faint { background: color-mix(in srgb, var(--hl) 14%, transparent); }
-.hl.hl-faint.hl-u { background: none; text-decoration-style: dotted; }
+.hl.hl-faint.hl-u, .hl.hl-faint.hl-s { background: none; text-decoration-style: dotted; }
+.hl.hl-faint.hl-o { background: none; box-shadow: 0 0 0 1px var(--hl); }
 .swatch { display: inline-block; width: 12px; height: 12px; border-radius: 3px; border: 1px solid var(--line); flex: none; }
 .pdf-box { display: flex; justify-content: center; }
 .book-body { overflow-anchor: none; }
@@ -614,6 +621,8 @@ mark.hl { color: inherit; border-radius: 2px; }
 .pdf-marks { position: absolute; inset: 0; pointer-events: none; }
 .pdf-hl { position: absolute; mix-blend-mode: multiply; }
 .pdf-hl.hl-u { background: none; border-bottom: 2px solid var(--hl); }
+.pdf-hl.hl-s { background: none; background-image: linear-gradient(var(--hl), var(--hl)); background-size: 100% 2px; background-position: 0 50%; background-repeat: no-repeat; }
+.pdf-hl.hl-o { background: none; box-shadow: inset 0 0 0 1.5px var(--hl); }
 .pdf-hl.hl-note { border-bottom: 2px dotted var(--accent); }
 /* The selectable text over a PDF page: transparent glyphs placed by pdf.js's TextLayer. */
 .textLayer { position: absolute; inset: 0; overflow: clip; line-height: 1; text-align: initial; opacity: 1;
@@ -769,7 +778,10 @@ tr.hl-green { --hl-bg: var(--hl-green-bg); }
 tr.hl-blue { --hl-bg: var(--hl-blue-bg); }
 tr.hl-pink { --hl-bg: var(--hl-pink-bg); }
 tr.hl-purple { --hl-bg: var(--hl-purple-bg); }
+tr.hl-orange { --hl-bg: var(--hl-orange-bg); }
 tr.hl.hl-u > td { background: none; text-decoration: underline 2px var(--hl); text-underline-offset: 4px; }
+tr.hl.hl-s > td { background: none; text-decoration: line-through 2px var(--hl); }
+tr.hl.hl-o > td { background: none; box-shadow: inset 0 0 0 1.5px var(--hl); }
 .selbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; background: var(--panel); border: 1px solid var(--line);
   border-radius: 8px; padding: 6px 10px; margin-bottom: 8px; position: sticky; top: 0; z-index: 2; }
 .selbar[hidden] { display: none; }
@@ -1567,7 +1579,12 @@ button.danger-link { color: var(--bad); margin-top: 8px; display: block; }
 .dot-blue { --dot: var(--hl-blue); }
 .dot-pink { --dot: var(--hl-pink); }
 .dot-purple { --dot: var(--hl-purple); }
-.swatch.dot-yellow, .swatch.dot-green, .swatch.dot-blue, .swatch.dot-pink, .swatch.dot-purple { background: var(--dot); border-radius: 50%; border: 0; }
+.dot-orange { --dot: var(--hl-orange); }
+.swatch.dot-yellow, .swatch.dot-green, .swatch.dot-blue, .swatch.dot-pink, .swatch.dot-purple, .swatch.dot-orange { background: var(--dot); border-radius: 50%; border: 0; }
+.mark-look { display: inline-grid; place-items: center; min-width: 14px; font-weight: 600; line-height: 1.2; }
+.mark-underline { text-decoration: underline; text-underline-offset: 2px; }
+.mark-strikethrough { text-decoration: line-through; }
+.mark-outline { box-shadow: 0 0 0 1.5px currentColor; border-radius: 3px; padding: 0 3px; }
 .mark-u { text-decoration: underline; text-underline-offset: 2px; font-weight: 600; }
 .mark-label { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
 .mark-sep { width: 1px; height: 18px; margin: 0 4px; background: var(--pop-line); flex: none; }
@@ -1606,13 +1623,14 @@ button.danger-link { color: var(--bad); margin-top: 8px; display: block; }
 .bar-yellow { --bar: var(--hl-yellow); } .bar-green { --bar: var(--hl-green); } .bar-blue { --bar: var(--hl-blue); }
 .bar-note { --bar: var(--accent); }
 .side-scope { align-self: flex-start; font-size: .82rem; }
-.bar-pink { --bar: var(--hl-pink); } .bar-purple { --bar: var(--hl-purple); }
+.bar-pink { --bar: var(--hl-pink); } .bar-purple { --bar: var(--hl-purple); } .bar-orange { --bar: var(--hl-orange); }
 .hl-row-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; text-align: left; white-space: normal; border: 0; background: none;
   padding: 6px 0; cursor: pointer; }
 .hl-row-main:hover:not(:disabled) { border: 0; }
 .hl-row-main:focus-visible { outline-offset: 2px; border-radius: 4px; }
 .hl-text { font-family: var(--reading); line-height: 1.45; color: var(--text); font-size: .95rem; }
-.hl-text.u { text-decoration: underline 1px color-mix(in srgb, var(--muted) 60%, transparent); text-underline-offset: 3px; }
+.hl-text.l-underline { text-decoration: underline 1px color-mix(in srgb, var(--muted) 60%, transparent); text-underline-offset: 3px; }
+.hl-text.l-strikethrough { text-decoration: line-through 1px color-mix(in srgb, var(--muted) 60%, transparent); }
 .hl-where { color: var(--muted); font-size: .76rem; }
 .hl-x { align-self: center; opacity: 0; min-width: 28px; height: 28px; padding: 0; }
 .hl-row:hover .hl-x, .hl-x:focus-visible { opacity: 1; }

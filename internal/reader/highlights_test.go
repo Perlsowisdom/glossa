@@ -70,3 +70,20 @@ func TestHighlightListFiltersAndRestyle(t *testing.T) {
 	e.must("highlight.delete", map[string]any{"id": john.ID}, nil)
 	e.fails("highlight.update", map[string]any{"id": john.ID, "style": "green"}, "not_found")
 }
+
+func TestNewColourAndMarksAreKept(t *testing.T) {
+	e := setup(t)
+	var a, b Highlight
+	e.must("highlight.create", map[string]any{"ref": "John 3:16", "style": "orange"}, &a)
+	e.must("highlight.create", map[string]any{"ref": "John 3:17", "style": "blue-strikethrough"}, &b)
+	e.must("highlight.update", map[string]any{"id": b.ID, "style": "orange-outline"}, &b)
+	var list []Highlight
+	e.must("highlight.list", map[string]any{"colour": "orange"}, &list)
+	if len(list) != 2 || list[0].Style != "orange" || list[1].Style != "orange-outline" {
+		t.Fatalf("orange highlights %+v", list)
+	}
+	e.must("highlight.list", map[string]any{"colour": "blue"}, &list)
+	if len(list) != 0 {
+		t.Fatalf("blue highlights %+v", list)
+	}
+}

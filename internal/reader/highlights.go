@@ -49,7 +49,7 @@ type HighlightCreateParams struct {
 	Start         int     `json:"verse_start,omitempty" desc:"Or the first verse ID (BBCCCVVV), with verse_end"`
 	End           int     `json:"verse_end,omitempty" desc:"The last verse ID"`
 	Versification string  `json:"versification,omitempty" enum:"english,hebrew" desc:"Numbering of the verses given; default english. Highlights are kept in English numbering and show in every Bible"`
-	Style         string  `json:"style,omitempty" enum:"yellow,green,blue,pink,purple,underline,yellow-underline,green-underline,blue-underline,pink-underline,purple-underline" desc:"Default yellow. A colour with -underline underlines in that colour; underline alone is a yellow underline"`
+	Style         string  `json:"style,omitempty" enum:"yellow,green,blue,pink,purple,orange,underline,yellow-underline,green-underline,blue-underline,pink-underline,purple-underline,orange-underline,yellow-strikethrough,green-strikethrough,blue-strikethrough,pink-strikethrough,purple-strikethrough,orange-strikethrough,yellow-outline,green-outline,blue-outline,pink-outline,purple-outline,orange-outline" desc:"Default yellow. A colour with -underline, -strikethrough or -outline is marked that way in that colour; underline alone is a yellow underline"`
 	RangeParams
 }
 
@@ -191,7 +191,7 @@ type HighlightListParams struct {
 	Ref     string `json:"ref,omitempty" desc:"Only highlights on verses overlapping this reference"`
 	Book    string `json:"book,omitempty" desc:"Only highlights in this book of the Bible, e.g. \"John\""`
 	On      string `json:"on,omitempty" enum:"verses,books" desc:"Only highlights made on Bible verses, or only those made in library books (a Bible-type book's also have verses)"`
-	Colour  string `json:"colour,omitempty" enum:"yellow,green,blue,pink,purple" desc:"Only highlights of this colour, underlined or not"`
+	Colour  string `json:"colour,omitempty" enum:"yellow,green,blue,pink,purple,orange" desc:"Only highlights of this colour, however marked"`
 	Module  string `json:"module,omitempty" desc:"A Bible (bible.modules) to give Bible highlights' text from"`
 	Query   string `json:"query,omitempty" desc:"Only highlights whose text, place or book title has all these words"`
 	Newest  bool   `json:"newest,omitempty" desc:"Newest first; otherwise in reading order (verse order, then by book and place)"`
@@ -234,7 +234,7 @@ func (s *service) highlightList(ctx context.Context, env *command.Env, p Highlig
 		where += ` AND a.item_id IS NOT NULL`
 	}
 	if p.Colour != "" {
-		styles := []any{p.Colour, p.Colour + "-underline"}
+		styles := []any{p.Colour, p.Colour + "-underline", p.Colour + "-strikethrough", p.Colour + "-outline"}
 		if p.Colour == "yellow" {
 			styles = append(styles, "underline")
 		}
@@ -307,7 +307,7 @@ func (s *service) verseText(ctx context.Context, env *command.Env, module string
 
 type HighlightUpdateParams struct {
 	ID    string `json:"id" required:"true"`
-	Style string `json:"style,omitempty" enum:"yellow,green,blue,pink,purple,underline,yellow-underline,green-underline,blue-underline,pink-underline,purple-underline" desc:"The new colour, with -underline to underline in it"`
+	Style string `json:"style,omitempty" enum:"yellow,green,blue,pink,purple,orange,underline,yellow-underline,green-underline,blue-underline,pink-underline,purple-underline,orange-underline,yellow-strikethrough,green-strikethrough,blue-strikethrough,pink-strikethrough,purple-strikethrough,orange-strikethrough,yellow-outline,green-outline,blue-outline,pink-outline,purple-outline,orange-outline" desc:"The new colour, with -underline, -strikethrough or -outline to mark it that way"`
 	RangeParams
 }
 
