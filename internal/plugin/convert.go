@@ -39,12 +39,18 @@ func documentForPlugin(d map[string]any) map[string]any {
 	}
 }
 
-// highlightForPlugin is the one place a highlight is turned into the plain shape. ADR 0018 replaces it with
-// Readium's annotation shape in its own task; plugins will get that through this function.
+// highlightForPlugin is the one place a highlight is turned into the plain shape. The Readium
+// annotation shape (ADR 0018) is glossa.items.annotations; this plain shape stays so that plugins written before it keep working.
 func highlightForPlugin(h map[string]any, notesByBook map[string][]map[string]any) map[string]any {
 	out := map[string]any{
 		"id": h["id"], "kind": "highlight", "text": str(h["text"]), "passage": str(h["ref"]), "style": str(h["style"]),
 		"bookId": str(h["item_id"]), "bookTitle": str(h["item_title"]), "createdAt": h["created_at"], "location": h["locator"],
+	}
+	if n := str(h["note"]); n != "" {
+		out["importedNote"] = n
+	}
+	if t, ok := h["tags"]; ok {
+		out["tags"] = t
 	}
 	notes := []map[string]any{}
 	loc := obj(h["locator"])

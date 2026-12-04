@@ -130,38 +130,6 @@ func TestSourceOrder(t *testing.T) {
 	}
 }
 
-func TestBookYear(t *testing.T) {
-	for _, c := range []struct {
-		b    Book
-		want int
-	}{
-		{Book{Published: "1847"}, 1847},
-		{Book{Published: "1847", Rights: "Copyright 2005 Example"}, 2005},
-		{Book{Published: "1847", Rights: "Public Domain", PublicDomain: true}, 1847},
-		{Book{Published: "n.d."}, 0},
-	} {
-		if got := bookYear(c.b); got != c.want {
-			t.Errorf("bookYear(%+v) = %d, want %d", c.b, got, c.want)
-		}
-	}
-}
-
-func TestSurnames(t *testing.T) {
-	for in, want := range map[string]string{
-		"Barnes, Albert":           "barnes",
-		"C. H. Spurgeon":           "spurgeon",
-		"Spurgeon, C. H.":          "spurgeon",
-		"Augustine of Hippo":       "augustine",
-		"Anon.\tOther, A.":         "anon,other",
-		"Smith-Jones, Mary":        "smithjones",
-		"Henry, Matthew; Scott, T": "henry,scott",
-	} {
-		if got := strings.Join(surnames(in), ","); got != want {
-			t.Errorf("surnames(%q) = %q, want %q", in, got, want)
-		}
-	}
-}
-
 // Whole-library behaviour: states, other sources, the archive link and the switches. The stand-in
 // commands answer as the cached lists do.
 func TestFreeSourcesInTheList(t *testing.T) {

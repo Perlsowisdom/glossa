@@ -1,13 +1,13 @@
 // Marking text: the small floating toolbar over selected text in any pane that shows text (a Bible,
-// a book, a commentary). It offers the five highlight colours, Underline, Note, Look up and Copy.
-// Clicking a highlight opens the same toolbar for it, with its colour ringed, Underline as a toggle
+// a book, a commentary). It offers the six highlight colours, Underline, Strikethrough, Outline, Note, Look up and Copy.
+// Clicking a highlight opens the same toolbar for it, with its colour ringed, the three marks as toggles
 // and Remove. Alt+click on a word looks it up. After selecting with the keyboard, Tab (or Alt+F10)
 // moves into the toolbar; Escape closes it. The right-click menu (contextmenu.ts) stays as well.
 // Every action calls a command through the view that owns the text.
 
 import { h } from "./dom";
 import { icon } from "./icons";
-import { COLOURS, Colour, Style, parseStyle, styleOf, toolbarPlace, wordAround } from "./markingwords";
+import { COLOURS, Colour, LOOKS, Look, Style, parseStyle, styleOf, toolbarPlace, wordAround } from "./markingwords";
 
 export interface MarkTarget {
   id: string;
@@ -44,7 +44,7 @@ export function closeMarking(): void {
 export function attachMarking(root: HTMLElement, a: MarkActions): Marking {
   let bar: HTMLElement | null = null;
   let mode: { kind: "selection"; range: Range } | { kind: "mark"; target: MarkTarget } | { kind: "custom"; run: Parameters<Marking["showFor"]>[1] } | null = null;
-  let lastStyle: Style = { colour: "yellow", underline: false };
+  let lastStyle: Style = { colour: "yellow", look: "solid" };
 
   const inRoot = (r: Range) => root.contains(r.commonAncestorContainer) || r.intersectsNode(root);
   const selection = (): Range | null => {
@@ -88,8 +88,11 @@ export function attachMarking(root: HTMLElement, a: MarkActions): Marking {
         tool(`Highlight ${c.label.toLowerCase()}`, h("span", { class: `mark-dot dot-${c.id}`, "aria-hidden": "true" }), () => void colour(c.id),
           { "aria-pressed": current ? String(current.colour === c.id) : null, class: `mark-btn mark-swatch${current?.colour === c.id ? " on" : ""}` }))));
       kids.push(h("span", { class: "mark-sep", "aria-hidden": "true" }));
-      kids.push(tool(current?.underline ? "Underline (on)" : "Underline", h("span", { class: "mark-u", "aria-hidden": "true" }, "U"), () => void underline(),
-        { "aria-pressed": current ? String(current.underline) : null, class: `mark-btn${current?.underline ? " on" : ""}` }));
+      for (const l of LOOKS) {
+        const on = current?.look === l.id;
+        kids.push(tool(on ? `${l.label} (on)` : l.label, h("span", { class: `mark-look mark-${l.id}`, "aria-hidden": "true" }, l.id === "underline" ? "U" : l.id === "strikethrough" ? "S" : "O"),
+          () => void look(l.id), { "aria-pressed": current ? String(on) : null, class: `mark-btn${on ? " on" : ""}` }));
+      }
     }
     const noteFn = mode?.kind === "custom" ? mode.run.note : a.note;
     if (noteFn) kids.push(tool("Add a note", h("span", { class: "mark-label" }, icon("pen"), "Note"), () => {
@@ -165,20 +168,21 @@ export function attachMarking(root: HTMLElement, a: MarkActions): Marking {
       if (cur.colour !== c) await a.restyle?.(id, styleOf({ ...cur, colour: c }));
       return;
     }
-    lastStyle = { colour: c, underline: false };
+    lastStyle = { colour: c, look: "solid" };
     await apply(lastStyle);
   }
 
-  async function underline() {
+  // look marks the words in one of the three ways; on a highlight that already has it, it goes back to solid.
+  async function look(l: Exclude<Look, "solid">) {
     if (!mode) return;
     if (mode.kind === "mark") {
       const cur = parseStyle(mode.target.style);
       const id = mode.target.id;
       close();
-      await a.restyle?.(id, styleOf({ ...cur, underline: !cur.underline }));
+      await a.restyle?.(id, styleOf({ ...cur, look: cur.look === l ? "solid" : l }));
       return;
     }
-    await apply({ colour: lastStyle.colour, underline: true });
+    await apply({ colour: lastStyle.colour, look: l });
   }
 
   async function apply(s: Style) {

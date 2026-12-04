@@ -1,35 +1,49 @@
 // Rules for marking text, kept apart from the DOM so they are tested (markingwords.test.ts): the
-// five highlight colours and how a style names a colour and an underline, which highlights a new one
-// replaces, and where the floating selection toolbar goes.
+// six highlight colours and how a style names a colour and a mark (solid, underline, strikethrough or
+// outline), which highlights a new one replaces, and where the floating selection toolbar goes.
 
-export type Colour = "yellow" | "green" | "blue" | "pink" | "purple";
+export type Colour = "yellow" | "green" | "blue" | "pink" | "purple" | "orange";
 
 export const COLOURS: { id: Colour; label: string }[] = [
   { id: "yellow", label: "Yellow" }, { id: "green", label: "Green" }, { id: "blue", label: "Blue" },
-  { id: "pink", label: "Pink" }, { id: "purple", label: "Purple" },
+  { id: "pink", label: "Pink" }, { id: "purple", label: "Purple" }, { id: "orange", label: "Orange" },
+];
+
+// How a highlight is drawn: a solid background, or one of three lines in the colour.
+export type Look = "solid" | "underline" | "strikethrough" | "outline";
+
+export const LOOKS: { id: Exclude<Look, "solid">; label: string }[] = [
+  { id: "underline", label: "Underline" }, { id: "strikethrough", label: "Strikethrough" }, { id: "outline", label: "Outline" },
 ];
 
 export interface Style {
   colour: Colour;
-  underline: boolean;
+  look: Look;
 }
 
-// parseStyle reads a stored style: "green", "green-underline", or the older "underline" (yellow).
+// parseStyle reads a stored style: "green", "green-underline", "green-strikethrough", "green-outline", or the
+// older "underline" (yellow).
 export function parseStyle(style: string): Style {
-  if (style === "underline") return { colour: "yellow", underline: true };
-  const underline = style.endsWith("-underline");
-  const c = style.replace(/-underline$/, "") as Colour;
-  return { colour: COLOURS.some((x) => x.id === c) ? c : "yellow", underline };
+  if (style === "underline") return { colour: "yellow", look: "underline" };
+  const look = LOOKS.find((l) => style.endsWith(`-${l.id}`))?.id ?? "solid";
+  const c = (look === "solid" ? style : style.slice(0, style.length - look.length - 1)) as Colour;
+  return { colour: COLOURS.some((x) => x.id === c) ? c : "yellow", look };
 }
 
 export function styleOf(s: Style): string {
-  return s.underline ? `${s.colour}-underline` : s.colour;
+  return s.look === "solid" ? s.colour : `${s.colour}-${s.look}`;
 }
 
 // hlClasses are the classes that draw a highlight of a style.
 export function hlClasses(style: string): string[] {
   const s = parseStyle(style);
-  return s.underline ? ["hl", `hl-${s.colour}`, "hl-u"] : ["hl", `hl-${s.colour}`];
+  const mark = { solid: "", underline: "hl-u", strikethrough: "hl-s", outline: "hl-o" }[s.look];
+  return mark ? ["hl", `hl-${s.colour}`, mark] : ["hl", `hl-${s.colour}`];
+}
+
+// lookWord names a mark in words for lists ("" for a solid one).
+export function lookWord(look: Look): string {
+  return look === "solid" ? "" : look;
 }
 
 // replaced lists the verse highlights a new one over a..b takes the place of: those wholly inside it.

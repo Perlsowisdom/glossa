@@ -663,3 +663,26 @@ Remove `internal/connect/zotero`, its registration in `internal/command/all/all.
 frontend (`connectwords.ts`, `connectionstate.ts`, `connectionentries.ts`) and the e2e/fake hooks `GLOSSA_ZOTERO_*`. Keep `csljson`,
 `cite_items` and the migration (for one more release). Document: `privacy.md` (Zotero section), the plugin README, `e2e-scope.md`, `followups.md`
 (the `SourcePrefixes` follow-up and group libraries).
+
+## Addendum, 4 December 2026: what T57a decided about highlights (Proposed)
+
+Status: Proposed. ADR 0018 said plugins with `items.read` get highlights in Readium's shape and plugins with `items.write` can hand Glossa
+annotations to place. This records the two calls (`docs/glossa.d.ts`); `apiVersion` stays 1, because they are additions.
+
+- **`glossa.items.annotations({ bookId })` or `({ bible })`** (`items.read` or `items.write`) returns `{ set, count, quotesLeftOut }`: the same Readium
+  `AnnotationSet` that "Export highlights" writes, as data, never as a file. It runs `highlight.export` with no path. The licence rule is the
+  app's: if the book's licence does not allow that much of its text in a file, the quotes are left out and only places are given.
+- **`glossa.items.placeAnnotations(data, { bookId?, bible?, preview? })`** (`items.write`) takes a set, one annotation or a list (an object or the
+  file's text) and runs `highlight.import`. Glossa places them by the same converter, matching and "Couldn't place" rules as the app; the plugin
+  never writes a highlight row. It gets back only counts (`added`, `alreadyThere`, `couldntPlace`, `notHighlights`), the book's id and
+  `needsBook`.
+- **What a plugin cannot do.** `highlight.export` joins the read allow-list and `highlight.import` the write allow-list; `highlight.create`,
+  `highlight.update`, `highlight.delete`, `highlight.unplaced` and `highlight.unplaced_remove` stay out, so a plugin cannot delete a highlight or empty
+  the Couldn't place list. The host never forwards a `path` (a plugin cannot read a file from the disk through this) and never sets `remember`:
+  only the person's own confirmation makes Glossa remember which book a file belongs to. Without a `bookId` and with no remembered match, nothing is
+  added and `needsBook` is true. An import only adds: highlights already in the book are never changed, split or removed (`highlight.create` would
+  split them, so import cuts the new highlight around the old ones instead).
+- **`items.list("highlight")` keeps its plain shape** so that earlier plugins keep working, and gains `tags` and `importedNote`. The Readium shape is
+  `items.annotations`; `highlightForPlugin` stays as the one place the plain shape is made.
+- **Tests.** A plugin can place but not delete (`TestAPluginCanPlaceHighlightsButNeverDeleteOrWriteRows`), and the existing allow-list test still
+  refuses any command with delete, restore or purge in it.

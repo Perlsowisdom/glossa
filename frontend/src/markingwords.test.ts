@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { replaced, wordAround } from "./markingwords";
+import { hlClasses, parseStyle, replaced, styleOf, wordAround } from "./markingwords";
 
 describe("highlight ranges", () => {
   const list = [
@@ -22,5 +22,22 @@ describe("the word under the pointer", () => {
     expect(t.slice(...wordAround(t, 26)!)).toBe("Word");
     expect(t.slice(...wordAround(t, 39)!)).toBe("God’s");
     expect(t.slice(...wordAround(t, 44)!)).toBe("word-play");
+  });
+});
+
+describe("highlight styles", () => {
+  it("reads every stored style, old and new, and writes it back the same", () => {
+    for (const st of ["yellow", "orange", "green-underline", "pink-strikethrough", "orange-outline", "purple-underline"]) {
+      expect(styleOf(parseStyle(st))).toBe(st);
+    }
+    expect(parseStyle("underline")).toEqual({ colour: "yellow", look: "underline" });
+    expect(parseStyle("orange-strikethrough")).toEqual({ colour: "orange", look: "strikethrough" });
+    expect(parseStyle("plaid")).toEqual({ colour: "yellow", look: "solid" });
+  });
+  it("draws each mark with its own class", () => {
+    expect(hlClasses("orange")).toEqual(["hl", "hl-orange"]);
+    expect(hlClasses("blue-strikethrough")).toEqual(["hl", "hl-blue", "hl-s"]);
+    expect(hlClasses("blue-outline")).toEqual(["hl", "hl-blue", "hl-o"]);
+    expect(hlClasses("underline")).toEqual(["hl", "hl-yellow", "hl-u"]);
   });
 });

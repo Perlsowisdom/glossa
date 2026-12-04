@@ -68,6 +68,7 @@ type rendered struct {
 	heading string // the first heading's text
 	marks   []verseMark
 	ids     map[string]int
+	runs    []textRun // only when asked for (sanitizeRuns)
 }
 
 type sanitizer struct {
@@ -88,11 +89,20 @@ type sanitizer struct {
 	mark       bool           // inside a possible verse number element
 	markStrong bool
 	markDepth  int
+
+	runs *pathTracker // follows the document's elements to give each text its CFI path; nil unless asked for
 }
 
 // sanitize renders an HTML or XHTML document's body.
-func sanitize(doc []byte, res resources) rendered {
+func sanitize(doc []byte, res resources) rendered { return sanitizeRuns(doc, res, false) }
+
+// sanitizeRuns is sanitize that can also give where each piece of text sits in the document's own element tree
+// (rendered.runs), for EPUB CFIs.
+func sanitizeRuns(doc []byte, res resources, runs bool) rendered {
 	s := &sanitizer{res: res}
+	if runs {
+		s.runs = &pathTracker{frames: []pathFrame{{}}}
+	}
 	z := xhtml.NewTokenizer(bytes.NewReader(doc))
 	for {
 		tt := z.Next()
@@ -100,6 +110,9 @@ func sanitize(doc []byte, res resources) rendered {
 			break
 		}
 		t := z.Token()
+		if s.runs != nil {
+			s.runs.track(tt, t)
+		}
 		switch tt {
 		case xhtml.TextToken:
 			if s.skip == 0 {
@@ -112,7 +125,11 @@ func sanitize(doc []byte, res resources) rendered {
 	for i := len(s.open) - 1; i >= 0; i-- {
 		s.out.WriteString("</" + s.open[i] + ">")
 	}
-	return rendered{html: s.out.String(), paras: s.para, heading: strings.Join(strings.Fields(s.first.String()), " "), marks: s.marks, ids: s.ids}
+	out := rendered{html: s.out.String(), paras: s.para, heading: strings.Join(strings.Fields(s.first.String()), " "), marks: s.marks, ids: s.ids}
+	if s.runs != nil {
+		out.runs = s.runs.found
+	}
+	return out
 }
 
 // tag mirrors search's paragraph rules (search.htmlBlocks) and writes the element if it is kept.
@@ -228,6 +245,9 @@ func (s *sanitizer) text(t string) {
 		s.started = true
 		fmt.Fprintf(&s.out, `<span class="bp" id="bp-%d" data-p="%d"></span>`, s.para, s.para)
 		s.off = 0
+	}
+	if s.runs != nil && s.para > 0 {
+		s.runs.keep(s.para, s.off, utf16Len(t))
 	}
 	s.noteText(t)
 	defer func() { s.off += utf16Len(t) }()

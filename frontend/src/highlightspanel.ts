@@ -8,8 +8,9 @@ import { Message, Ref, run } from "./api";
 import { installedBibles } from "./bibles";
 import { button, clear, h } from "./dom";
 import { openInGrid } from "./document/open";
+import { exchangeBar } from "./highlightexchange";
 import { icon } from "./icons";
-import { COLOURS, Colour, parseStyle } from "./markingwords";
+import { COLOURS, Colour, lookWord, parseStyle } from "./markingwords";
 import { navigate, setPassage, state } from "./state";
 import type { QuotePart, VerseRange } from "./verserange";
 
@@ -28,6 +29,9 @@ export interface HighlightRow {
   range?: VerseRange;
   module?: string;
   parts?: QuotePart[];
+  // Words that came with an imported highlight (T57a).
+  note?: string;
+  tags?: string[];
 }
 
 interface BookNoteRow {
@@ -72,9 +76,15 @@ export function highlightsPanel(o: HighlightsOptions) {
     "aria-label": o.page ? "Search highlights" : "Search highlights and notes" });
   const chips = h("div", { class: "hl-filters", role: "group", "aria-label": "Colour" });
   const list = h("ul", { class: "hl-list", "aria-live": "polite" });
+  let curModule = "";
+  const exchange = exchangeBar(() => {
+    const sc = o.scope?.() ?? null;
+    if (!sc) return null;
+    return sc.kind === "item" ? { itemId: sc.itemId, title: sc.title } : { module: curModule, title: sc.book };
+  }, () => void refresh());
   const el = h("div", { class: `hl-panel${o.page ? " page" : ""}` },
     o.page ? null : caption, o.page ? null : scopeBtn,
-    h("div", { class: "hl-tools" }, query, chips), msg.el, list, o.footer ?? null);
+    h("div", { class: "hl-tools" }, query, chips), msg.el, list, o.page ? null : exchange, o.footer ?? null);
 
   function drawChips() {
     const chip = (id: Colour | "", label: Node | string, name: string) => {
@@ -104,7 +114,8 @@ export function highlightsPanel(o: HighlightsOptions) {
     caption.textContent = scope ? (scope.kind === "bible" ? `In ${scope.book}` : `In ${scope.title}${inSection ? `, ${scopeUnit(scope.section ?? 0)}` : ""}`) : "";
     scopeBtn.hidden = !(scope?.kind === "item" && scope.section !== undefined);
     scopeBtn.textContent = whole ? "Show this section only" : "Show the whole book";
-    const params: Record<string, unknown> = { module: await module() };
+    curModule = await module();
+    const params: Record<string, unknown> = { module: curModule };
     if (scope?.kind === "bible") params.book = scope.book;
     if (scope?.kind === "item") params.item_id = scope.itemId;
     if (inSection) params.section = scope.section;
@@ -158,8 +169,9 @@ export function highlightsPanel(o: HighlightsOptions) {
       const s = parseStyle(r.style);
       const words = (r.text ?? "").trim();
       const go = h("button", { type: "button", class: "hl-row-main", title: "Go there" },
-        h("span", { class: `hl-text${s.underline ? " u" : ""}` }, words ? `“${words.length > 220 ? `${words.slice(0, 220)}…` : words}”` : h("span", { class: "untitled" }, "(no words kept)")),
-        h("span", { class: "hl-where" }, where(r), s.underline ? " · underline" : ""));
+        h("span", { class: `hl-text${s.look === "solid" ? "" : ` l-${s.look}`}` }, words ? `“${words.length > 220 ? `${words.slice(0, 220)}…` : words}”` : h("span", { class: "untitled" }, "(no words kept)")),
+        h("span", { class: "hl-where" }, where(r), s.look === "solid" ? "" : ` · ${lookWord(s.look)}`),
+        r.note ? h("span", { class: "hl-note" }, r.note.length > 160 ? `${r.note.slice(0, 160)}…` : r.note) : null);
       go.addEventListener("click", () => void jump(r));
       const x = button("", () => void remove(r), { class: "ghost-btn hl-x", "aria-label": `Delete the highlight at ${where(r)}`, title: "Delete highlight" });
       x.append(icon("close"));

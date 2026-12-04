@@ -129,6 +129,16 @@ func (r *Runtime) installServices(g *goja.Object) {
 		kind, id, fields := r.argString(call, 0, "The kind"), r.argString(call, 1, "The id"), r.argMap(call, 2)
 		return r.async(func(ctx context.Context) (any, error) { return r.itemsUpdate(ctx, kind, id, fields) })
 	})
+	set(items, "annotations", func(call goja.FunctionCall) goja.Value {
+		r.need(PermItemsRead, PermItemsWrite)
+		opts := r.argMap(call, 0)
+		return r.async(func(ctx context.Context) (any, error) { return r.itemsAnnotations(ctx, opts) })
+	})
+	set(items, "placeAnnotations", func(call goja.FunctionCall) goja.Value {
+		r.need(PermItemsWrite)
+		data, opts := r.argAny(call, 0), r.argMap(call, 1)
+		return r.async(func(ctx context.Context) (any, error) { return r.itemsPlaceAnnotations(ctx, data, opts) })
+	})
 	set(items, "passages", func(call goja.FunctionCall) goja.Value {
 		r.need(PermItemsRead, PermItemsWrite)
 		list := r.argAny(call, 0)

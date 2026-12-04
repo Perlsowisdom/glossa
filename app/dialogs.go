@@ -34,7 +34,7 @@ func (a *App) PickFolder(title string) (string, error) {
 // SaveFile shows the system's save-file dialog for an export and returns the chosen path, or "".
 // format is the file extension, such as pdf or docx; name is the suggested file name.
 func (a *App) SaveFile(title, name, format string) (string, error) {
-	label := map[string]string{"pdf": "PDF", "docx": "Word document", "html": "Web page", "md": "Markdown"}[format]
+	label := map[string]string{"pdf": "PDF", "docx": "Word document", "html": "Web page", "md": "Markdown", "annotation": "Highlights"}[format]
 	if label == "" {
 		label = format
 	}

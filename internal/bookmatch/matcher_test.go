@@ -1,4 +1,4 @@
-package logosimport
+package bookmatch
 
 import (
 	"strings"
@@ -164,6 +164,38 @@ func TestMatcherCCEL(t *testing.T) {
 		}
 		if got.Item.ID != c.item || got.Confidence != c.conf {
 			t.Errorf("%s: %s %s, want %s %s", c.name, got.Item.ID, got.Confidence, c.item, c.conf)
+		}
+	}
+}
+
+func TestBookYear(t *testing.T) {
+	for _, c := range []struct {
+		b    Book
+		want int
+	}{
+		{Book{Published: "1847"}, 1847},
+		{Book{Published: "1847", Rights: "Copyright 2005 Example"}, 2005},
+		{Book{Published: "1847", Rights: "Public Domain", PublicDomain: true}, 1847},
+		{Book{Published: "n.d."}, 0},
+	} {
+		if got := bookYear(c.b); got != c.want {
+			t.Errorf("bookYear(%+v) = %d, want %d", c.b, got, c.want)
+		}
+	}
+}
+
+func TestSurnames(t *testing.T) {
+	for in, want := range map[string]string{
+		"Barnes, Albert":           "barnes",
+		"C. H. Spurgeon":           "spurgeon",
+		"Spurgeon, C. H.":          "spurgeon",
+		"Augustine of Hippo":       "augustine",
+		"Anon.\tOther, A.":         "anon,other",
+		"Smith-Jones, Mary":        "smithjones",
+		"Henry, Matthew; Scott, T": "henry,scott",
+	} {
+		if got := strings.Join(surnames(in), ","); got != want {
+			t.Errorf("surnames(%q) = %q, want %q", in, got, want)
 		}
 	}
 }
