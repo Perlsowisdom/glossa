@@ -37,7 +37,8 @@ written from the text of these two documents.
 - **Selectors.md proposals** Glossa uses: `SpatialSelector`, value `"x,y,width,height"` with the page in `source`.
   Glossa's PDF highlights are fractions of the page, so it writes one selector per box with the media-fragment
   prefix `percent:` (`"percent:12.5,40,30,2.2"`, as in W3C Media Fragments). On reading, plain numbers are read as
-  points on the page, as the media fragment syntax says.
+  points on the page, as the media fragment syntax says. The page is in `source` as `<file>#page=N` (read as `page=N`, then `meta.page`, then a
+  trailing number).
 
 ## What Glossa adds
 

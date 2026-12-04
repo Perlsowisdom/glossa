@@ -182,6 +182,7 @@ See `glossa.d.ts` for the exact types. In short:
 glossa.register({ ready, menu, button, status, sync, resolve }); // once, while loading
 glossa.items.list("note", { limit: 50 });   glossa.items.get("note", id);   glossa.items.books({ limit, offset, query });
 glossa.items.create("note", { title, body, tags, passage });   glossa.items.update("note", id, { body });   glossa.items.passages(["Jn 3:16"]);
+glossa.items.annotations({ bookId });   glossa.items.placeAnnotations(set, { bookId });
 glossa.links.get(kind, id);  glossa.links.set(kind, id, { outsideId, fingerprint, extra });  glossa.links.list(kind, { prefix });  glossa.links.batch({ set: [...], remove: [...] });  glossa.links.remove(kind, id);
 glossa.net.fetch(url, { method, headers, body, waitOnLimit })   // resolves to { status, ok, headers, body }
 glossa.folder.info();  glossa.folder.list(path);  glossa.folder.read(path);  glossa.folder.write(path, text);
@@ -206,6 +207,10 @@ glossa.ui.notice(text);  glossa.ui.dialog(form);  glossa.ui.stateChanged();
   `passage` moves the note to that passage (`""` frees it), and a sermon takes `passages`, all its passages in order. `items.passages(texts)` says how
   Glossa writes each passage a text names (`"Jn 3:16"` is `"John 3:16"`), or `""` for one it cannot read, so a plugin can compare passages the way
   Glossa does. None of this can delete.
+- `items.annotations({ bookId })` (or `{ bible }`) gives a book's or a Bible's highlights as a Readium Annotations set (`items.read`); `items.placeAnnotations(set, { bookId })`
+  (`items.write`) hands Glossa a set, one annotation or a list to place by the rules of "Import highlights". The plugin never writes highlight rows
+  and cannot delete: what cannot be placed goes to the book's Couldn't place list, a file imported twice adds nothing, and highlights already there are
+  never changed. `apiVersion` stays 1: these are additions.
 - `folder.info()` says whether the person has picked a folder, its path and name, whether it can be used (`problem` is a sentence when it is gone or
   cannot be written to), and an `id` that stays the same for the same folder: keep it, and a plugin notices when the person picks another folder
   (and forgets what it remembered about the old one). It makes and removes one empty file to find out whether the folder can be written to; the

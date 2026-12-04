@@ -24,12 +24,19 @@ import (
 type fakeItems struct {
 	mu      sync.Mutex
 	cmds    []string
+	params  map[string]map[string]any // the last parameters of each command
 	deleted map[string]bool
 }
 
 func (f *fakeItems) Run(_ context.Context, id string, p any) (json.RawMessage, error) {
 	f.mu.Lock()
 	f.cmds = append(f.cmds, id)
+	if m, ok := p.(map[string]any); ok {
+		if f.params == nil {
+			f.params = map[string]map[string]any{}
+		}
+		f.params[id] = m
+	}
 	f.mu.Unlock()
 	switch id {
 	case "note.list":
@@ -46,6 +53,10 @@ func (f *fakeItems) Run(_ context.Context, id string, p any) (json.RawMessage, e
 		return json.RawMessage(`[{"id":"d1","kind":"lesson","title":"D","body":"b","passages":[{"display":"John 1"}]}]`), nil
 	case "document.get", "document.create", "document.update":
 		return json.RawMessage(`{"id":"d1","kind":"sermon","title":"D","body":"b"}`), nil
+	case "highlight.export":
+		return json.RawMessage(`{"count":1,"title":"Book","file_name":"b.annotation","data":"{\"type\":\"AnnotationSet\",\"items\":[{\"type\":\"Annotation\"}]}"}`), nil
+	case "highlight.import":
+		return json.RawMessage(`{"kind":"book","count":2,"added":1,"already_there":0,"unplaced":1,"book":{"item_id":"b1","title":"Book"}}`), nil
 	case "highlight.list":
 		return json.RawMessage(`[{"id":"h1","item_id":"b1","item_title":"Book","text":"words","style":"yellow","locator":{"section":2,"para":3}}]`), nil
 	}
@@ -625,5 +636,57 @@ func TestGlossaDTSListsEveryFunctionAndNothingElse(t *testing.T) {
 	sort.Strings(want)
 	if strings.Join(have, "\n") != strings.Join(want, "\n") {
 		t.Fatalf("glossa.d.ts and the glossa object differ.\nobject: %v\nd.ts:   %v", have, want)
+	}
+}
+
+func TestAPluginCanPlaceHighlightsButNeverDeleteOrWriteRows(t *testing.T) {
+	g := newRig(t)
+	r := g.run(t, withPerms("items.write"), `glossa.register({ async go() {
+	  const set = await glossa.items.annotations({ bookId: "b1" });
+	  const done = await glossa.items.placeAnnotations({ type: "AnnotationSet", items: [] }, { bookId: "b1", path: "C:/secret.annotation", remember: true });
+	  const one = await glossa.items.placeAnnotations("{\"type\":\"Annotation\"}", { bookId: "b1", preview: true });
+	  let bad = "";
+	  try { await glossa.items.placeAnnotations(42, {}); } catch (e) { bad = e.message; }
+	  const names = [];
+	  const walk = (o, p) => { for (const k of Object.keys(o)) { const v = o[k]; if (typeof v === "function") names.push(p + k); else if (v && typeof v === "object") walk(v, p + k + "."); } };
+	  walk(glossa.items, "");
+	  return { set, done, one, bad, names };
+	} });`)
+	out, err := call(t, r, "go", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{`"count":1`, `"added":1`, `"couldntPlace":1`, `"bookId":"b1"`, "AnnotationSet"} {
+		if !strings.Contains(out, want) {
+			t.Fatalf("missing %s in %s", want, out)
+		}
+	}
+	if strings.Contains(out, "delete") || strings.Contains(out, "remove") {
+		t.Fatalf("an items call that deletes: %s", out)
+	}
+	// The path and "remember" the plugin gave never reach the command: only the person says which book a file belongs to.
+	p := g.items.params["highlight.import"]
+	if _, ok := p["path"]; ok {
+		t.Fatalf("a plugin chose a file path: %v", p)
+	}
+	if _, ok := p["remember"]; ok {
+		t.Fatalf("a plugin made Glossa remember a book: %v", p)
+	}
+	if p["preview"] != true || p["item_id"] != "b1" {
+		t.Fatalf("params %v", p)
+	}
+	for _, c := range []string{"highlight.delete", "highlight.update", "highlight.create", "highlight.unplaced_remove", "highlight.unplaced"} {
+		rt := g.run(t, withPerms("items.write"), `glossa.register({})`)
+		if _, err := rt.runItem(context.Background(), c, map[string]any{"id": "h1"}); err == nil {
+			t.Fatalf("a plugin may run %s", c)
+		}
+	}
+	// With items.read alone, a plugin can read the set but not place anything.
+	ro := g.run(t, withPerms("items.read"), `glossa.register({ async go() {
+	  await glossa.items.annotations({ bookId: "b1" });
+	  try { await glossa.items.placeAnnotations({}, { bookId: "b1" }); return "placed"; } catch (e) { return "refused"; }
+	} });`)
+	if out, err := call(t, ro, "go", nil); err != nil || !strings.Contains(out, "refused") {
+		t.Fatalf("read-only plugin: %s %v", out, err)
 	}
 }

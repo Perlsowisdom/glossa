@@ -12,9 +12,9 @@ import (
 // The only commands a plugin's items permissions reach. There is no delete, restore or purge here, and
 // nothing in the bin is touched: a deleted item reads as "in the bin" and is left alone.
 var (
-	itemsReadCommands = map[string]bool{"note.list": true, "note.get": true, "document.list": true, "document.get": true, "highlight.list": true, "library.items": true}
+	itemsReadCommands = map[string]bool{"note.list": true, "note.get": true, "document.list": true, "document.get": true, "highlight.list": true, "library.items": true, "highlight.export": true}
 	// note.move is only reached through items.update with a passage: it attaches a note to other verses or frees it.
-	itemsWriteCommands = map[string]bool{"note.create": true, "note.update": true, "note.move": true, "document.create": true, "document.update": true}
+	itemsWriteCommands = map[string]bool{"note.create": true, "note.update": true, "note.move": true, "document.create": true, "document.update": true, "highlight.import": true}
 )
 
 const (
@@ -24,6 +24,61 @@ const (
 	maxItemReach = 50000
 	maxPassages  = 200
 )
+
+// itemsAnnotations is glossa.items.annotations: a book's or a Bible's highlights as a Readium AnnotationSet. It reads only,
+// and never writes a file: the set comes back as data.
+func (r *Runtime) itemsAnnotations(ctx context.Context, opts map[string]any) (any, error) {
+	p := map[string]any{}
+	copyIf(p, "item_id", opts["bookId"])
+	copyIf(p, "module", opts["bible"])
+	v, err := r.runItem(ctx, "highlight.export", p)
+	if err != nil {
+		return nil, err
+	}
+	out := obj(v)
+	var set any
+	if err := json.Unmarshal([]byte(str(out["data"])), &set); err != nil {
+		return nil, fmt.Errorf("Glossa could not make the file")
+	}
+	return map[string]any{"set": set, "count": out["count"], "quotesLeftOut": out["quotes_left_out"] == true}, nil
+}
+
+// itemsPlaceAnnotations is glossa.items.placeAnnotations. Glossa does the placing, by the same rules as importing a file:
+// the plugin gives an AnnotationSet, one annotation or a list of them, and hands over no highlight rows. It can only add:
+// nothing that is already in the book is changed or removed, and what cannot be placed goes to the book's Couldn't place list.
+// The plugin cannot write a path, and the book is never remembered for the next file: that is the person's to confirm.
+func (r *Runtime) itemsPlaceAnnotations(ctx context.Context, data any, opts map[string]any) (any, error) {
+	var text string
+	switch d := data.(type) {
+	case string:
+		text = d
+	case map[string]any, []any:
+		b, err := json.Marshal(d)
+		if err != nil {
+			return nil, fmt.Errorf("that is not an annotation")
+		}
+		text = string(b)
+	default:
+		return nil, fmt.Errorf("give an AnnotationSet, an annotation or a list of annotations")
+	}
+	if len(text) > maxBodySize*4 {
+		return nil, fmt.Errorf("that is too much to place at once")
+	}
+	p := map[string]any{"data": text}
+	copyIf(p, "item_id", opts["bookId"])
+	copyIf(p, "module", opts["bible"])
+	if b, _ := opts["preview"].(bool); b {
+		p["preview"] = true
+	}
+	v, err := r.runItem(ctx, "highlight.import", p)
+	if err != nil {
+		return nil, err
+	}
+	o := obj(v)
+	// Only counts and the book come back, never more of a book than the plugin could read already.
+	return map[string]any{"added": o["added"], "alreadyThere": o["already_there"], "couldntPlace": o["unplaced"], "notHighlights": o["not_highlights"],
+		"bookId": str(obj(o["book"])["item_id"]), "needsBook": o["needs_book"] == true}, nil
+}
 
 // itemsPassages is glossa.items.passages: each text as Glossa writes the passage it names ("Jn 3:16" is "John 3:16"), or
 // "" when Glossa cannot read it as a passage. It changes nothing.

@@ -216,6 +216,57 @@ interface GlossaItems {
   /** Each text as Glossa writes the passage it names ("Jn 3:16" becomes "John 3:16"), or "" where Glossa cannot read it as a passage. Up to 200 at a
    *  time. Changes nothing. */
   passages(texts: string[]): Promise<string[]>;
+  /** A book's highlights (`bookId`) or a Bible's (`bible`, a module id) as a Readium Annotations set, the same file Glossa's "Export highlights" writes
+   *  (ADR 0018). Reads only; nothing is written to disk. If the book's licence does not allow its words in a file, the quotes are left out
+   *  (`quotesLeftOut`) and only places are given. */
+  annotations(options: { bookId: string } | { bible: string }): Promise<AnnotationsResult>;
+  /** Hand Glossa an AnnotationSet, one annotation or a list of annotations (as an object or as the file's text) to place on a library book
+   *  (`bookId`) or a Bible (`bible`). Glossa does the placing with the rules of "Import highlights": the most exact selector first, then the
+   *  quote with the words around it; highlights it cannot place go to the book's "Couldn't place" list; the same file twice adds nothing; and
+   *  highlights already in the book are never changed or removed. Without a `bookId`, a book Glossa remembers from the person's earlier
+   *  confirmation is used, and otherwise nothing is added and `needsBook` is true. With `preview` nothing is added: only the counts come back.
+   *  Needs items.write. A plugin never writes highlight rows itself and cannot delete a highlight. */
+  placeAnnotations(data: AnnotationSet | Annotation | Annotation[] | string, options?: { bookId?: string; bible?: string; preview?: boolean }): Promise<PlaceResult>;
+}
+
+interface AnnotationsResult {
+  /** A Readium AnnotationSet (https://github.com/readium/annotations): each highlight has a TextQuoteSelector and, by format, an EPUBCFISelector with a
+   *  ProgressionSelector, SpatialSelector boxes (PDF) or a glossa:VerseSelector (Bible); `body` has the note (Markdown), `tags`, `color` and `highlight`. */
+  set: AnnotationSet;
+  count: number;
+  quotesLeftOut: boolean;
+}
+
+interface AnnotationSet {
+  type: "AnnotationSet";
+  about?: { [name: string]: unknown };
+  items: Annotation[];
+  [name: string]: unknown;
+}
+
+interface Annotation {
+  id?: string;
+  type: "Annotation";
+  created?: string;
+  motivation?: string;
+  target?: { source?: string; selector?: { type: string; [name: string]: unknown }[]; meta?: { [name: string]: unknown } };
+  body?: { type?: "TextualBody"; value?: string; format?: string; color?: "pink" | "orange" | "yellow" | "green" | "blue" | "purple" | string; highlight?: "solid" | "underline" | "strikethrough" | "outline" | string; tags?: string[] };
+  [name: string]: unknown;
+}
+
+interface PlaceResult {
+  /** Highlights added (with `preview`, that would be added). */
+  added: number;
+  /** Highlights the book already had. */
+  alreadyThere: number;
+  /** Highlights that could not be placed and went to the Couldn't place list. */
+  couldntPlace: number;
+  /** Annotations that mark no words (bookmarks), which are left out. */
+  notHighlights?: number;
+  /** The book they went on. */
+  bookId: string;
+  /** True when Glossa did not know which book: nothing was added. Ask for a `bookId` (from `items.books`). */
+  needsBook: boolean;
 }
 
 interface ListOptions {
@@ -308,6 +359,9 @@ interface HighlightItem {
   /** The notes at the same place in the book. */
   notes: NoteItem[];
   createdAt: number;
+  /** A note that came with a highlight imported from a file, as Markdown, and its tags. */
+  importedNote?: string;
+  tags?: string[];
 }
 
 interface LinkRecord {
