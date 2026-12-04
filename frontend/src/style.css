@@ -1976,3 +1976,9 @@ button.link.danger-link { color: var(--bad); }
 .plugin-facts dd { margin: 0; }
 .plugin-off { margin: 8px 0; }
 .plugin-browse .store-list { display: grid; gap: 12px; margin-top: 8px; }
+
+/* Highlights exchange (T57a): the Export and Import buttons and the Couldn't place list. */
+.hl-exchange { margin-top: var(--space-3, 0.75rem); }
+.hl-exchange .row { display: flex; gap: var(--space-3, 0.75rem); flex-wrap: wrap; }
+.hl-unplaced h3 { font-size: 0.9rem; margin: var(--space-3, 0.75rem) 0 var(--space-1, 0.25rem); }
+.hl-note { display: block; color: var(--text-muted, inherit); font-size: 0.85em; }

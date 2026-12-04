@@ -96,6 +96,8 @@ type Highlight struct {
 	Range     *VerseRange `json:"range,omitempty" desc:"A Bible highlight on exact words: where they start and end"`
 	Module    string      `json:"module,omitempty" desc:"The Bible the range was made in; other Bibles show the whole verses"`
 	Parts     []QuotePart `json:"parts,omitempty" desc:"Each verse's highlighted words"`
+	Note      string      `json:"note,omitempty" desc:"A note that came with an imported highlight, as Markdown"`
+	Tags      []string    `json:"tags,omitempty" desc:"Tags that came with an imported highlight"`
 }
 
 func (s *service) highlightCreate(ctx context.Context, env *command.Env, p HighlightCreateParams) (Highlight, error) {
@@ -393,8 +395,8 @@ func queryHighlights(ctx context.Context, st *store.Store, where string, args ..
 	if !strings.Contains(where, "ORDER BY") {
 		where += ` ORDER BY h.created_at, h.id`
 	}
-	rows, err := st.Query(ctx, `SELECT h.id, h.style, h.created_at, a.item_id, a.locator_json, a.verse_start, a.verse_end, COALESCE(i.title, '')
-		FROM highlights h JOIN anchors a ON a.id = h.anchor_id LEFT JOIN items i ON i.id = a.item_id WHERE h.deleted_at IS NULL AND (h.style != 'ink' OR json_array_length(json_extract(a.locator_json, '$.ink.strokes')) > 0)`+where, args...)
+	rows, err := st.Query(ctx, `SELECT h.id, h.style, h.created_at, a.item_id, a.locator_json, a.verse_start, a.verse_end, COALESCE(i.title, ''), COALESCE(x.note_md, ''), COALESCE(x.tags_json, '[]')
+		FROM highlights h JOIN anchors a ON a.id = h.anchor_id LEFT JOIN items i ON i.id = a.item_id LEFT JOIN highlight_extras x ON x.highlight_id = h.id WHERE h.deleted_at IS NULL AND (h.style != 'ink' OR json_array_length(json_extract(a.locator_json, '$.ink.strokes')) > 0)`+where, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -403,11 +405,13 @@ func queryHighlights(ctx context.Context, st *store.Store, where string, args ..
 	for rows.Next() {
 		var h Highlight
 		var item, loc sql.NullString
+		var tags string
 		var start, end sql.NullInt64
-		if err := rows.Scan(&h.ID, &h.Style, &h.CreatedAt, &item, &loc, &start, &end, &h.ItemTitle); err != nil {
+		if err := rows.Scan(&h.ID, &h.Style, &h.CreatedAt, &item, &loc, &start, &end, &h.ItemTitle, &h.Note, &tags); err != nil {
 			return nil, err
 		}
 		h.ItemID = item.String
+		_ = json.Unmarshal([]byte(tags), &h.Tags)
 		if loc.Valid && !item.Valid {
 			var v verseLocator
 			if json.Unmarshal([]byte(loc.String), &v) == nil && !v.Range.empty() {

@@ -147,42 +147,66 @@ func collapse(s string) []rune {
 	return out
 }
 
-// Find looks for a quote's words. Spaces and line breaks are not told apart, so a quote from an app that
-// writes text differently still matches. When the words occur more than once, the text before and after them
-// decides, and when it cannot, the answer is Ambiguous. It returns the rune range [a, b) of the words in the
-// document.
-func (d *Doc) Find(q Quote) (a, b int, f Found) {
+// Hit is one place a quote's words occur, with how well the text around it agrees with the quote's prefix and
+// suffix (the number of characters that agree).
+type Hit struct{ A, B, Score int }
+
+// FindAll lists every place a quote's words occur: [A, B) in runes of the document. Spaces and line breaks are not
+// told apart, so a quote from an app that writes text differently still matches.
+func (d *Doc) FindAll(q Quote) []Hit {
 	want := normText(q.Exact)
 	if len(want) == 0 {
-		return 0, 0, NotFound
+		return nil
 	}
 	hay := normalise(d.runes)
-	var hits []int
-	for i := 0; i+len(want) <= len(hay.r); i++ {
-		if runesEqual(hay.r[i:i+len(want)], want) {
-			hits = append(hits, i)
-		}
-	}
-	switch len(hits) {
-	case 0:
-		return 0, 0, NotFound
-	case 1:
-		return d.span(hay, hits[0], len(want))
-	}
 	pre, suf := collapse(q.Prefix), collapse(q.Suffix)
-	best, second, bestAt := -1, -1, 0
-	for _, h := range hits {
-		s := commonSuffix(hay.r[:h], pre) + commonPrefix(hay.r[h+len(want):], suf)
+	var out []Hit
+	for i := 0; i+len(want) <= len(hay.r); i++ {
+		if !runesEqual(hay.r[i:i+len(want)], want) {
+			continue
+		}
+		a, b, _ := d.span(hay, i, len(want))
+		out = append(out, Hit{A: a, B: b, Score: commonSuffix(hay.r[:i], pre) + commonPrefix(hay.r[i+len(want):], suf)})
+	}
+	return out
+}
+
+// Choose picks the best of several places by their scores. One place needs no context. With more, the context
+// must make one clearly better than the rest; otherwise it is Ambiguous and nothing is guessed.
+func Choose(scores []int) (int, Found) {
+	switch len(scores) {
+	case 0:
+		return -1, NotFound
+	case 1:
+		return 0, Unique
+	}
+	best, second, at := -1, -1, 0
+	for i, s := range scores {
 		if s > best {
-			second, best, bestAt = best, s, h
+			second, best, at = best, s, i
 		} else if s > second {
 			second = s
 		}
 	}
 	if best <= 0 || best == second {
-		return 0, 0, Ambiguous
+		return -1, Ambiguous
 	}
-	return d.span(hay, bestAt, len(want))
+	return at, Unique
+}
+
+// Find looks for a quote in the document and picks the place, if it can (see Choose). It returns the rune range
+// [a, b) of the words.
+func (d *Doc) Find(q Quote) (a, b int, f Found) {
+	hits := d.FindAll(q)
+	scores := make([]int, len(hits))
+	for i, h := range hits {
+		scores[i] = h.Score
+	}
+	i, f := Choose(scores)
+	if f != Unique {
+		return 0, 0, f
+	}
+	return hits[i].A, hits[i].B, Unique
 }
 
 // span turns a match in the normalised text back into the original's rune range.
