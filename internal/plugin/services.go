@@ -76,8 +76,9 @@ type NetConfig struct {
 	// HostMap sends a declared host to a program on this computer, for tests: "readwise.io" -> "127.0.0.1:41234".
 	// Only an address on this computer is ever used (see ParseHostMap).
 	HostMap map[string]string
-	// Sleep replaces the wait used for a service's Retry-After (tests).
+	// Sleep replaces the wait used for a service's Retry-After and Backoff, and Now the clock they are measured on (tests).
 	Sleep func(context.Context, time.Duration) error
+	Now   func() time.Time
 }
 
 // StoreLinks keeps links in library.db (the plugin_links table).

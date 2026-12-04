@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -169,5 +170,73 @@ func TestAConnectionThatOnlyBringsThingsInSaysSoInItsManifest(t *testing.T) {
 	m.Permissions = []string{"settings"}
 	if p := strings.Join(m.Validate(CheckOptions{}), "|"); !strings.Contains(p, "sync permission") {
 		t.Fatal(p)
+	}
+}
+
+func TestNetWaitsOutABackoffAndAMaintenanceNotice(t *testing.T) {
+	var mu sync.Mutex
+	var paths []string
+	var unavailable int
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		paths = append(paths, r.URL.Path)
+		down := unavailable > 0
+		if down {
+			unavailable--
+		}
+		mu.Unlock()
+		switch {
+		case down:
+			w.Header().Set("Retry-After", "4")
+			w.WriteHeader(503)
+		case r.URL.Path == "/short":
+			w.Header().Set("Backoff", "7")
+		case r.URL.Path == "/long":
+			w.Header().Set("Backoff", "600")
+		}
+		fmt.Fprint(w, "fine")
+	}))
+	t.Cleanup(srv.Close)
+	now := time.Unix(1000, 0)
+	var waits []time.Duration
+	cfg := NetConfig{Rate: 1000, Burst: 1000, HostMap: map[string]string{"example.com": srv.Listener.Addr().String()},
+		Sleep: func(_ context.Context, d time.Duration) error { waits = append(waits, d); now = now.Add(d); return nil },
+		Now:   func() time.Time { return now }}
+	g := newRig(t)
+	g.svc.Net = cfg
+	r := g.run(t, withPerms("net:example.com"), `glossa.register({
+	  async go() {
+	    const out = [];
+	    await glossa.net.fetch("https://example.com/short", { waitOnLimit: true });
+	    out.push((await glossa.net.fetch("https://example.com/next", { waitOnLimit: true })).status);   // waits out the 7 seconds first
+	    out.push((await glossa.net.fetch("https://example.com/next", { waitOnLimit: true })).status);   // nothing left to wait for
+	    await glossa.net.fetch("https://example.com/long");
+	    out.push((await glossa.net.fetch("https://example.com/next")).status);                           // not asked to wait: sent
+	    const held = await glossa.net.fetch("https://example.com/next", { waitOnLimit: true });          // 600 seconds: not sent, told to slow down
+	    out.push(held.status, held.headers["retry-after"]);
+	    return out;
+	  } });`)
+	out, err := call(t, r, "go", nil)
+	if err != nil || out != `[200,200,200,429,"601"]` {
+		t.Fatal(out, err)
+	}
+	if len(waits) != 1 || waits[0] != 7*time.Second {
+		t.Fatalf("it waited %v", waits)
+	}
+	mu.Lock()
+	n := len(paths)
+	mu.Unlock()
+	if n != 5 {
+		t.Fatalf("a request was sent while the service said to wait: %v", paths)
+	}
+	// A 503 with a Retry-After is waited out like a 429; a 503 without one is handed over.
+	mu.Lock()
+	unavailable = 1
+	mu.Unlock()
+	waits = nil
+	now = now.Add(time.Hour)
+	r2 := g.run(t, withPerms("net:example.com"), `glossa.register({ async go() { return (await glossa.net.fetch("https://example.com/other", { waitOnLimit: true })).status; } });`)
+	if out, err := call(t, r2, "go", nil); err != nil || out != "200" || len(waits) != 1 || waits[0] != 4*time.Second {
+		t.Fatal(out, err, waits)
 	}
 }

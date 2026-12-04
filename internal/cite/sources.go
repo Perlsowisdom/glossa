@@ -23,13 +23,19 @@ const (
 	KindManual  = "manual"
 )
 
+// SourcePrefixes are the prefixes a plugin's sources may have: the ids of the plugins that offer sources. A citation is
+// written [@prefix:key], and Glossa's writing format (markdown.go here, citeformat.ts in the editor) reads only the
+// prefixes it knows, so that ordinary text such as [@note:3] stays text. Another reference manager's id is added here and
+// in those two places.
+var SourcePrefixes = []string{"zotero"}
+
 // Source is a thing that can be cited, as the picker lists it.
 type Source struct {
 	Key    string `json:"key" desc:"Pass this as the key of a citation"`
 	Kind   string `json:"kind" enum:"library,bible,zotero,manual"`
 	Title  string `json:"title"`
 	Detail string `json:"detail,omitempty" desc:"Authors and year, or what the version is"`
-	Kept   bool   `json:"kept,omitempty" desc:"A Zotero item whose copy is already kept in this library"`
+	Kept   bool   `json:"kept,omitempty" desc:"A source from a plugin (Zotero) whose copy is already kept in this library"`
 }
 
 // KindOf says what kind of source a key names.
@@ -48,6 +54,8 @@ func KindOf(key string) string {
 }
 
 func idOf(key string) string { return key[strings.Index(key, ":")+1:] }
+
+func prefixOf(key string) string { return key[:strings.Index(key, ":")] }
 
 // Resolver finds sources and renders citations. It reaches the library, the Bibles and Zotero
 // through the command registry, the same way the interface does.
@@ -84,7 +92,7 @@ type SearchResult struct {
 }
 
 // Search looks for sources by words in their title or author, across the library, the installed
-// Bibles, the kept and live Zotero items, and manual entries.
+// Bibles, manual entries, and the kept and live sources of the plugins that offer them (Zotero).
 func (r *Resolver) Search(ctx context.Context, env *command.Env, query string, limit int) SearchResult {
 	if limit <= 0 || limit > 100 {
 		limit = 30
@@ -94,11 +102,9 @@ func (r *Resolver) Search(ctx context.Context, env *command.Env, query string, l
 	res.Sources = append(res.Sources, r.searchBibles(ctx, env, query)...)
 	res.Sources = append(res.Sources, r.searchManual(ctx, env, query, limit)...)
 	res.Sources = append(res.Sources, r.searchLibrary(ctx, env, query, limit)...)
-	z, note := r.searchZotero(ctx, env, query, limit)
+	z, notes := r.searchPlugins(ctx, env, query, limit)
 	res.Sources = append(res.Sources, z...)
-	if note != "" {
-		res.Notes = append(res.Notes, note)
-	}
+	res.Notes = append(res.Notes, notes...)
 	return res
 }
 
@@ -256,64 +262,113 @@ func (r *Resolver) searchManual(ctx context.Context, env *command.Env, query str
 	return out
 }
 
-// searchZotero lists Zotero items through the connection when it is on, and the kept copies
-// otherwise, so a source cited before can be cited again with Zotero off.
-func (r *Resolver) searchZotero(ctx context.Context, env *command.Env, query string, limit int) ([]Source, string) {
-	keptKeys := map[string]bool{}
-	ws := words(query)
-	var out []Source
-	for _, k := range r.kept(ctx, env, "zotero") {
-		keptKeys[k.key] = true
-		if matches(ws, k.item.Title, authorsOf(k.item), fmt.Sprint(k.item.Year())) {
-			out = append(out, Source{Key: k.key, Kind: KindZotero, Title: k.title, Detail: detail(authorsOf(k.item), k.item.Year()), Kept: true})
+// keptPrefixes are the sources of items whose kept copies are listed: Zotero's always (documents cite it, and its copies
+// stay when it is off), each plugin that is on, and any other plugin a copy was kept from.
+func (r *Resolver) keptPrefixes(ctx context.Context, env *command.Env, ps []Provider) []string {
+	out := []string{"zotero"}
+	seen := map[string]bool{"zotero": true}
+	add := func(id string) {
+		if !seen[id] && !ReservedPrefix(id) {
+			seen[id] = true
+			out = append(out, id)
 		}
 	}
-	var got struct {
-		Items []struct {
-			Key     string `json:"key"`
-			Title   string `json:"title"`
-			Authors string `json:"authors"`
-			Year    int    `json:"year"`
-		} `json:"items"`
+	for _, p := range ps {
+		add(p.ID())
 	}
-	cmd, p := "zotero.items", map[string]any{"limit": limit}
-	if query != "" {
-		cmd, p = "zotero.search", map[string]any{"query": query, "limit": limit}
-	}
-	err := r.run(ctx, env, cmd, p, &got)
-	var ce *command.Error
-	switch {
-	case err == nil:
-	case errors.As(err, &ce) && ce.Code == "off":
-		return out, ""
-	default:
-		msg := "Zotero could not be reached"
-		if errors.As(err, &ce) {
-			msg = ce.Message
+	if env != nil && env.Store != nil {
+		if rows, err := env.Store.Query(ctx, `SELECT DISTINCT connection FROM cite_items ORDER BY connection`); err == nil {
+			defer rows.Close()
+			for rows.Next() {
+				var c string
+				if rows.Scan(&c) == nil {
+					add(c)
+				}
+			}
 		}
-		return out, msg
 	}
-	have := map[string]bool{}
-	for _, s := range out {
-		have[s.Key] = true
-	}
-	for _, it := range got.Items {
-		key := "zotero:" + it.Key
-		if have[key] {
-			continue
-		}
-		out = append(out, Source{Key: key, Kind: KindZotero, Title: it.Title, Detail: detail(it.Authors, it.Year), Kept: keptKeys[key]})
-	}
-	return out, ""
+	return out
 }
 
-// Keep makes sure a cited source can be rendered later without the program it came from: a Zotero
-// item is kept in cite_items. Other kinds need nothing.
+func sourceOf(prefix, key, title, detail string, kept bool) Source {
+	k := prefix + ":" + key
+	return Source{Key: k, Kind: KindOf(k), Title: title, Detail: detail, Kept: kept}
+}
+
+// searchPlugins lists the sources plugins offer when they are on, and the kept copies otherwise, so a source cited
+// before can be cited again with its plugin off. The note says, in plain words, what could not be reached.
+func (r *Resolver) searchPlugins(ctx context.Context, env *command.Env, query string, limit int) ([]Source, []string) {
+	ps := r.providers(ctx, env)
+	byID := map[string]Provider{}
+	for _, p := range ps {
+		byID[p.ID()] = p
+	}
+	ws := words(query)
+	var out []Source
+	var notes []string
+	for _, prefix := range r.keptPrefixes(ctx, env, ps) {
+		keptKeys := map[string]bool{}
+		have := map[string]bool{}
+		for _, k := range r.kept(ctx, env, prefix) {
+			keptKeys[k.key] = true
+			if matches(ws, k.item.Title, authorsOf(k.item), fmt.Sprint(k.item.Year())) {
+				have[k.key] = true
+				out = append(out, sourceOf(prefix, idOf(k.key), k.title, detail(authorsOf(k.item), k.item.Year()), true))
+			}
+		}
+		p := byID[prefix]
+		if p == nil {
+			continue
+		}
+		page, err := r.listItems(ctx, env, p, query, "", 0, limit)
+		if err != nil {
+			notes = append(notes, messageOf(failure(p, err)))
+			continue
+		}
+		for _, e := range page.Entries {
+			key := prefix + ":" + e.Key
+			if have[key] {
+				continue
+			}
+			out = append(out, sourceOf(prefix, e.Key, e.Item.Title, detail(authorsOf(e.Item), e.Item.Year()), keptKeys[key]))
+		}
+	}
+	return out, notes
+}
+
+// Keep makes sure a cited source can be rendered later without the program it came from: a source from a plugin is kept
+// in cite_items (a copy already kept is left as it is when the plugin cannot be reached). Other kinds need nothing.
 func (r *Resolver) Keep(ctx context.Context, env *command.Env, key string) error {
 	if KindOf(key) != KindZotero {
 		return nil
 	}
-	return r.run(ctx, env, "zotero.cite", map[string]any{"key": idOf(key)}, &struct{}{})
+	prefix, id := prefixOf(key), idOf(key)
+	if !sourceKeyRe.MatchString(id) {
+		return command.Errorf("bad_params", "%q is not a source key", key)
+	}
+	var liveErr error
+	if p := r.provider(ctx, env, prefix); p != nil {
+		e, version, err := r.fetchItem(ctx, env, p, id)
+		if err == nil {
+			_, err = keepCopy(ctx, env, prefix, e, version)
+			return err
+		}
+		if errors.Is(err, ErrNotFound) || ctx.Err() != nil {
+			return failure(p, err)
+		}
+		liveErr = failure(p, err)
+	}
+	if hasKept(ctx, env, key) {
+		return nil
+	}
+	if liveErr != nil {
+		return liveErr
+	}
+	name := prefix
+	if prefix == "zotero" {
+		name = "Zotero"
+	}
+	return command.Errorf("off", "%s is turned off and this source has not been kept. Turn it on in Settings → Plugins first.", name)
 }
 
 // Item is a source for the engine: its CSL-JSON, or for a Bible the version's names.
@@ -386,14 +441,12 @@ func (r *Resolver) keptItem(ctx context.Context, env *command.Env, key string) I
 		}
 	}
 	if KindOf(key) == KindZotero {
-		var got struct {
-			CSL map[string]any `json:"csl"`
+		if p := r.provider(ctx, env, prefixOf(key)); p != nil {
+			if e, _, err := r.fetchItem(ctx, env, p, idOf(key)); err == nil {
+				return Item{Key: key, CSL: toMap(e.Item, key)}
+			}
 		}
-		if err := r.run(ctx, env, "zotero.item", map[string]any{"key": idOf(key)}, &got); err == nil && got.CSL != nil {
-			got.CSL["id"] = key
-			return Item{Key: key, CSL: got.CSL}
-		}
-		return Item{Key: key, Gone: "this Zotero item was not kept and Zotero is not available"}
+		return Item{Key: key, Gone: "this source was not kept and the program it came from is not available"}
 	}
 	return Item{Key: key, Gone: "this entry is gone"}
 }
@@ -599,4 +652,22 @@ func (r *Resolver) Describe(ctx context.Context, env *command.Env, key string) (
 		s.Title, s.Detail = c.Title, detail(authorsOf(c), c.Year())
 	}
 	return s, ""
+}
+
+// toMap is an item as the engine takes it: a map with the source's key as its id.
+func toMap(it csljson.Item, key string) map[string]any {
+	raw, _ := json.Marshal(it)
+	var m map[string]any
+	_ = json.Unmarshal(raw, &m)
+	m["id"] = key
+	return m
+}
+
+// messageOf is the sentence in an error: a command error's message, else its text.
+func messageOf(err error) string {
+	var ce *command.Error
+	if errors.As(err, &ce) {
+		return ce.Message
+	}
+	return err.Error()
 }

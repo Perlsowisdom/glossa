@@ -8,8 +8,11 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"reflect"
+	"regexp"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 )
 
 // Item is one source. Field names and types follow CSL-JSON; unknown fields are dropped.
@@ -251,4 +254,74 @@ func Parse(data []byte) ([]Item, error) {
 		}
 	}
 	return out, nil
+}
+
+// Limits on one item that comes from outside Glossa (a plugin's answer). An item over a limit is refused or cut
+// down; nothing a plugin sends is kept or drawn before it has been through Sanitize.
+const (
+	MaxItemBytes = 64 << 10 // the item as JSON
+	maxShort     = 2000     // a title, a publisher, a name...
+	maxLong      = 20000    // an abstract or a note
+	maxNames     = 200      // names in one list
+)
+
+var typeRe = regexp.MustCompile(`^[a-z]+(-[a-z]+)*$`)
+
+// Sanitize reads one CSL-JSON item from outside. Fields Glossa does not know are dropped, text is cut to a sensible
+// length, a list of names is cut, and an item that is too big, has no id or no known-looking type is refused. It is
+// the only way a plugin's item becomes one Glossa keeps or renders.
+func Sanitize(raw []byte) (Item, error) {
+	if len(raw) > MaxItemBytes {
+		return Item{}, fmt.Errorf("csljson: the item is bigger than %d KB", MaxItemBytes>>10)
+	}
+	var it Item
+	if err := json.Unmarshal(raw, &it); err != nil {
+		return Item{}, fmt.Errorf("csljson: %w", err)
+	}
+	if it.ID == "" || !typeRe.MatchString(it.Type) || len(it.Type) > 40 {
+		return Item{}, fmt.Errorf("csljson: the item has no id or no usable type")
+	}
+	clipFields(reflect.ValueOf(&it).Elem())
+	return it, nil
+}
+
+func clipFields(v reflect.Value) {
+	t := v.Type()
+	for i := 0; i < v.NumField(); i++ {
+		f, sf := v.Field(i), t.Field(i)
+		switch {
+		case f.Kind() == reflect.String:
+			limit := maxShort
+			if sf.Name == "Abstract" || sf.Name == "Note" {
+				limit = maxLong
+			}
+			f.SetString(clipRunes(f.String(), limit))
+		case f.Kind() == reflect.Ptr && !f.IsNil() && f.Type().Elem() == reflect.TypeOf(Date{}):
+			clipDate(f.Interface().(*Date))
+		case f.Kind() == reflect.Slice && f.Type().Elem() == reflect.TypeOf(Name{}):
+			if f.Len() > maxNames {
+				f.Set(f.Slice(0, maxNames))
+			}
+			for j := 0; j < f.Len(); j++ {
+				clipFields(f.Index(j))
+			}
+		}
+	}
+}
+
+func clipRunes(s string, n int) string {
+	if len(s) <= n {
+		return s
+	}
+	for n > 0 && !utf8.RuneStart(s[n]) {
+		n--
+	}
+	return s[:n]
+}
+
+func clipDate(d *Date) {
+	d.Literal = clipRunes(d.Literal, maxShort)
+	if d.End != nil {
+		clipDate(d.End)
+	}
 }

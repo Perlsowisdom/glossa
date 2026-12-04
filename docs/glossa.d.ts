@@ -36,8 +36,6 @@ interface Glossa {
   readonly settings: GlossaSettings;
   /** Helpers for keeping two sides in step. Needs sync. */
   readonly sync: GlossaSync;
-  /** Offering sources to cite. Not yet supported: it throws. */
-  readonly cite: GlossaCite;
   /** Notices and forms, drawn by Glossa. */
   readonly ui: GlossaUi;
 }
@@ -84,9 +82,81 @@ interface PluginHandlers {
   remove?(call: { name: string }): unknown | Promise<unknown>;
   /** Delete a folder and everything in it. */
   removeAll?(call: { dir: string }): unknown | Promise<unknown>;
+  /** Answers the questions the citation picker and the citation engine ask about this plugin's sources. Needs the cite permission, and
+   *  a plugin id that is not one Glossa uses for its own sources (lib, bible, manual). A source's key in a document is `<plugin id>:<key>`
+   *  (`zotero:ABCD2345`), so a key stays the same whatever Glossa version asks. The plugin only answers: Glossa keeps the copies, draws
+   *  the citations and checks every item you send (up to 64 KB each; text is cut and fields CSL-JSON does not know are dropped).
+   *  Throw an error with `plain = true` to give the person a sentence ("Zotero is not running."). Throw one with `code` set to "not_found"
+   *  when the source is not there. */
+  cite?(call: CiteCall): CiteReply | Promise<CiteReply>;
   /** The person turned the plugin off. Forget what should not outlive that (it has a few seconds). It never stops
    *  the switch, and settings, key and links are kept as they are unless you change them here. */
   disabled?(): unknown | Promise<unknown>;
+}
+
+/** What Glossa asks of a plugin that offers sources to cite. */
+type CiteCall =
+  /** A page of sources, newest or best first as you like, or those that match `query` (words in titles, authors and years). `collection`
+   *  limits it to one of your collections. `limit` is at most 100; `start` is where this page starts (the `nextStart` of the last one). */
+  | { op: "items"; query?: string; collection?: string; start?: number; limit: number }
+  /** Your collections, if you have them. Answer `{ collections: [] }` if you don't. */
+  | { op: "collections" }
+  /** One source. */
+  | { op: "item"; key: string }
+  /** Whether sources Glossa keeps copies of have changed since `since` (the `version` you sent with them): answer `{ notModified: true }`,
+   *  or send the ones that are still there with a new `version`. A source you leave out is kept as it is. */
+  | { op: "changed"; keys: string[]; since?: number };
+
+type CiteReply = CiteItemsReply | CiteCollectionsReply | CiteItemReply | CiteChangedReply;
+
+/** A source as CSL-JSON (https://citeproc-js.readthedocs.io/en/latest/csl-json/markup.html): the fields Glossa knows are used, others dropped. */
+interface CslItem {
+  /** Any text; Glossa makes it `<plugin id>:<key>`. */
+  id: string;
+  /** A CSL type such as "book", "chapter", "article-journal", "webpage". */
+  type: string;
+  title?: string;
+  author?: CslName[];
+  editor?: CslName[];
+  issued?: { "date-parts"?: (number | string)[][]; literal?: string };
+  [field: string]: unknown;
+}
+
+interface CslName {
+  family?: string;
+  given?: string;
+  literal?: string;
+  [part: string]: unknown;
+}
+
+interface CiteItemsReply {
+  /** Each source with the key you know it by (letters, digits, `_`, `.` and `-`; up to 64). */
+  items: { key: string; csl: CslItem }[];
+  /** How many there are in all, when you know. */
+  total?: number;
+  /** Where the next page starts; leave out on the last page. */
+  nextStart?: number;
+  /** Where the answer came from, in plain words ("the Zotero app on this computer"). */
+  via?: string;
+}
+
+interface CiteCollectionsReply {
+  collections: { key: string; name: string; parent?: string; items?: number }[];
+  via?: string;
+}
+
+interface CiteItemReply {
+  csl: CslItem;
+  /** The version of your library this was taken at; Glossa sends it back with `changed`. */
+  version?: number;
+  via?: string;
+}
+
+interface CiteChangedReply {
+  notModified?: boolean;
+  version?: number;
+  items?: { key: string; csl: CslItem }[];
+  via?: string;
 }
 
 /** Why a sync runs: "now" (the person pressed Sync now), "start" (Glossa opened) or "all" (a button the plugin declared with
@@ -370,10 +440,6 @@ interface GlossaSync {
   decide(glossaNow: string, glossaThen: string, theirsNow: string, theirsThen: string, same: boolean): "nothing" | "keepOther" | "keepOwn" | "ask";
   /** The two texts cut where they first differ, for a conflict. */
   excerpt(glossa: string, theirs: string): { glossa: string; theirs: string };
-}
-
-interface GlossaCite {
-  sources(): never;
 }
 
 interface DialogOption {

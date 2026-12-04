@@ -593,3 +593,73 @@ T63a turns Settings → Plugins into the manager the user asked for ("plugin man
 ### What T63b must document
 
 The master switch and what it stops; Installed, its search and the group of included plugins with Add back; a plugin's own page and where it is in Settings; Browse, its details view and the one line about fetching; that Update appears after Browse has been opened; and `plugin.all_off` for the command reference.
+
+## Addendum, 4 December 2026: what T55a decided (Proposed)
+
+Status: Proposed. It records how Zotero became a plugin (T55a) and what the host gained to make that possible: the `cite` permission. The Go
+connection and its card stay until T55b. ADR 0017 said: "The citation engine and styles stay in the core; the plugin supplies sources to it
+through a `cite` permission, so other reference managers could do the same."
+
+### The `cite` permission (step 1)
+
+- **What a plugin does.** A plugin with `cite` registers one handler, `cite(call)`, and answers four questions (`docs/glossa.d.ts`):
+  `{ op: "items", query?, collection?, start?, limit }` (a page of its sources, or those that match words in a title, author or year),
+  `{ op: "collections" }`, `{ op: "item", key }` (one source as CSL-JSON) and `{ op: "changed", keys, since }` (has the library moved on since
+  the version Glossa kept a copy at? Answer `{ notModified: true }`, or send what is still there). Every source is `{ key, csl }`. A plugin that
+  does not know a source throws an error with `code` "not_found"; one that wants the person to read a sentence throws with `plain = true`. The
+  old `glossa.cite.sources()` stub is gone.
+- **The core keeps everything about citing**: the engine, the styles, the picker, the `[@prefix:key]` syntax and the `cite_items` kept copies. The
+  plugin is only asked. It cannot write to `cite_items` or anything else through this permission, and with only `cite` it cannot reach items, links
+  or the network either. `internal/cite` calls the active plugins through a small `Provider` interface (`cite.SetProviders`, set by the plugin
+  host when it is registered, so any registry that holds both finds them); the resolver in `internal/export` shares it.
+- **Every item is checked.** What a plugin returns goes through `csljson.Sanitize` before it is kept or drawn: more than 64 KB, no id, or a type
+  that is not lower-case words with dashes refuses the item; text is cut (2,000 characters, 20,000 for an abstract or note), a list of names is cut
+  to 200, and fields CSL-JSON does not know are dropped. The id is always made `<plugin id>:<key>` by the core, whatever the plugin wrote, and a key
+  must be letters, digits, `_`, `.` and `-` (up to 64). An item that fails is left out and the rest of the page is used. A whole answer over 8 MB is refused.
+- **Keys and prefixes.** A source's prefix is the plugin's id, so documents keep citing `[@zotero:ABCD2345]`. A plugin whose id is one of the core's
+  prefixes (`lib`, `bible`, `manual`) is refused with a plain sentence at install, and the ids of the built-in plugins stay reserved to them as
+  before. Glossa's writing format reads only the prefixes it knows, so that ordinary text such as `[@note:3]` stays text (an existing test keeps
+  that); `cite.SourcePrefixes` lists them (only `zotero` now). A plugin with another id that asks for `cite` is refused ("cannot offer sources yet")
+  until its prefix is added to that list, `internal/cite/markdown.go` and `frontend/src/editor/citeformat.ts`: one reviewed change, so a plugin
+  cannot put its own markers into people's documents.
+- **`internal/cite/sources.go` asks the active plugins** instead of the `zotero.*` commands, with the same behaviour: kept copies first, then the
+  plugin's own list or search; the "kept" mark; a note in plain words when a plugin cannot be reached (and the kept copies still shown); `cite.keep`
+  keeps a copy when a citation is added and leaves an existing copy alone if the plugin cannot be reached; a document renders from the kept copy
+  with the plugin off or unreachable. New: `cite.refresh` (was `zotero.refresh`) updates the kept copies of every active plugin, asking only
+  whether its library changed (`changed`, with the version each copy was taken at).
+- **The install screen** says, for `cite`: "Offer sources for you to cite in your writing. It tells Glossa about them and can't change anything
+  else." Nothing about "Not reviewed", the approval or the limits changed.
+
+### The plugin (step 2)
+
+- `plugins/zotero/` (TypeScript, bundled into `internal/plugin/builtin/zotero/` and checked against its source like the others) asks for
+  `cite`, `secret`, `settings`, `net:api.zotero.org` and `net:loopback:23119`, nothing else. It asks the Zotero app on this computer first
+  (`localhost:23119`), then zotero.org with the key. Its card has the same key field, "Test connection" button and status lines as the Go
+  connection's, with the same plain error sentences. All requests wait for `Backoff` and `Retry-After`.
+- **Host change.** `Backoff` and `Retry-After` are now waited out by the host per host (up to 90 seconds, three retries; a longer wait comes back
+  as a 429 with `retry-after`), and a 503 with `Retry-After` counts as a 429; a 503 without one reads "slow down". For tests of the whole app,
+  `GLOSSA_PLUGIN_HOSTS` accepts `localhost:23119=<address on this computer>`; the plugin must still have declared the port.
+
+### Moving people over (step 3)
+
+On the first start after the update (`migrateZotero`, in `Prepare`, once per device): if the Zotero connection was on, the plugin is turned on
+and the connection's setting becomes `{"enabled": false}`. The zotero.org key moves from the credential `connect.zotero.key` to the plugin's slot
+(`plugin.zotero.secret`), and the old one is removed only when the slot holds the same value; a different key already in the slot is never
+replaced and the old key stays. The marker is written last, so a failure runs again safely. Kept copies in `cite_items` and `[@zotero:KEY]`
+in documents are not touched.
+
+### Differences from today
+
+- Group libraries are still not browsed (the Go connection never did either, ADR 0014); the brief's "user and group libraries" is not met.
+- Backoff waits are done by the host (90 seconds, three retries) instead of 30 seconds and two.
+- "Zotero is not running" is told apart by the host's "could not reach" error text.
+- The status line is a live check each time the card opens.
+- `zotero.refresh` is now `cite.refresh`; the `zotero.*` commands of the Go connection still exist until T55b.
+- A `cite` plugin other than `zotero` is refused until its prefix is added to `cite.SourcePrefixes` and the two parsers.
+
+### What T55b must know
+
+Remove `internal/connect/zotero`, its registration in `internal/command/all/all.go`, the `zotero.*` commands, the Go-connection parts of the
+frontend (`connectwords.ts`, `connectionstate.ts`, `connectionentries.ts`) and the e2e/fake hooks `GLOSSA_ZOTERO_*`. Keep `csljson`,
+`cite_items` and the migration (for one more release). Document: `privacy.md` (Zotero section), the plugin README, `e2e-scope.md`, `followups.md`
+(the `SourcePrefixes` follow-up and group libraries).

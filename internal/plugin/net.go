@@ -26,8 +26,10 @@ type FetchInit struct {
 	Method  string            `json:"method"`
 	Headers map[string]string `json:"headers"`
 	Body    string            `json:"body"`
-	// WaitOnLimit: when the service answers 429 (slow down) with a Retry-After of up to 90 seconds, Glossa waits and asks
-	// again, up to 3 times and 100 seconds in all, then hands over the last reply as it is. A plugin has no timers.
+	// WaitOnLimit: when the service answers 429 (slow down), or 503 with a Retry-After, with a wait of up to 90 seconds, Glossa
+	// waits and asks again, up to 3 times and 100 seconds in all, then hands over the last reply as it is. A Backoff header
+	// (seconds) on an earlier reply is waited out before the next request to that host the same way; a Backoff too long to wait
+	// out is answered with a 429 and a Retry-After, without asking. A plugin has no timers.
 	WaitOnLimit bool `json:"waitOnLimit"`
 }
 
@@ -55,6 +57,9 @@ type netClient struct {
 	cfg     NetConfig
 	client  *http.Client
 	lim     *limiter
+
+	bmu     sync.Mutex
+	backoff map[string]time.Time // host -> not before, from a Backoff header
 }
 
 func newNetClient(p Perms, version string, cfg NetConfig) *netClient {
@@ -73,7 +78,7 @@ func newNetClient(p Perms, version string, cfg NetConfig) *netClient {
 	if cfg.Timeout <= 0 {
 		cfg.Timeout = 30 * time.Second
 	}
-	c := &netClient{perms: p, version: version, cfg: cfg, lim: newLimiter(cfg.Rate, cfg.Burst), mapped: map[string]string{}, ports: map[int]bool{}}
+	c := &netClient{perms: p, version: version, cfg: cfg, lim: newLimiter(cfg.Rate, cfg.Burst), mapped: map[string]string{}, ports: map[int]bool{}, backoff: map[string]time.Time{}}
 	for host, addr := range cfg.HostMap {
 		if clean, port, err := CleanLoopback(addr); err == nil { // only an address on this computer is ever used
 			c.mapped[strings.ToLower(host)], c.ports[port] = clean, true
@@ -81,6 +86,9 @@ func newNetClient(p Perms, version string, cfg NetConfig) *netClient {
 	}
 	if cfg.Sleep == nil {
 		c.cfg.Sleep = sleepCtx
+	}
+	if cfg.Now == nil {
+		c.cfg.Now = time.Now
 	}
 	var rt http.RoundTripper = cfg.Transport
 	if rt == nil {
@@ -194,14 +202,29 @@ func (c *netClient) fetch(ctx context.Context, rawURL string, in FetchInit) (Fet
 	}
 	if target, ok := c.mapped[strings.ToLower(u.Hostname())]; ok && u.Scheme == "https" {
 		u.Scheme, u.Host = "http", target // a test points a declared host at a program on this computer
+	} else if u.Scheme == "http" {
+		// ... and a declared port on this computer ("localhost:23119") at another one, so a test never reaches the real program
+		if target, ok := c.mapped[strings.ToLower(u.Hostname())+":"+u.Port()]; ok {
+			u.Host = target
+		}
 	}
 	waited := time.Duration(0)
 	for attempt := 0; ; attempt++ {
+		if left := c.backoffLeft(u.Host); in.WaitOnLimit && left > 0 {
+			if left > maxRetryWait || waited+left > maxWaitTotal {
+				return FetchReply{Status: 429, Headers: map[string]string{"retry-after": strconv.Itoa(int(left.Seconds()) + 1)}}, nil
+			}
+			waited += left
+			if err := c.cfg.Sleep(ctx, left); err != nil {
+				return FetchReply{}, netError(err, u.Hostname())
+			}
+		}
 		rep, err := c.once(ctx, method, u, in)
 		if err != nil {
 			return FetchReply{}, err
 		}
-		if rep.Status != 429 || !in.WaitOnLimit || attempt >= maxRetries {
+		c.noteBackoff(u.Host, rep)
+		if !slowDown(rep) || !in.WaitOnLimit || attempt >= maxRetries {
 			return rep, nil
 		}
 		wait := defaultWait
@@ -219,6 +242,29 @@ func (c *netClient) fetch(ctx context.Context, rawURL string, in FetchInit) (Fet
 			return FetchReply{}, netError(err, u.Hostname())
 		}
 	}
+}
+
+// slowDown says whether a reply asks the caller to wait: 429, or 503 with a Retry-After.
+func slowDown(rep FetchReply) bool {
+	_, has := rep.Headers["retry-after"]
+	return rep.Status == 429 || (rep.Status == 503 && has)
+}
+
+// noteBackoff remembers a Backoff header (seconds) as "no request to that host before then".
+func (c *netClient) noteBackoff(host string, rep FetchReply) {
+	n, err := strconv.Atoi(strings.TrimSpace(rep.Headers["backoff"]))
+	if err != nil || n <= 0 {
+		return
+	}
+	c.bmu.Lock()
+	c.backoff[host] = c.cfg.Now().Add(time.Duration(n) * time.Second)
+	c.bmu.Unlock()
+}
+
+func (c *netClient) backoffLeft(host string) time.Duration {
+	c.bmu.Lock()
+	defer c.bmu.Unlock()
+	return c.backoff[host].Sub(c.cfg.Now())
 }
 
 func sleepCtx(ctx context.Context, d time.Duration) error {

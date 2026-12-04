@@ -14,6 +14,7 @@ export type { Place, PluginEntry };
 export type MenuLine = [string, () => void];
 
 let state: ConnState = emptyState();
+let zoteroPlugin = false; // the Zotero plugin is on (it offers sources to the citation picker)
 let loaded = false;
 const listeners = new Set<() => void>();
 
@@ -56,9 +57,12 @@ async function load(): Promise<void> {
   await Promise.all(PLACES.map(async (p) => {
     next.menus[p] = await run<{ entries: PluginEntry[] }>("plugin.menu", { where: p }).then((r) => r.entries, () => []);
   }));
-  const changed = !loaded || JSON.stringify(next) !== JSON.stringify(state);
+  const plugins = await run<{ installed: { id: string; enabled: boolean }[]; all_off: boolean }>("plugin.list").catch(() => null);
+  const zotero = !!plugins && !plugins.all_off && plugins.installed.some((p) => p.id === "zotero" && p.enabled);
+  const changed = !loaded || zotero !== zoteroPlugin || JSON.stringify(next) !== JSON.stringify(state);
   state = next;
-  setZoteroUsable(isUsable("zotero", next));
+  zoteroPlugin = zotero;
+  setZoteroUsable(isUsable("zotero", next) || zotero);
   loaded = true;
   if (changed) listeners.forEach((l) => l());
 }

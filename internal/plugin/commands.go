@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/Perlsowisdom/glossa/internal/appdir"
+	"github.com/Perlsowisdom/glossa/internal/cite"
 	"github.com/Perlsowisdom/glossa/internal/command"
 	"github.com/Perlsowisdom/glossa/internal/integrations/secrets"
 )
@@ -22,6 +23,7 @@ func Register(r *command.Registry, dir string, s secrets.Store, builtin fs.FS) *
 	m := NewManager(dir, s, r, builtin)
 	m.Net.HostMap = ParseHostMap(appdir.Getenv(HostMapEnv))
 	m.Store = StoreConfigFromEnv()
+	cite.SetProviders(r, m.CiteProviders)
 	r.OnClose(m.Close)
 	r.Add(
 		command.Define("plugin.list", "List the installed plugins and themes with their switches, what each can do in plain words, and the ones that come with Glossa and can be added back.", false, m.list),
