@@ -629,3 +629,37 @@ through a `cite` permission, so other reference managers could do the same."
   whether its library changed (`changed`, with the version each copy was taken at).
 - **The install screen** says, for `cite`: "Offer sources for you to cite in your writing. It tells Glossa about them and can't change anything
   else." Nothing about "Not reviewed", the approval or the limits changed.
+
+### The plugin (step 2)
+
+- `plugins/zotero/` (TypeScript, bundled into `internal/plugin/builtin/zotero/` and checked against its source like the others) asks for
+  `cite`, `secret`, `settings`, `net:api.zotero.org` and `net:loopback:23119`, nothing else. It asks the Zotero app on this computer first
+  (`localhost:23119`), then zotero.org with the key. Its card has the same key field, "Test connection" button and status lines as the Go
+  connection's, with the same plain error sentences. All requests wait for `Backoff` and `Retry-After`.
+- **Host change.** `Backoff` and `Retry-After` are now waited out by the host per host (up to 90 seconds, three retries; a longer wait comes back
+  as a 429 with `retry-after`), and a 503 with `Retry-After` counts as a 429; a 503 without one reads "slow down". For tests of the whole app,
+  `GLOSSA_PLUGIN_HOSTS` accepts `localhost:23119=<address on this computer>`; the plugin must still have declared the port.
+
+### Moving people over (step 3)
+
+On the first start after the update (`migrateZotero`, in `Prepare`, once per device): if the Zotero connection was on, the plugin is turned on
+and the connection's setting becomes `{"enabled": false}`. The zotero.org key moves from the credential `connect.zotero.key` to the plugin's slot
+(`plugin.zotero.secret`), and the old one is removed only when the slot holds the same value; a different key already in the slot is never
+replaced and the old key stays. The marker is written last, so a failure runs again safely. Kept copies in `cite_items` and `[@zotero:KEY]`
+in documents are not touched.
+
+### Differences from today
+
+- Group libraries are still not browsed (the Go connection never did either, ADR 0014); the brief's "user and group libraries" is not met.
+- Backoff waits are done by the host (90 seconds, three retries) instead of 30 seconds and two.
+- "Zotero is not running" is told apart by the host's "could not reach" error text.
+- The status line is a live check each time the card opens.
+- `zotero.refresh` is now `cite.refresh`; the `zotero.*` commands of the Go connection still exist until T55b.
+- A `cite` plugin other than `zotero` is refused until its prefix is added to `cite.SourcePrefixes` and the two parsers.
+
+### What T55b must know
+
+Remove `internal/connect/zotero`, its registration in `internal/command/all/all.go`, the `zotero.*` commands, the Go-connection parts of the
+frontend (`connectwords.ts`, `connectionstate.ts`, `connectionentries.ts`) and the e2e/fake hooks `GLOSSA_ZOTERO_*`. Keep `csljson`,
+`cite_items` and the migration (for one more release). Document: `privacy.md` (Zotero section), the plugin README, `e2e-scope.md`, `followups.md`
+(the `SourcePrefixes` follow-up and group libraries).

@@ -41,7 +41,7 @@ export default [
       const { app, page } = t;
       await t.reset();
       const { epub } = await addBooks(t);
-      await app.run("connect.enable", { id: "zotero" });
+      await app.run("plugin.enable", { id: "zotero" }); // the Zotero plugin, reaching the fake Zotero
       await t.openNote("", "Cite note");
       await t.focusEnd();
       await t.type("Grace is plain ");
@@ -70,7 +70,8 @@ export default [
       t.assert.ok(labels[0].includes("E2E Test Book") && labels[0].includes("12"), labels[0]);
       t.assert.ok(labels[1].includes("Moo") && labels[1].includes("5"), labels[1]);
       await page.waitForFunction((root) => document.querySelectorAll(`${root} .cite-bib-entry`).length === 2, t.root, { timeout: 15000 });
-      t.assert.equal((await app.run("zotero.cached")).items.length, 1, "the Zotero item is kept for offline");
+      const kept = (await app.run("cite.sources", { query: "Epistle", limit: 10 })).sources.filter((s) => s.key === "zotero:AAAAAAAA");
+      t.assert.ok(kept.length === 1 && kept[0].kept, "the Zotero item is kept for offline");
 
       // The Markdown holds readable citations and the marker; clicking a chip edits it.
       const md = await t.saved();

@@ -286,7 +286,7 @@ export async function startApp({ build: doBuild = true, port, sweep: doSweep = t
         GLOSSA_KEYRING_SERVICE: keyring,
         GLOSSA_ZOTERO_LOCAL_URL: zotero.localUrl,
         GLOSSA_ZOTERO_WEB_URL: zotero.webUrl,
-        GLOSSA_PLUGIN_HOSTS: `readwise.io=${new URL(readwise.url).host}`,
+        GLOSSA_PLUGIN_HOSTS: `readwise.io=${new URL(readwise.url).host},api.zotero.org=${new URL(zotero.webUrl).host},localhost:23119=${new URL(zotero.localUrl).host}`,
         GLOSSA_CSL_LIST_URL: styles.listUrl,
         GLOSSA_CSL_RAW_URL: styles.rawUrl,
         GLOSSA_UPDATE_ENDPOINT: releases.endpointUrl,
@@ -421,6 +421,9 @@ export async function startApp({ build: doBuild = true, port, sweep: doSweep = t
       // Readwise is a plugin too: put it back as it ships (off, no token, no links).
       await app.run("plugin.remove", { id: "readwise", keep_links: false }).catch(() => {});
       await app.run("plugin.add_back", { id: "readwise" }).catch((e) => remember(`restore Readwise: ${e.message}`));
+      // Zotero is a plugin: put it back as it ships (off, no key, no kept copies are touched).
+      await app.run("plugin.remove", { id: "zotero", keep_links: false }).catch(() => {});
+      await app.run("plugin.add_back", { id: "zotero" }).catch((e) => remember(`restore Zotero: ${e.message}`));
       // Any is a plugin: put it back as it ships (off, no pairing, no address, no links), looking at no usual address.
       await app.run("plugin.remove", { id: "any", keep_links: false }).catch(() => {});
       await app.run("plugin.add_back", { id: "any" }).catch((e) => remember(`restore Any: ${e.message}`));
