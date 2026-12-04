@@ -29,7 +29,7 @@ export default [
       t.assert.equal(await page.locator(".connection[data-connection=obsidian]").count(), 0, "Obsidian is listed under Connections");
 
       // Settings → Plugins: included, off, and nothing is offered in a note's menu until a vault is chosen.
-      await page.evaluate(() => { location.hash = "#settings/plugins"; });
+      await page.evaluate(() => { location.hash = "#settings/plugin-obsidian"; });
       const c = card(page);
       await c.waitFor({ timeout: 15000 });
       t.assert.ok((await c.innerText()).includes("Included"), "shipped with Glossa");
@@ -42,7 +42,7 @@ export default [
       await app.run("plugin.set_setting", { id: ID, key: "vault", value: vault });
       await page.evaluate(() => { location.hash = "#settings/connections"; });
       await page.locator(".settings-section:visible .connection").first().waitFor({ timeout: 15000 });
-      await page.evaluate(() => { location.hash = "#settings/plugins"; });
+      await page.evaluate(() => { location.hash = "#settings/plugin-obsidian"; });
       await card(page).locator(".plugin-status", { hasText: "Notes and sermons go to the “Glossa” folder" }).waitFor({ timeout: 15000 });
       const label = async () => (await app.run("plugin.menu", { where: "note", itemId: note.id })).entries.map((e) => e.label).join("|");
       t.assert.equal(await label(), "Send to Obsidian");
@@ -59,10 +59,10 @@ export default [
       // Both sides change: the file in Obsidian, the note in Glossa.
       writeFileSync(file, text.replace("God so loved the world.", "God so loved the world, said Obsidian."));
       await app.run("note.update", { id: note.id, body: "God so loved the world, said Glossa." });
-      await page.evaluate(() => { location.hash = "#settings/plugins"; });
+      await page.evaluate(() => { location.hash = "#settings/plugin-obsidian"; });
       await card(page).locator(`[data-plugin-sync=${ID}]`).click();
       await page.locator(`[data-plugin-said=${ID}]`, { hasText: "1 needs you" }).waitFor({ timeout: 60000 });
-      const item = page.locator(`.plugin-conflict[data-item="${note.id}"]`);
+      const item = page.locator(`.plugin-conflict[data-item="${note.id}"]:visible`);
       await item.waitFor({ timeout: 15000 });
       t.assert.equal(await item.getByRole("button", { name: "Use Obsidian’s text" }).count(), 1);
       t.assert.equal(await item.getByRole("button", { name: "Keep Glossa’s text" }).count(), 1);
@@ -79,7 +79,7 @@ export default [
       await page.emulateMedia({ colorScheme: null });
 
       await item.getByRole("button", { name: "Keep Glossa’s text" }).click();
-      await page.locator(".plugin-conflicts").waitFor({ state: "detached", timeout: 15000 });
+      await page.locator(".plugin-conflicts:visible").waitFor({ state: "detached", timeout: 15000 });
       const after = readFileSync(file, "utf8");
       t.assert.ok(after.includes("said Glossa") && !after.includes("said Obsidian"), "the file has Glossa's text");
       t.assert.equal(readdirSync(join(vault, "Glossa")).length, 1, "nothing else was written or deleted");

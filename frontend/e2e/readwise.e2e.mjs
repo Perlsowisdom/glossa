@@ -47,7 +47,7 @@ export default [
       t.assert.equal(await page.locator(".connection[data-connection=readwise]").count(), 0, "Readwise is listed under Connections");
 
       // Settings → Plugins: included, off, says what it sends; nothing is asked of Readwise while it is off.
-      await page.evaluate(() => { location.hash = "#settings/plugins"; });
+      await page.evaluate(() => { location.hash = "#settings/plugin-readwise"; });
       const c = card(page);
       await c.waitFor({ timeout: 15000 });
       t.assert.ok((await c.innerText()).includes("Included"), "shipped with Glossa");
@@ -90,10 +90,10 @@ export default [
       const mine = `${mc.body}\n\nMy own thought.`;
       await app.run("note.update", { id: mc.id, body: mine });
       fake.add(101, 1013, "A new highlight from Readwise.", 300);
-      await page.evaluate(() => { location.hash = "#settings/plugins"; });
+      await page.evaluate(() => { location.hash = "#settings/plugin-readwise"; });
       await card(page).locator(`[data-plugin-sync=${ID}]`).click();
       await page.locator(`[data-plugin-said=${ID}]`, { hasText: "1 needs you" }).waitFor({ timeout: 60000 });
-      const item = page.locator(`.plugin-conflict[data-item="${mc.id}"]`);
+      const item = page.locator(`.plugin-conflict[data-item="${mc.id}"]:visible`);
       await item.waitFor({ timeout: 15000 });
       t.assert.equal(await item.getByRole("button", { name: "Keep mine" }).count(), 1);
       t.assert.equal(await item.getByRole("button", { name: "Keep both" }).count(), 1);
@@ -107,7 +107,7 @@ export default [
       await page.emulateMedia({ colorScheme: null });
 
       await item.getByRole("button", { name: "Use Readwise’s text" }).click();
-      await page.locator(".plugin-conflicts").waitFor({ state: "detached", timeout: 15000 });
+      await page.locator(".plugin-conflicts:visible").waitFor({ state: "detached", timeout: 15000 });
       const settled = await app.run("note.get", { id: mc.id });
       t.assert.ok(settled.body.includes("A new highlight from Readwise.") && !settled.body.includes("My own thought."), "the note has Readwise's text");
 

@@ -266,7 +266,7 @@ export function syncSection(): { el: HTMLElement; show: () => void; focus: () =>
         void show();
       }
     });
-    const folderSettings = button("Open its settings", () => { location.hash = "#settings/plugins"; });
+    const folderSettings = button("Open its settings", () => { location.hash = current ? `#settings/plugin-${current.id}` : "#settings/plugins"; });
     return h("div", { class: "settings-card sync-transport", "data-sync-transport": s.transport || "folder" },
       settingRow(current ? `Files kept by ${current.name}` : "Files kept in the folder",
         plugins.length > 1 ? "Choose the sync plugin that keeps your sync files. Switching keeps your sync password and history. If the password is not remembered on this device, Glossa asks for it once." : "The sync plugin keeps the files in the folder you chose. Its folder is set in its own settings.",

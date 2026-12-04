@@ -1,7 +1,8 @@
 // T54a, the store in the real app, against a fake store this run serves on 127.0.0.1 (GLOSSA_STORE_INDEX_URL; nothing
 // reaches GitHub). Opening Settings → Plugins fetches nothing; Browse fetches the list and shows the plugin; Install
 // downloads it, shows the install screen with what it asks for and without "Not reviewed", and approving installs it
-// turned off. Screenshot (t54a-browse-1536x816.png) at 1536 x 816.
+// turned off. T63a: Browse also searches, opens a details view, and goes back to Installed. Screenshots at 1536 x 816
+// (t54a-browse-1536x816.png, t63a-details-1536x816.png) and 800 px wide (t63a-browse-800px.png, t63a-details-800px.png).
 
 const ID = "word-count";
 
@@ -13,6 +14,13 @@ async function shot1536(t, name) {
   t.shotTaken = true;
   await t.app.resize(1480, 950);
   await t.page.emulateMedia({ colorScheme: null });
+}
+
+async function shot800(t, name) {
+  await t.app.resize(800, 800);
+  await t.settled();
+  await t.app.shot(name);
+  await t.app.resize(1480, 950);
 }
 
 export default [
@@ -39,6 +47,22 @@ export default [
         t.assert.ok((await row.innerText()).toLowerCase().includes("word count"));
         await page.getByRole("heading", { name: "Browse plugins and themes", level: 3 }).evaluate((h) => h.scrollIntoView({ block: "start" }));
         await shot1536(t, "t54a-browse-1536x816.png");
+        await shot800(t, "t63a-browse-800px.png");
+
+        // Search keeps what matches; Details shows who made it, its licence, what it asks for and the Glossa it needs.
+        await page.getByRole("searchbox", { name: "Search the store" }).fill("zzzz");
+        await page.locator("[data-store=nomatch]").waitFor();
+        await page.getByRole("searchbox", { name: "Search the store" }).fill("count");
+        await row.waitFor();
+        await row.getByRole("button", { name: /^Details/ }).click();
+        const detail = page.locator(`[data-store-detail=${ID}]`);
+        await detail.waitFor();
+        const facts = await detail.innerText();
+        t.assert.ok(facts.includes("Licence") && facts.includes("Needs Glossa") && facts.includes("Read your notes, sermons, documents and book highlights"), facts);
+        await shot1536(t, "t63a-details-1536x816.png");
+        await shot800(t, "t63a-details-800px.png");
+        await detail.getByRole("button", { name: /^← All plugins/ }).click();
+        await row.waitFor();
 
         // Install downloads the file, then shows the install screen: what it asks for, and no "Not reviewed".
         await row.getByRole("button", { name: /^Install/ }).click();

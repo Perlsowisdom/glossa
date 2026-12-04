@@ -8,8 +8,9 @@ import { settingRow, switchInput, toggleSwitch } from "../controls";
 import { badge, button, clear, h } from "../dom";
 import { KIND_WORDS } from "../pluginlist";
 import { Card, CardField, Info, PluginList, SyncInfo, forgetUpdate, updateFor } from "../pluginstate";
-import { lastSynced, syncButton } from "../pluginwords";
-import { announce, syncPlugin } from "../syncaction";
+import { SyncConflict, lastSynced, syncButton } from "../pluginwords";
+import { flash } from "../listpicker";
+import { announce, conflictCards, connectionNames, settleConflict, syncPlugin } from "../syncaction";
 import { applyInstalledThemes } from "../themes";
 import { fromStore } from "./plugininstall";
 
@@ -24,9 +25,10 @@ const put = (el: HTMLElement, ...c: (Node | string | null)[]) => el.append(...c.
 
 export function pluginPage(id: string, host: PluginHost): { el: HTMLElement; show: () => void; focus: () => void } {
   const msg = new Message();
+  const attention = h("div", { class: "plugin-attention" });
   const body = h("div", { class: "plugin-page" });
   const title = h("h2", { tabindex: "-1" }, id);
-  const el = h("section", { class: "settings-section", "data-plugin-page": id }, title, msg.el, body);
+  const el = h("section", { class: "settings-section", "data-plugin-page": id }, title, msg.el, attention, body);
 
   async function show() {
     let list: PluginList;
@@ -44,6 +46,24 @@ export function pluginPage(id: string, host: PluginHost): { el: HTMLElement; sho
     }
     title.textContent = p.name;
     clear(body, page(p, list.all_off, syncs.find((s) => s.id === id)));
+    await conflicts();
+  }
+
+  // The items of this plugin that changed on both sides, or whose page is gone, with the choices for each.
+  async function conflicts() {
+    const out = await run<{ conflicts: SyncConflict[] }>("connect.sync_conflicts").catch(() => ({ conflicts: [] as SyncConflict[] }));
+    const mine = out.conflicts.filter((c) => c.source === id);
+    clear(attention);
+    if (!mine.length) return;
+    const names = await connectionNames();
+    attention.append(conflictCards(mine, names, (c, choice) => void settle(c, choice)));
+  }
+
+  async function settle(c: SyncConflict, choice: string) {
+    if (await attempt(() => settleConflict(c, choice))) {
+      flash("Settled.");
+      await conflicts();
+    }
   }
 
   async function attempt<T>(fn: () => Promise<T>): Promise<T | null> {
@@ -113,6 +133,7 @@ export function pluginPage(id: string, host: PluginHost): { el: HTMLElement; sho
           said.textContent = r.message;
           note.textContent = lastSynced(Date.now(), Date.now());
           announce({ message: r.message, conflicts: [] });
+          await conflicts();
         }
       }, { "data-plugin-sync": p.id, disabled: !s.usable }), note), said);
   }

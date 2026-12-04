@@ -13,7 +13,7 @@ import { join } from "node:path";
 import { SERMON_TYPE, TASK_TYPE } from "./fake-any.mjs";
 import { answerWith, callPlugin, pagesNamed, pairAny, putAnyInState, setAnyAddress } from "./anyplugin.mjs";
 
-const openOn = async (page, hash = "#settings/plugins") => {
+const openOn = async (page, hash = "#settings/plugin-any") => {
   await page.evaluate((h) => { location.hash = h; }, hash);
   await page.locator(".settings-section:visible").first().waitFor();
 };
@@ -40,7 +40,7 @@ const flash = (t, text) => t.page.locator("#flash.show", { hasText: text });
 const dialog = (t) => t.page.locator("dialog.plugin-dialog");
 // toMyWork shows My work's list of notes (with its New menu), coming from somewhere else.
 const toMyWork = async (t) => {
-  await t.page.evaluate(() => { location.hash = "#settings/plugins"; });
+  await t.page.evaluate(() => { location.hash = "#settings/plugin-any"; });
   await t.settled();
   await t.page.evaluate(() => { location.hash = "#notes"; });
   await t.page.locator(".new-btn:visible").first().waitFor({ timeout: 15000 });
@@ -97,7 +97,7 @@ const checks = [
       t.assert.equal((await app.run("note.get", { id: c.n.id })).body, "glossa both", "a conflict was changed");
       t.assert.equal(app.any.pages().find((p) => p.id === c.page).markdown, "any both", "a conflict was changed");
       // The one list: both-changed with its two sides, and the removed page with Send again and Unlink.
-      const list = page.locator(".plugin-conflicts");
+      const list = page.locator(".plugin-conflicts:visible");
       await list.waitFor({ timeout: 15000 });
       t.assert.ok((await list.innerText()).startsWith("Needs you (2)"), await list.innerText());
       const both = list.locator(`.plugin-conflict[data-item='${c.n.id}']`);
@@ -112,10 +112,10 @@ const checks = [
       await shot1536(t, "t49-sync-1536x816.png");
       // Unlink the removed page: the note stays, the link goes. Keep both for the conflict.
       await gone.locator("[data-choice=theirs]").click();
-      await page.locator(`.plugin-conflict[data-item='${e.n.id}']`).waitFor({ state: "detached", timeout: 15000 });
+      await page.locator(`.plugin-conflict[data-item='${e.n.id}']:visible`).waitFor({ state: "detached", timeout: 15000 });
       t.assert.equal((await app.run("note.get", { id: e.n.id })).title, "Gone from Any");
-      await page.locator(`.plugin-conflict[data-item='${c.n.id}'] [data-choice=both]`).click();
-      await page.locator(".plugin-conflicts").waitFor({ state: "detached", timeout: 15000 });
+      await page.locator(`.plugin-conflict[data-item='${c.n.id}']:visible [data-choice=both]`).click();
+      await page.locator(".plugin-conflicts:visible").waitFor({ state: "detached", timeout: 15000 });
       t.assert.equal(app.any.pages().find((p) => p.id === c.page).markdown, "glossa both");
       t.assert.ok((await app.run("note.list")).some((x) => x.title === "Both (from Any)" && x.body === "any both"), "Any's version was not kept");
       // A second sync finds nothing to do, and reads no page whose change time had not moved.
