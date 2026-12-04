@@ -1,0 +1,52 @@
+{
+  "@context": "http://www.w3.org/ns/anno.jsonld",
+  "id": "urn:uuid:11111111-1111-4111-8111-111111111111",
+  "type": "AnnotationSet",
+  "generator": {"id": "https://example.org/reader", "type": "Software", "name": "Example Reader 2.0", "homepage": "https://example.org"},
+  "generated": "2026-10-01T10:00:00Z",
+  "title": "Notes on the little book",
+  "x-reader": {"profile": "teacher", "shared": true},
+  "about": {
+    "dc:identifier": ["urn:isbn:9781234567897"],
+    "dc:title": "The Little Book",
+    "dc:creator": ["Anne O'Tater"],
+    "dc:format": "application/epub+zip",
+    "dc:publisher": "Example Press",
+    "dc:date": "1865",
+    "x-reader:edition": "second"
+  },
+  "items": [
+    {
+      "@context": "http://www.w3.org/ns/anno.jsonld",
+      "id": "urn:uuid:aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "type": "Annotation",
+      "motivation": "commenting",
+      "created": "2026-09-20T08:30:00Z",
+      "modified": "2026-09-21T09:00:00Z",
+      "creator": {"id": "urn:uuid:bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", "type": "Person", "name": "Reader One"},
+      "x-reader-flag": "keep me",
+      "target": {
+        "source": "text/ch2.xhtml",
+        "selector": [
+          {"type": "TextQuoteSelector", "prefix": "the second chapter says ", "exact": "light is light", "suffix": " and nothing more"},
+          {"type": "EPUBCFISelector", "value": "/4/2/2,/1:4,/1:18"},
+          {"type": "CssSelector", "value": "body > p:nth-child(1)", "refinedBy": {"type": "TextPositionSelector", "start": 4, "end": 18}},
+          {"type": "ProgressionSelector", "value": 0.25},
+          {"type": "x-reader:Region", "id": 7}
+        ],
+        "meta": {"headings": [{"level": 1, "txt": "Chapter Two"}], "page": "12", "x-reader-meta": "yes"}
+      },
+      "body": {"type": "TextualBody", "value": "A *clear* note", "format": "text/markdown", "color": "orange", "highlight": "strikethrough",
+        "language": "en", "tags": ["teacher", "later"], "x-reader-body": {"pinned": true}}
+    },
+    {
+      "id": "urn:uuid:cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+      "type": "Annotation",
+      "created": "2026-09-22T10:00:00Z",
+      "target": {"source": "text/ch1.xhtml", "selector": [
+        {"type": "TextQuoteSelector", "exact": "the end", "prefix": "", "suffix": ""}
+      ]},
+      "body": {"type": "TextualBody", "value": "", "color": "purple", "highlight": "outline"}
+    }
+  ]
+}

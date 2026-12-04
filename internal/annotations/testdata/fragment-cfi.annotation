@@ -1,0 +1,27 @@
+{
+  "@context": "http://www.w3.org/ns/anno.jsonld",
+  "id": "urn:uuid:22222222-2222-4222-8222-222222222222",
+  "type": "AnnotationSet",
+  "generator": "https://github.com/edrlab/thorium-reader/releases/tag/v3.1.0",
+  "about": {
+    "dc:identifier": "urn:isbn:978-1-234-56789-7",
+    "dc:title": "The Little Book",
+    "dc:creator": "Anne O'Tater",
+    "dc:date": 1865
+  },
+  "items": [
+    {
+      "id": "urn:uuid:dddddddd-dddd-4ddd-8ddd-dddddddddddd",
+      "type": "Annotation",
+      "created": "2026-08-01T12:00:00Z",
+      "target": {
+        "source": "text/ch2.xhtml",
+        "selector": [
+          {"type": "FragmentSelector", "conformsTo": "http://www.idpf.org/epub/linking/cfi/epub-cfi.html", "value": "epubcfi(/6/4!/4/2/2,/1:4,/1:18)"}
+        ],
+        "meta": {"page": 12}
+      },
+      "body": {"type": "TextualBody", "value": "", "color": "#5fb236"}
+    }
+  ]
+}
