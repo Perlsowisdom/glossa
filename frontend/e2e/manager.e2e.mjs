@@ -13,6 +13,7 @@ const ID = "fixture-connection";
 async function shots(t, base) {
   await t.app.resize(1536, 816);
   await t.page.emulateMedia({ colorScheme: "light" });
+  await t.page.waitForFunction(() => innerWidth === 1536 && matchMedia("(prefers-color-scheme: light)").matches, null, { timeout: 10000 });
   await t.settled();
   await t.app.shot(`${base}-1536x816.png`);
   await t.app.resize(800, 800);
@@ -22,6 +23,7 @@ async function shots(t, base) {
   await t.app.shot(`${base}-800px.png`);
   await t.app.resize(1480, 950);
   await t.page.emulateMedia({ colorScheme: null });
+  t.shotTaken = true;
 }
 
 export default [

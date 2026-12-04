@@ -1,14 +1,14 @@
 # Scope of the real-app e2e suite
 
 `npm run e2e` (in `frontend/`) drives the real desktop app. It is slow and depends on a real window, so it keeps
-**one check per feature**, a core of 36 checks in 25 files (37 in 26 with the store check of T54a), and leaves logic to the Go and vitest tests. T62 (2
+**one check per feature**, a core of 36 checks in 25 files (38 in 27 with the store check of T54a and the plugin manager check of T63a), and leaves logic to the Go and vitest tests. T62 (2
 December 2026) cut it from 155 checks in 41 files. The rule for new checks is in `AGENTS.md`: at most one per feature,
 and only for a path no other check covers.
 
 Run options: `--shuffle` (random file order, prints the seed), `--seed=N` (repeat an order), a word to run only
 files or checks that contain it. Every file starts after `t.reset()`; a failed check prints a state dump.
 
-## Kept (37 checks)
+## Kept (38 checks)
 
 | Area | File: check |
 | --- | --- |
@@ -26,7 +26,8 @@ files or checks that contain it. Every file starts after `t.reset()`; a failed c
 | Citations | `cite`: cite a library book and a Zotero item (fake Zotero), chips, bibliography, footnotes, switching style |
 | Plugins | `any`: Sync with Any now (fake Any) shows one summary and Last synced, lists what needs you, the choices settle it; `plugins`: a plugin from a folder shows what it asks for, asks once, starts off, its card and key work; `readwise` (fake Readwise): Readwise is in Plugins and not Connections, token checked, Preview changes nothing, Import from Readwise now makes the notes, an edited note goes to the list that needs you and is settled; `obsidian` (a temporary vault, no fake needed): Obsidian is in Plugins and not Connections, Send to Obsidian writes a note, a note changed in both places goes to the list that needs you and is settled; `sync` (T52a, two copies of the app on one temporary folder): Folder sync is a plugin, and a note made on one app appears on the other and one made there comes back |
 | Assistant | `assistantdraft` (T53a, fake local model on 127.0.0.1): a plugin the assistant wrote shows as a draft card with what it asks for and the check's findings; Install draft opens the install screen with "Not reviewed", and approving installs it turned off |
-| Store | `store` (T54a, fake store on 127.0.0.1): Settings → Plugins fetches nothing until Browse is pressed; Browse lists the fake store's plugin; Install shows the install screen without "Not reviewed", and approving installs it turned off |
+| Store | `store` (T54a, T63a; fake store on 127.0.0.1): Settings → Plugins fetches nothing until Browse is opened; Browse lists the fake store's plugin, searches, and opens a details view; Install shows the install screen without "Not reviewed", and approving installs it turned off |
+| Plugin manager | `manager` (T63a): a plugin is turned on from the Installed list and opens its own page under Plugins in the Settings list; the one switch turns every plugin off (nothing runs, each switch kept) and back on |
 | Sync | `sync` (T52a, T52b): two apps on one test folder sync a note both ways through the folder-sync plugin; Settings → Sync names the plugin that keeps the files |
 | Updates | `updates` (3): the Settings section; a newer version shows the notice with Install and Later; the Help popover says which version runs and checks only when pressed |
 | Report a problem | `problems`: Help, Report a problem shows version, log lines and no paths, and follows the edits |

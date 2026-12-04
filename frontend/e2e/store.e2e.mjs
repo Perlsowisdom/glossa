@@ -9,6 +9,7 @@ const ID = "word-count";
 async function shot1536(t, name) {
   await t.app.resize(1536, 816);
   await t.page.emulateMedia({ colorScheme: "light" });
+  await t.page.waitForFunction(() => innerWidth === 1536, null, { timeout: 10000 });
   await t.settled();
   await t.app.shot(name);
   t.shotTaken = true;
@@ -18,6 +19,7 @@ async function shot1536(t, name) {
 
 async function shot800(t, name) {
   await t.app.resize(800, 800);
+  await t.page.waitForFunction(() => innerWidth === 800, null, { timeout: 10000 });
   await t.settled();
   await t.app.shot(name);
   await t.app.resize(1480, 950);
