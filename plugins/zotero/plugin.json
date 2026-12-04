@@ -1,0 +1,28 @@
+{
+  "id": "zotero",
+  "name": "Zotero",
+  "version": "1.0.0",
+  "author": "Glossa",
+  "licence": "MIT OR Apache-2.0",
+  "minGlossa": "0.7.0",
+  "apiVersion": 1,
+  "kind": "connection",
+  "main": "main.js",
+  "description": "Cite sources from your Zotero library in your writing. Glossa asks the Zotero app on this computer, or zotero.org when you add a key.",
+  "sends": "Glossa asks the Zotero app on this computer for your sources, and if you add a key, asks zotero.org when the app is not available (sending the key and what you search for); it only reads, and sends nothing else.",
+  "permissions": ["cite", "secret", "settings", "net:api.zotero.org", "net:loopback:23119"],
+  "settings": {
+    "fields": [
+      {
+        "id": "key",
+        "type": "secret",
+        "label": "Zotero key",
+        "help": "Only needed when the Zotero app is not on this computer. Make one at zotero.org/settings/keys with read access to your library. It is kept in your system keychain and never shown again."
+      },
+      { "id": "last", "type": "text", "label": "What the last check said", "hidden": true }
+    ],
+    "buttons": [
+      { "id": "test", "label": "Test connection" }
+    ]
+  }
+}
