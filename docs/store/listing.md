@@ -33,7 +33,10 @@ What you can do:
 - Add your own books, and download free Bibles from open catalogues.
 - Print or export your work, with the credit lines and quoting limits each text requires.
 - Ask the optional AI assistant questions about what you are reading. It is off until you choose a
-  provider, it only reads, and anything it writes arrives as a draft for you to insert.
+  provider, it only reads your library, and anything it writes arrives as a draft for you to insert. It can
+  also draft a plugin or a theme for you, which you review before anything is installed.
+- Add plugins and themes. Turn them on or off in one place, and browse a list of reviewed ones (the list is
+  fetched only when you open it).
 - Back up and export everything in open formats.
 
 Glossa is free software under the MIT or Apache-2.0 licence. The source code is on GitHub.
