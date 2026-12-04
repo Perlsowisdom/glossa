@@ -280,6 +280,15 @@ open was dropped, duplicates were merged, and the dates of the original notes ar
   imported. Let Import list pages of every supertag the space uses (system types still left out), and give a linked item the
   label "Update in Any". Fix in the same task: Any's card says "Off until you turn it on." while the switch is on. [29 Nov]
 
+### Zotero plugin (T55a, T55b)
+
+- Remove the Zotero migration (`migrateZotero` in `internal/plugin/prepare_zotero.go`) one release after the Zotero plugin
+  shipped. It is the only reader of `connect.zotero`, `connect.zotero.key` and the old credential name. [4 Dec]
+- The source prefix list is fixed: `cite.SourcePrefixes`, the `citeRe` pattern in `internal/cite/markdown.go` and the parser
+  in `frontend/src/editor/citeformat.ts` accept only `lib`, `bible`, `zotero` and `manual`. Other reference managers can't
+  offer sources until the list opens, and the three places change together. [4 Dec]
+- Group libraries are not browsed by the Zotero plugin (the Go connection never did either). [4 Dec]
+
 ### Asked for by the user, 1 December 2026 (task numbers given; briefs written when each starts)
 - **T57: Readium Annotations import and export** (ADR 0018): orange, strikethrough and outline styles; `.annotation`
   files; the converter API for plugins. After T48, before the plugins that move highlights.
