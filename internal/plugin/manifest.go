@@ -33,7 +33,7 @@ const (
 )
 
 // BuiltInIDs are the ids of the plugins that ship with Glossa (ADR 0017). Only those plugins may use them.
-var BuiltInIDs = []string{"any", "readwise", "obsidian", "zotero", "sync", "foldersync"}
+var BuiltInIDs = []string{"any", "readwise", "obsidian", "zotero", "calibre", "sync", "foldersync"}
 
 // Menu is one entry a plugin adds to Glossa's menus.
 type Menu struct {
@@ -140,6 +140,10 @@ const (
 	PermItemsWrite = "items.write"
 	PermLinks      = "links"
 	PermFolder     = "folder"
+	// PermFolderRead lets a plugin list and read files in one folder the person chose, and nothing more: it cannot write there.
+	PermFolderRead = "folder:read"
+	// PermBooksAdd lets a plugin hand Glossa a book file to add to the library, as if the person had added it. It cannot change or remove a book.
+	PermBooksAdd = "books.add"
 	// PermFolderSync lets a sync plugin make, replace and delete the encrypted sync files in one folder the person chose,
 	// and nothing else. Only the sync kind may ask for it, and the sync kind may not ask for PermFolder.
 	PermFolderSync = "folder:sync"
@@ -162,7 +166,7 @@ type Perm struct {
 // ParsePerm reads one permission string. It does not say whether the permission is available yet.
 func ParsePerm(s string) (Perm, error) {
 	switch s {
-	case PermItemsRead, PermItemsWrite, PermLinks, PermFolder, PermFolderSync, PermSecret, PermSettings, PermSync, PermCite, PermLoopbackAsk:
+	case PermItemsRead, PermItemsWrite, PermLinks, PermFolder, PermFolderRead, PermBooksAdd, PermFolderSync, PermSecret, PermSettings, PermSync, PermCite, PermLoopbackAsk:
 		return Perm{Kind: s}, nil
 	}
 	if rest, ok := strings.CutPrefix(s, "net:loopback:"); ok {
@@ -392,7 +396,7 @@ func (m Manifest) validatePermissions() []string {
 
 // syncRefused are the permissions a sync plugin may not have: it sees encrypted files and their names, never the
 // person's items, and it does not take part in the item sync.
-var syncRefused = []string{PermItemsRead, PermItemsWrite, PermLinks, PermSync, PermCite, PermFolder}
+var syncRefused = []string{PermItemsRead, PermItemsWrite, PermLinks, PermSync, PermCite, PermFolder, PermFolderRead, PermBooksAdd}
 
 // kindPermission says what is wrong with one permission for this kind of plugin.
 func (m Manifest) kindPermission(p Perm, s string) []string {
@@ -514,7 +518,7 @@ func (m Manifest) validateInterface() []string {
 		case "secret":
 			needs(PermSecret, "holds a key")
 		case "folder":
-			if !perms.Has(PermFolder) && !perms.Has(PermFolderSync) {
+			if !perms.Has(PermFolder) && !perms.Has(PermFolderRead) && !perms.Has(PermFolderSync) {
 				needs(PermFolder, "picks a folder")
 			}
 		case "loopback":

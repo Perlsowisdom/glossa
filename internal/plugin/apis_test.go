@@ -394,7 +394,7 @@ func TestFolderStaysInsideTheChosenFolder(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(out, `"read":"hello"`) || !strings.Contains(out, `"back":"written"`) || !strings.Contains(out, `"names":["info","list","read","write"]`) {
+	if !strings.Contains(out, `"read":"hello"`) || !strings.Contains(out, `"back":"written"`) || !strings.Contains(out, `"names":["info","list","read","readBytes","write"]`) {
 		t.Fatal(out)
 	}
 	if strings.Contains(out, `"refused":[""`) || !strings.Contains(out, `"refused":[]`) {

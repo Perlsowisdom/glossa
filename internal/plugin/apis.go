@@ -28,6 +28,8 @@ var permWords = map[string]string{
 	PermItemsWrite: "permission to change your items",
 	PermLinks:      "permission to keep links",
 	PermFolder:     "permission to use a folder",
+	PermFolderRead: "permission to read a folder",
+	PermBooksAdd:   "permission to add books",
 	PermFolderSync: "permission to keep sync files in a folder",
 	PermSecret:     "permission to keep a key",
 	PermSettings:   "permission to keep settings",
@@ -249,15 +251,61 @@ func (r *Runtime) installServices(g *goja.Object) {
 		c := r.netc
 		return r.async(func(ctx context.Context) (any, error) { return c.fetch(ctx, u, in) })
 	})
+	set(netObj, "download", func(call goja.FunctionCall) goja.Value {
+		if len(r.perms.Hosts) == 0 && len(r.perms.Ports) == 0 && !r.perms.Has(PermLoopbackAsk) {
+			r.throw("This plugin didn't ask to talk to anything outside Glossa.")
+		}
+		u := r.argString(call, 0, "The address")
+		var in FetchInit
+		if raw := r.argMap(call, 1); len(raw) > 0 {
+			b, _ := json.Marshal(raw)
+			if err := json.Unmarshal(b, &in); err != nil {
+				r.throw("the request is not valid: headers are text pairs")
+			}
+		}
+		in.Method, in.Body, in.wantBytes = "GET", "", true // a download only asks for a file
+		if r.netc == nil {
+			r.netc = newNetClient(r.perms, r.svc.Version, r.svc.Net)
+		}
+		c := r.netc
+		return r.async(func(ctx context.Context) (any, error) {
+			rep, err := c.fetch(ctx, u, in)
+			if err != nil {
+				return nil, err
+			}
+			out := map[string]any{"status": rep.Status, "ok": rep.OK, "headers": rep.Headers, "bytes": nil}
+			if rep.OK {
+				b, err := r.Hold(rep.raw)
+				if err != nil {
+					return nil, err
+				}
+				out["bytes"] = b
+			}
+			return out, nil
+		})
+	})
 	_ = g.Set("net", netObj)
+
+	books := vm.NewObject()
+	set(books, "add", func(call goja.FunctionCall) goja.Value {
+		r.need(PermBooksAdd)
+		in := r.argMap(call, 0)
+		handle := str(obj(in["file"])["handle"])
+		file := r.heldBytes(obj(in["file"]))
+		return r.async(func(ctx context.Context) (any, error) {
+			defer r.held.drop(handle) // the file is Glossa's now: let go of the copy the plugin held
+			return r.booksAdd(ctx, in, file)
+		})
+	})
+	_ = g.Set("books", books)
 
 	folder := vm.NewObject()
 	set(folder, "info", func(call goja.FunctionCall) goja.Value {
-		r.need(PermFolder)
+		r.need(PermFolder, PermFolderRead)
 		return r.async(func(ctx context.Context) (any, error) { return r.folderInfo(ctx) })
 	})
 	set(folder, "list", func(call goja.FunctionCall) goja.Value {
-		r.need(PermFolder)
+		r.need(PermFolder, PermFolderRead)
 		rel := ""
 		if v := call.Argument(0); !goja.IsUndefined(v) {
 			rel = v.String()
@@ -265,9 +313,14 @@ func (r *Runtime) installServices(g *goja.Object) {
 		return r.async(func(ctx context.Context) (any, error) { return r.folderList(ctx, rel) })
 	})
 	set(folder, "read", func(call goja.FunctionCall) goja.Value {
-		r.need(PermFolder)
+		r.need(PermFolder, PermFolderRead)
 		rel := r.argString(call, 0, "The path")
 		return r.async(func(ctx context.Context) (any, error) { return r.folderRead(ctx, rel) })
+	})
+	set(folder, "readBytes", func(call goja.FunctionCall) goja.Value {
+		r.need(PermFolder, PermFolderRead)
+		rel := r.argString(call, 0, "The path")
+		return r.async(func(ctx context.Context) (any, error) { return r.folderReadBytes(ctx, rel) })
 	})
 	set(folder, "write", func(call goja.FunctionCall) goja.Value {
 		r.need(PermFolder)
@@ -553,7 +606,9 @@ func (r *Runtime) folderInfo(ctx context.Context) (any, error) {
 	root, err := safefolder.Open(abs)
 	if err == nil {
 		out["path"] = root.Dir()
-		err = root.CanWrite()
+		if r.perms.Has(PermFolder) { // a plugin that may only read does not need to write there
+			err = root.CanWrite()
+		}
 	}
 	switch {
 	case err == nil:
@@ -630,6 +685,33 @@ func (r *Runtime) folderRead(ctx context.Context, rel string) (any, error) {
 		return nil, errors.New("that file is not text")
 	}
 	return string(b), nil
+}
+
+// folderReadBytes is glossa.folder.readBytes: a file of any kind, held by Glossa, and the plugin gets a handle to it.
+func (r *Runtime) folderReadBytes(ctx context.Context, rel string) (any, error) {
+	root, err := r.openFolder(ctx)
+	if err != nil {
+		return nil, err
+	}
+	full, err := root.Resolve(rel)
+	if err != nil {
+		return nil, err
+	}
+	st, err := os.Lstat(full)
+	if err != nil {
+		return nil, errors.New("there is no such file")
+	}
+	if !st.Mode().IsRegular() {
+		return nil, safefolder.ErrNotFile
+	}
+	if st.Size() > maxHeldFile {
+		return nil, errors.New("that file is bigger than 96 MB")
+	}
+	b, err := os.ReadFile(full)
+	if err != nil {
+		return nil, err
+	}
+	return r.Hold(b)
 }
 
 func (r *Runtime) folderWrite(ctx context.Context, rel, text string) error {

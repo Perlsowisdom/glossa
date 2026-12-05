@@ -44,6 +44,8 @@ type Manager struct {
 	// Net and Limits tune the plugins' runtimes; zero values are the defaults.
 	Net    NetConfig
 	Limits Limits
+	// BooksInto is the folder books a plugin adds are copied into; empty is the library folder in Documents (tests name one).
+	BooksInto string
 	// Store says where the store's list comes from; the zero value is the real store.
 	Store StoreConfig
 
@@ -266,6 +268,11 @@ func (m *Manager) services(e entry, env *command.Env) *Services {
 		svc.Links = StoreLinks{Store: env.Store}
 		if m.reg != nil {
 			svc.Items = registryItems{m.reg, env}
+			into := m.BooksInto
+			if into == "" {
+				into = os.Getenv(BooksIntoEnv)
+			}
+			svc.Books = registryBooks{reg: m.reg, env: env, into: into}
 		}
 	}
 	return svc
