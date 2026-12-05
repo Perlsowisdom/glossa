@@ -1,14 +1,14 @@
 # Scope of the real-app e2e suite
 
 `npm run e2e` (in `frontend/`) drives the real desktop app. It is slow and depends on a real window, so it keeps
-**one check per feature**, a core of 36 checks in 25 files (38 in 27 with the store check of T54a and the plugin manager check of T63a; 39 in 28 with the highlight file check of T57a), and leaves logic to the Go and vitest tests. T62 (2
+**one check per feature**, a core of 36 checks in 25 files (38 in 27 with the store check of T54a and the plugin manager check of T63a; 39 in 28 with the highlight file check of T57a; 40 in 29 with the Calibre check of T56a), and leaves logic to the Go and vitest tests. T62 (2
 December 2026) cut it from 155 checks in 41 files. The rule for new checks is in `AGENTS.md`: at most one per feature,
 and only for a path no other check covers.
 
 Run options: `--shuffle` (random file order, prints the seed), `--seed=N` (repeat an order), a word to run only
 files or checks that contain it. Every file starts after `t.reset()`; a failed check prints a state dump.
 
-## Kept (39 checks)
+## Kept (40 checks)
 
 | Area | File: check |
 | --- | --- |

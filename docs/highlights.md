@@ -70,6 +70,11 @@ A `.annotation` file is open: you can give it to any app that reads the Readium 
 receive one from such an app. Glossa writes only what the format defines, plus its own Bible reference, which other
 apps ignore. Fields that Glossa does not know are kept, so a file can pass through Glossa without losing them.
 
+**Calibre.** The Calibre plugin brings Calibre's highlights into an EPUB book in Glossa. Choose "Both ways" in its settings
+to send Glossa's highlights to Calibre too. This needs Calibre's content server. **Sending highlights to Calibre has not
+been tested against a real Calibre**, and neither has the rest of the highlight sync; they have only been checked
+against a fake server. See `plugins/calibre/README.md`.
+
 ## Limits
 
 - A PDF cannot be searched for words. A PDF highlight is placed only by its position on the page; one without a
