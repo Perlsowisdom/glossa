@@ -80,6 +80,13 @@ func (h *held) get(id string) ([]byte, bool) {
 	return b, ok
 }
 
+func (h *held) drop(id string) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.total -= int64(len(h.items[id]))
+	delete(h.items, id)
+}
+
 func (h *held) clear() {
 	h.mu.Lock()
 	h.items, h.total = nil, 0
@@ -112,9 +119,12 @@ func (r *Runtime) Take(h Bytes) ([]byte, error) {
 func (r *Runtime) ReleaseHeld() { r.held.clear() }
 
 func (r *Runtime) argBytes(call goja.FunctionCall, i int) []byte {
-	m := r.argMap(call, i)
-	id := str(m["handle"])
-	b, ok := r.held.get(id)
+	return r.heldBytes(r.argMap(call, i))
+}
+
+// heldBytes reads the data a handle ({handle, size}) stands for.
+func (r *Runtime) heldBytes(m map[string]any) []byte {
+	b, ok := r.held.get(str(m["handle"]))
 	if !ok {
 		r.throw("that is not data Glossa gave this plugin")
 	}

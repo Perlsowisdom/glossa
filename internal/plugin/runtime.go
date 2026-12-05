@@ -407,6 +407,9 @@ func (inv *Invocation) release() {
 // run executes on the plugin's goroutine.
 func (r *Runtime) run(inv *Invocation, name string, raw json.RawMessage) {
 	finish := func(out json.RawMessage, err error) {
+		if r.m.Kind != KindSync {
+			r.held.clear() // files held for this call (a download, a file read) are let go of when it ends
+		}
 		inv.release()
 		inv.events <- Event{Kind: "done", Result: out, Err: err}
 	}

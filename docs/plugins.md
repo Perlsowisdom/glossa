@@ -67,7 +67,7 @@ the list in use.
 
 ## Plugins that ship with Glossa
 
-Some plugins come inside Glossa: Any, Readwise, Obsidian and Folder sync. Each is installed, turned off, the first
+Some plugins come inside Glossa: Any, Readwise, Obsidian, Zotero, Calibre and Folder sync. Each is installed, turned off, the first
 time a library is used on a device, with no download. The person turns it on in Settings → Plugins. Remove deletes its
 code, settings and key and, if the person agrees, keeps its links; a removed one stays removed and is offered under
 "Included with Glossa", where Add back puts it back. Their source is TypeScript in `plugins/<id>/src` in the repository,
@@ -128,6 +128,8 @@ Each is enforced inside Glossa. A call the plugin did not declare throws an erro
 | `net:loopback:<port>` | Plain HTTP to `127.0.0.1` or `localhost` on that port, for programs on this computer. | Talk to a program on this computer (port N). |
 | `net:loopback:ask` | The person types the address of one program on this computer in the plugin's card (a `loopback` field). After that, and only for that one port, the plugin may talk to it. Never another port, never another computer. | Talk to one program on this computer, at an address you type in its settings. |
 | `folder` | Read and write text files in one folder the person picks in the plugin's settings card. No delete, no rename, no links, no `..`. | Read and write files in one folder you choose. |
+| `folder:read` | Like `folder`, for reading only, and files of any kind. | Read the files in one folder you choose. It can't change, delete or rename them. |
+| `books.add` | `glossa.books.add`: add a book file the way the person would; it cannot change or remove one. | Add books to your library from files it gets for you, the same way you add one yourself. It can't change or remove a book. |
 | `folder:sync` | **Only a `sync` plugin.** Make, replace and delete Glossa's encrypted sync files in one folder the person picks in the plugin's settings card: `glossa.syncFolder`. No `..`, no links followed, never outside that folder. A sync plugin may not ask for `folder`. | Keep Glossa's encrypted sync files in one folder you choose: make, replace and delete them there. It sees only their names and scrambled contents, and nothing outside that folder. |
 | `secret` | One slot in the computer's password store. | Keep one key or password in your computer's password store. |
 | `settings` | The plugin's own settings, as declared. | Keep its own settings. |
@@ -185,7 +187,8 @@ glossa.items.create("note", { title, body, tags, passage });   glossa.items.upda
 glossa.items.annotations({ bookId });   glossa.items.placeAnnotations(set, { bookId });
 glossa.links.get(kind, id);  glossa.links.set(kind, id, { outsideId, fingerprint, extra });  glossa.links.list(kind, { prefix });  glossa.links.batch({ set: [...], remove: [...] });  glossa.links.remove(kind, id);
 glossa.net.fetch(url, { method, headers, body, waitOnLimit })   // resolves to { status, ok, headers, body }
-glossa.folder.info();  glossa.folder.list(path);  glossa.folder.read(path);  glossa.folder.write(path, text);
+glossa.folder.info();  glossa.folder.list(path);  glossa.folder.read(path);  glossa.folder.readBytes(path);  glossa.folder.write(path, text);
+glossa.net.download(url);  glossa.books.add({ file, name: "Title.epub", title, authors });   // file is a handle from download or readBytes
 glossa.syncFolder.list(dir);  glossa.syncFolder.read(name);  glossa.syncFolder.create(name, bytes);  glossa.syncFolder.replace(from, to);  glossa.syncFolder.remove(name);  glossa.syncFolder.removeAll(dir);   // a sync plugin only
 glossa.secret.get();  glossa.secret.set(value);  glossa.secret.clear();
 glossa.settings.get(key);  glossa.settings.set(key, value);  glossa.settings.all();
@@ -220,6 +223,7 @@ glossa.ui.notice(text);  glossa.ui.dialog(form);  glossa.ui.stateChanged();
   await glossa.items.placeAnnotations(set, { bookId: otherId });
   ```
 
+- `net.download` and `folder.readBytes` give a handle to a file Glossa holds (up to 96 MB, until the call ends); `books.add` takes it. A book the library already had is left as it is.
 - `folder.info()` says whether the person has picked a folder, its path and name, whether it can be used (`problem` is a sentence when it is gone or
   cannot be written to), and an `id` that stays the same for the same folder: keep it, and a plugin notices when the person picks another folder
   (and forgets what it remembered about the old one). It makes and removes one empty file to find out whether the folder can be written to; the

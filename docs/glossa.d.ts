@@ -22,11 +22,13 @@ interface Glossa {
 
   /** Notes, sermons and highlights, and the titles and authors of the library's books. Needs items.read (to read) or items.write (to read and change). */
   readonly items: GlossaItems;
+  /** Add a book to the library. Needs books.add. */
+  readonly books: GlossaBooks;
   /** What this plugin remembers about which Glossa item matches which outside item. Needs links. */
   readonly links: GlossaLinks;
   /** Web requests to the hosts declared as net:<host>, and local programs declared as net:loopback:<port>. */
   readonly net: GlossaNet;
-  /** One folder the person picks in the plugin's settings card. Needs folder. */
+  /** One folder the person picks in the plugin's settings card. Needs folder, or folder:read to only read. */
   readonly folder: GlossaFolder;
   /** The encrypted sync files in one folder the person picks, for a plugin of kind "sync". Needs folder:sync. */
   readonly syncFolder: GlossaSyncFolder;
@@ -409,6 +411,15 @@ interface FetchReply {
 interface GlossaNet {
   /** HTTPS to a declared host only. Plain http only to 127.0.0.1 or localhost on a declared port. */
   fetch(url: string, options?: FetchOptions): Promise<FetchReply>;
+  /** A GET for a file: `bytes` is a handle to it (up to 96 MB, until the call ends), when the status is 200 to 299. */
+  download(url: string, options?: { headers?: Record<string, string> }): Promise<{ status: number; ok: boolean; headers: Record<string, string>; bytes: SyncBytes | null }>;
+}
+
+interface GlossaBooks {
+  /** Add a book as if the person had: same format check and duplicate rule. `file` is a handle (net.download, folder.readBytes), `name` its file name.
+   *  The details fill in a book this call added; one the library already had is left as it is (`alreadyThere`). Cannot change or remove a book. */
+  add(book: { file: SyncBytes; name: string; title?: string; subtitle?: string; authors?: string[]; publisher?: string; year?: number; isbn?: string;
+    series?: string; seriesNo?: string; language?: string }): Promise<{ bookId: string; added: boolean; alreadyThere: boolean }>;
 }
 
 interface FolderEntry {
@@ -440,7 +451,9 @@ interface GlossaFolder {
   list(path?: string): Promise<FolderEntry[]>;
   /** A text file (up to 5 MB). */
   read(path: string): Promise<string>;
-  /** Make or replace a text file. Glossa never deletes or renames files here. */
+  /** A file of any kind (up to 96 MB) as a handle, for `books.add`. */
+  readBytes(path: string): Promise<SyncBytes>;
+  /** Make or replace a text file. Needs folder (not folder:read). Glossa never deletes or renames files here. */
   write(path: string, text: string): Promise<void>;
 }
 

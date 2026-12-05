@@ -31,6 +31,8 @@ type FetchInit struct {
 	// (seconds) on an earlier reply is waited out before the next request to that host the same way; a Backoff too long to wait
 	// out is answered with a 429 and a Retry-After, without asking. A plugin has no timers.
 	WaitOnLimit bool `json:"waitOnLimit"`
+
+	wantBytes bool // glossa.net.download: the reply is a file, kept as bytes (FetchReply.raw) and never as text
 }
 
 // Limits on waiting for a service that said to slow down.
@@ -47,6 +49,8 @@ type FetchReply struct {
 	OK      bool              `json:"ok"`
 	Headers map[string]string `json:"headers"` // names in lower case
 	Body    string            `json:"body"`
+
+	raw []byte // a download's bytes
 }
 
 type netClient struct {
@@ -307,12 +311,23 @@ func (c *netClient) once(ctx context.Context, method string, u *url.URL, in Fetc
 		return FetchReply{}, netError(err, u.Hostname())
 	}
 	defer res.Body.Close()
-	raw, err := io.ReadAll(io.LimitReader(res.Body, c.cfg.MaxResponse+1))
+	limit := c.cfg.MaxResponse
+	if in.wantBytes {
+		limit = maxHeldFile
+	}
+	raw, err := io.ReadAll(io.LimitReader(res.Body, limit+1))
 	if err != nil {
 		return FetchReply{}, netError(err, u.Hostname())
 	}
-	if int64(len(raw)) > c.cfg.MaxResponse {
-		return FetchReply{}, fmt.Errorf("the reply from %s was bigger than %d MB", u.Hostname(), c.cfg.MaxResponse>>20)
+	if int64(len(raw)) > limit {
+		return FetchReply{}, fmt.Errorf("the reply from %s was bigger than %d MB", u.Hostname(), limit>>20)
+	}
+	if in.wantBytes {
+		rep := FetchReply{Status: res.StatusCode, OK: res.StatusCode >= 200 && res.StatusCode < 300, Headers: map[string]string{}, raw: raw}
+		for k, v := range res.Header {
+			rep.Headers[strings.ToLower(k)] = strings.Join(v, ", ")
+		}
+		return rep, nil
 	}
 	text := string(raw)
 	if !utf8.ValidString(text) {

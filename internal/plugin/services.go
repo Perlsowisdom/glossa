@@ -18,6 +18,11 @@ type Items interface {
 	Run(ctx context.Context, id string, params any) (json.RawMessage, error)
 }
 
+// Books adds a book to the library for a plugin (books.add). It can only add: there is nothing here that changes or removes a book.
+type Books interface {
+	Add(ctx context.Context, b NewBook) (AddedBook, error)
+}
+
 // Link is what a plugin remembers about one item.
 type Link struct {
 	Kind        string          `json:"kind"`

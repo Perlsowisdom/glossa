@@ -23,6 +23,7 @@ type Services struct {
 	Redact func() []string
 
 	Items    Items
+	Books    Books
 	Links    Links
 	Settings Settings
 	Secret   Secret
