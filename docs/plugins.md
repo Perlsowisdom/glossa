@@ -211,6 +211,15 @@ glossa.ui.notice(text);  glossa.ui.dialog(form);  glossa.ui.stateChanged();
   (`items.write`) hands Glossa a set, one annotation or a list to place by the rules of "Import highlights". The plugin never writes highlight rows
   and cannot delete: what cannot be placed goes to the book's Couldn't place list, a file imported twice adds nothing, and highlights already there are
   never changed. `apiVersion` stays 1: these are additions.
+
+  ```js
+  // Read a book's highlights (items.read). The set is the same shape as a .annotation file.
+  const { set } = await glossa.items.annotations({ bookId });
+  // Place them in another book (items.write). With preview nothing is added; show the counts, then place once the person agrees.
+  const preview = await glossa.items.placeAnnotations(set, { bookId: otherId, preview: true }); // preview.added, preview.couldntPlace
+  await glossa.items.placeAnnotations(set, { bookId: otherId });
+  ```
+
 - `folder.info()` says whether the person has picked a folder, its path and name, whether it can be used (`problem` is a sentence when it is gone or
   cannot be written to), and an `id` that stays the same for the same folder: keep it, and a plugin notices when the person picks another folder
   (and forgets what it remembered about the old one). It makes and removes one empty file to find out whether the folder can be written to; the
