@@ -1,14 +1,14 @@
 # Scope of the real-app e2e suite
 
 `npm run e2e` (in `frontend/`) drives the real desktop app. It is slow and depends on a real window, so it keeps
-**one check per feature**, a core of 36 checks in 25 files (38 in 27 with the store check of T54a and the plugin manager check of T63a), and leaves logic to the Go and vitest tests. T62 (2
+**one check per feature**, a core of 36 checks in 25 files (38 in 27 with the store check of T54a and the plugin manager check of T63a; 39 in 28 with the highlight file check of T57a), and leaves logic to the Go and vitest tests. T62 (2
 December 2026) cut it from 155 checks in 41 files. The rule for new checks is in `AGENTS.md`: at most one per feature,
 and only for a path no other check covers.
 
 Run options: `--shuffle` (random file order, prints the seed), `--seed=N` (repeat an order), a word to run only
 files or checks that contain it. Every file starts after `t.reset()`; a failed check prints a state dump.
 
-## Kept (38 checks)
+## Kept (39 checks)
 
 | Area | File: check |
 | --- | --- |
@@ -18,7 +18,7 @@ files or checks that contain it. Every file starts after `t.reset()`; a failed c
 | Bible tabs | `bibles`: one click on a Bible swaps the version; the passage button picks a book and chapter |
 | Bible-type books and search | `bibles2` (4): a verse-numbered book opens at a verse, a highlight in it is linked to its verses, Search's Bible filter finds words in it, the library is put back |
 | Notes and editing | `markdown`: typing `**word**` gives bold; `insert`: Insert a verse reference as a linked chip |
-| Highlights | `highlights` (2): selecting part of a verse marks those words; the Highlights tool and My work list them |
+| Highlights | `highlights` (2): selecting part of a verse marks those words; the Highlights tool and My work list them. `highlightexchange` (T57a): a book's highlights export to one `.annotation` file, one is removed, the file imports and it comes back |
 | Ink | `ink`: /handwriting puts an ink block in a note and a mouse draws in it; `pdfink`: Write on this PDF, draw, saved against the page |
 | Study grid | `layout`: dropping a tab on a pane's edge splits it; `topbar`: two Study panes keep their reader controls in the top bar |
 | Layout and Settings | `layout-sanity` (4): every main view fits at 900 x 700, light and dark; every Settings section reads well with the right sidebar open and closed |
