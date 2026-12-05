@@ -99,7 +99,7 @@ bundled to the one file Glossa embeds by `npm run build` in `plugins/` (esbuild)
 
 | Field | Rule |
 | --- | --- |
-| `id` | Lowercase letters, digits and single dashes, up to 40 characters. Not the id of a plugin that comes with Glossa (`any`, `readwise`, `obsidian`, `zotero`, `sync`). |
+| `id` | Lowercase letters, digits and single dashes, up to 40 characters. Not the id of a plugin that comes with Glossa (`any`, `readwise`, `obsidian`, `zotero`, `calibre`, `sync`, `foldersync`). |
 | `name`, `author`, `description` | Plain words. No code or markup. |
 | `version` | A version number such as `1.2.0`. |
 | `licence` | An SPDX name such as `MIT` or `Apache-2.0`. |
@@ -129,7 +129,7 @@ Each is enforced inside Glossa. A call the plugin did not declare throws an erro
 | `net:loopback:ask` | The person types the address of one program on this computer in the plugin's card (a `loopback` field). After that, and only for that one port, the plugin may talk to it. Never another port, never another computer. | Talk to one program on this computer, at an address you type in its settings. |
 | `folder` | Read and write text files in one folder the person picks in the plugin's settings card. No delete, no rename, no links, no `..`. | Read and write files in one folder you choose. |
 | `folder:read` | Like `folder`, for reading only, and files of any kind. | Read the files in one folder you choose. It can't change, delete or rename them. |
-| `books.add` | `glossa.books.add`: add a book file the way the person would; it cannot change or remove one. | Add books to your library from files it gets for you, the same way you add one yourself. It can't change or remove a book. |
+| `books.add` | `glossa.books.add`: add a book; never change or remove one. | Add books to your library from files it gets for you, the same way you add one yourself. It can't change or remove a book. |
 | `folder:sync` | **Only a `sync` plugin.** Make, replace and delete Glossa's encrypted sync files in one folder the person picks in the plugin's settings card: `glossa.syncFolder`. No `..`, no links followed, never outside that folder. A sync plugin may not ask for `folder`. | Keep Glossa's encrypted sync files in one folder you choose: make, replace and delete them there. It sees only their names and scrambled contents, and nothing outside that folder. |
 | `secret` | One slot in the computer's password store. | Keep one key or password in your computer's password store. |
 | `settings` | The plugin's own settings, as declared. | Keep its own settings. |
@@ -358,7 +358,7 @@ words: for example "write a plugin that counts the words in my sermons" or "make
 background". Only ask when you want one; ordinary questions do not load any of this.
 
 - **The assistant reads Glossa's guide only when it needs it.** The guide is a tool result, so the chat shows a line
-  for it that you can open to see exactly what was sent. It is about 39 KB for a plugin and 8 KB for a theme.
+  for it that you can open to see exactly what was sent. It is about 48 KB for a plugin and 9 KB for a theme.
 - **The result is a draft.** The chat shows a card with the name, what the plugin asks for in plain words, the files
   (folded away until you open them), the check's findings, and three buttons: **Install draft**, **Save as…** (a
   folder or a `.zip`) and **Copy**. A draft is one block of text with every file in it, each file starting with a
