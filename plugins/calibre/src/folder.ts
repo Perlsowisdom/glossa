@@ -13,14 +13,14 @@ const unxml = (s: string): string =>
 
 function all(xml: string, name: string): { attrs: string; text: string }[] {
   const out: { attrs: string; text: string }[] = [];
-  const re = new RegExp("<" + name + "(\s[^>]*)?>([^]*?)</" + name + ">", "g");
+  const re = new RegExp("<" + name + "([ \n\r\t][^>]*)?>([^]*?)</" + name + ">", "g");
   let m: RegExpExecArray | null;
   while ((m = re.exec(xml))) out.push({ attrs: m[1] || "", text: unxml(m[2].trim()) });
   return out;
 }
 
 const meta = (xml: string, name: string): string => {
-  const m = new RegExp('<meta\s[^>]*name="' + name + '"[^>]*content="([^"]*)"', "i").exec(xml) || new RegExp('<meta\s[^>]*content="([^"]*)"[^>]*name="' + name + '"', "i").exec(xml);
+  const m = new RegExp('<meta[ \n\r\t][^>]*name="' + name + '"[^>]*content="([^"]*)"', "i").exec(xml) || new RegExp('<meta[ \n\r\t][^>]*content="([^"]*)"[^>]*name="' + name + '"', "i").exec(xml);
   return m ? unxml(m[1]) : "";
 };
 

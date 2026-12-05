@@ -368,13 +368,13 @@
   var unxml = (s) => s.replace(/&#x([0-9a-f]+);/gi, (_m, h) => String.fromCodePoint(parseInt(h, 16))).replace(/&#(\d+);/g, (_m, d) => String.fromCodePoint(Number(d))).replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, "&");
   function all(xml, name) {
     const out = [];
-    const re = new RegExp("<" + name + "(s[^>]*)?>([^]*?)</" + name + ">", "g");
+    const re = new RegExp("<" + name + "([ \n\r	][^>]*)?>([^]*?)</" + name + ">", "g");
     let m;
     while (m = re.exec(xml)) out.push({ attrs: m[1] || "", text: unxml(m[2].trim()) });
     return out;
   }
   var meta = (xml, name) => {
-    const m = new RegExp('<metas[^>]*name="' + name + '"[^>]*content="([^"]*)"', "i").exec(xml) || new RegExp('<metas[^>]*content="([^"]*)"[^>]*name="' + name + '"', "i").exec(xml);
+    const m = new RegExp('<meta[ \n\r	][^>]*name="' + name + '"[^>]*content="([^"]*)"', "i").exec(xml) || new RegExp('<meta[ \n\r	][^>]*content="([^"]*)"[^>]*name="' + name + '"', "i").exec(xml);
     return m ? unxml(m[1]) : "";
   };
   function readOpf(xml) {
