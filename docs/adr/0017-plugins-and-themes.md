@@ -686,3 +686,58 @@ annotations to place. This records the two calls (`docs/glossa.d.ts`); `apiVersi
   `items.annotations`; `highlightForPlugin` stays as the one place the plain shape is made.
 - **Tests.** A plugin can place but not delete (`TestAPluginCanPlaceHighlightsButNeverDeleteOrWriteRows`), and the existing allow-list test still
   refuses any command with delete, restore or purge in it.
+
+## Addendum, 4 December 2026: what T56a decided (Proposed)
+
+Status: Proposed. It records what the Calibre plugin (T56a) needed from the host. ADR 0017 stays Proposed for this part until the user approves it. `apiVersion` stays 1:
+everything here is an addition. T56b writes the documents.
+
+### What the host gained
+
+- **`books.add` and `glossa.books.add({ file, name, title?, authors?, ... })`.** A plugin hands Glossa the bytes of one book as a handle (from `net.download`
+  or `folder.readBytes`, never as a path) and a file name; Glossa adds it by the person's own path: the file is copied into the library folder and
+  scanned (`library.add_files`), so the format check and the duplicate rule (the same file, by its sha256, is the same book) are the app's. The
+  extension names the format (EPUB, PDF, Word, HTML, Markdown, plain text) and the bytes must look like it. A file over 96 MB (what a plugin can hold) or an
+  unknown format is refused with a plain sentence. The details (title, authors, publisher, year, ISBN, series, language) fill in only a book this call
+  added; a book the library already had is left exactly as it is and the plugin is told (`alreadyThere`). There is no call to change or remove a book,
+  and `library.update_item` is used only by the host, on the book it has just added.
+- **`net.download(url, { headers })`.** A GET, to the same declared hosts and loopback ports as `net.fetch`, that answers `{ status, ok, headers, bytes }`.
+  `bytes` is a handle to the file (up to 96 MB) when the status is 2xx, otherwise `null`. A handle lives until the call that made it ends, then is dropped.
+- **`folder:read` and `folder.readBytes(path)`.** A plugin that only reads may ask for `folder:read` instead of `folder`: `info`, `list`, `read` and
+  `readBytes` work, `write` is refused, and the folder is not tested for writing. The install screen says "Read the files in one folder you choose. It can't
+  change, delete or rename them." `readBytes` gives a handle to a file of any kind up to 96 MB. The settings "folder" field type works with either permission.
+- **Links.** A plugin remembers Calibre's books and highlights with the existing store: a `book` link (library book id to `<library>/<Calibre id>`, with the
+  format) and a `highlight` link per highlight (`<bookId>/<uuid>`), whose `extra` holds each side's fingerprint at the last sync and Calibre's own style, so a
+  colour goes round and comes back the same (ADR 0018).
+- **Tests and the test folder.** `Manager.BooksInto` (and the `GLOSSA_PLUGIN_BOOKS_INTO` variable, for tests of the whole app) names the folder books a plugin adds
+  are copied into, so a test never writes in Documents.
+
+### Differences from what ADR 0017 and the brief said
+
+- **`folder:read` instead of `folder`** for the folder way. The brief listed `folder`; a plugin that must never write should not be able to, so the narrower
+  permission was added. The plugin does not ask for `folder` at all.
+- **Calibre has no documented highlight address.** Calibre's manual describes the content server's OPDS catalogue, its download links and its sign-in, and
+  `calibredb annotations` (not reachable by a plugin). It does not describe where the viewer keeps highlights over HTTP. The plugin uses the two addresses
+  the viewer itself uses (`/book-get-annotations/...` and `/book-update-annotations/...`), kept in one table (`ROUTES` in `plugins/calibre/src/api.ts`) so a
+  change in Calibre is a one-line fix. A server that answers 404 there simply does not share highlights, and the plugin says so in plain words. This part
+  has only been checked against a fake server; it needs a look against a real Calibre before it is called finished.
+- **Sending Glossa's highlights to Calibre is off by default** ("Bring Calibre's highlights into Glossa" is the default; "Both ways" is a choice), because
+  of the point above.
+- **OPDS 2 JSON**, asked for with `Accept: application/opds+json`, is the book list (the manual says the server gives it to a client that asks). Library and book
+  numbers come from the catalogue's own download links (`/get/<FORMAT>/<id>/<library>`).
+- **A highlight Glossa already has is never changed by a plugin** (`placeAnnotations` only adds). A change made only in Calibre to such a highlight is
+  therefore offered on the conflict list, with "Keep both" saving Calibre's note as a Glossa note, not silently lost or silently copied.
+
+### How highlights map
+
+- Calibre to Glossa: `highlighted_text` becomes the TextQuoteSelector, `start_cfi` and `end_cfi` become one EPUBCFISelector range `P,S,E` inside the chapter,
+  `spine_name` the target source, `notes` the note, and the style the colour (built-in yellow, green, blue and purple by name, red to pink, any colour code to the
+  nearest of the six). The annotation id is `urn:uuid:<Calibre uuid>`, which Glossa keeps, so Glossa's own export names the same highlight.
+- Glossa to Calibre (only with "Both ways"): the quote, the range split back to two paths, the note and the colour; Calibre's uuid is the annotation id without
+  `urn:uuid:`. Highlights with no quote or no EPUB range are not sent. Calibre keeps no "look", so underline and strikethrough stay in Glossa.
+- The change rule is the shared one (`glossa.sync.decide`) over a fingerprint of note and colour. Deletes are never synced.
+
+### What T56b must know
+
+- The documents (`docs/plugins.md`, `docs/glossa.d.ts`) are near the assistant guide's 48 KB cap (about 230 bytes of headroom): write compactly or shorten
+  elsewhere, and run `TestTheGuideLoadsOnlyWhenAskedAndStaysSmall`.
