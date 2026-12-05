@@ -441,6 +441,16 @@ A theme can set only Glossa's colours, sizes and font names. Everything else in 
 `url()` that is not a font file bundled in the theme and every `@import`, is removed when you install it, and the
 install screen lists what was removed, so a theme sends nothing anywhere.
 
+## Highlight files (T57a, ADR 0018)
+
+**Nothing is sent.** Export highlights and Import highlights read and write a `.annotation` file that you choose in the
+system's own save or open dialog. Glossa makes no network request for either, and the "Couldn't place" list stays on
+this computer. The file holds your highlights' words, places, notes and tags, so keep it as private as the book it
+comes from. A book whose licence does not allow its words in a file is exported as places only.
+
+A plugin with the items permissions can read a book's highlights and place highlights from a file, through the same
+rules. What it then sends is limited by its network permission, as in the section above.
+
 ## Spell checking (T58)
 
 Settings → Writing → "Check spelling" is on by default and kept on this device only. Glossa sends nothing for it and

@@ -64,7 +64,9 @@ export function exchangeBar(scope: () => ExchangeScope | null, changed: () => vo
   const el = h("div", { class: "hl-exchange" });
   const exportBtn = button("Export highlights", () => void doExport(), { class: "link" });
   const importBtn = button("Import highlights", () => void doImport(), { class: "link" });
-  el.append(h("div", { class: "row" }, exportBtn, importBtn), msg.el, unplaced);
+  el.append(h("div", { class: "row" }, exportBtn, importBtn),
+    h("p", { class: "hint" }, "Export saves these highlights to a .annotation file that other reading apps can read. Import adds the highlights from such a file, after you confirm."),
+    msg.el, unplaced);
 
   async function doExport() {
     const s = scope();

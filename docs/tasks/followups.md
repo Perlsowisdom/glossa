@@ -69,6 +69,16 @@ open was dropped, duplicates were merged, and the dates of the original notes ar
 - Word look-up was judged "over-aggressive" (words marked as clickable throughout); words should look like
   plain text until one is asked for. Check it still holds. [3 Nov]
 
+### Readium Annotations (T57a, 4 December 2026)
+
+- From Logos still maps Logos's orange highlight to yellow. Orange is a colour of its own in Glossa now; the From Logos
+  rule was left as it was. [4 Dec]
+- `highlight_extras` (the notes, tags and unknown fields that came in with an imported file) is not in the backup
+  model, so a backup does not keep them. [4 Dec]
+- Notes and tags from an imported file are shown but cannot be edited in Glossa. [4 Dec]
+- Notes and tags do not follow a highlight that is split later (by design, ADR 0018 addendum; a person may want
+  them copied to the pieces). [4 Dec]
+
 ### Assistant
 
 - Claude goes through Anthropic's OpenAI-compatible endpoint: no prompt caching, extended thinking or
@@ -290,8 +300,6 @@ open was dropped, duplicates were merged, and the dates of the original notes ar
 - Group libraries are not browsed by the Zotero plugin (the Go connection never did either). [4 Dec]
 
 ### Asked for by the user, 1 December 2026 (task numbers given; briefs written when each starts)
-- **T57: Readium Annotations import and export** (ADR 0018): orange, strikethrough and outline styles; `.annotation`
-  files; the converter API for plugins. After T48, before the plugins that move highlights.
 - **T58: spellcheck in the app.** "Spellcheck doesn't work on the app." Check the editor's `spellcheck` attribute and
   the WebView2 (Windows), WKWebView (macOS) and WebKitGTK (Linux) settings Wails exposes; underline and suggestions on
   right-click in notes and sermons, with the language following the system.
