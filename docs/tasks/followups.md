@@ -195,6 +195,19 @@ open was dropped, duplicates were merged, and the dates of the original notes ar
 - The Settings redesign (T64) must keep the Plugins section, each plugin's own page and the "Use plugins and themes" switch
   working, or move them with the docs. [3 Dec]
 
+### Calibre plugin (T56a, 5 December 2026)
+
+- Highlights are not checked against a real Calibre. The viewer addresses (`ROUTES` in `plugins/calibre/src/api.ts`) come from
+  Calibre's viewer, not its manual. Try both directions on a real content server (a copy of the library, never the only copy),
+  then decide whether "Both ways" stays opt-in. [5 Dec]
+- Only EPUB books take part in highlight sync (`syncAll` filters on EPUB); a PDF book added from Calibre is never synced.
+  Decide whether PDFs should be tried; a PDF highlight needs its place on the page. [5 Dec]
+- A highlight Glossa already has is never changed by a plugin, so a change made only in Calibre to it goes to the conflict
+  list, and "Keep both" saves Calibre's note as a Glossa note (ADR 0017 addendum). [5 Dec]
+- Calibre keeps only a highlight's colour; underline, strikethrough and outline are not sent. [5 Dec]
+- The library folder way searches author by author on every search, with no index. It has not been timed on a large library. [5 Dec]
+- The assistant's guide is 48913 of 49152 bytes after T56b. Any new text in `plugins.md` or `glossa.d.ts` must make room first. [5 Dec]
+
 ### Sync plugins (T52b, 2 December 2026)
 
 - The preview of a folder that is not set up yet still reads that folder directly, read-only. Going through the plugin would
