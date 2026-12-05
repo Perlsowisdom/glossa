@@ -22,6 +22,10 @@ import (
 // changes or removes a book: the details only fill in a book this call has just added, and a book that was already in the library is
 // left exactly as it is.
 
+// BooksIntoEnv is for tests of the whole app: the folder books a plugin adds are copied into, so a test never writes in the person's
+// Documents folder. Without it (and without Manager.BooksInto) the library folder in Documents is used.
+const BooksIntoEnv = "GLOSSA_PLUGIN_BOOKS_INTO"
+
 // maxAddBytes is the largest file a plugin may add (what a plugin can hold at once). Tests lower it.
 var maxAddBytes = int64(maxHeldFile)
 

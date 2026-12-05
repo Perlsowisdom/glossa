@@ -24,6 +24,7 @@ import { startFakeStyles } from "./fake-styles.mjs";
 import { startFakeZotero } from "./fake-zotero.mjs";
 import { startFakeAny } from "./fake-any.mjs";
 import { startFakeReadwise } from "./fake-readwise.mjs";
+import { startFakeCalibre } from "./fake-calibre.mjs";
 import { startFakeReleases } from "./fake-releases.mjs";
 import { startFakeStore } from "./fake-store.mjs";
 
@@ -255,6 +256,11 @@ export async function startApp({ build: doBuild = true, port, sweep: doSweep = t
   const anyApp = await startFakeAny();
   // ... and this fake Readwise, never readwise.io: the host sends the Readwise plugin's one declared host here.
   const readwise = await startFakeReadwise();
+  // ... and this fake Calibre content server, never the Calibre on this computer (port 8080): a check types its address in the
+  // Calibre plugin's card before turning it on. Books the plugin adds are copied into a folder of this run, not into Documents.
+  const calibre = await startFakeCalibre();
+  const calibreBooks = join(run, "calibre-books");
+  mkdirSync(calibreBooks, { recursive: true });
   // Downloaded citation styles come from this fake, never from GitHub.
   const styles = await startFakeStyles();
   // Updates come from this fake GitHub, never from the real one.
@@ -285,6 +291,7 @@ export async function startApp({ build: doBuild = true, port, sweep: doSweep = t
         // Keys the tests save go to their own keychain entries, never the person's.
         GLOSSA_KEYRING_SERVICE: keyring,
         GLOSSA_PLUGIN_HOSTS: `readwise.io=${new URL(readwise.url).host},api.zotero.org=${new URL(zotero.webUrl).host},localhost:23119=${new URL(zotero.localUrl).host}`,
+        GLOSSA_PLUGIN_BOOKS_INTO: calibreBooks,
         GLOSSA_CSL_LIST_URL: styles.listUrl,
         GLOSSA_CSL_RAW_URL: styles.rawUrl,
         GLOSSA_UPDATE_ENDPOINT: releases.endpointUrl,
@@ -374,6 +381,7 @@ export async function startApp({ build: doBuild = true, port, sweep: doSweep = t
     zotero,
     any: anyApp,
     readwise,
+    calibre,
     styles,
     releases,
     store,
@@ -416,9 +424,13 @@ export async function startApp({ build: doBuild = true, port, sweep: doSweep = t
       app.zotero.mode = "ok";
       app.any.reset();
       app.readwise.reset();
+      app.calibre.reset();
       // Readwise is a plugin too: put it back as it ships (off, no token, no links).
       await app.run("plugin.remove", { id: "readwise", keep_links: false }).catch(() => {});
       await app.run("plugin.add_back", { id: "readwise" }).catch((e) => remember(`restore Readwise: ${e.message}`));
+      // Calibre is a plugin too: put it back as it ships (off, no address, no links).
+      await app.run("plugin.remove", { id: "calibre", keep_links: false }).catch(() => {});
+      await app.run("plugin.add_back", { id: "calibre" }).catch((e) => remember(`restore Calibre: ${e.message}`));
       // Zotero is a plugin: put it back as it ships (off, no key, no kept copies are touched).
       await app.run("plugin.remove", { id: "zotero", keep_links: false }).catch(() => {});
       await app.run("plugin.add_back", { id: "zotero" }).catch((e) => remember(`restore Zotero: ${e.message}`));
@@ -485,6 +497,7 @@ export async function startApp({ build: doBuild = true, port, sweep: doSweep = t
         await zotero.close().catch(() => {});
         await anyApp.close().catch(() => {});
         await readwise.close().catch(() => {});
+        await calibre.close().catch(() => {});
         await styles.close().catch(() => {});
         await releases.close().catch(() => {});
         await store.close().catch(() => {});

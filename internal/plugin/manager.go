@@ -268,7 +268,11 @@ func (m *Manager) services(e entry, env *command.Env) *Services {
 		svc.Links = StoreLinks{Store: env.Store}
 		if m.reg != nil {
 			svc.Items = registryItems{m.reg, env}
-			svc.Books = registryBooks{reg: m.reg, env: env, into: m.BooksInto}
+			into := m.BooksInto
+			if into == "" {
+				into = os.Getenv(BooksIntoEnv)
+			}
+			svc.Books = registryBooks{reg: m.reg, env: env, into: into}
 		}
 	}
 	return svc
