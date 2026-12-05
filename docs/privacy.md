@@ -210,6 +210,34 @@ Group libraries are not browsed yet.
 If you had the Zotero connection on before the plugin arrived, the first start turns the plugin on with the same key
 and leaves the copies where they are. Nothing is sent by that move.
 
+## Plugin: Calibre (T56a, ADR 0017)
+
+The Calibre plugin ships with Glossa: turn it on in Settings → Plugins (it is off until you do). Its card says what it
+asks for in plain words.
+
+**Only Calibre on this computer.** With Calibre's content server, Glossa talks to `127.0.0.1` on port 8080, or to the
+address you type in the plugin's card (only that one port). Nothing goes to any other computer or to the internet, and
+Glossa refuses an address that is not on this computer. The library folder way reads files in the folder you choose and
+makes no network request at all.
+
+| When | Requests (content server) |
+| --- | --- |
+| You press Check Calibre, or its card is open while the plugin is on | `GET /opds`, asking for OPDS 2 JSON |
+| You search "Add books from Calibre…" | `GET /opds`, then the search link the catalogue gives, with the words you typed |
+| You add a book | The download link the catalogue gives for its EPUB or PDF (`GET /get/<FORMAT>/<id>/<library>`) |
+| You sync highlights, or Glossa opens with that sync on | For each book linked to Calibre: `GET /book-get-annotations/<library>/<id>-EPUB` |
+| You sync with "Both ways" | The same read, then `POST /book-update-annotations/<library>/<id>-EPUB` with that book's highlights: the words, the place, the notes and the colour |
+
+The highlight addresses are not in Calibre's manual, and sending highlights to Calibre ("Both ways") is **not tested
+against a real Calibre yet**. A server that does not answer them shares no highlights, and Glossa says so.
+
+A user name and password you save for the server are kept in your system keychain, never in `library.db`, a file or a
+log. They are sent only to that server (Basic or Digest sign-in).
+
+**What never happens.** Glossa never writes to a Calibre library folder (Calibre owns `metadata.db`). It never changes or
+deletes a book in Calibre. The only thing it writes there is highlights, and only with "Both ways". Links between Calibre's
+books and highlights and your Glossa books stay on this device.
+
 ## Plugin: Readwise (T50, a plugin since T50)
 
 Readwise is a plugin that ships with Glossa (ADR 0017): turn it on in Settings → Plugins (it is off until you do). Its card
