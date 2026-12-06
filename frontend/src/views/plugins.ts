@@ -1,13 +1,13 @@
 // Settings → Plugins, the manager: every plugin and theme installed on this device in one list, each with its kind,
 // version, a short description, badges and a switch; a search box; the plugins that come with Glossa in their own group
 // (a removed one can be added back with no download); one switch at the top that turns everything off and back on as it
-// was; Browse (the store); and Install from file. A plugin's own options are on its own page (pluginpage.ts).
+// was; a button to Find new plugins (the store, its own page); and Install from file. A plugin's own options are on its own page (pluginpage.ts).
 
 import { Message, pick, run } from "../api";
 import { switchInput, toggleSwitch } from "../controls";
 import { badge, button, clear, h } from "../dom";
 import { KIND_WORDS, filterBy, matchesText, pageId, splitInstalled } from "../pluginlist";
-import { Info, PluginList, forgetUpdate, updateFor } from "../pluginstate";
+import { Info, PluginList, askStoreFor, forgetUpdate, updateFor } from "../pluginstate";
 import { conflictCards, connectionNames, settleConflict } from "../syncaction";
 import { applyInstalledThemes } from "../themes";
 import { flash } from "../listpicker";
@@ -30,13 +30,11 @@ export function pluginsSection(host: ManagerHost): { el: HTMLElement; show: () =
   const own = h("div", { class: "plugin-list", "data-plugin-group": "installed" });
   const included = h("div", { class: "plugin-list plugin-included", "data-plugin-group": "included" });
   const search = h("input", { type: "search", class: "plugin-search", placeholder: "Search installed plugins and themes", "aria-label": "Search installed plugins and themes", autocomplete: "off", "data-plugin-search": "1" }) as HTMLInputElement;
-  const browse = browseView(msg, { back: () => showInstalled(), changed: () => void show() });
 
   const installedView = h("div", { class: "plugin-installed", "data-plugin-view": "installed" },
     master, attention,
     h("div", { class: "row wrap plugin-toolbar" }, search,
-      button("Browse plugins and themes", () => void openBrowse(), { "data-plugin": "browse" })),
-    h("p", { class: "hint" }, "Browse shows plugins and themes that a person at Glossa has reviewed. Opening it fetches the list from GitHub (the store’s own page) and sends nothing about you."),
+      button("Find new plugins", () => host.open("plugins-browse"), { class: "primary", "data-plugin": "browse" })),
     h("h3", {}, "Installed"), own,
     h("h3", {}, "Included with Glossa"), included,
     h("h3", {}, "Install from file"),
@@ -45,25 +43,10 @@ export function pluginsSection(host: ManagerHost): { el: HTMLElement; show: () =
       h("div", { class: "row" },
         button("Choose a folder…", () => void fromFile("folder"), { "data-plugin": "install-folder" }),
         button("Choose a .zip file…", () => void fromFile("file"), { "data-plugin": "install-zip" }))));
-  browse.el.hidden = true;
-  const el = h("div", { class: "plugins" }, msg.el, installedView, browse.el);
+  const el = h("div", { class: "plugins" }, msg.el, installedView);
 
   let list: PluginList = { installed: [], included: [], all_off: false };
   search.addEventListener("input", () => draw());
-
-  function showInstalled() {
-    browse.el.hidden = true;
-    installedView.hidden = false;
-    msg.info("");
-    void show();
-  }
-
-  async function openBrowse() {
-    installedView.hidden = true;
-    browse.el.hidden = false;
-    await browse.open();
-    browse.el.querySelector<HTMLElement>("input, button")?.focus();
-  }
 
   async function show() {
     try {
@@ -81,7 +64,9 @@ export function pluginsSection(host: ManagerHost): { el: HTMLElement; show: () =
     drawMaster();
     const groups = splitInstalled(filterBy(list.installed, q));
     clear(own, groups.own.length ? groups.own.map(row)
-      : h("p", { class: "hint", "data-plugin": "none" }, q.trim() ? "Nothing installed matches." : "Nothing is installed yet."));
+      : q.trim() ? h("div", { class: "settings-card" }, h("p", { class: "hint", "data-plugin": "none" }, "Nothing installed matches."),
+        h("div", { class: "row wrap" }, button(`Search the store for "${q.trim()}"`, () => { askStoreFor(q); host.open("plugins-browse"); }, { "data-plugin": "store-search" })))
+      : h("p", { class: "hint", "data-plugin": "none" }, "Nothing is installed yet."));
     const gone = list.included.filter((p) => matchesText(`${p.name} ${p.description ?? ""}`, q));
     clear(included, groups.included.map(row), gone.map((p) => h("div", { class: "settings-card plugin-card", "data-included": p.id },
       h("div", { class: "connection-head" }, h("h4", {}, p.name), badge("Included", ""), badge("Removed", "")),
@@ -168,5 +153,13 @@ export function pluginsSection(host: ManagerHost): { el: HTMLElement; show: () =
     if (await installFromPath(path, msg)) void show();
   }
 
-  return { el, show: () => { showInstalled(); }, focus: () => el.querySelector<HTMLElement>("button")?.focus() };
+  return { el, show: () => void show(), focus: () => el.querySelector<HTMLElement>("button")?.focus() };
+}
+
+// The Find new plugins page: the store’s list, asked for only when the page is opened.
+export function browsePageSection(host: ManagerHost): { el: HTMLElement; show: () => void; focus: () => void } {
+  const msg = new Message();
+  const browse = browseView(msg, { changed: () => host.changed() });
+  const el = h("div", { class: "plugins" }, msg.el, browse.el);
+  return { el, show: () => void browse.open(), focus: () => el.querySelector<HTMLElement>("input, button")?.focus() };
 }
