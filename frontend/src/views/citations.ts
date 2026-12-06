@@ -5,7 +5,7 @@
 
 import { Message, run } from "../api";
 import { STYLES_SENDS, StyleLike, styleKind } from "../citewords";
-import { toggleSwitch } from "../controls";
+import { settingRow, toggleSwitch } from "../controls";
 import { badge, button, clear, h } from "../dom";
 
 interface Online { enabled: boolean; sends: string }
@@ -59,8 +59,7 @@ export function citationsSection(): { el: HTMLElement; show: () => void; focus: 
       if (ok !== undefined) msg.info("Saved. Notes and sermons that have not chosen their own style use it.");
     });
     clear(chosen,
-      h("p", { class: "hint" }, "Footnotes at the foot of the page, or the author and year in the text. Each note or sermon can choose its own from its ⋯ menu."),
-      h("div", { class: "field" }, h("label", { for: "cite-default" }, "Cite in this style"), sel));
+      settingRow("Cite in this style", "Footnotes at the foot of the page, or the author and year in the text. A note or sermon can choose its own from its ⋯ menu.", sel, "cite-default"));
   }
 
   function drawMore() {

@@ -3,6 +3,7 @@
 // back. Glossa reads a temporary copy; nothing in Logos is ever changed.
 
 import { Message, pick, run } from "../api";
+import { settingRow } from "../controls";
 import { button, clear, h } from "../dom";
 import {
   LogosPreview, LogosReport, LogosRun, canImport, kindLine, reportLine, reportSummary, runLine, sampleStatus, totalToImport, unmappedLine,
@@ -86,16 +87,15 @@ export function logosSection(): { el: HTMLElement; show: () => void } {
       r.undone ? null : button("Undo", () => void undo(r.id), { class: "link" }))));
   }
 
-  const el = h("section", { class: "card", id: "logos-card", "aria-labelledby": "logos-h" },
-    h("h2", { id: "logos-h" }, "Import from Logos"),
-    h("p", { class: "hint" }, "Bring in your own notes, highlights, clippings, lists, reading plans and sermons. Glossa reads a copy of your Logos files, shows you what it found, and imports only after you say so. Running it again adds only what is new or changed. Logos books themselves cannot be imported."),
-    h("div", { class: "row wrap" },
-      button("Look for my Logos data", () => void preview(), { class: "primary", id: "logos-find" })),
-    h("details", { class: "more-options" }, h("summary", {}, "Use another folder"),
-      h("div", { class: "row wrap" }, folder, button("Choose…", () => void choose()), button("Preview this folder", () => void preview(), { id: "logos-preview-folder" }))),
-    result,
-    h("h3", {}, "Earlier imports"),
-    runsEl,
+  const el = h("section", { id: "logos-card", "aria-labelledby": "logos-h" },
+    h("h3", { id: "logos-h" }, "Import from Logos"),
+    h("div", { class: "settings-card" },
+      settingRow("Your own Logos data", "Notes, highlights, clippings, lists, reading plans and sermons. Glossa reads a copy of your Logos files, shows what it found, and imports only after you say so. Logos books cannot be imported.",
+        button("Look for my Logos data", () => void preview(), { class: "primary", id: "logos-find" })),
+      h("details", { class: "more-options setting-block" }, h("summary", {}, "Use another folder"),
+        h("div", { class: "row wrap" }, folder, button("Choose…", () => void choose()), button("Preview this folder", () => void preview(), { id: "logos-preview-folder" }))),
+      h("div", { class: "setting-block" }, result),
+      h("div", { class: "setting-block" }, h("h4", {}, "Earlier imports"), runsEl)),
     msg.el);
 
   return { el, show: () => void refresh() };

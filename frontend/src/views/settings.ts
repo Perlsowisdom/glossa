@@ -502,7 +502,7 @@ function syncPage(): PageView {
 function citationsPage(): PageView {
   const s = citationsSection();
   return {
-    el: pageEl("Citations", "The style that notes and sermons cite in, and more styles to download. Downloading is off until you turn it on, and says exactly what it sends.", s.el),
+    el: pageEl("Citations", "The style that notes and sermons cite in, and more styles to download.", s.el),
     show: s.show, focus: s.focus,
   };
 }
