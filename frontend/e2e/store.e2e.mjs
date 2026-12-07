@@ -1,7 +1,7 @@
 // T54a, the store in the real app, against a fake store this run serves on 127.0.0.1 (GLOSSA_STORE_INDEX_URL; nothing
-// reaches GitHub). Opening Settings → Plugins fetches nothing; Browse fetches the list and shows the plugin; Install
+// reaches GitHub). Opening Settings → Plugins fetches nothing; Find new plugins fetches the list and shows the plugin; Install
 // downloads it, shows the install screen with what it asks for and without "Not reviewed", and approving installs it
-// turned off. T63a: Browse also searches, opens a details view, and goes back to Installed. Screenshots at 1536 x 816
+// turned off. T63a: it also searches and opens a details view. T64a: it is its own Settings page, and words typed in the Plugins search that match nothing carry over to its search. Screenshots at 1536 x 816
 // (t54a-browse-1536x816.png, t63a-details-1536x816.png) and 800 px wide (t63a-browse-800px.png, t63a-details-800px.png).
 
 const ID = "word-count";
@@ -27,7 +27,7 @@ async function shot800(t, name) {
 
 export default [
   {
-    row: "Store: Browse lists a fake store's plugin; Install shows the install screen without Not reviewed, and approving installs it turned off",
+    row: "Store: Find new plugins lists a fake store's plugin; Install shows the install screen without Not reviewed, and approving installs it turned off",
     shot: "t54a-browse-1536x816.png",
     timeout: 120000,
     async run(t) {
@@ -39,15 +39,17 @@ export default [
         await page.evaluate(() => { location.hash = "#settings/plugins"; });
         await page.locator(".settings-section:visible").first().waitFor();
         await page.locator("[data-plugin=none]").waitFor();
-        t.assert.equal(app.store.asked("/"), 0, "the store was asked before Browse was opened");
+        t.assert.equal(app.store.asked("/"), 0, "the store was asked before Find new plugins was opened");
 
-        await page.getByRole("button", { name: "Browse plugins and themes" }).click();
+        // Nothing installed matches, so the Plugins page offers to search the store with the same words.
+        await page.getByRole("searchbox", { name: "Search installed plugins and themes" }).fill("count");
+        await page.locator("[data-plugin=store-search]").click();
+        t.assert.equal(await page.getByRole("searchbox", { name: "Search the store" }).inputValue(), "count", "the words did not carry over");
         const row = page.locator(`[data-store-item=${ID}]`);
         await row.waitFor({ timeout: 15000 });
         t.assert.equal(app.store.asked("/index.json"), 1);
         t.assert.equal(app.store.asked("/dl/"), 0, "a file was downloaded before Install was pressed");
         t.assert.ok((await row.innerText()).toLowerCase().includes("word count"));
-        await page.getByRole("heading", { name: "Browse plugins and themes", level: 3 }).evaluate((h) => h.scrollIntoView({ block: "start" }));
         await shot1536(t, "t54a-browse-1536x816.png");
         await shot800(t, "t63a-browse-800px.png");
 

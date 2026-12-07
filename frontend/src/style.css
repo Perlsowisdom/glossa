@@ -894,9 +894,12 @@ details.more summary { cursor: pointer; color: var(--accent); }
   .settings-body { grid-template-columns: minmax(0, 1fr); gap: 16px; }
   .settings-nav { display: none; }
   .settings-select { display: block; }
-  .settings-section .setting { flex-wrap: wrap; gap: 8px 24px; }
-  .settings-section .setting-text { flex: 1 1 14rem; }
 }
+/* A row’s control drops below its text when the two do not fit side by side. */
+.settings-section .setting { flex-wrap: wrap; gap: 8px 24px; }
+.settings-section .setting-text { flex: 1 1 16rem; }
+.settings-section .setting-control { max-width: 100%; flex-wrap: wrap; }
+.settings-section .setting-control select { max-width: 100%; min-width: 0; }
 .settings-nav { position: sticky; top: 0; }
 .settings-group { margin: 0 0 6px; }
 .settings-group h2 { margin: 0; font-size: .75rem; }
