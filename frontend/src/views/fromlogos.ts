@@ -89,7 +89,7 @@ export function fromLogosView() {
   async function refresh() {
     msg.info("Reading your Logos library…");
     refreshButton.disabled = true;
-    const r = await msg.attempt(() => run<LogosRefresh>("logos.library_refresh", folderParam()));
+    const r = await msg.attempt(() => run<LogosRefresh>("logos.library.refresh", folderParam()));
     refreshButton.disabled = false;
     if (!r) return;
     await refreshSources();

@@ -232,7 +232,7 @@ func TestCommandsEndToEnd(t *testing.T) {
 		t.Errorf("entry without creds: %v", err)
 	}
 	dest := filepath.Join(t.TempDir(), "bundle.zip")
-	if err := run(t, r, "dbl.download", `{"entry":"e1","license":"7","dest":`+quote(dest)+`}`, nil); code(err) != "unavailable" {
+	if err := run(t, r, "dbl.download", `{"entry":"e1","licence":"7","dest":`+quote(dest)+`}`, nil); code(err) != "unavailable" {
 		t.Errorf("download without creds: %v", err)
 	}
 	if _, err := os.Stat(dest); err == nil {
@@ -256,17 +256,17 @@ func TestCommandsEndToEnd(t *testing.T) {
 		t.Fatalf("%+v %v", en, err)
 	}
 	var dr DownloadResult
-	if err := run(t, r, "dbl.download", `{"entry":"e1","license":"7","dest":`+quote(dest)+`}`, &dr); err != nil || dr.Bytes != 11 {
+	if err := run(t, r, "dbl.download", `{"entry":"e1","licence":"7","dest":`+quote(dest)+`}`, &dr); err != nil || dr.Bytes != 11 {
 		t.Fatalf("%+v %v", dr, err)
 	}
 	if b, _ := os.ReadFile(dest); string(b) != "PK-fake-zip" {
 		t.Errorf("file %q", b)
 	}
-	if err := run(t, r, "dbl.download", `{"entry":"e1","license":"7","dest":`+quote(dest)+`}`, nil); code(err) != "bad_params" {
+	if err := run(t, r, "dbl.download", `{"entry":"e1","licence":"7","dest":`+quote(dest)+`}`, nil); code(err) != "bad_params" {
 		t.Errorf("must not overwrite: %v", err)
 	}
 	missing := filepath.Join(t.TempDir(), "x.zip")
-	if err := run(t, r, "dbl.download", `{"entry":"e1","license":"nope","dest":`+quote(missing)+`}`, nil); code(err) != "not_found" {
+	if err := run(t, r, "dbl.download", `{"entry":"e1","licence":"nope","dest":`+quote(missing)+`}`, nil); code(err) != "not_found" {
 		t.Errorf("404: %v", err)
 	}
 	if _, err := os.Stat(missing); err == nil {

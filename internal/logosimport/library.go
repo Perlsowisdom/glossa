@@ -194,7 +194,7 @@ func readBooks(db *sql.DB) ([]LibraryBook, error) {
 	return out, rs.Err()
 }
 
-// RefreshParams are logos.library_refresh's parameters.
+// RefreshParams are logos.library.refresh's parameters.
 type RefreshParams struct {
 	Folder string `json:"folder,omitempty" desc:"A folder holding Logos's Data and Documents folders; leave out to look where Logos keeps them"`
 }
@@ -237,7 +237,7 @@ func (s *service) refreshLibrary(ctx context.Context, env *command.Env, p Refres
 	}
 	res := RefreshResult{Books: len(books), Source: src.Root, RefreshedAt: nowMS()}
 	now := map[string]bool{}
-	err = env.Store.Write(ctx, "logos.library_refresh", func(tx *store.Tx) error {
+	err = env.Store.Write(ctx, "logos.library.refresh", func(tx *store.Tx) error {
 		for _, b := range books {
 			now[b.ResourceID] = true
 			if b.PublicDomain {

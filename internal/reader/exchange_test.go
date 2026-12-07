@@ -332,7 +332,7 @@ func TestExchangeKeepsNotesTagsAndWhatItDoesNotKnow(t *testing.T) {
 		t.Fatalf("couldn't place: %+v", un)
 	}
 	// Removing it from the list leaves the highlights alone.
-	e.must("highlight.unplaced_remove", map[string]any{"id": un[0].ID}, nil)
+	e.must("highlight.unplaced.remove", map[string]any{"id": un[0].ID}, nil)
 	e.must("highlight.unplaced", map[string]any{"item_id": book}, &un)
 	if len(un) != 0 || len(bookList(e, book)) != 1 {
 		t.Fatalf("after removing: %+v", un)

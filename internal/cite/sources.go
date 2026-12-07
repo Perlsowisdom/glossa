@@ -596,7 +596,7 @@ func SaveManual(ctx context.Context, env *command.Env, m Manual) (Source, error)
 	if err != nil {
 		return Source{}, err
 	}
-	err = env.Store.Write(ctx, "cite.manual_save", func(tx *store.Tx) error {
+	err = env.Store.Write(ctx, "cite.manual.save", func(tx *store.Tx) error {
 		k := store.Row{"id": key}
 		if !isNew {
 			if _, err := tx.Get("cite_items", k); errors.Is(err, store.ErrNotFound) {

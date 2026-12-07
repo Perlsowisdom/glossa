@@ -675,7 +675,7 @@ func TestAPluginCanPlaceHighlightsButNeverDeleteOrWriteRows(t *testing.T) {
 	if p["preview"] != true || p["item_id"] != "b1" {
 		t.Fatalf("params %v", p)
 	}
-	for _, c := range []string{"highlight.delete", "highlight.update", "highlight.create", "highlight.unplaced_remove", "highlight.unplaced"} {
+	for _, c := range []string{"highlight.delete", "highlight.update", "highlight.create", "highlight.unplaced.remove", "highlight.unplaced"} {
 		rt := g.run(t, withPerms("items.write"), `glossa.register({})`)
 		if _, err := rt.runItem(context.Background(), c, map[string]any{"id": "h1"}); err == nil {
 			t.Fatalf("a plugin may run %s", c)

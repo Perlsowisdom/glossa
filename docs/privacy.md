@@ -297,7 +297,7 @@ after the plugin arrived they were copied into the plugin's own links, and the o
 
 ## Citation styles (T40b)
 
-Off until you turn it on: the switch "Download more styles" in Settings → Citations, or `cite.styles_enable`.
+Off until you turn it on: the switch "Download more styles" in Settings → Citations, or `cite.styles.enable`.
 The citation styles that ship with Glossa (SBL, Chicago, APA) need no internet. When the switch is on:
 
 - **Searching** asks GitHub for the list of style names in the Citation Style Language project's public

@@ -166,7 +166,7 @@ func TestFreeSourcesInTheList(t *testing.T) {
 		}
 		return map[string]any{"items": []map[string]any{{"id": "L1", "title": "Notes on the Whole Bible", "authors": []string{"Barnes, Albert"}, "language": "en"}}}, nil
 	}))
-	h.run("logos.library_refresh", map[string]any{"folder": root}, &RefreshResult{})
+	h.run("logos.library.refresh", map[string]any{"folder": root}, &RefreshResult{})
 
 	var res LibraryResult
 	h.run("logos.library", map[string]any{"limit": 100}, &res)
@@ -225,7 +225,7 @@ func TestAlreadyInTheLibrary(t *testing.T) {
 		}
 		return map[string]any{"items": []map[string]any{{"id": "L1", "title": "Easton’s Bible Dictionary", "authors": []string{"M. G. Easton"}, "language": "en"}}}, nil
 	}))
-	h.run("logos.library_refresh", map[string]any{"folder": root}, &RefreshResult{})
+	h.run("logos.library.refresh", map[string]any{"folder": root}, &RefreshResult{})
 	var res LibraryResult
 	h.run("logos.library", map[string]any{"limit": 100}, &res)
 	e := byID(res.Books, "LLS:EASTON")

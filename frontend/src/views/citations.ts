@@ -31,7 +31,7 @@ export function citationsSection(): { el: HTMLElement; show: () => void; focus: 
   async function load() {
     const [list, on] = await Promise.all([
       run<{ styles: (StyleLike & { source: string })[] }>("csl.styles"),
-      run<Online>("cite.styles_online"),
+      run<Online>("cite.styles.online"),
     ]);
     styles = list.styles;
     online = on;
@@ -68,7 +68,7 @@ export function citationsSection(): { el: HTMLElement; show: () => void; focus: 
       toggleSwitch({
         label: "Download more styles", checked: online.enabled, hint: online.sends || STYLES_SENDS,
         onChange: async (on) => {
-          const ok = await msg.attempt(() => run(on ? "cite.styles_enable" : "cite.styles_disable"));
+          const ok = await msg.attempt(() => run(on ? "cite.styles.enable" : "cite.styles.disable"));
           if (ok === undefined) return;
           online.enabled = on;
           found = null;
@@ -82,7 +82,7 @@ export function citationsSection(): { el: HTMLElement; show: () => void; focus: 
         h("ul", { class: "plain cite-added" }, added.map((s) => h("li", { class: "row between" },
           h("span", {}, s.title, " ", h("span", { class: "hint" }, styleKind(s.class))),
           button("Remove", async () => {
-            const ok = await msg.attempt(() => run("cite.styles_remove", { id: s.id }));
+            const ok = await msg.attempt(() => run("cite.styles.remove", { id: s.id }));
             if (ok !== undefined) { await load(); drawMore(); }
           }, { "aria-label": `Remove ${s.title}` })))),
         h("p", { class: "hint" }, "Each style keeps its licence beside it, in the styles folder of your data folder. Styles come from the Citation Style Language project (CC BY-SA 3.0)."));
@@ -98,7 +98,7 @@ export function citationsSection(): { el: HTMLElement; show: () => void; focus: 
       if (!query) { found = null; drawMore(); return; }
       searching = true;
       drawMore();
-      found = (await msg.attempt(() => run<Searched>("cite.styles_search", { query, limit: 30 }))) ?? null;
+      found = (await msg.attempt(() => run<Searched>("cite.styles.search", { query, limit: 30 }))) ?? null;
       searching = false;
       drawMore();
       more.querySelector<HTMLInputElement>('input[type="search"]')?.focus();
@@ -115,7 +115,7 @@ export function citationsSection(): { el: HTMLElement; show: () => void; focus: 
           s.have ? badge("Added", "ok") : button(busy === s.id ? "Downloading…" : "Download", async () => {
             busy = s.id;
             drawMore();
-            const got = await msg.attempt(() => run<{ style: { title: string } }>("cite.styles_download", { id: s.id }));
+            const got = await msg.attempt(() => run<{ style: { title: string } }>("cite.styles.download", { id: s.id }));
             busy = "";
             if (got) { msg.info(`Added ${got.style.title}. Choose it above, or in a note's ⋯ menu.`); await load(); found = null; drawChosen((await run<StyleInfo>("cite.style", { id: "" })).default); }
             drawMore();

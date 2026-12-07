@@ -25,7 +25,7 @@ export function matchStyles<T extends { title: string; id: string }>(styles: T[]
   return styles.filter((s) => words.every((w) => `${s.title} ${s.id}`.toLowerCase().includes(w)));
 }
 
-// The sentence beside the switch for downloading styles; the command says it too (cite.styles_online),
+// The sentence beside the switch for downloading styles; the command says it too (cite.styles.online),
 // and docs/privacy.md in full.
 export const STYLES_SENDS = "Asks GitHub (github.com/citation-style-language/styles) for the list of style names, and for a style’s file when you download it. "
   + "It sends nothing about you, your documents or what you search for: the words are matched on this computer.";

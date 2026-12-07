@@ -105,7 +105,7 @@ setting rows are per-device (above). No other table changes.
 
 ADR 0009's list of network features gains **downloading citation styles** from the Citation Style Language
 project's repository (`github.com/citation-style-language/styles`). It is not a connection (no sign-in, no key)
-but follows the same rule: **off until the person turns it on** (Settings → Citations, `cite.styles_enable`),
+but follows the same rule: **off until the person turns it on** (Settings → Citations, `cite.styles.enable`),
 stored as the per-device setting `connect.csl-styles` (under the `connect.` prefix, so it is not synced).
 `internal/cite` refuses to search or download while it is off. It reads the list of style names through GitHub's
 tree API and one raw style file at a time; the search words are matched locally and never sent. The bundled

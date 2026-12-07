@@ -400,7 +400,7 @@ export async function startApp({ build: doBuild = true, port, sweep: doSweep = t
       app.baseline = {
         update: await get("update.settings.get"), ccel: await get("ccel.settings"), gutenberg: await get("gutenberg.settings"),
         assistant: await get("assistant.config.get"), sources: await get("bible.sources"),
-        cite: await get("cite.style"), citeOnline: await get("cite.styles_online"),
+        cite: await get("cite.style"), citeOnline: await get("cite.styles.online"),
       };
     },
     // restoreSettings puts them back where a check left them different. A restart, or a command that fails, never stops it.
@@ -441,8 +441,8 @@ export async function startApp({ build: doBuild = true, port, sweep: doSweep = t
       // Citations: the default style and the switch for downloading styles, as found.
       const cs = await app.run("cite.style").catch(() => null);
       if (b.cite && cs && cs.default !== b.cite.default) await put("cite.set_style", { style: b.cite.default });
-      const co = await app.run("cite.styles_online").catch(() => null);
-      if (b.citeOnline && co && co.enabled !== b.citeOnline.enabled) await put(b.citeOnline.enabled ? "cite.styles_enable" : "cite.styles_disable", {});
+      const co = await app.run("cite.styles.online").catch(() => null);
+      if (b.citeOnline && co && co.enabled !== b.citeOnline.enabled) await put(b.citeOnline.enabled ? "cite.styles.enable" : "cite.styles.disable", {});
     },
     // run calls a command the way the interface does.
     run: (id, params = {}) => within(app.page.evaluate(async ([id, p]) => JSON.parse((await window.go.main.App.Run(id, JSON.stringify(p))) || "null"), [id, params]), 30000, `the command ${id}`),

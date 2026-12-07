@@ -142,7 +142,7 @@ func TestBibleCites(t *testing.T) {
 func TestSourcesSearch(t *testing.T) {
 	g := setup(t)
 	var m cite.Source
-	g.must("cite.manual_save", cite.Manual{Title: "A Private Letter", Authors: []string{"Smith, Jane"}, Year: 1988, Type: "book"}, &m)
+	g.must("cite.manual.save", cite.Manual{Title: "A Private Letter", Authors: []string{"Smith, Jane"}, Year: 1988, Type: "book"}, &m)
 	if !strings.HasPrefix(m.Key, "manual:") {
 		t.Fatalf("key %q", m.Key)
 	}
@@ -178,7 +178,7 @@ func TestSourcesSearch(t *testing.T) {
 	if res.Citations[0].Text != "(Smith, 1988, p. 2)" {
 		t.Errorf("manual cite: %q", res.Citations[0].Text)
 	}
-	g.must("cite.manual_save", cite.Manual{ID: m.Key, Title: "A Private Letter", Authors: []string{"Jane Smyth"}, Year: 1989}, &m)
+	g.must("cite.manual.save", cite.Manual{ID: m.Key, Title: "A Private Letter", Authors: []string{"Jane Smyth"}, Year: 1989}, &m)
 	g.must("cite.render", cite.RenderParams{Style: "apa", Cites: []cite.Cite{{Key: m.Key}}}, &res)
 	if res.Citations[0].Text != "(Smyth, 1989)" {
 		t.Errorf("changed manual cite: %q", res.Citations[0].Text)

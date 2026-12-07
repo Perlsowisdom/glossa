@@ -24,7 +24,7 @@ export interface SyncRunInfo {
 // all asks it to look at everything again, not only what changed (a button the plugin declared).
 export async function syncPlugin(id: string, all = false): Promise<SyncRunInfo> {
   await flushOpenDocs();
-  const r = await run<SyncRunInfo>("connect.sync_now", all ? { id, all: true } : { id });
+  const r = await run<SyncRunInfo>("connect.sync.now", all ? { id, all: true } : { id });
   await afterSync(r);
   return r;
 }
@@ -86,14 +86,14 @@ export function conflictCards(conflicts: SyncConflict[], names: Record<string, s
 
 // settleConflict carries out one choice and returns what is left.
 export async function settleConflict(c: SyncConflict, choice: string): Promise<SyncConflict[]> {
-  await run("connect.sync_resolve", { id: c.source, kind: c.kind, item_id: c.item_id, choice });
+  await run("connect.sync.resolve", { id: c.source, kind: c.kind, item_id: c.item_id, choice });
   await reloadOpenDocs([{ kind: c.kind, item_id: c.item_id }]);
   workChanged();
-  return (await run<{ conflicts: SyncConflict[] }>("connect.sync_conflicts")).conflicts;
+  return (await run<{ conflicts: SyncConflict[] }>("connect.sync.conflicts")).conflicts;
 }
 
 export async function connectionNames(): Promise<Record<string, string>> {
-  const list = await run<{ id: string; name: string }[]>("connect.sync_list").catch(() => []);
+  const list = await run<{ id: string; name: string }[]>("connect.sync.list").catch(() => []);
   return Object.fromEntries(list.map((s) => [s.id, s.name]));
 }
 
@@ -119,7 +119,7 @@ export async function showConflicts(): Promise<void> {
     })()));
   };
   try {
-    draw((await run<{ conflicts: SyncConflict[] }>("connect.sync_conflicts")).conflicts);
+    draw((await run<{ conflicts: SyncConflict[] }>("connect.sync.conflicts")).conflicts);
   } catch (e) {
     msg.error(e);
   }

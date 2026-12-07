@@ -122,7 +122,7 @@ func TestSyncNowSaysWhatChanged(t *testing.T) {
 	g := newRunnerRig(t, fakeConn{"fake", "Fake", fs})
 	g.turnOn(t, "fake")
 	var run SyncRun
-	if err := g.run(t, "connect.sync_now", map[string]string{"id": "fake"}, &run); err != nil {
+	if err := g.run(t, "connect.sync.now", map[string]string{"id": "fake"}, &run); err != nil {
 		t.Fatal(err)
 	}
 	if run.Message != "Synced 12 with Fake: 3 updated there, 2 updated here, 1 needs you" || len(run.Conflicts) != 1 || run.Conflicts[0].Source != "fake" {
@@ -132,33 +132,33 @@ func TestSyncNowSaysWhatChanged(t *testing.T) {
 		t.Fatal(fs.calls)
 	}
 	var list ConflictsOut
-	g.run(t, "connect.sync_conflicts", nil, &list)
+	g.run(t, "connect.sync.conflicts", nil, &list)
 	if len(list.Conflicts) != 1 || list.Conflicts[0].ItemID != "n1" {
 		t.Fatal(list)
 	}
 	// Keep both settles it and takes it off the list.
-	if err := g.run(t, "connect.sync_resolve", ResolveParams{ID: "fake", Kind: "note", ItemID: "n1", Choice: "both"}, &list); err != nil {
+	if err := g.run(t, "connect.sync.resolve", ResolveParams{ID: "fake", Kind: "note", ItemID: "n1", Choice: "both"}, &list); err != nil {
 		t.Fatal(err)
 	}
 	if len(list.Conflicts) != 0 || len(fs.resolved) != 1 || fs.resolved[0] != "n1:both" {
 		t.Fatalf("%v %v", list, fs.resolved)
 	}
-	if err := g.run(t, "connect.sync_resolve", ResolveParams{ID: "fake", Kind: "note", ItemID: "n1", Choice: "both"}, nil); err == nil {
+	if err := g.run(t, "connect.sync.resolve", ResolveParams{ID: "fake", Kind: "note", ItemID: "n1", Choice: "both"}, nil); err == nil {
 		t.Fatal("a settled conflict was settled again")
 	}
 }
 
 func TestSyncNowNeedsTheConnectionOn(t *testing.T) {
 	g := newRunnerRig(t, fakeConn{"fake", "Fake", &fakeSyncer{usable: true}})
-	if err := g.run(t, "connect.sync_now", map[string]string{"id": "fake"}, nil); err == nil || !strings.Contains(err.Error(), "not ready") {
+	if err := g.run(t, "connect.sync.now", map[string]string{"id": "fake"}, nil); err == nil || !strings.Contains(err.Error(), "not ready") {
 		t.Fatal(err)
 	}
 	var l []SyncInfo
-	g.run(t, "connect.sync_list", nil, &l)
+	g.run(t, "connect.sync.list", nil, &l)
 	if len(l) != 1 || l[0].Usable || !l[0].OnOpen {
 		t.Fatalf("%+v", l)
 	}
-	if err := g.run(t, "connect.sync_now", map[string]string{"id": "nothing"}, nil); err == nil {
+	if err := g.run(t, "connect.sync.now", map[string]string{"id": "nothing"}, nil); err == nil {
 		t.Fatal("a connection that cannot sync was synced")
 	}
 }
@@ -168,9 +168,9 @@ func TestOneSyncAtATimePerConnection(t *testing.T) {
 	g := newRunnerRig(t, fakeConn{"fake", "Fake", fs})
 	g.turnOn(t, "fake")
 	done := make(chan error, 1)
-	go func() { done <- g.run(t, "connect.sync_now", map[string]string{"id": "fake"}, nil) }()
+	go func() { done <- g.run(t, "connect.sync.now", map[string]string{"id": "fake"}, nil) }()
 	<-fs.started
-	err := g.run(t, "connect.sync_now", map[string]string{"id": "fake"}, nil)
+	err := g.run(t, "connect.sync.now", map[string]string{"id": "fake"}, nil)
 	if err == nil || !strings.Contains(err.Error(), "Already syncing with Fake.") {
 		t.Fatal(err)
 	}
@@ -196,11 +196,11 @@ func TestSyncWhenGlossaOpens(t *testing.T) {
 		g.turnOn(t, id)
 	}
 	// Beta's per-device switch is off.
-	if err := g.run(t, "connect.sync_set_on_open", SyncOnOpenParams{ID: "b", On: false}, nil); err != nil {
+	if err := g.run(t, "connect.sync.set_on_open", SyncOnOpenParams{ID: "b", On: false}, nil); err != nil {
 		t.Fatal(err)
 	}
 	var out StartOut
-	if err := g.run(t, "connect.sync_start", nil, &out); err != nil {
+	if err := g.run(t, "connect.sync.start", nil, &out); err != nil {
 		t.Fatal(err)
 	}
 	if len(a.calls) != 1 || a.calls[0] != SyncStart || len(b.calls) != 0 || len(c.calls) != 0 || len(d.calls) != 0 || len(bad.calls) != 1 {
@@ -210,13 +210,13 @@ func TestSyncWhenGlossaOpens(t *testing.T) {
 		t.Fatalf("%+v", out.Runs)
 	}
 	// Once per session: a second start does nothing.
-	g.run(t, "connect.sync_start", nil, &out)
+	g.run(t, "connect.sync.start", nil, &out)
 	if len(out.Runs) != 0 || len(a.calls) != 1 {
 		t.Fatalf("it ran twice: %+v %v", out.Runs, a.calls)
 	}
 	// The switch is kept per device, and on by default.
 	var l []SyncInfo
-	g.run(t, "connect.sync_list", nil, &l)
+	g.run(t, "connect.sync.list", nil, &l)
 	for _, i := range l {
 		if i.ID == "b" && i.OnOpen || i.ID == "a" && !i.OnOpen {
 			t.Fatalf("%+v", i)
@@ -232,30 +232,30 @@ func TestASkippedSyncIsQuietAndLastSyncedIsKeptOnThisDevice(t *testing.T) {
 	g := newRunnerRig(t, fakeConn{"fake", "Fake", fs})
 	g.turnOn(t, "fake")
 	var out StartOut
-	if err := g.run(t, "connect.sync_start", nil, &out); err != nil {
+	if err := g.run(t, "connect.sync.start", nil, &out); err != nil {
 		t.Fatal(err)
 	}
 	if len(out.Runs) != 0 {
 		t.Fatalf("a skipped sync showed a summary: %+v", out.Runs)
 	}
 	var l []SyncInfo
-	g.run(t, "connect.sync_list", nil, &l)
+	g.run(t, "connect.sync.list", nil, &l)
 	if l[0].Last != "Any wasn't open when Glossa started." || l[0].LastAt != 0 {
 		t.Fatalf("a skipped sync counts as synced: %+v", l[0])
 	}
 	// Pressing Sync now says why it skipped.
 	var run SyncRun
-	g.run(t, "connect.sync_now", map[string]string{"id": "fake"}, &run)
+	g.run(t, "connect.sync.now", map[string]string{"id": "fake"}, &run)
 	if run.Message != "Any wasn't open when Glossa started." {
 		t.Fatalf("%+v", run)
 	}
 	// A real sync keeps its time, per device, and the items it changed.
 	fs.outcome = SyncOutcome{Checked: 1, UpdatedHere: 1, Changed: []ItemRef{{Kind: "note", ItemID: "n1"}}}
-	g.run(t, "connect.sync_now", map[string]string{"id": "fake"}, &run)
+	g.run(t, "connect.sync.now", map[string]string{"id": "fake"}, &run)
 	if len(run.Changed) != 1 || run.Changed[0].ItemID != "n1" {
 		t.Fatalf("%+v", run)
 	}
-	g.run(t, "connect.sync_list", nil, &l)
+	g.run(t, "connect.sync.list", nil, &l)
 	if l[0].LastAt == 0 {
 		t.Fatal("the time of the last sync was not kept")
 	}
@@ -273,16 +273,16 @@ func TestASourceCanStartWithTheSyncAtOpenOffAndBeAskedForEverything(t *testing.T
 		return []SyncSource{{ID: "in", Name: "Inbound", Syncer: f, OnOpenOff: true}}
 	})
 	var out StartOut
-	if err := g.run(t, "connect.sync_start", nil, &out); err != nil || len(f.calls) != 0 {
+	if err := g.run(t, "connect.sync.start", nil, &out); err != nil || len(f.calls) != 0 {
 		t.Fatalf("it synced at open although its default is off: %v %v", f.calls, err)
 	}
 	var l []SyncInfo
-	g.run(t, "connect.sync_list", nil, &l)
+	g.run(t, "connect.sync.list", nil, &l)
 	if len(l) != 1 || l[0].OnOpen {
 		t.Fatalf("%+v", l)
 	}
 	var run SyncRun
-	if err := g.run(t, "connect.sync_now", SyncNowParams{ID: "in", All: true}, &run); err != nil || len(f.calls) != 1 || f.calls[0] != SyncAll || run.Message != "Synced 3 with Inbound: 1 updated here" {
+	if err := g.run(t, "connect.sync.now", SyncNowParams{ID: "in", All: true}, &run); err != nil || len(f.calls) != 1 || f.calls[0] != SyncAll || run.Message != "Synced 3 with Inbound: 1 updated here" {
 		t.Fatalf("%v %+v %v", f.calls, run, err)
 	}
 }

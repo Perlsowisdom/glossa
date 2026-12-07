@@ -35,7 +35,7 @@ export function pluginPage(id: string, host: PluginHost): { el: HTMLElement; sho
     let syncs: SyncInfo[] = [];
     try {
       list = await run<PluginList>("plugin.list");
-      syncs = await run<SyncInfo[]>("connect.sync_list").catch(() => []);
+      syncs = await run<SyncInfo[]>("connect.sync.list").catch(() => []);
     } catch (e) {
       return msg.error(e);
     }
@@ -51,7 +51,7 @@ export function pluginPage(id: string, host: PluginHost): { el: HTMLElement; sho
 
   // The items of this plugin that changed on both sides, or whose page is gone, with the choices for each.
   async function conflicts() {
-    const out = await run<{ conflicts: SyncConflict[] }>("connect.sync_conflicts").catch(() => ({ conflicts: [] as SyncConflict[] }));
+    const out = await run<{ conflicts: SyncConflict[] }>("connect.sync.conflicts").catch(() => ({ conflicts: [] as SyncConflict[] }));
     const mine = out.conflicts.filter((c) => c.source === id);
     clear(attention);
     if (!mine.length) return;
@@ -123,7 +123,7 @@ export function pluginPage(id: string, host: PluginHost): { el: HTMLElement; sho
     const said = h("p", { class: "hint plugin-said", "data-plugin-said": p.id }, s.last ?? "");
     return h("div", { class: "plugin-sync" },
       toggleSwitch({ label: p.sync_words?.openLabel || `Sync with ${p.name} when Glossa opens`, checked: s.on_open, hint: "Kept on this device. It never stops Glossa from opening.",
-        onChange: async (on) => { await attempt(() => run("connect.sync_set_on_open", { id: p.id, on })); } }),
+        onChange: async (on) => { await attempt(() => run("connect.sync.set_on_open", { id: p.id, on })); } }),
       h("div", { class: "row" }, button(p.sync_words?.button || syncButton(p.name), async (e) => {
         const b = e.currentTarget as HTMLButtonElement;
         b.disabled = true;

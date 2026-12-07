@@ -241,7 +241,7 @@ function boot(tries = 10) {
   void refreshConnections();
   // Once when Glossa opens, each ready connection whose switch is on syncs, in the background: it never delays
   // start and never opens a dialog, and ends with one summary notice for each.
-  void run<{ runs: SyncRunInfo[] }>("connect.sync_start").then((r) => announceRuns(r.runs)).catch(() => {});
+  void run<{ runs: SyncRunInfo[] }>("connect.sync.start").then((r) => announceRuns(r.runs)).catch(() => {});
   const start = location.hash.slice(1);
   if (!follow(location.hash)) show(start && isView(start.split("/")[0]) ? start : "reader");
 }

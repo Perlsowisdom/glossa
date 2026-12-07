@@ -40,7 +40,9 @@ not command ids, and are not renamed.
 | `plugin.menu` | `itemId` | `item_id` | snake_case, as in every other command |
 | `dbl.download` | `license` | `licence` | one spelling; the description says Digital Bible Library calls it a "license" |
 
-`plugin.invoke`'s `arg` for a menu handler carries the same key (`itemId` becomes `item_id`).
+The `itemId` key inside `plugin.invoke`'s `arg` (and in a plugin's `menu({ id, where, itemId })` handler) is the
+plugin API's own field, documented in `docs/plugins.md` and `docs/glossa.d.ts`, and is left for the plugin API
+task (T67).
 
 ## Not renamed on purpose
 

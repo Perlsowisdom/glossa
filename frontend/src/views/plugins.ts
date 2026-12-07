@@ -127,7 +127,7 @@ export function pluginsSection(host: ManagerHost): { el: HTMLElement; show: () =
 
   // The one list of conflicts: items that changed on both sides, or whose page is gone.
   async function conflicts() {
-    const out = await run<{ conflicts: SyncConflict[] }>("connect.sync_conflicts").catch(() => ({ conflicts: [] as SyncConflict[] }));
+    const out = await run<{ conflicts: SyncConflict[] }>("connect.sync.conflicts").catch(() => ({ conflicts: [] as SyncConflict[] }));
     clear(attention);
     if (!out.conflicts.length) return;
     const names = await connectionNames();
