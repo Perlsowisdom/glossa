@@ -355,7 +355,7 @@ func classify(status int, msg, model string) error {
 	switch {
 	case status == http.StatusUnauthorized || status == http.StatusForbidden ||
 		strings.Contains(low, "invalid api key") || strings.Contains(low, "incorrect api key"):
-		return &Error{Kind: "bad_key", Message: "The service did not accept the key. Check it in Settings → Assistant → Model."}
+		return &Error{Kind: "bad_key", Message: "The service did not accept the key. Check it in Settings → Your data → Assistant model."}
 	case status == http.StatusTooManyRequests || strings.Contains(low, "rate limit"):
 		return &Error{Kind: "rate_limited", Message: "The service is limiting requests (rate limited). Wait a minute and try again."}
 	case strings.Contains(low, "tool") && (strings.Contains(low, "support") || strings.Contains(low, "unsupported")):

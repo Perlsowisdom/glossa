@@ -192,8 +192,14 @@ open was dropped, duplicates were merged, and the dates of the original notes ar
   find a broken listing from the app. [3 Dec]
 - There is no command reference in `docs/`. `plugin.all_off` and the store commands (`store.index`, `store.check`,
   `store.install`) are described in ADR 0017 and `docs/plugins.md` only. Decide whether a command list is wanted. [3 Dec]
-- The Settings redesign (T64) must keep the Plugins section, each plugin's own page and the "Use plugins and themes" switch
-  working, or move them with the docs. [3 Dec]
+### Settings redesign (T64a, T64b, 6 December 2026)
+
+- Sync's card has an empty gap above "Remember on this device", and the page is narrower than the other pages. [6 Dec]
+- Plugin cards put the on/off switch above the title row. Other rows put the control on the right. [6 Dec]
+- The Any and Calibre rows on Privacy are three or four lines long. Shorten them to one or two plain sentences. [6 Dec]
+- The Commands page is not in the row style of the other pages. [6 Dec]
+- `frontend/e2e/store-shots.mjs` still opens `#settings/privacy` for the store screenshots. Privacy is now an overview, so
+  decide whether the store screenshots should be taken again with the new Settings. The script was not run. [6 Dec]
 
 ### Calibre plugin (T56a, 5 December 2026)
 
@@ -224,6 +230,10 @@ open was dropped, duplicates were merged, and the dates of the original notes ar
 
 - Store copy (T63b, 3 December 2026): `docs/store/listing.md` and `features.md` say the assistant can draft a plugin or theme,
   and list plugins, themes and the store. (It was: "only reads" and drafts to insert, with no mention of plugins.)
+- Settings redesign (T64a, 6 December 2026): the Settings page has five folding groups, Free books and Find new plugins pages,
+  Privacy as an overview with Change links, the problem log on About, one row style, and a page select when the window is narrow.
+  The Connections page is gone (its links open Plugins). The Plugins section, each plugin's own page and the "Use plugins and themes"
+  switch are kept. The T64 item is closed. (No "Settings nav at 800 px" item was in this file.) Docs and help text name the new places (T64b).
 - Plugin docs (T63b, 3 December 2026): `docs/plugins.md` and `themes.md` describe the manager, Browse and Update; `privacy.md`
   covers Browse and installs from the store. The T63 entry above is done and removed.
 - Sermons (T41): the editor shows Preached (a calendar) and Theme under Details; both are saved through `document.update`
@@ -323,7 +333,3 @@ open was dropped, duplicates were merged, and the dates of the original notes ar
 - **T61: updates in the ? (help) menu.** "Updates should also show up in the question section." Show "Update ready"
   (with Install and restart) or "Check for updates", and the current version, in the help menu at the bottom of the rail.
 
-### Asked for by the user, 2 December 2026
-
-- **T64: redesign the Settings page** once the plugin work is finished. "The UX/UI is pretty terrible." Start from a
-  review of the current page (structure, wording, spacing, narrow windows) and agree a design with the user first.

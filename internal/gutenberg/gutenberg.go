@@ -150,7 +150,7 @@ func (s *Service) isEnabled() (bool, error) {
 	return st.Enabled, nil
 }
 
-var errOff = command.Errorf("off", "Project Gutenberg is turned off. Turn it on in Settings → Privacy first.")
+var errOff = command.Errorf("off", "Project Gutenberg is turned off. Turn it on in Settings → Free books first.")
 
 // fetch makes one request to gutenberg.org, after checking the switch and waiting out the pause.
 func (s *Service) fetch(ctx context.Context, method, url string) (*http.Response, error) {

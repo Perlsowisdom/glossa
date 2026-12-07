@@ -147,7 +147,7 @@ func (s *Service) isEnabled() (bool, error) {
 	return st.Enabled, nil
 }
 
-var errOff = command.Errorf("off", "CCEL is turned off. Turn it on in Settings → Privacy first.")
+var errOff = command.Errorf("off", "CCEL is turned off. Turn it on in Settings → Free books first.")
 
 // fetch makes one request to ccel.org, after checking the switch and waiting out the crawl delay.
 func (s *Service) fetch(ctx context.Context, method, url, rng string) (*http.Response, error) {

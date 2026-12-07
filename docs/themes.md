@@ -19,7 +19,7 @@ Themes are also in Settings → Plugins, under Installed, each with a switch of 
 is installed. While the **Use plugins and themes** switch at the top of that page is off, no theme is applied and
 Glossa shows its own colours; turning the switch back on applies the chosen theme again.
 
-Themes from the store are listed under Browse plugins and themes (filter: Themes). A store theme is not marked
+Themes from the store are listed on Find new plugins (filter: Themes). A store theme is not marked
 "Not reviewed", because a person at Glossa reviewed its listing. See `plugins.md`, "Managing plugins and themes".
 
 ## What Glossa keeps from the stylesheet
@@ -107,7 +107,7 @@ theme sets the same names. A test checks that this list and `style.css` match.
 
 ## Asking the assistant to write one
 
-The in-app assistant (Settings → Assistant) can write a theme. Ask in the chat, for example "make a theme in soft
+The in-app assistant (Settings → Your data → Assistant model) can write a theme. Ask in the chat, for example "make a theme in soft
 greens with a larger reading font". The assistant reads Glossa's theme guide only when it needs it; the chat shows
 that as a line you can open to see exactly what was sent (about 8 KB).
 

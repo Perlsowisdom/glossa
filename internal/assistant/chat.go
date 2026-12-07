@@ -156,7 +156,7 @@ func (s *service) chat(ctx context.Context, env *command.Env, p ChatParams) (Cha
 		return ChatResult{}, err
 	}
 	if _, isAgent := cur.p.(Agent); !isAgent && cur.model == "" {
-		return ChatResult{}, command.Errorf("unavailable", "Choose a model in Settings → Assistant → Model.")
+		return ChatResult{}, command.Errorf("unavailable", "Choose a model in Settings → Your data → Assistant model.")
 	}
 	if !cur.conf.Confirmed {
 		return ChatResult{}, command.Errorf("unavailable", "First confirm what is sent to %s (assistant.preview shows it; assistant.config.set with confirm agrees).", cur.preset.Label)

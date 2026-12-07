@@ -75,7 +75,7 @@ func (s *Service) Require(ctx context.Context, env *command.Env, id string) (Con
 		if c, ok := s.reg.Get(id); ok {
 			name = c.Name()
 		}
-		return cfg, command.Errorf("off", "%s is turned off. Turn it on in Settings → Connections first.", name)
+		return cfg, command.Errorf("off", "%s is turned off. Turn it on in Settings → Plugins first.", name)
 	}
 	return cfg, nil
 }

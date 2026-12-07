@@ -1,4 +1,4 @@
-// The AI chat tool of the right sidebar. Questions go to the provider chosen in Settings → Assistant
+// The AI chat tool of the right sidebar. Questions go to the provider chosen in Settings → Your data → Assistant model
 // → Model with what is open now; the reply streams in, each tool call shows as a line that opens to
 // exactly what was sent, references become verse chips and drafts become cards the person inserts.
 // Before the first message to a provider, a panel shows what is sent and where (ADR 0009, 0011).

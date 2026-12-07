@@ -244,7 +244,7 @@ export function fromLogosView() {
     const s = HOSTED[k];
     const box = h("div", { class: "card", role: "dialog", "aria-label": `Use ${s.name} for free books` },
       h("h2", {}, `Use ${s.long}?`),
-      h("p", {}, s.sends + "Nothing else is sent: no account, and nothing about your Logos library. You can turn it off here or in Settings → Privacy."),
+      h("p", {}, s.sends + "Nothing else is sent: no account, and nothing about your Logos library. You can turn it off here or in Settings → Free books."),
       h("div", { class: "row" },
         button("Turn on", () => void turnOn(k), { class: "primary", id: `fromlogos-${k}-confirm` }),
         button("Cancel", () => { clear(dialog); showSources(); })));

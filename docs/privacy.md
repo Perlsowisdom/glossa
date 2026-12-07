@@ -30,7 +30,7 @@ only while the catalogues are on.
 
 ## Free books from CCEL (ccel.org)
 
-Off until you turn it on: the switch "Christian Classics Ethereal Library (ccel.org)" in Settings → Privacy, or
+Off until you turn it on: the switch "Christian Classics Ethereal Library (ccel.org)" in Settings → Free books, or
 `ccel.settings {"enable": true}`. Turning it off stops every request; the cached list stays on disk.
 
 Every request is an HTTPS `GET` (or `HEAD`) with the header `User-Agent: Glossa` and no cookies, account,
@@ -50,7 +50,7 @@ nothing, and nothing about your Logos library leaves your computer.
 
 ## Free books from Project Gutenberg (gutenberg.org)
 
-Off until you turn it on: the switch "Project Gutenberg (gutenberg.org)" in Settings → Privacy (or the chip
+Off until you turn it on: the switch "Project Gutenberg (gutenberg.org)" in Settings → Free books (or the chip
 "Project Gutenberg" on the From Logos screen, which asks first), or `gutenberg.settings {"enable": true}`.
 Turning it off stops every request; the cached catalogue stays on disk.
 
@@ -124,7 +124,7 @@ On macOS and Linux the app cannot replace itself, so nothing is downloaded by Gl
 
 ## AI assistant (T36a)
 
-Off until you choose a provider in Settings → Assistant → Model (`assistant.config.set`). Choosing one
+Off until you choose a provider in Settings → Your data → Assistant model (`assistant.config.set`). Choosing one
 sends nothing. Your key is kept in the system keychain and sent only to the provider's address, in an
 `Authorization: Bearer` header (for Claude also `x-api-key`, with `anthropic-version`). ADR 0011 has the
 details.
@@ -397,7 +397,7 @@ failed with, never what you typed or the command's parameters), any error Glossa
 errors the window caught (at most ten a minute), and, after a crash that ended the program, the crash's output. A
 marker file in the data folder tells the next start that the last run did not end normally. Everything written to
 the log has paths, e-mail addresses, URL query strings, keys and long hex or base64 runs removed first. Settings →
-Privacy has the switch "Keep a problem log on this computer" (turning it off stops the log and deletes it) and
+About has the switch "Keep a problem log on this computer" (turning it off stops the log and deletes it) and
 "Open the log folder". The log is never synced.
 
 **What a report contains.** The text you see in Help → Report a problem (or after "Glossa ran into a problem. Review a
@@ -447,14 +447,14 @@ Plugins are stored on this device under Glossa's data folder, never in the libra
 "Not reviewed". A plugin that turns out to run too long is stopped and shown as "Stopped: took too long". The switch
 "Use plugins and themes" at the top of Settings → Plugins stops all plugin code; while it is off, no plugin sends anything.
 
-**The store (T54a, T63a).** Off until you press "Browse plugins and themes" (the button in Settings → Plugins, under
-Installed); nothing is fetched before that, and Glossa never checks the store in the background. The "Update available"
-badge uses the list that Browse fetched last in this session; nothing is fetched to show it. Pressing Update fetches as
+**The store (T54a, T63a).** Off until you open "Find new plugins" (the button on Settings → Plugins, which is its own
+page); nothing is fetched before that, and Glossa never checks the store in the background. The "Update available"
+badge uses the list that Find new plugins fetched last in this session; nothing is fetched to show it. Pressing Update fetches as
 the table below says.
 
 | When | What is fetched |
 |---|---|
-| You press Browse plugins and themes (`store.index`) | `https://raw.githubusercontent.com/Perlsowisdom/glossa-plugins/main/index.json`: the reviewed list, up to 2 MB |
+| You open Find new plugins (`store.index`) | `https://raw.githubusercontent.com/Perlsowisdom/glossa-plugins/main/index.json`: the reviewed list, up to 2 MB |
 | You press Install or Update, before the install screen (`store.check`), and again when you approve (`store.install`) | The list again, and the plugin's `.zip` (up to 20 MB) from the address the list gives: a GitHub release file |
 
 Only HTTPS, and only GitHub's own hosts (github.com, raw.githubusercontent.com and the hosts GitHub sends a release file
