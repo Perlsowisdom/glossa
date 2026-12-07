@@ -85,17 +85,17 @@ export function syncSection(): { el: HTMLElement; show: () => void; focus: () =>
       " If you lose it, Glossa cannot read the synced copy in the folder, and nobody can recover it for you. Nothing on this device is lost: your notes, highlights and books here stay as they are.");
     const go = h("button", { type: "submit", class: "primary" }, "Continue");
     const form = h("form", { class: "sync-setup", "aria-label": "Set up sync" },
-      h("div", { class: "field" },
-        h("label", { for: "sync-folder" }, "Sync folder"),
-        h("div", { class: "row" }, folder, choose),
-        h("small", { class: "hint" }, "Pick a folder that OneDrive, Dropbox, Google Drive, iCloud or Syncthing already copies between your devices. Glossa makes a \"Glossa Sync\" folder inside it and sends nothing over the internet itself.")),
-      field("Password", pw, "At least 10 characters. Everything in the folder is encrypted with it, so the sync service never sees your notes or books."),
-      strength,
-      againField,
-      warning,
       h("div", { class: "settings-card" },
-        settingRow("Remember on this device", "Saves the password in this computer's credential store so sync carries on after a restart. Off: Glossa asks for it each time it starts.", remember, "sync-remember")),
-      field("This device's name", name, "Shown on your other devices, for example next to a note changed on both."),
+        h("div", { class: "field" },
+          h("label", { for: "sync-folder" }, "Sync folder"),
+          h("div", { class: "row" }, folder, choose),
+          h("small", { class: "hint" }, "A folder that OneDrive, Dropbox, Google Drive, iCloud or Syncthing already copies between your devices. Glossa makes a \"Glossa Sync\" folder inside it and sends nothing over the internet itself.")),
+        field("Password", pw, "At least 10 characters. Everything in the folder is encrypted with it, so the sync service never sees your notes or books."),
+        strength,
+        againField,
+        warning,
+        settingRow("Remember on this device", "Saves the password in this computer's credential store so sync carries on after a restart. Off: Glossa asks for it each time it starts.", remember, "sync-remember"),
+        field("This device's name", name, "Shown on your other devices, for example next to a note changed on both.")),
       h("div", { class: "row wrap" }, go),
       msg.el);
 
@@ -313,12 +313,13 @@ export function syncSection(): { el: HTMLElement; show: () => void; focus: () =>
       }
     }, { class: "primary sync-now" }) as HTMLButtonElement;
 
-    const status = h("dl", { class: "info sync-status" },
-      h("dt", {}, "Last synced"), h("dd", { "data-sync": "last" }, lastSyncText(s.last_sync)),
-      h("dt", {}, "Waiting to be sent"), h("dd", { "data-sync": "pending" }, pendingText(s.pending_changes)),
-      h("dt", {}, "Folder"), h("dd", {}, h("code", {}, s.folder ?? "")),
-      h("dt", {}, "Space used"), h("dd", { "data-sync": "size" }, sizeText(s.folder_bytes)),
-      h("dt", {}, "This device"), h("dd", {}, s.device_name || s.device_id));
+    const val = (attr: string | null, t: string | HTMLElement) => h("span", { class: "setting-value", ...(attr ? { "data-sync": attr } : {}) }, t);
+    const status = h("div", { class: "settings-card sync-status" },
+      settingRow("Last synced", undefined, val("last", lastSyncText(s.last_sync))),
+      settingRow("Waiting to be sent", undefined, val("pending", pendingText(s.pending_changes))),
+      settingRow("Folder", undefined, val(null, h("code", {}, s.folder ?? ""))),
+      settingRow("Space used", undefined, val("size", sizeText(s.folder_bytes))),
+      settingRow("This device", undefined, val(null, s.device_name || s.device_id)));
 
     const problem = s.folder_error ? { text: s.folder_error, code: "" } : s.last_error ? { text: s.last_error, code: s.last_error_code ?? "" } : null;
     const auto = toggleSwitch({
@@ -357,16 +358,16 @@ export function syncSection(): { el: HTMLElement; show: () => void; focus: () =>
     clear(body,
       s.unlocked ? null : unlockForm(s),
       transportCard(s, plugins, msg),
-      h("div", { class: "settings-card" }, auto),
-      h("div", { class: "row wrap" }, now,
-        h("span", { class: "sync-state" }, s.syncing ? badge("Syncing…") : problem ? badge("Problem", "bad") : badge("Up to date", "ok"))),
+      h("div", { class: "settings-card" }, auto,
+        settingRow("Sync now", "Brings this device and the folder level.",
+          h("div", { class: "row wrap" }, now,
+            h("span", { class: "sync-state" }, s.syncing ? badge("Syncing…") : problem ? badge("Problem", "bad") : badge("Up to date", "ok"))))),
       progress,
       problem ? h("p", { class: "msg error", role: "alert" }, `${problem.text}. `, advice(problem.code)) : null,
       msg.el,
       status,
       h("h3", {}, "Devices"),
-      h("p", { class: "hint" }, "Devices that have synced through this folder."),
-      devices,
+      h("div", { class: "settings-card" }, h("p", { class: "hint" }, "Devices that have synced through this folder."), devices),
       h("h3", {}, "Books"),
       books,
       conflicts,

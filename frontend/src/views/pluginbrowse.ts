@@ -1,15 +1,15 @@
-// Browse: the reviewed store's plugins and themes, with search, a filter by kind, a details view, and Install or Update.
-// The store is only asked when Browse is opened (open()), never before.
+// Find new plugins: the reviewed store's plugins and themes, with search, a filter by kind, a details view, and Install or Update.
+// The store is only asked when the page is opened (open()), never before.
 
 import { Message, run } from "../api";
 import { badge, button, clear, h } from "../dom";
 import { KIND_WORDS, Kind, KindFilter, browseOrder } from "../pluginlist";
-import { StoreItem, StoreList, forgetUpdate, rememberStore } from "../pluginstate";
+import { StoreItem, StoreList, forgetUpdate, rememberStore, takeStoreWords } from "../pluginstate";
 import { fromStore } from "./plugininstall";
 
 const KINDS: [KindFilter, string][] = [["all", "All"], ["connection", "Connections"], ["tool", "Tools"], ["sync", "Sync"], ["theme", "Themes"]];
 
-export function browseView(msg: Message, o: { back(): void; changed(): void }): { el: HTMLElement; open: () => Promise<void> } {
+export function browseView(msg: Message, o: { changed(): void }): { el: HTMLElement; open: () => Promise<void> } {
   let list: StoreList = { items: [], skipped: [] };
   let query = "";
   let kind: KindFilter = "all";
@@ -19,13 +19,15 @@ export function browseView(msg: Message, o: { back(): void; changed(): void }): 
   const kinds = h("select", { "aria-label": "Show", "data-browse-kind": "1" }, KINDS.map(([v, l]) => h("option", { value: v }, l))) as HTMLSelectElement;
   const controls = h("div", { class: "row wrap plugin-toolbar" }, search, kinds);
   const el = h("div", { class: "plugin-browse", "data-plugin-view": "browse" },
-    h("div", { class: "row" }, button("← Back to Installed", () => o.back(), { "data-browse-back": "1" })),
-    h("h3", {}, "Browse plugins and themes"), controls, results);
+    h("p", { class: "hint" }, "Plugins and themes that a person at Glossa has reviewed. Opening this page fetches the list from GitHub (the store’s own page) and sends nothing about you."),
+    controls, results);
   search.addEventListener("input", () => { query = search.value; draw(); });
   kinds.addEventListener("change", () => { kind = kinds.value as KindFilter; draw(); });
 
   async function open() {
     detail = null;
+    const words = takeStoreWords();
+    if (words) { query = words; search.value = words; }
     controls.hidden = true;
     msg.info("Fetching the list…");
     clear(results);

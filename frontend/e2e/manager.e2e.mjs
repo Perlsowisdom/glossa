@@ -2,7 +2,7 @@
 // turned on from the Installed list; it gets its own page under "Plugins" in the Settings list, with its fields. One switch at
 // the top turns every plugin off (nothing of theirs runs; their own switches stay) and back on as they were. Nothing here
 // reaches the network. Screenshots at 1536 x 816 and 800 px wide: Installed (t63a-installed-*) and a plugin's page
-// (t63a-plugin-page-*); Browse and its details view are in store.e2e.mjs.
+// (t63a-plugin-page-*); Find new plugins and its details view are in store.e2e.mjs.
 
 import { join } from "node:path";
 import { repo } from "./app.mjs";
@@ -46,7 +46,7 @@ export default [
         // It has a page already, in the Settings list under Plugins, and the page says it is off.
         const navLink = page.locator(`nav.settings-nav a[href="#settings/plugin-${ID}"]`);
         await navLink.waitFor();
-        t.assert.ok(await page.locator("nav.settings-nav [data-settings-plugins]").isVisible());
+        t.assert.ok(await page.locator("nav.settings-nav [data-settings-group=plugins]").isVisible());
 
         // Search keeps what matches.
         await page.getByRole("searchbox", { name: "Search installed plugins and themes" }).fill("zzzz");
@@ -83,6 +83,23 @@ export default [
         await page.locator("[data-plugin-master]").getByRole("switch", { name: "Use plugins and themes" }).click();
         await page.locator("[data-plugin-paused]").waitFor({ state: "detached" });
         t.assert.ok((await app.run("plugin.menu", { where: "work" })).entries.length > 0, "the plugin did not come back");
+
+        // Folding a group in the Settings list is remembered; a link to a page inside a folded group opens that group.
+        const head = (g) => page.locator(`nav.settings-nav [data-group=${g}]`);
+        await page.evaluate(() => { location.hash = "#settings/appearance"; });
+        await head("books").waitFor();
+        t.assert.equal(await head("books").getAttribute("aria-expanded"), "true", "Books starts open");
+        await head("plugins").click(); // it was kept open when its pages were visited above
+        t.assert.equal(await head("plugins").getAttribute("aria-expanded"), "false");
+        await head("books").click();
+        t.assert.equal(await head("books").getAttribute("aria-expanded"), "false");
+        await page.reload();
+        await head("books").waitFor();
+        t.assert.equal(await head("books").getAttribute("aria-expanded"), "false", "the fold was not kept after a reload");
+        await page.evaluate((h) => { location.hash = h; }, `#settings/plugin-${ID}`);
+        await page.locator(`nav.settings-nav a[href="#settings/plugin-${ID}"]`).waitFor({ state: "visible" });
+        t.assert.equal(await head("plugins").getAttribute("aria-expanded"), "true", "a link to a plugin page did not open Plugins");
+        await head("books").click();
       } finally {
         await app.run("plugin.all_off", { off: false }).catch(() => {});
         await app.run("plugin.remove", { id: ID, keep_links: false }).catch(() => {});

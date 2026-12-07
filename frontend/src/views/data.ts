@@ -2,8 +2,8 @@
 
 import { ask } from "../ask";
 import { Message, pick, run } from "../api";
-import { chip, segmented, segmentedValue, setSegmented, switchInput } from "../controls";
-import { button, clear, field, h } from "../dom";
+import { chip, segmented, segmentedValue, setSegmented, settingRow, switchInput } from "../controls";
+import { button, clear, h } from "../dom";
 
 const TYPES: [string, string][] = [
   ["note", "Notes"], ["highlight", "Highlights"], ["list", "Lists"], ["collection", "Collections"],
@@ -29,7 +29,7 @@ export function dataSection(): { el: HTMLElement; show: () => void } {
   });
   const history = switchInput(false, () => {});
   const every = segmented<string>({ label: "Automatic backups", options: [["off", "Off"], ["daily", "Daily"], ["weekly", "Weekly"]], value: "off", onChange: () => {} });
-  const keep = h("input", { type: "number", min: "1", max: "100", value: "7" }) as HTMLInputElement;
+  const keep = h("input", { type: "number", min: "1", max: "100", value: "7", id: "backup-keep" }) as HTMLInputElement;
   const list = h("ul", { class: "plain" });
 
   const chosen = () => boxes.map((b) => b.querySelector("input") as HTMLInputElement).filter((b) => b.checked).map((b) => b.value);
@@ -85,24 +85,22 @@ export function dataSection(): { el: HTMLElement; show: () => void } {
       : [h("li", { class: "hint" }, "No backups yet.")]));
   }
 
-  const el = h("section", { class: "card", "aria-labelledby": "data-h" },
+  const el = h("div", { class: "data-page" },
     h("h3", { id: "data-h" }, "Export and import"),
-    h("p", { class: "hint" }, "Export your notes, highlights, lists, collections, reading plans and documents as Markdown and JSON. The format follows any's encodings, so other tools can read it."),
-    h("fieldset", {}, h("legend", {}, "What to export"), h("div", { class: "chip-row" }, boxes),
-      h("div", { class: "chip-after" }, h("label", { class: "check" }, history, " Include the change history"))),
-    h("div", { class: "row wrap" },
-      button("Export to a folder", () => exportTo("folder"), { class: "primary" }),
-      button("Export as .zip", () => exportTo("zip")),
-      button("Import a .zip", () => importFrom("file")),
-      button("Import a folder", () => importFrom("folder"))),
+    h("div", { class: "settings-card" },
+      h("fieldset", { class: "setting-block" }, h("legend", {}, "What to export"), h("div", { class: "chip-row" }, boxes),
+        h("p", { class: "hint" }, "Markdown and JSON, in open formats that other tools can read.")),
+      settingRow("Include the change history", undefined, history),
+      settingRow("Export", "To a folder, or as one .zip file.",
+        h("div", { class: "row wrap" }, button("Export to a folder", () => exportTo("folder"), { class: "primary" }), button("Export as .zip", () => exportTo("zip")))),
+      settingRow("Import", "Merge an export into this library. Glossa asks first.",
+        h("div", { class: "row wrap" }, button("Import a .zip", () => importFrom("file")), button("Import a folder", () => importFrom("folder"))))),
     h("h3", {}, "Backups"),
-    h("p", { class: "hint" }, "A backup is a complete copy of your library database, made safely while Glossa runs."),
-    h("div", { class: "row wrap" },
-      button("Back up now", backupNow),
-      h("div", { class: "field" }, h("span", { class: "field-label" }, "Automatic backups"), every),
-      field("Copies to keep", keep),
-      button("Save schedule", saveSchedule)),
-    list,
+    h("div", { class: "settings-card" },
+      settingRow("Back up now", "A complete copy of your library database, made safely while Glossa runs.", button("Back up now", backupNow)),
+      settingRow("Automatic backups", undefined, every),
+      settingRow("Copies to keep", undefined, h("div", { class: "row wrap" }, keep, button("Save schedule", saveSchedule)), "backup-keep"),
+      h("div", { class: "setting-block" }, list)),
     msg.el);
 
   return { el, show: refresh };

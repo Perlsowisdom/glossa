@@ -654,8 +654,6 @@ mark.hl { color: inherit; border-radius: 2px; }
   .grid-pane { flex: none !important; height: 70vh; }
   .grid-gutter { display: none; }
   .pane.detail { position: static; max-height: none; }
-  .settings-body { grid-template-columns: minmax(0, 1fr); }
-  .settings-nav { position: static; display: flex; flex-wrap: wrap; gap: 4px 16px; }
 }
 /* Phone width: the rail becomes a dock at the bottom and the right sidebar a sheet over the page. */
 @media (max-width: 700px) {
@@ -890,22 +888,33 @@ details.more summary { cursor: pointer; color: var(--accent); }
 /* When the page itself is narrow (a small window, or the study tools open beside it), the list of pages goes on top
    instead of taking a column from the settings. */
 .view.settings { container: settings / inline-size; }
+/* Narrow Settings (the view, not the window, decides): the page list becomes one menu above the page. */
+.settings-select { display: none; width: 100%; margin: 0 0 14px; }
 @container settings (max-width: 640px) {
   .settings-body { grid-template-columns: minmax(0, 1fr); gap: 16px; }
-  .settings-nav { position: static; display: flex; flex-direction: column; gap: 4px; }
-  .settings-group { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 4px; }
-  .settings-group h2, .settings-group:first-child h2 { margin: 0 6px 0 0; }
-  .settings-group ul { display: flex; flex-wrap: wrap; gap: 2px 4px; }
-  .settings-section .setting { flex-wrap: wrap; gap: 8px 24px; }
-  .settings-section .setting-text { flex: 1 1 14rem; }
+  .settings-nav { display: none; }
+  .settings-select { display: block; }
 }
+/* A row’s control drops below its text when the two do not fit side by side. */
+.settings-section .setting { flex-wrap: wrap; gap: 8px 24px; }
+.settings-section .setting-text { flex: 1 1 16rem; }
+.settings-section .setting-control { max-width: 100%; flex-wrap: wrap; }
+.settings-section .setting-control select { max-width: 100%; min-width: 0; }
 .settings-nav { position: sticky; top: 0; }
-.settings-group h2 { font-size: .75rem; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; margin: 14px 0 4px; }
-.settings-group:first-child h2 { margin-top: 0; }
+.settings-group { margin: 0 0 6px; }
+.settings-group h2 { margin: 0; font-size: .75rem; }
+.settings-group-head { display: flex; align-items: center; gap: 4px; width: 100%; padding: 6px 4px; border: 0; background: none; border-radius: 6px; cursor: pointer;
+  color: var(--muted); font: inherit; font-size: .75rem; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; text-align: left; }
+.settings-group-head:hover { background: var(--panel); color: var(--fg); }
+.settings-chevron { display: inline-flex; width: 16px; height: 16px; transition: transform .12s; }
+.settings-chevron svg { width: 16px; height: 16px; }
+.settings-group.folded .settings-chevron { transform: rotate(-90deg); }
+.settings-group ul[hidden] { display: none; }
 .settings-nav a { display: block; padding: 5px 10px; border-radius: 6px; color: inherit; text-decoration: none; }
 .settings-nav a:hover { background: var(--panel); }
 .settings-nav a[aria-current="page"] { background: var(--rail-on); color: var(--accent); font-weight: 600; }
-.settings-section { max-width: 44rem; }
+@media (prefers-reduced-motion: reduce) { .settings-chevron { transition: none; } }
+.settings-section { max-width: 52rem; }
 .settings-section > h2 { margin-top: 0; font-size: 1.2rem; }
 .settings-section > h2:focus { outline: none; }
 .settings-section h3 { margin-top: 18px; }
@@ -921,12 +930,19 @@ details.more summary { cursor: pointer; color: var(--accent); }
 .tool-row .tick-text > span { font-weight: 500; }
 .tool-row .icon-btn { border-radius: 8px; }
 .notice { background: var(--warn-bg); color: var(--fg); border-radius: 8px; padding: 8px 12px; }
-.provider-row { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); }
-.provider-row > span { color: var(--muted); min-width: 5rem; }
+.provider-row { gap: 12px; }
+.assistant-details:empty { display: none; }
+.setting-block { padding: 12px 0; border: 0; border-bottom: 1px solid var(--line); margin: 0; min-width: 0; }
+.setting-block:last-child { border-bottom: 0; }
+.setting-block legend { padding: 0; font-weight: 500; }
+.setting-value { color: var(--muted); }
+.privacy-change { font-size: .9rem; }
+.settings-card .field { margin: 0; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.settings-card .field:last-child { border-bottom: 0; }
+.settings-card > .hint, .settings-card > p.hint { margin: 12px 0; }
 .provider-chip { border-radius: 8px; background: transparent; color: var(--muted); font-size: .9rem; padding: 6px 12px; }
 .provider-chip:hover:not(:disabled) { color: var(--fg); }
 .provider-chip[aria-pressed="true"] { background: var(--fill-soft); border-color: var(--fill); color: var(--fill-soft-fg); }
-.privacy-list dd { margin-bottom: 8px; }
 .chip-later { font-size: .78rem; }
 .tool-choice { display: inline-flex; align-items: center; gap: 8px; }
 .install-link { font-size: .85rem; color: var(--link, var(--fill)); }

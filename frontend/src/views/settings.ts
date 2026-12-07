@@ -14,13 +14,13 @@ import { icon } from "../icons";
 import { openLogFolder, reportProblem } from "../problems";
 import { railControls } from "../shell/rail";
 import { APP_THEMES, ToolId, moveTool, showTool, toolLabel } from "../shellwords";
-import { prefs, setPrefs } from "../state";
+import { loadPref, prefs, savePref, setPrefs } from "../state";
+import { FOLD_KEY, NAV_GROUPS, NavGroup, isOpen, normalizeFold, opened, toggled } from "../settingsnav";
 import { commandsView } from "./commands";
 import { citationsSection } from "./citations";
-import { connectionsSection } from "./connections";
 import { pageId } from "../pluginlist";
 import { Info, PluginList } from "../pluginstate";
-import { ManagerHost, pluginsSection } from "./plugins";
+import { ManagerHost, browsePageSection, pluginsSection } from "./plugins";
 import { pluginPage } from "./pluginpage";
 import { applyInstalledThemes, chooseTheme, chosenThemeId } from "../themes";
 import { dataSection } from "./data";
@@ -42,36 +42,37 @@ interface KeyStatus {
 interface PageView { el: HTMLElement; show?: () => void; focus?: () => void }
 interface Page { id: string; label: string; make: (host: ManagerHost) => PageView }
 
-const GROUPS: { label: string; pages: Page[] }[] = [
-  {
-    label: "General", pages: [
-      { id: "appearance", label: "Appearance", make: appearancePage },
-      { id: "writing", label: "Writing", make: writingPage },
-      { id: "sidebar", label: "Right sidebar", make: sidebarPage },
-      { id: "online", label: "Bibles online", make: apiBiblePage },
-      { id: "privacy", label: "Privacy", make: privacyPage },
-      { id: "data", label: "Your data", make: dataPage },
-      { id: "sync", label: "Sync", make: syncPage },
-      { id: "connections", label: "Connections", make: connectionsPage },
-      { id: "plugins", label: "Plugins", make: pluginsPage },
-      { id: "citations", label: "Citations", make: citationsPage },
-      { id: "updates", label: "Updates", make: updatesPage },
-    ],
-  },
-  { label: "Assistant", pages: [{ id: "model", label: "Model", make: modelPage }] },
-  { label: "Advanced", pages: [{ id: "commands", label: "Commands", make: commandsPage }, { id: "about", label: "About", make: aboutPage }] },
+const PAGES: Page[] = [
+  { id: "appearance", label: "Appearance", make: appearancePage },
+  { id: "writing", label: "Writing", make: writingPage },
+  { id: "sidebar", label: "Right sidebar", make: sidebarPage },
+  { id: "online", label: "Bibles online", make: apiBiblePage },
+  { id: "freebooks", label: "Free books", make: freeBooksPage },
+  { id: "citations", label: "Citations", make: citationsPage },
+  { id: "data", label: "Your data", make: dataPage },
+  { id: "sync", label: "Sync", make: syncPage },
+  { id: "privacy", label: "Privacy", make: privacyPage },
+  { id: "model", label: "Assistant model", make: modelPage },
+  { id: "plugins", label: "Plugins", make: pluginsPage },
+  { id: "plugins-browse", label: "Find new plugins", make: browsePage },
+  { id: "updates", label: "Updates", make: updatesPage },
+  { id: "commands", label: "Commands", make: commandsPage },
+  { id: "about", label: "About", make: aboutPage },
 ];
 
 export function settingsView() {
-  const staticPages = GROUPS.flatMap((g) => g.pages);
-  // Each installed plugin that has settings gets its own page, under the "Plugins" heading below Glossa's own pages.
+  const staticPages = PAGES;
+  // Each installed plugin that has settings gets its own page, under "Plugins" after Glossa's own pages there.
   let pluginPages: Page[] = [];
   const allPages = () => [...staticPages, ...pluginPages];
   const made = new Map<string, PageView>();
   const links = new Map<string, HTMLAnchorElement>();
   const body = h("div", { class: "settings-page" });
   let current = "appearance";
+  let fold = normalizeFold(loadPref<unknown>(FOLD_KEY, {}));
+  let hideUpdates = false;
 
+  const pageOf = (id: string) => staticPages.find((p) => p.id === id)!;
   const link = (p: Page) => {
     const a = h("a", { href: `#settings/${p.id}` }, p.label);
     a.addEventListener("click", (e) => {
@@ -80,14 +81,44 @@ export function settingsView() {
     });
     links.set(p.id, a);
     if (p.id === current) a.setAttribute("aria-current", "page");
-    return h("li", {}, a);
+    return h("li", { hidden: p.id === "updates" && hideUpdates }, a);
   };
-  const pluginNavList = h("ul", { class: "plain" });
-  const pluginNav = h("div", { class: "settings-group", "data-settings-plugins": "1", hidden: true }, h("h2", {}, "Plugins"), pluginNavList);
-  const nav = h("nav", { class: "settings-nav", "aria-label": "Settings pages" }, GROUPS.map((g) =>
-    h("div", { class: "settings-group" },
-      h("h2", {}, g.label),
-      h("ul", { class: "plain" }, g.pages.map(link)))), pluginNav);
+
+  // One group of the page list: a heading that is a button (it folds the group) over the pages. Plugins' own pages
+  // follow Find new plugins; they are drawn again when the list of plugins changes.
+  const groupEls = new Map<string, { box: HTMLElement; head: HTMLButtonElement; list: HTMLElement }>();
+  const select = h("select", { class: "settings-select", "aria-label": "Settings page" }) as HTMLSelectElement;
+  select.addEventListener("change", () => open(select.value, true));
+  const groupPages = (g: NavGroup): Page[] => [...g.pages.map(pageOf), ...(g.id === "plugins" ? pluginPages : [])];
+  const nav = h("nav", { class: "settings-nav", "aria-label": "Settings pages" }, NAV_GROUPS.map((g) => {
+    const list = h("ul", { class: "plain", id: `settings-group-${g.id}` }, groupPages(g).map(link));
+    const head = h("button", { type: "button", class: "settings-group-head", "aria-controls": list.id, "data-group": g.id },
+      h("span", { class: "settings-chevron", "aria-hidden": "true" }, icon("chevron")), g.label) as HTMLButtonElement;
+    head.addEventListener("click", () => {
+      fold = toggled(g, fold, current);
+      savePref(FOLD_KEY, fold);
+      paintFold();
+    });
+    const box = h("div", { class: "settings-group", "data-settings-group": g.id }, h("h2", {}, head), list);
+    groupEls.set(g.id, { box, head, list });
+    return box;
+  }));
+
+  function paintFold() {
+    for (const g of NAV_GROUPS) {
+      const e = groupEls.get(g.id)!;
+      const on = isOpen(g, fold, current);
+      e.head.setAttribute("aria-expanded", String(on));
+      e.list.hidden = !on;
+      e.box.classList.toggle("folded", !on);
+    }
+  }
+
+  function paintSelect() {
+    clear(select, NAV_GROUPS.map((g) => h("optgroup", { label: g.label },
+      groupPages(g).filter((p) => !(p.id === "updates" && hideUpdates)).map((p) => h("option", { value: p.id, selected: p.id === current }, p.label)))));
+    select.value = current;
+  }
 
   const host: ManagerHost = {
     changed: () => void refreshPlugins(),
@@ -102,8 +133,9 @@ export function settingsView() {
     pluginPages = next;
     for (const [id, pg] of made) if (id.startsWith("plugin-") && !next.some((p) => p.id === id)) { pg.el.remove(); made.delete(id); }
     for (const id of [...links.keys()]) if (id.startsWith("plugin-")) links.delete(id);
-    clear(pluginNavList, next.map(link));
-    pluginNav.hidden = next.length === 0;
+    const g = NAV_GROUPS.find((x) => x.id === "plugins")!;
+    clear(groupEls.get("plugins")!.list, groupPages(g).map(link));
+    paintSelect();
   }
 
   async function refreshPlugins() {
@@ -112,9 +144,13 @@ export function settingsView() {
     } catch { /* the pages are drawn again at the next visit */ }
   }
 
-  const el = h("div", { class: "view settings" }, h("h1", {}, "Settings"), h("div", { class: "settings-body" }, nav, body));
+  const el = h("div", { class: "view settings" }, h("h1", {}, "Settings"), select, h("div", { class: "settings-body" }, nav, body));
   // The Microsoft Store build has no updater, so the page is not offered there.
-  void run("update.settings.get").catch(() => links.get("updates")?.parentElement?.setAttribute("hidden", ""));
+  void run("update.settings.get").catch(() => {
+    hideUpdates = true;
+    links.get("updates")?.parentElement?.setAttribute("hidden", "");
+    paintSelect();
+  });
 
   function open(id: string, focus = false) {
     const p = allPages().find((x) => x.id === id) ?? staticPages[0];
@@ -130,18 +166,27 @@ export function settingsView() {
       if (lid === p.id) a.setAttribute("aria-current", "page");
       else a.removeAttribute("aria-current");
     }
+    const kept = opened(fold, p.id);
+    if (kept !== fold) { fold = kept; savePref(FOLD_KEY, fold); }
+    paintFold();
+    paintSelect();
     history.replaceState(null, "", `#settings/${p.id}`);
     page.show?.();
     if (focus) (page.focus ? page.focus() : page.el.querySelector<HTMLElement>("h2")?.focus());
   }
 
+  paintFold();
+  paintSelect();
+
   return {
     el,
     show: () => {
       const asked = /^#settings\/([\w-]+)/.exec(location.hash)?.[1];
-      const go = () => open(asked && allPages().some((p) => p.id === asked) ? asked : current);
+      // The Connections page is gone: its links go to Plugins.
+      const want = asked === "connections" ? "plugins" : asked;
+      const go = () => open(want && allPages().some((p) => p.id === want) ? want : current);
       // A plugin's page is only known once the list of plugins is read.
-      if (asked?.startsWith("plugin-") && !allPages().some((p) => p.id === asked)) void refreshPlugins().then(go);
+      if (want?.startsWith("plugin-") && !allPages().some((p) => p.id === want)) void refreshPlugins().then(go);
       else { go(); void refreshPlugins(); }
     },
     focus: () => links.get(current)?.focus(),
@@ -151,6 +196,11 @@ export function settingsView() {
 function pluginsPage(host: ManagerHost): PageView {
   const sec = pluginsSection(host);
   return { el: pageEl("Plugins", "Plugins and themes add things to Glossa. Each one shows what it asks for, and stays off until you turn it on.", sec.el), show: sec.show, focus: sec.focus };
+}
+
+function browsePage(host: ManagerHost): PageView {
+  const sec = browsePageSection(host);
+  return { el: pageEl("Find new plugins", null, sec.el), show: sec.show, focus: sec.focus };
 }
 
 function pageEl(title: string, intro: string | null, ...children: (Node | null)[]): HTMLElement {
@@ -263,23 +313,24 @@ function sidebarPage(): PageView {
 
 function apiBiblePage(): PageView {
   const msg = new Message();
-  const status = h("div", { "aria-live": "polite" });
+  const status = h("div", { "aria-live": "polite", class: "key-status" });
   const key = h("input", { type: "password", autocomplete: "off", spellcheck: "false", placeholder: "Paste your key" });
 
+  const save = h("button", { type: "submit", class: "primary" }, "Save key");
   const form = h("form", { "aria-label": "API.Bible key" },
-    h("p", { class: "hint" }, "Use your own free API.Bible key to read Bibles online. The key is stored in your system keychain and is never shown again."),
-    status,
-    field("New key", key),
-    h("div", { class: "row wrap" },
-      h("button", { type: "submit", class: "primary" }, "Save key"),
-      button("Check key works", () => check(true)),
-      button("Remove key", async () => {
-        if (!(await ask("Remove the API.Bible key?", "The key and the text saved from it are removed from this computer. You will need to paste the key again to read Bibles online.", "Remove"))) return;
-        if (await msg.attempt(() => run("apibible.clear_key"))) {
-          msg.ok("Key removed.");
-          check(false);
-        }
-      }, { class: "danger" })),
+    h("div", { class: "settings-card" },
+      settingRow("API.Bible key", "Read Bibles online with your own free key. It is kept in your system keychain and never shown again. Reading sends only the passage you ask for.", status),
+      settingRow("New key", undefined, h("div", { class: "row wrap" }, key, save)),
+      settingRow("Check or remove", "Checking asks API.Bible whether the key works. Removing also deletes the text saved from it.",
+        h("div", { class: "row wrap" },
+          button("Check key works", () => check(true)),
+          button("Remove key", async () => {
+            if (!(await ask("Remove the API.Bible key?", "The key and the text saved from it are removed from this computer. You will need to paste the key again to read Bibles online.", "Remove"))) return;
+            if (await msg.attempt(() => run("apibible.clear_key"))) {
+              msg.ok("Key removed.");
+              check(false);
+            }
+          }, { class: "danger" })))),
     msg.el);
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
@@ -305,79 +356,80 @@ function apiBiblePage(): PageView {
   return { el: pageEl("Bibles online", null, h("h3", {}, "API.Bible"), form), show: () => check(false), focus: () => key.focus() };
 }
 
-function privacyPage(): PageView {
+// Free books: the Bible catalogues and the two free-book libraries. Each is off until turned on, and each says what it sends.
+// The status commands read local settings only; turning one on is what asks the service for its list.
+function freeBooksPage(): PageView {
   const msg = new Message();
-  const rows = h("dl", { class: "info privacy-list" });
-  const el = pageEl("Privacy",
-    "Glossa sends nothing about you: no tracking and no usage statistics. Only the features below can use the internet, and each stays off until you turn it on.",
-    rows, msg.el);
+  const card = h("div", { class: "settings-card" });
+  const el = pageEl("Free books", "Bibles and public-domain books to download. Each source is off until you turn it on, and nothing about you or your library is sent.",
+    card, msg.el);
 
-  // Both status commands read local settings only; neither uses the network.
   async function show() {
-    const [key, cat, ai, ccel, gut, plugins, styles, problemLog] = await Promise.all([
+    const [cat, ccel, gut] = await Promise.all([
+      run<{ enabled: boolean }>("bible.sources").catch(() => null),
+      run<{ enabled: boolean; works: number }>("ccel.settings").catch(() => null),
+      run<{ enabled: boolean; works: number }>("gutenberg.settings").catch(() => null),
+    ]);
+    const switchFor = (label: string, hint: string, on: boolean | undefined, set: (on: boolean) => Promise<void>) => toggleSwitch({
+      label, checked: !!on, hint,
+      onChange: async (v) => { await set(v); void show(); },
+    });
+    clear(card,
+      switchFor("Bible catalogues", "Lists of Bibles to download (CrossWire, eBible.org and others), and the downloads you choose. Turning it on fetches the lists. Find Bibles in Library → Get Bibles.", cat?.enabled, async (on) => {
+        if ((await msg.attempt(() => run("bible.sources", { enable: on }))) === undefined || !on) return;
+        await msg.attempt(() => run("bible.sources", { refresh: true }));
+      }),
+      switchFor("Christian Classics Ethereal Library (ccel.org)", "When on, Glossa asks ccel.org for its list of books (once a week at most) and, for a book you choose, its rights note and file. Nothing else is sent.", ccel?.enabled, async (on) => {
+        if ((await msg.attempt(() => run("ccel.settings", { enable: on }))) === undefined || !on) return;
+        // Turning it on fetches CCEL's list of books once; the cache is kept for a week.
+        await msg.attempt(() => run("ccel.refresh"));
+      }),
+      switchFor("Project Gutenberg (gutenberg.org)", "When on, Glossa asks gutenberg.org for its catalogue file (once a week at most) and, for a book you choose, its file. Nothing else is sent.", gut?.enabled, async (on) => {
+        if ((await msg.attempt(() => run("gutenberg.settings", { enable: on }))) === undefined || !on) return;
+        await msg.attempt(() => run("gutenberg.refresh"));
+      }));
+  }
+  return { el, show };
+}
+
+// A change link inside the Privacy overview: it opens the page where the feature is set.
+function changeLink(host: ManagerHost, page: string, what: string): HTMLElement {
+  return h("a", { href: `#settings/${page}`, class: "privacy-change", "aria-label": `Change ${what}`, onclick: (e: Event) => { e.preventDefault(); host.open(page); } }, "Change");
+}
+
+// Privacy is an overview: one row for each feature that can use the network, with where to change it. The status
+// commands read local settings only; none uses the network. The full explanations are in docs/privacy.md.
+function privacyPage(host: ManagerHost): PageView {
+  const card = h("div", { class: "settings-card privacy-list" });
+  const el = pageEl("Privacy",
+    "Glossa sends nothing about you: no tracking and no usage statistics. Only these features use the internet, and each stays off until you turn it on.",
+    card);
+
+  async function show() {
+    const [key, cat, ai, ccel, gut, plugins, styles, upd] = await Promise.all([
       run<KeyStatus>("apibible.status").catch(() => null),
       run<{ enabled: boolean }>("bible.sources").catch(() => null),
       run<AssistantConfig>("assistant.config.get").catch(() => null),
-      run<{ enabled: boolean; works: number }>("ccel.settings").catch(() => null),
-      run<{ enabled: boolean; works: number }>("gutenberg.settings").catch(() => null),
-      run<{ installed: { id: string; name: string; kind: string; enabled: boolean; sends?: string }[] }>("plugin.list").then((r) => r.installed.filter((p) => p.kind === "connection" || p.kind === "sync")).catch(() => []),
-      run<{ enabled: boolean; sends: string }>("cite.styles_online").catch(() => null),
-      run<{ enabled: boolean }>("problems.status").catch(() => null),
+      run<{ enabled: boolean }>("ccel.settings").catch(() => null),
+      run<{ enabled: boolean }>("gutenberg.settings").catch(() => null),
+      run<{ installed: { id: string; name: string; kind: string; enabled: boolean; sends?: string; card?: unknown }[] }>("plugin.list").then((r) => r.installed.filter((p) => p.kind === "connection" || p.kind === "sync")).catch(() => []),
+      run<{ enabled: boolean }>("cite.styles_online").catch(() => null),
+      run<{ enabled: boolean }>("update.settings.get").catch(() => null),
     ]);
     const aiOn = !!ai && ai.provider !== "off";
-    const on = (yes: boolean | undefined) => (yes ? badge("On", "ok") : badge("Off"));
-    clear(rows,
-      h("dt", {}, "Bible catalogues"),
-      h("dd", {}, on(cat?.enabled), " Lists of Bibles to download, and the downloads you choose. Turn them on in Library → Get Bibles.",
-        cat?.enabled ? [" ", button("Turn off", async () => {
-          if ((await msg.attempt(() => run("bible.sources", { enable: false }))) !== undefined) void show();
-        })] : null),
-      h("dt", {}, "Free books"),
-      h("dd", {},
-        toggleSwitch({
-          label: "Christian Classics Ethereal Library (ccel.org)", checked: !!ccel?.enabled,
-          hint: "Free public-domain books. When on, Glossa asks ccel.org for its list of books (once a week at most) and, for a book you choose, its rights note and file. " +
-            "Nothing else is sent: no account, no information about your library. Off until you turn it on.",
-          onChange: async (on) => {
-            if ((await msg.attempt(() => run("ccel.settings", { enable: on }))) === undefined) return;
-            // Turning it on fetches CCEL's list of books once; the cache is kept for a week.
-            if (on) await msg.attempt(() => run("ccel.refresh"));
-            void show();
-          },
-        }),
-        toggleSwitch({
-          label: "Project Gutenberg (gutenberg.org)", checked: !!gut?.enabled,
-          hint: "Free public-domain books. When on, Glossa asks gutenberg.org for its catalogue file (once a week at most) and, for a book you choose, its file. " +
-            "Nothing else is sent: no account, no information about your library. Off until you turn it on.",
-          onChange: async (on) => {
-            if ((await msg.attempt(() => run("gutenberg.settings", { enable: on }))) === undefined) return;
-            if (on) await msg.attempt(() => run("gutenberg.refresh"));
-            void show();
-          },
-        })),
-      ...plugins.flatMap((p) => [h("dt", {}, p.name), h("dd", {}, on(p.enabled), " ", p.sends || "Open its card in Settings → Plugins to see what it asks for.", p.kind === "sync" ? " Its folder is chosen in Settings → Plugins, and sync is set up in Settings → Sync." : " Turn it on or off in Plugins.")]),
-      h("dt", {}, "Citation styles"),
-      h("dd", {}, on(styles?.enabled), " ", styles?.sends ?? "", " Turn it on or off in Citations."),
-      h("dt", {}, "Bibles online"),
-      h("dd", {}, on(key?.key_set), " Reads Bibles from API.Bible with your own key. Set it in Bibles online."),
-      h("dt", {}, "Assistant"),
-      h("dd", {}, badge(!aiOn ? "Off" : ai!.local ? "On this computer" : "On", aiOn ? "ok" : ""),
-        !aiOn ? " Nothing is sent. Choose a provider in Assistant → Model."
-          : ` ${providerLine(ai!)}. Before the first message, the chat shows exactly what is sent and where.`),
-      h("dt", {}, "Problem reports"),
-      h("dd", {}, badge(problemLog?.enabled ? "On this computer" : "Off", problemLog?.enabled ? "ok" : ""), " Nothing is sent by itself. Glossa keeps a small problem log on this computer. A report is only ever opened in your browser as a public GitHub issue, and you press Submit yourself.",
-        h("div", { class: "problem-settings" },
-          toggleSwitch({
-            label: "Keep a problem log on this computer", checked: !!problemLog?.enabled,
-            hint: "Turning it off stops the log and deletes it.",
-            onChange: async (on) => {
-              await msg.attempt(() => run("problems.settings", { enabled: on }));
-              void show();
-            },
-          }),
-          h("div", { class: "row wrap" },
-            button("Open the log folder", () => void openLogFolder(msg)),
-            button("Report a problem…", () => void reportProblem())))));
+    const state = (on: boolean | undefined, label = "On") => (on ? badge(label, "ok") : badge("Off"));
+    const row = (name: string, note: string, st: HTMLElement, page: string) =>
+      settingRow(name, note, h("div", { class: "row" }, st, changeLink(host, page, name)));
+    clear(card,
+      row("Bible catalogues", "Lists of Bibles to download, and the downloads you choose.", state(cat?.enabled), "freebooks"),
+      row("Christian Classics Ethereal Library", "Asks ccel.org for its book list, and for the books you choose.", state(ccel?.enabled), "freebooks"),
+      row("Project Gutenberg", "Asks gutenberg.org for its catalogue, and for the books you choose.", state(gut?.enabled), "freebooks"),
+      row("Bibles online", "Reads Bibles from API.Bible with your own key.", state(key?.key_set), "online"),
+      upd ? row("Updates", "Looks at GitHub’s releases page once a day. Nothing else is sent.", state(upd.enabled), "updates") : null,
+      row("Citation styles", "Searches and downloads styles from the Citation Style Language project. The words you search for stay on this computer.", state(styles?.enabled), "citations"),
+      ...plugins.map((p) => row(p.name, p.sends || "Open its page to see what it asks for.", state(p.enabled), p.card ? pageId(p.id) : "plugins")),
+      row("Assistant", !aiOn ? "Nothing is sent." : `${providerLine(ai!)}. Before the first message, the chat shows exactly what is sent and where.`,
+        badge(!aiOn ? "Off" : ai!.local ? "On this computer" : "On", aiOn ? "ok" : ""), "model"));
   }
   return { el, show };
 }
@@ -389,7 +441,7 @@ function updatesPage(): PageView {
   const msg = new Message();
   const body = h("div", {});
   const el = pageEl("Updates",
-    "Glossa can look for new versions on its public releases page on GitHub, once a day. It sends nothing but that web request: no account, no identifier. You can turn it off here.",
+    "Glossa can look for new versions on its public releases page on GitHub, once a day. It sends only that web request: no account, no identifier.",
     body, msg.el);
 
   async function setOn(on: boolean) {
@@ -422,11 +474,14 @@ function updatesPage(): PageView {
     const noKey = !info.key_set && !info.manual;
     const check = button("Check for updates", () => void checkNow(), { class: "check-updates" });
     check.disabled = !info.enabled;
+    const checkRow = settingRow("Check now", lastCheckedText(info.last_checked) + " " + versionLine(info, newer),
+      h("div", { class: "row wrap update-actions" }, check, newer ? button(updateAction(info.manual, noKey), () => void restartToUpdate(msg), { class: "primary" }) : null));
+    checkRow.querySelector("small")?.classList.add("update-status");
     clear(body,
-      toggleSwitch({ label: "Check for updates automatically", hint: "Looks at GitHub once a day while Glossa is open.", checked: info.enabled, onChange: (on) => void setOn(on) }),
-      settingRow("Channel", channelHint(info.channel), segmented<Channel>({ label: "Channel", options: CHANNELS, value: info.channel, onChange: (c) => void setChannel(c) })),
-      h("div", { class: "row wrap update-actions" }, check, newer ? button(updateAction(info.manual, noKey), () => void restartToUpdate(msg), { class: "primary" }) : null),
-      h("p", { class: "hint update-status" }, lastCheckedText(info.last_checked), " ", versionLine(info, newer)),
+      h("div", { class: "settings-card" },
+        toggleSwitch({ label: "Check for updates automatically", hint: "Looks at GitHub once a day while Glossa is open.", checked: info.enabled, onChange: (on) => void setOn(on) }),
+        settingRow("Channel", channelHint(info.channel), segmented<Channel>({ label: "Channel", options: CHANNELS, value: info.channel, onChange: (c) => void setChannel(c) })),
+        checkRow),
       info.last_error ? h("p", { class: "hint update-error" }, lastErrorText(info.last_error)) : null,
       noKey ? h("p", { class: "hint" }, NO_KEY_LINE) : null);
   }
@@ -444,14 +499,10 @@ function syncPage(): PageView {
   return { el: pageEl("Sync", null, s.el), show: s.show, focus: s.focus };
 }
 
-function connectionsPage(): PageView {
-  return { el: pageEl("Connections", null, connectionsSection()) };
-}
-
 function citationsPage(): PageView {
   const s = citationsSection();
   return {
-    el: pageEl("Citations", "The style that notes and sermons cite in, and more styles to download. Downloading is off until you turn it on, and says exactly what it sends.", s.el),
+    el: pageEl("Citations", "The style that notes and sermons cite in, and more styles to download.", s.el),
     show: s.show, focus: s.focus,
   };
 }
@@ -464,10 +515,10 @@ function citationsPage(): PageView {
 function modelPage(): PageView {
   const msg = new Message();
   const current = h("strong", { class: "provider-current" });
-  const chips = h("div", { class: "provider-choices", hidden: true });
+  const chips = h("div", { class: "provider-choices settings-card", hidden: true });
   const change = button("Change", () => toggle(chips.hidden), { "aria-expanded": "false" });
   const saved = h("p", { class: "msg ok", role: "status", "aria-live": "polite" });
-  const details = h("div", { class: "assistant-details" });
+  const details = h("div", { class: "assistant-details settings-card" });
   let cfg: AssistantConfig | null = null;
   let tools: CLIInfo[] = []; // Claude Code and Codex, found or not
 
@@ -639,10 +690,9 @@ function modelPage(): PageView {
     render();
   }
 
-  const el = pageEl("Model", null,
-    h("div", { class: "provider-row" }, h("span", {}, "Provider"), current, change),
-    chips, saved, details, msg.el,
-    h("p", { class: "hint" }, "Online services use a key you get from them, kept in your system keychain. Claude Code and Codex use the account already set up for them on this computer. A local model runs entirely on this computer. The assistant only reads your library. What it writes comes as a draft: text to insert, or a plugin or theme that you check and install yourself."));
+  const el = pageEl("Assistant model", "Online services use a key kept in your system keychain. Claude Code and Codex use the account already set up on this computer. The assistant only reads your library; what it writes comes as a draft that you check and install yourself.",
+    h("div", { class: "settings-card" }, settingRow("Provider", "Who answers the assistant’s questions. Choosing sends nothing.", h("div", { class: "row wrap provider-row" }, current, change))),
+    chips, saved, details, msg.el);
   return { el, show };
 }
 
@@ -663,12 +713,32 @@ function commandsPage(): PageView {
 
 function aboutPage(): PageView {
   const msg = new Message();
-  const info = h("dl", { class: "info" });
+  const info = h("div", { class: "settings-card" });
+  const problems = h("div", { class: "settings-card" });
+  const text = (t: string | HTMLElement) => h("span", { class: "setting-value" }, t);
   async function show() {
-    const a = await msg.attempt(() => run<{ version: string; schema_version: number; device: string }>("app.info"));
-    if (a) clear(info, h("dt", {}, "Version"), h("dd", {}, a.version), h("dt", {}, "Library schema"), h("dd", {}, String(a.schema_version)),
-      h("dt", {}, "This device"), h("dd", {}, h("code", {}, a.device)),
-      h("dt", {}, "Licence"), h("dd", {}, "MIT OR Apache-2.0"));
+    const [a, log] = await Promise.all([
+      msg.attempt(() => run<{ version: string; schema_version: number; device: string }>("app.info")),
+      run<{ enabled: boolean }>("problems.status").catch(() => null),
+    ]);
+    if (a) clear(info,
+      settingRow("Version", undefined, text(a.version)),
+      settingRow("Library schema", undefined, text(String(a.schema_version))),
+      settingRow("This device", "The name this computer goes by in sync and in history.", text(h("code", {}, a.device))),
+      settingRow("Licence", undefined, text("MIT OR Apache-2.0")));
+    clear(problems,
+      toggleSwitch({
+        label: "Keep a problem log on this computer", checked: !!log?.enabled,
+        hint: "Nothing is sent by itself. Turning it off stops the log and deletes it.",
+        onChange: async (on) => {
+          await msg.attempt(() => run("problems.settings", { enabled: on }));
+          void show();
+        },
+      }),
+      settingRow("Report a problem", "A report opens in your browser as a public GitHub issue, and you press Submit yourself.",
+        h("div", { class: "row wrap" },
+          button("Open the log folder", () => void openLogFolder(msg)),
+          button("Report a problem…", () => void reportProblem()))));
   }
-  return { el: pageEl("About Glossa", "A free, open-source Bible study app that works offline.", info, msg.el), show };
+  return { el: pageEl("About Glossa", "A free, open-source Bible study app that works offline.", info, h("h3", {}, "Problems"), problems, msg.el), show };
 }

@@ -43,7 +43,7 @@ export default [
 
       // Not under Connections any more.
       await page.evaluate(() => { location.hash = "#settings/connections"; });
-      await page.locator(".settings-section:visible .connections-plugins").first().waitFor({ timeout: 15000 });
+      await page.locator(".settings-section:visible [data-plugin-master]").first().waitFor({ timeout: 15000 });
       t.assert.equal(await page.locator(".connection[data-connection=readwise]").count(), 0, "Readwise is listed under Connections");
 
       // Settings → Plugins: included, off, says what it sends; nothing is asked of Readwise while it is off.

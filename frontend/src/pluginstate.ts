@@ -32,3 +32,8 @@ export const storeItem = (id: string): StoreItem | undefined => seen.find((i) =>
 // updateFor: the store's newer version of an installed plugin, when Browse has shown one this session.
 export const updateFor = (id: string): StoreItem | undefined => { const i = storeItem(id); return i?.update && !i.needs_newer_glossa ? i : undefined; };
 export const forgetUpdate = (id: string): void => { const i = storeItem(id); if (i) Object.assign(i, { installed: true, installed_version: i.version, update: false, more_permissions: undefined }); };
+
+// The words a person typed in the Plugins page when nothing installed matched: the Find new plugins page starts with them.
+let wanted = "";
+export const askStoreFor = (words: string): void => { wanted = words.trim(); };
+export const takeStoreWords = (): string => { const w = wanted; wanted = ""; return w; };
