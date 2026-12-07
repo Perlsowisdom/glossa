@@ -313,7 +313,7 @@ func TestBigFilesTravelBetweenGlossaAndTheFolderWithoutBecomingText(t *testing.T
 	// 20 MB, the way the sync engine's chunks go: held by Glossa, a handle passes through JavaScript, and what is in the folder is
 	// byte for byte what was given.
 	dir := t.TempDir()
-	tr := NewSyncTransport(foldersyncRuntime(t, dir))
+	tr := NewSyncTransport(foldersyncRuntimeWith(t, dir, DefaultLimits)) // the app's own limits: the tests' 2 s is too short for 20 MB on a slow CI machine
 	ctx := context.Background()
 	data := make([]byte, 20<<20)
 	for i := range data {
