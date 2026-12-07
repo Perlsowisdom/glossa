@@ -2,15 +2,16 @@
 // the CLI and MCP server offer, so anything the interface does can be repeated here.
 
 import { CommandInfo, Message, commands, runRaw } from "../api";
+import { settingRow } from "../controls";
 import { clear, h } from "../dom";
 import { exampleParams } from "../helpers";
 
 export function commandsView() {
   const msg = new Message();
   const filter = h("input", { type: "search", id: "cmd-filter", placeholder: "Find a command", autocomplete: "off" });
-  const list = h("ul", { class: "cmd-list", role: "listbox", "aria-label": "Commands" });
-  const title = h("h2", {}, "Choose a command");
-  const summary = h("p", { class: "hint" }, "Everything Glossa does is a command, here, in the CLI and for AI agents.");
+  const list = h("ul", { class: "cmd-list settings-card", role: "listbox", "aria-label": "Commands" });
+  const title = h("h3", {}, "Choose a command");
+  const summary = h("p", { class: "hint" }, "Pick one from the list below to see what it takes and run it.");
   const params = h("textarea", { id: "cmd-params", rows: 8, spellcheck: "false", class: "mono" }, "{}");
   const runBtn = h("button", { type: "submit", class: "primary", disabled: true }, "Run");
   const out = h("pre", { class: "mono out", "aria-live": "polite", tabindex: "0", "aria-label": "Result" });
@@ -18,7 +19,7 @@ export function commandsView() {
   let all: CommandInfo[] = [];
   let current: CommandInfo | null = null;
 
-  const form = h("form", { class: "console" },
+  const form = h("form", { class: "console settings-card" },
     title, summary,
     h("label", { for: "cmd-params" }, "Parameters (JSON)"), params,
     h("div", { class: "row" }, runBtn, h("span", { class: "hint" }, "Ctrl+Enter runs")),
@@ -50,19 +51,22 @@ export function commandsView() {
     if (e.key === "ArrowUp") { e.preventDefault(); (i > 0 ? items[i - 1] : filter).focus(); }
   });
 
-  const el = h("div", { class: "view" },
-    h("h1", {}, "Commands"),
-    h("div", { class: "panes commands" },
-      h("div", { class: "pane" }, h("label", { for: "cmd-filter", class: "sr-only" }, "Find a command"), filter, list),
-      h("div", { class: "pane" }, form)));
+  const el = h("section", { class: "settings-section" },
+    h("h2", { tabindex: "-1" }, "Commands"),
+    h("p", { class: "hint" }, "Everything Glossa does is a command, here, in the CLI and for AI agents."),
+    form,
+    h("label", { for: "cmd-filter", class: "sr-only" }, "Find a command"), filter, list);
 
   function render() {
     const q = filter.value.toLowerCase();
-    clear(list, all.filter((c) => !q || (c.id + " " + c.summary).toLowerCase().includes(q)).map((c) =>
-      h("li", { role: "option", "aria-selected": String(c === current) },
-        h("button", { type: "button", class: c === current ? "on" : "", onclick: () => choose(c) },
-          h("code", {}, c.id), c.writes ? h("span", { class: "badge", title: "Recorded in history" }, "writes") : null,
-          h("small", {}, c.summary)))));
+    clear(list, all.filter((c) => !q || (c.id + " " + c.summary).toLowerCase().includes(q)).map((c) => {
+      const pick = h("button", { type: "button", "aria-pressed": String(c === current), "aria-label": `Choose ${c.id}`, onclick: () => choose(c) }, c === current ? "Chosen" : "Choose");
+      const row = settingRow(c.id, c.summary, pick);
+      const label = row.querySelector(".setting-label")!;
+      label.classList.add("mono");
+      if (c.writes) label.append(" ", h("span", { class: "badge", title: "Recorded in history" }, "writes"));
+      return h("li", { role: "option", "aria-selected": String(c === current), class: c === current ? "on" : "" }, row);
+    }));
   }
 
   function choose(c: CommandInfo) {
