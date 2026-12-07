@@ -31,7 +31,7 @@ type InkStroke struct {
 // PageInk is the ink on one PDF page. In listings Strokes is left out and Count says how many.
 type PageInk struct {
 	Aspect  float64     `json:"aspect" desc:"The page's height divided by its width"`
-	Strokes []InkStroke `json:"strokes,omitempty"`
+	Strokes []InkStroke `json:"strokes,omitempty" desc:"The pen strokes on the page"`
 	Count   int         `json:"count,omitempty" desc:"Number of strokes (listings leave the strokes out)"`
 }
 

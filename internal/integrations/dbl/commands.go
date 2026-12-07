@@ -123,7 +123,7 @@ func (s *service) status(_ context.Context, _ *command.Env, _ struct{}) (StatusR
 
 type EntriesParams struct {
 	List   string `json:"list,omitempty" enum:"public,open_access,owned,publishable" desc:"Which list; default public"`
-	Type   string `json:"type,omitempty" enum:"text,audio"`
+	Type   string `json:"type,omitempty" enum:"text,audio" desc:"Only entries of this type: text or audio"`
 	Latest bool   `json:"latest,omitempty" desc:"Only the latest revision of each entry"`
 }
 

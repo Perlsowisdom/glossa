@@ -29,10 +29,10 @@ type GetParams struct {
 
 	// The user's own statement, needed when the catalogue's licence is unclear.
 	LicenceType  string `json:"licence_type,omitempty" enum:"public_domain,creative_commons,open_other,personal_purchase,own_work,unknown" desc:"Licence the user states; overrides the catalogue's"`
-	SPDX         string `json:"spdx,omitempty"`
-	RightsHolder string `json:"rights_holder,omitempty"`
-	LicenceURL   string `json:"licence_url,omitempty"`
-	Attribution  string `json:"attribution,omitempty"`
+	SPDX         string `json:"spdx,omitempty" desc:"The SPDX identifier, which is an outside format's own field"`
+	RightsHolder string `json:"rights_holder,omitempty" desc:"Who holds the rights"`
+	LicenceURL   string `json:"licence_url,omitempty" desc:"Where the licence terms are"`
+	Attribution  string `json:"attribution,omitempty" desc:"The credit line to show"`
 }
 
 type GetResult struct {

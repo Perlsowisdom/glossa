@@ -26,7 +26,7 @@ type Note struct {
 }
 
 type NoteCreateParams struct {
-	Title string `json:"title,omitempty"`
+	Title string `json:"title,omitempty" desc:"The note's title"`
 	Body  string `json:"body" desc:"Markdown text"`
 	Ref   string `json:"ref,omitempty" desc:"Bible reference to attach the note to, e.g. \"John 3:16\""`
 	// A book anchor: the same locator highlight.create takes.
@@ -127,7 +127,7 @@ func noteCreate(ctx context.Context, env *command.Env, p NoteCreateParams) (Note
 }
 
 type IDParams struct {
-	ID string `json:"id" required:"true"`
+	ID string `json:"id" required:"true" desc:"The note's id"`
 }
 
 func noteGet(ctx context.Context, env *command.Env, p IDParams) (Note, error) {
@@ -174,7 +174,7 @@ func noteList(ctx context.Context, env *command.Env, p NoteListParams) ([]Note, 
 }
 
 type NoteUpdateParams struct {
-	ID    string    `json:"id" required:"true"`
+	ID    string    `json:"id" required:"true" desc:"The note's id"`
 	Title *string   `json:"title,omitempty" desc:"New title; omit to keep"`
 	Body  *string   `json:"body,omitempty" desc:"New Markdown text; omit to keep"`
 	Tags  *[]string `json:"tags,omitempty" desc:"The note's complete set of tags; omit to keep"`

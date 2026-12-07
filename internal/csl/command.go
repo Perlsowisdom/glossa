@@ -119,7 +119,7 @@ type RenderParams struct {
 type ClusterParam struct {
 	ID        string      `json:"id,omitempty" desc:"Your name for this citation"`
 	NoteIndex int         `json:"note_index,omitempty" desc:"Footnote number for note styles; omit to number them in order"`
-	Cites     []CiteParam `json:"cites" required:"true"`
+	Cites     []CiteParam `json:"cites" required:"true" desc:"The sources cited together at one place"`
 }
 
 // CiteParam is one cited source.
@@ -127,8 +127,8 @@ type CiteParam struct {
 	Item           string `json:"item" required:"true" desc:"The id of a source in items"`
 	Locator        string `json:"locator,omitempty" desc:"A page, chapter, verse or section number"`
 	Label          string `json:"label,omitempty" desc:"What the locator is: page (default), chapter, verse, section, ..."`
-	Prefix         string `json:"prefix,omitempty"`
-	Suffix         string `json:"suffix,omitempty"`
+	Prefix         string `json:"prefix,omitempty" desc:"Text before the citation"`
+	Suffix         string `json:"suffix,omitempty" desc:"Text after the citation"`
 	SuppressAuthor bool   `json:"suppress_author,omitempty" desc:"Leave out the author (when the text names them)"`
 }
 

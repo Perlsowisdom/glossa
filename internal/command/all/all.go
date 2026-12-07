@@ -76,5 +76,6 @@ func RegistryWithPlugins(dataDir string, s secrets.Store) (*command.Registry, *p
 	cite.Register(r, filepath.Join(dataDir, "styles"))
 	update.Register(r) // nothing in the Store build
 	problems.Register(r, dataDir)
+	applyPolicy(r)
 	return r, pm
 }

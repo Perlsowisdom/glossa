@@ -123,7 +123,7 @@ func verseBooks(context.Context, *command.Env, struct{}) ([]verse.Book, error) {
 // Licences -------------------------------------------------------------------------------------
 
 type LicenceDefaultsParams struct {
-	Type string `json:"type" required:"true" enum:"public_domain,creative_commons,open_other,personal_purchase,own_work,unknown"`
+	Type string `json:"type" required:"true" enum:"public_domain,creative_commons,open_other,personal_purchase,own_work,unknown" desc:"The kind of licence, such as public_domain"`
 	SPDX string `json:"spdx,omitempty" desc:"SPDX or Creative Commons ID, e.g. CC-BY-SA-4.0"`
 }
 

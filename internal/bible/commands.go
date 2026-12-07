@@ -74,8 +74,8 @@ type InstallParams struct {
 
 	LicenceType  string `json:"licence_type,omitempty" enum:"public_domain,creative_commons,open_other,personal_purchase,own_work,unknown" desc:"Leave out to use the licence the file states, or Personal copy when it states none"`
 	SPDX         string `json:"spdx,omitempty" desc:"SPDX or Creative Commons ID, e.g. CC-BY-SA-4.0"`
-	RightsHolder string `json:"rights_holder,omitempty"`
-	LicenceURL   string `json:"licence_url,omitempty"`
+	RightsHolder string `json:"rights_holder,omitempty" desc:"Who holds the rights"`
+	LicenceURL   string `json:"licence_url,omitempty" desc:"Where the licence terms are"`
 	Attribution  string `json:"attribution,omitempty" desc:"Credit line to show with copies"`
 }
 
@@ -129,10 +129,10 @@ func (c cmds) install(ctx context.Context, _ *command.Env, p InstallParams) (Ins
 }
 
 type LicenceParams struct {
-	Type         string `json:"type" required:"true" enum:"public_domain,creative_commons,open_other,personal_purchase,own_work,unknown"`
+	Type         string `json:"type" required:"true" enum:"public_domain,creative_commons,open_other,personal_purchase,own_work,unknown" desc:"The kind of licence, such as public_domain"`
 	SPDX         string `json:"spdx,omitempty" desc:"SPDX or Creative Commons ID, e.g. CC-BY-SA-4.0"`
-	RightsHolder string `json:"rights_holder,omitempty"`
-	URL          string `json:"licence_url,omitempty"`
+	RightsHolder string `json:"rights_holder,omitempty" desc:"Who holds the rights"`
+	URL          string `json:"licence_url,omitempty" desc:"Where the licence terms are"`
 	Attribution  string `json:"attribution,omitempty" desc:"Credit line to show with copies"`
 	Share        *bool  `json:"share_allowed,omitempty" desc:"Override whether copies may be given to others"`
 }
@@ -255,7 +255,7 @@ type ParallelParams struct {
 	Modules       []string `json:"modules" required:"true" desc:"Module IDs, in column order"`
 	Ref           string   `json:"ref" required:"true" desc:"A reference in the numbering given by versification"`
 	Versification string   `json:"versification,omitempty" desc:"Numbering of ref: english (default) or hebrew"`
-	Markup        bool     `json:"markup,omitempty"`
+	Markup        bool     `json:"markup,omitempty" desc:"Include the marked-up text (headings, notes, words of Christ, Strong's)"`
 }
 
 type ParallelResult struct {

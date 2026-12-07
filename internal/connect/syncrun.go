@@ -438,7 +438,7 @@ func (r *Runner) syncNow(ctx context.Context, env *command.Env, p SyncNowParams)
 
 // SyncOnOpenParams is the switch.
 type SyncOnOpenParams struct {
-	ID string `json:"id" required:"true"`
+	ID string `json:"id" required:"true" desc:"The connection's id"`
 	On bool   `json:"on" desc:"Sync with this connection when Glossa opens"`
 }
 
@@ -492,8 +492,8 @@ func (r *Runner) sourcesLocked() []string {
 // ResolveParams settles one conflict.
 type ResolveParams struct {
 	ID     string `json:"id" required:"true" desc:"The connection"`
-	Kind   string `json:"kind" required:"true"`
-	ItemID string `json:"item_id" required:"true"`
+	Kind   string `json:"kind" required:"true" desc:"What kind of item it is: note or sermon"`
+	ItemID string `json:"item_id" required:"true" desc:"The item's id"`
 	Choice string `json:"choice" required:"true" enum:"glossa,theirs,both" desc:"Keep Glossa's, keep theirs, or keep both"`
 }
 

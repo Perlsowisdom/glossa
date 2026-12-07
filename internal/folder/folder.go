@@ -110,7 +110,7 @@ func nullable(s string) any {
 }
 
 type CreateParams struct {
-	Name     string `json:"name" required:"true"`
+	Name     string `json:"name" required:"true" desc:"The folder's name"`
 	ParentID string `json:"parent_id,omitempty" desc:"Put the new folder inside this top-level folder"`
 }
 
@@ -140,8 +140,8 @@ func create(ctx context.Context, env *command.Env, p CreateParams) (Folder, erro
 }
 
 type RenameParams struct {
-	ID   string `json:"id" required:"true"`
-	Name string `json:"name" required:"true"`
+	ID   string `json:"id" required:"true" desc:"The folder's id"`
+	Name string `json:"name" required:"true" desc:"The new name"`
 }
 
 func rename(ctx context.Context, env *command.Env, p RenameParams) (Folder, error) {
@@ -166,7 +166,7 @@ func rename(ctx context.Context, env *command.Env, p RenameParams) (Folder, erro
 }
 
 type MoveParams struct {
-	ID       string `json:"id" required:"true"`
+	ID       string `json:"id" required:"true" desc:"The folder's id"`
 	ParentID string `json:"parent_id,omitempty" desc:"The top-level folder to move it into; empty for the top"`
 	Position *int   `json:"position,omitempty" desc:"Where among the folders beside it, from 0; omit to put it last"`
 }
@@ -246,7 +246,7 @@ func ids(ctx context.Context, env *command.Env, q string, args ...any) ([]string
 }
 
 type IDParams struct {
-	ID string `json:"id" required:"true"`
+	ID string `json:"id" required:"true" desc:"The folder's id"`
 }
 
 // Deleted counts what a folder.delete put in the bin.

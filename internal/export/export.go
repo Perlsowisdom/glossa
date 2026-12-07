@@ -94,23 +94,23 @@ type PreviewParams struct {
 	Sources []Source `json:"sources" required:"true" desc:"What to include, in order"`
 	Title   string   `json:"title,omitempty" desc:"The document's title; made from the first source when omitted"`
 	Format  string   `json:"format,omitempty" enum:"print,pdf,docx,html,md" desc:"What the preview is for, which decides the limit that applies (default print)"`
-	Options Options  `json:"options,omitempty"`
+	Options Options  `json:"options,omitempty" desc:"How to lay out the page"`
 }
 
 type MakeParams struct {
 	Sources []Source `json:"sources" required:"true" desc:"What to include, in order"`
-	Title   string   `json:"title,omitempty"`
+	Title   string   `json:"title,omitempty" desc:"The title of the file"`
 	Format  string   `json:"format" required:"true" enum:"pdf,docx,html,md" desc:"The file format"`
 	Path    string   `json:"path,omitempty" desc:"The file to write; default a new file in the exports folder of the data folder"`
 	Replace bool     `json:"replace,omitempty" desc:"Overwrite the file if it exists"`
 	Print   bool     `json:"print,omitempty" desc:"pdf only: make the file to print. It counts against the print limit, not the export limit, and goes to a temporary folder (it is not kept)"`
-	Options Options  `json:"options,omitempty"`
+	Options Options  `json:"options,omitempty" desc:"How to lay out the file"`
 }
 
 type PrintParams struct {
-	Sources []Source `json:"sources" required:"true"`
-	Title   string   `json:"title,omitempty"`
-	Options Options  `json:"options,omitempty"`
+	Sources []Source `json:"sources" required:"true" desc:"What to print"`
+	Title   string   `json:"title,omitempty" desc:"The title of the printout"`
+	Options Options  `json:"options,omitempty" desc:"How to lay out the printout"`
 }
 
 // PieceInfo says what one piece holds and what its licence allowed.

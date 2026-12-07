@@ -19,17 +19,17 @@ type SetLicenceParams struct {
 	Pending      bool           `json:"pending,omitempty" desc:"Apply to every item with no licence decided yet"`
 	FolderID     string         `json:"folder_id,omitempty" desc:"With pending, only items in this library folder"`
 	UseSuggested bool           `json:"use_suggested,omitempty" desc:"Give each item the licence suggested by its own metadata instead of type"`
-	Type         string         `json:"type,omitempty" enum:"public_domain,creative_commons,open_other,personal_purchase,own_work,unknown"`
+	Type         string         `json:"type,omitempty" enum:"public_domain,creative_commons,open_other,personal_purchase,own_work,unknown" desc:"The kind of licence, such as public_domain"`
 	SPDX         string         `json:"spdx,omitempty" desc:"SPDX or Creative Commons ID, e.g. CC-BY-SA-4.0"`
-	RightsHolder string         `json:"rights_holder,omitempty"`
-	URL          string         `json:"url,omitempty"`
-	Attribution  string         `json:"attribution,omitempty"`
+	RightsHolder string         `json:"rights_holder,omitempty" desc:"Who holds the rights"`
+	URL          string         `json:"url,omitempty" desc:"Where the licence terms are"`
+	Attribution  string         `json:"attribution,omitempty" desc:"The credit line to show"`
 	PrintLimit   *licence.Limit `json:"print_limit,omitempty" desc:"Most of the item one print may include; omit for the type's default"`
-	ExportLimit  *licence.Limit `json:"export_limit,omitempty"`
+	ExportLimit  *licence.Limit `json:"export_limit,omitempty" desc:"How much may be exported"`
 	NoLimits     bool           `json:"no_limits,omitempty" desc:"Remove print and export limits"`
-	Commercial   *bool          `json:"commercial_allowed,omitempty"`
-	Share        *bool          `json:"share_allowed,omitempty"`
-	Store        *bool          `json:"store_allowed,omitempty"`
+	Commercial   *bool          `json:"commercial_allowed,omitempty" desc:"True if commercial use is allowed"`
+	Share        *bool          `json:"share_allowed,omitempty" desc:"True if it may be shared"`
+	Store        *bool          `json:"store_allowed,omitempty" desc:"True if a copy may be kept"`
 }
 
 type SetLicenceResult struct {

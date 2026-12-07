@@ -331,7 +331,7 @@ type LibraryParams struct {
 	FreeCopy     bool   `json:"free_copy,omitempty" desc:"Only books with a free copy Glossa can get"`
 	State        string `json:"state,omitempty" enum:"free,already,none" desc:"Only books in this state: free (a free copy is available to get), already (in Glossa already) or none (no free copy found)"`
 	Limit        int    `json:"limit,omitempty" desc:"Most books to return (default 100)"`
-	Offset       int    `json:"offset,omitempty"`
+	Offset       int    `json:"offset,omitempty" desc:"How many books to skip, for paging"`
 }
 
 // TypeCount is the number of books of one kind.

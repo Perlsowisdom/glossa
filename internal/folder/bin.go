@@ -135,8 +135,8 @@ func binCount(ctx context.Context, env *command.Env, _ struct{}) (BinCount, erro
 }
 
 type BinParams struct {
-	Kind string `json:"kind" required:"true" enum:"folder,note,document,list,plan,collection"`
-	ID   string `json:"id" required:"true"`
+	Kind string `json:"kind" required:"true" enum:"folder,note,document,list,plan,collection" desc:"What kind of thing it is: folder, note, document, list, plan or collection"`
+	ID   string `json:"id" required:"true" desc:"The id of the thing in the bin"`
 }
 
 // Restored counts what a bin.restore brought back.

@@ -465,7 +465,7 @@ func writeAtomic(path string, data []byte) error {
 
 // RemoveParams names a downloaded style to remove.
 type RemoveParams struct {
-	ID string `json:"id" required:"true"`
+	ID string `json:"id" required:"true" desc:"The style's id"`
 }
 
 func (d *Downloader) remove(_ context.Context, _ *command.Env, p RemoveParams) (struct{}, error) {

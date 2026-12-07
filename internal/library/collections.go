@@ -492,7 +492,7 @@ func getCollection(ctx context.Context, s *store.Store, id string) (collectionRo
 type CollectionItemsParams struct {
 	CollectionID string `json:"collection_id" required:"true" desc:"One of your collections, or a built-in grouping from collection.list"`
 	Limit        int    `json:"limit,omitempty" desc:"Most items to return (default 100, at most 1000)"`
-	Offset       int    `json:"offset,omitempty"`
+	Offset       int    `json:"offset,omitempty" desc:"How many books to skip, for paging"`
 }
 
 func collectionItems(ctx context.Context, env *command.Env, p CollectionItemsParams) (ItemsResult, error) {
@@ -502,7 +502,7 @@ func collectionItems(ctx context.Context, env *command.Env, p CollectionItemsPar
 // collection.create -------------------------------------------------------------------------------
 
 type CreateParams struct {
-	Name     string          `json:"name" required:"true"`
+	Name     string          `json:"name" required:"true" desc:"The collection's name"`
 	ParentID string          `json:"parent_id,omitempty" desc:"Put it inside this collection of yours; omit for the top level"`
 	Rule     *CollectionRule `json:"rule,omitempty" desc:"Make a collection of the books matching this rule; omit for a hand-picked one"`
 	ItemIDs  []string        `json:"item_ids,omitempty" desc:"For a hand-picked collection: books to start with"`
@@ -620,7 +620,7 @@ func addToCollection(ctx context.Context, s *store.Store, tx *store.Tx, id strin
 // collection.update -------------------------------------------------------------------------------
 
 type UpdateParams struct {
-	ID       string          `json:"id" required:"true"`
+	ID       string          `json:"id" required:"true" desc:"The collection's id"`
 	Name     *string         `json:"name,omitempty" desc:"A new name"`
 	ParentID *string         `json:"parent_id,omitempty" desc:"Move it inside this collection; an empty text moves it to the top level"`
 	Rule     *CollectionRule `json:"rule,omitempty" desc:"A new rule, for a collection made by rule"`
@@ -765,7 +765,7 @@ func moveCollection(ctx context.Context, s *store.Store, tx *store.Tx, c collect
 // collection.delete -------------------------------------------------------------------------------
 
 type DeleteParams struct {
-	ID string `json:"id" required:"true"`
+	ID string `json:"id" required:"true" desc:"The collection's id"`
 }
 
 type DeleteResult struct {
@@ -810,7 +810,7 @@ func collectionDelete(ctx context.Context, env *command.Env, p DeleteParams) (De
 
 type MembersParams struct {
 	CollectionID string   `json:"collection_id" required:"true" desc:"A hand-picked collection of yours"`
-	ItemIDs      []string `json:"item_ids" required:"true"`
+	ItemIDs      []string `json:"item_ids" required:"true" desc:"The ids of the books"`
 }
 
 type MembersResult struct {
@@ -881,7 +881,7 @@ func collectionRemove(ctx context.Context, env *command.Env, p MembersParams) (M
 // collection.preview ------------------------------------------------------------------------------
 
 type PreviewParams struct {
-	Rule  CollectionRule `json:"rule" required:"true"`
+	Rule  CollectionRule `json:"rule" required:"true" desc:"The collection rule to try"`
 	Limit int            `json:"limit,omitempty" desc:"Most examples to return (default 5, at most 50)"`
 }
 

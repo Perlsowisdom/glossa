@@ -528,19 +528,19 @@ func isParticle(w string) bool {
 type Manual struct {
 	ID        string   `json:"id,omitempty" desc:"Leave out to make a new entry; give a key (manual:...) to change one"`
 	Type      string   `json:"type,omitempty" enum:"book,chapter,article-journal,webpage,thesis,report" desc:"What it is (default book)"`
-	Title     string   `json:"title" required:"true"`
+	Title     string   `json:"title" required:"true" desc:"The title"`
 	Authors   []string `json:"authors,omitempty" desc:"Each as \"Family, Given\" or \"Given Family\""`
-	Editors   []string `json:"editors,omitempty"`
-	Year      int      `json:"year,omitempty"`
-	Publisher string   `json:"publisher,omitempty"`
+	Editors   []string `json:"editors,omitempty" desc:"Each as \"Family, Given\" or \"Given Family\""`
+	Year      int      `json:"year,omitempty" desc:"The year published"`
+	Publisher string   `json:"publisher,omitempty" desc:"The publisher"`
 	Place     string   `json:"place,omitempty" desc:"Where it was published"`
 	Container string   `json:"container,omitempty" desc:"The journal or the book a chapter or article is in"`
-	Volume    string   `json:"volume,omitempty"`
-	Issue     string   `json:"issue,omitempty"`
-	Pages     string   `json:"pages,omitempty"`
-	Edition   string   `json:"edition,omitempty"`
-	URL       string   `json:"url,omitempty"`
-	DOI       string   `json:"doi,omitempty"`
+	Volume    string   `json:"volume,omitempty" desc:"The volume"`
+	Issue     string   `json:"issue,omitempty" desc:"The issue"`
+	Pages     string   `json:"pages,omitempty" desc:"The page range"`
+	Edition   string   `json:"edition,omitempty" desc:"The edition"`
+	URL       string   `json:"url,omitempty" desc:"The web address"`
+	DOI       string   `json:"doi,omitempty" desc:"The DOI"`
 }
 
 func (m Manual) csl(key string) map[string]any {

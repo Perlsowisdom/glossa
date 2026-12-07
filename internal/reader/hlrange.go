@@ -26,8 +26,8 @@ type TextPoint struct {
 
 // VerseRange is the exact words of a Bible highlight: from Start up to, not including, End.
 type VerseRange struct {
-	Start TextPoint `json:"start"`
-	End   TextPoint `json:"end"`
+	Start TextPoint `json:"start" desc:"The first verse, as a verse id"`
+	End   TextPoint `json:"end" desc:"The last verse, as a verse id"`
 }
 
 // verseLocator is what a ranged Bible highlight keeps in locator_json.

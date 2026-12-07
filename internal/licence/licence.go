@@ -26,26 +26,26 @@ var Types = []Type{PublicDomain, CreativeCommons, OpenOther, PersonalPurchase, O
 // Limit caps how much of an item one print or export may include. A zero field is not a limit; a
 // nil *Limit means no limit at all.
 type Limit struct {
-	Pages   int     `json:"pages,omitempty"`
-	Percent float64 `json:"percent,omitempty"`
+	Pages   int     `json:"pages,omitempty" desc:"The most that may be used, in pages"`
+	Percent float64 `json:"percent,omitempty" desc:"The most that may be used, as a percentage of the work"`
 }
 
 // DefaultPersonalLimit applies to purchased and unknown items until the user sets their own.
 var DefaultPersonalLimit = Limit{Percent: 10}
 
 type Licence struct {
-	Type         Type   `json:"type"`
-	SPDX         string `json:"spdx,omitempty"` // SPDX or Creative Commons ID, e.g. CC-BY-SA-4.0
-	RightsHolder string `json:"rights_holder,omitempty"`
-	URL          string `json:"url,omitempty"`
-	Attribution  string `json:"attribution,omitempty"`
-	Print        *Limit `json:"print_limit,omitempty"`
-	Export       *Limit `json:"export_limit,omitempty"`
-	Commercial   bool   `json:"commercial_allowed"`
-	Share        bool   `json:"share_allowed"` // may a copy of the file be given to others
-	Store        bool   `json:"store_allowed"` // may the file be kept in the library
-	Confirmed    bool   `json:"confirmed_by_user"`
-	Origin       string `json:"origin,omitempty"` // FromFile, ByDefault or ByUser
+	Type         Type   `json:"type" desc:"The kind of licence, such as public_domain"`
+	SPDX         string `json:"spdx,omitempty" desc:"The SPDX identifier, which is an outside format's own field"` // SPDX or Creative Commons ID, e.g. CC-BY-SA-4.0
+	RightsHolder string `json:"rights_holder,omitempty" desc:"Who holds the rights"`
+	URL          string `json:"url,omitempty" desc:"Where the licence terms are"`
+	Attribution  string `json:"attribution,omitempty" desc:"The credit line to show"`
+	Print        *Limit `json:"print_limit,omitempty" desc:"How much may be printed"`
+	Export       *Limit `json:"export_limit,omitempty" desc:"How much may be exported"`
+	Commercial   bool   `json:"commercial_allowed" desc:"True if commercial use is allowed"`
+	Share        bool   `json:"share_allowed" desc:"True if it may be shared"`   // may a copy of the file be given to others
+	Store        bool   `json:"store_allowed" desc:"True if a copy may be kept"` // may the file be kept in the library
+	Confirmed    bool   `json:"confirmed_by_user" desc:"True if the person confirmed the licence"`
+	Origin       string `json:"origin,omitempty" desc:"Where the licence came from: FromFile, ByDefault or ByUser"` // FromFile, ByDefault or ByUser
 }
 
 // Defaults returns the starting licence the import prompt shows for a type. The user confirms or
@@ -115,10 +115,10 @@ const (
 
 // Request describes something the user wants to do with an item.
 type Request struct {
-	Action     Action `json:"action"`
-	Pages      int    `json:"pages,omitempty"`       // pages the print or export would include
-	TotalPages int    `json:"total_pages,omitempty"` // pages in the whole item, for percentage limits
-	Commercial bool   `json:"commercial,omitempty"`
+	Action     Action `json:"action" desc:"What is wanted: print, export or share"`
+	Pages      int    `json:"pages,omitempty" desc:"How many pages are wanted"`         // pages the print or export would include
+	TotalPages int    `json:"total_pages,omitempty" desc:"How many pages the work has"` // pages in the whole item, for percentage limits
+	Commercial bool   `json:"commercial,omitempty" desc:"True if the use is commercial"`
 }
 
 type Decision struct {
