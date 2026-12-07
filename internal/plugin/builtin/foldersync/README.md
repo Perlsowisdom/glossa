@@ -23,6 +23,6 @@ A plugin of kind `sync` answers the same six calls (`list`, `read`, `create`, `r
 
 ## In Glossa
 
-Its folder is set in its card in Settings → Plugins; Settings → Sync links there. If it is removed, sync keeps its password and
+Its folder is set on its own page under Settings → Plugins; Settings → Sync links there. If it is removed, sync keeps its password and
 history and says so; Settings → Sync offers "Add Folder sync back and choose the folder", which puts it back and asks for the
 folder again.
