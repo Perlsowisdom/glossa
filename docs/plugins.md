@@ -32,7 +32,7 @@ Settings → Plugins is where you manage them. From top to bottom:
   `false`.)
 - **Installed.** One row per plugin and theme on this device: its name, kind, version, a short description and a
   switch. A search box filters the list as you type. Badges: **Not reviewed**, **Included** (it came with Glossa) and
-  **Update available** (see Browse). The plugins that came with Glossa are under **Included with Glossa**. One you
+  **Update available** (see Find new plugins). The plugins that came with Glossa are under **Included with Glossa**. One you
   removed is listed there with **Add back**, which puts it back without a download.
 - **Each plugin's own page.** A plugin with settings has its own page in the Settings list, under a **Plugins**
   heading below Glossa's own pages. It holds the plugin's fields, key, buttons and status lines, what it can do in
@@ -40,15 +40,15 @@ Settings → Plugins is where you manage them. From top to bottom:
   page, with a line saying so. A plugin with no settings has no page; its row in Installed has **Remove**.
 - **Install from file**, as described above.
 
-**Browse plugins and themes** (a button in Installed) shows the store's list of reviewed plugins and themes.
+**Find new plugins** (a button on the Plugins page) is its own page. It shows the store's list of reviewed plugins and themes.
 
-- Opening Browse is the only time Glossa fetches the store's list. One line on the page says so. Nothing about you is
+- Opening Find new plugins is the only time Glossa fetches the store's list. One line on the page says so. Nothing about you is
   sent.
 - Search the list, filter it by kind (Connections, Tools, Sync or Themes), and press **Details** on a row to see its
   version, author, licence, what it asks for and the Glossa version it needs.
 - **Install** puts the plugin in your list after the same permission screen as any install. It starts turned off. A
   theme is switched on, as every theme is.
-- **Update** appears, on a row or on a plugin's own page, only when Browse has shown a newer version in this session.
+- **Update** appears, on a row or on a plugin's own page, only when Find new plugins has shown a newer version in this session.
   Glossa does not check in the background. An update keeps the plugin's settings, key and links, and keeps it on or off
   as it was. If the new version asks for more permissions, the screen asks again and shows only the new ones.
 - A plugin that needs a newer Glossa shows "It needs Glossa X or newer" in place of Install.
@@ -353,7 +353,7 @@ entry for `note`, and a `secret` field in `settings`.
 
 ## Asking the assistant to write one
 
-The in-app assistant (Settings → Assistant) can write a plugin or a theme for you. Ask in the chat, in your own
+The in-app assistant (Settings → Your data → Assistant model) can write a plugin or a theme for you. Ask in the chat, in your own
 words: for example "write a plugin that counts the words in my sermons" or "make a theme with a dark blue
 background". Only ask when you want one; ordinary questions do not load any of this.
 
@@ -389,4 +389,4 @@ The assistant only writes drafts. It cannot install, turn on or grant anything, 
 ## What Glossa promises
 
 See `privacy.md`, "Plugins and themes". In one line: a plugin reaches only what it declared and the person approved.
-The store's list is fetched from GitHub only when the person opens Browse, and nothing about the person is sent.
+The store's list is fetched from GitHub only when the person opens Find new plugins, and nothing about the person is sent.

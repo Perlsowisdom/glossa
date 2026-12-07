@@ -132,7 +132,7 @@ your 1,840 Logos books have a free copy".
   call it public domain) is matched only to a source that says public domain, and only when title and author agree.
 - When the same work is in several sources the order is CCEL, then Project Gutenberg, then the Bible modules (a
   certain match always comes before a possible one); the others are listed as "Other free copies".
-- CCEL and Project Gutenberg each have a switch, off until turned on (Settings → Privacy, or the chips on the
+- CCEL and Project Gutenberg each have a switch, off until turned on (Settings → Free books, or the chips on the
   From Logos screen). Their lists are fetched at most once a week. Nothing is downloaded until the user confirms,
   and "Get all free copies" asks once, then downloads one at a time (with each source's pause), with progress and a
   Stop button.
