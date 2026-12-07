@@ -228,6 +228,12 @@ open was dropped, duplicates were merged, and the dates of the original notes ar
 
 ## Fixed
 
+- Asked for by the user, 1 December 2026, all merged: T58 spellcheck in the app (`961b321`), T59 choose the book from
+  the Bible tab (`896d3a8`), T60 continuous scrolling when reading books (`e63350d`), T61 updates in the ? menu
+  (`3e54b91`).
+- Linux spellcheck (T58c, 7 December 2026): `app/spellcheck_linux.go` turns spell checking on in the WebKitGTK web
+  context at startup (Wails v2.17.0 has no option for it); languages follow the system (`app/spelllang.go`); the .deb
+  recommends a hunspell dictionary. Untested on a real Linux desktop.
 - Store copy (T63b, 3 December 2026): `docs/store/listing.md` and `features.md` say the assistant can draft a plugin or theme,
   and list plugins, themes and the store. (It was: "only reads" and drafts to insert, with no mention of plugins.)
 - Settings redesign (T64a, 6 December 2026): the Settings page has five folding groups, Free books and Find new plugins pages,
@@ -321,15 +327,3 @@ open was dropped, duplicates were merged, and the dates of the original notes ar
   in `frontend/src/editor/citeformat.ts` accept only `lib`, `bible`, `zotero` and `manual`. Other reference managers can't
   offer sources until the list opens, and the three places change together. [4 Dec]
 - Group libraries are not browsed by the Zotero plugin (the Go connection never did either). [4 Dec]
-
-### Asked for by the user, 1 December 2026 (task numbers given; briefs written when each starts)
-- **T58: spellcheck in the app.** "Spellcheck doesn't work on the app." Check the editor's `spellcheck` attribute and
-  the WebView2 (Windows), WKWebView (macOS) and WebKitGTK (Linux) settings Wails exposes; underline and suggestions on
-  right-click in notes and sermons, with the language following the system.
-- **T59: choose the book of the Bible from the Bible tab.** "The book of the Bible should be selected from the tab where
-  you can select the Bible translation too." Like T47's version button: the passage part of the tab ("Isaiah 64 ▾")
-  opens a book and chapter chooser.
-- **T60: continuous (infinite) scrolling when reading books**, as an option beside pages, for EPUB (and PDF if it fits).
-- **T61: updates in the ? (help) menu.** "Updates should also show up in the question section." Show "Update ready"
-  (with Install and restart) or "Check for updates", and the current version, in the help menu at the bottom of the rail.
-
