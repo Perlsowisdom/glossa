@@ -22,3 +22,4 @@ Each decision is final until a later record replaces it.
 | [0016](0016-updates-on-by-default.md) | Updates are on by default (direct download), with a switch, a Stable/Preview channel and a plain list of what is sent | Accepted |
 | [0017](0017-plugins-and-themes.md) | Connections and device sync become plugins (JavaScript in the core, declared permissions and interface); Any first; the assistant can draft plugins and themes; a reviewed store | Accepted |
 | [0018](0018-readium-annotations.md) | Highlights are exchanged in the Readium Annotations format (W3C-based, BSD-3): quote plus exact selectors, a Glossa verse selector, the six colours and four styles | Accepted |
+| [0019](0019-local-api.md) | A local API on the running app for other apps on this computer: off until turned on, 127.0.0.1 only, each app approved once with open/read/write levels, licence gate, no secrets | Proposed |
