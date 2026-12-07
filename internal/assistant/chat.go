@@ -70,8 +70,8 @@ type Context struct {
 	Ref       string `json:"ref,omitempty" desc:"The passage open in the Reader, e.g. \"Romans 8\""`
 	Bible     string `json:"bible,omitempty" desc:"The Bible it is open in (module ID)"`
 	NoteID    string `json:"note_id,omitempty" desc:"The note or sermon open now"`
-	NoteKind  string `json:"note_kind,omitempty" enum:"note,sermon"`
-	NoteTitle string `json:"note_title,omitempty"`
+	NoteKind  string `json:"note_kind,omitempty" enum:"note,sermon" desc:"What the open note is: note or sermon"`
+	NoteTitle string `json:"note_title,omitempty" desc:"The title of the note the person has open, if any"`
 }
 
 func (c *Context) line() string {
@@ -115,7 +115,7 @@ const maxRounds = 8
 type ChatParams struct {
 	Conversation string   `json:"conversation_id,omitempty" desc:"Continue this chat; a new one when omitted"`
 	Message      string   `json:"message" required:"true" desc:"The question"`
-	Context      *Context `json:"context,omitempty"`
+	Context      *Context `json:"context,omitempty" desc:"What the person has open, which the chat may be told about"`
 }
 
 type ChatResult struct {
@@ -297,7 +297,7 @@ func (s *service) chat(ctx context.Context, env *command.Env, p ChatParams) (Cha
 }
 
 type ConvParams struct {
-	Conversation string `json:"conversation_id" required:"true"`
+	Conversation string `json:"conversation_id" required:"true" desc:"The chat's id"`
 }
 
 func (s *service) cancel(_ context.Context, _ *command.Env, p ConvParams) (map[string]bool, error) {
@@ -325,7 +325,7 @@ func (s *service) conversation(_ context.Context, _ *command.Env, p ConvParams) 
 }
 
 type SaveParams struct {
-	Conversation string `json:"conversation_id" required:"true"`
+	Conversation string `json:"conversation_id" required:"true" desc:"The chat's id"`
 	Title        string `json:"title,omitempty" desc:"The note's title; the first question when omitted"`
 }
 
@@ -367,8 +367,8 @@ func (s *service) save(ctx context.Context, env *command.Env, p SaveParams) (jso
 }
 
 type PreviewParams struct {
-	Message string   `json:"message" required:"true"`
-	Context *Context `json:"context,omitempty"`
+	Message string   `json:"message" required:"true" desc:"The first message of the chat"`
+	Context *Context `json:"context,omitempty" desc:"What the person has open, which the chat may be told about"`
 }
 
 type Preview struct {

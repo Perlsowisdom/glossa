@@ -175,7 +175,7 @@ const stagePrefix = "glossa-draft-"
 
 // DraftParams is a draft's files.
 type DraftParams struct {
-	Files []DraftFile `json:"files" required:"true"`
+	Files []DraftFile `json:"files" required:"true" desc:"The draft's files, each with a path and its text"`
 }
 
 func (s *service) draftCheck(_ context.Context, _ *command.Env, p DraftParams) (DraftCheck, error) {
@@ -229,7 +229,7 @@ func sweepStaged() {
 
 // PathParams names a staged draft.
 type PathParams struct {
-	Path string `json:"path" required:"true"`
+	Path string `json:"path" required:"true" desc:"The folder to remove"`
 }
 
 func (s *service) draftDiscard(_ context.Context, _ *command.Env, p PathParams) (map[string]bool, error) {
@@ -241,7 +241,7 @@ func (s *service) draftDiscard(_ context.Context, _ *command.Env, p PathParams) 
 
 // SaveDraftParams saves a draft where the person chose.
 type SaveDraftParams struct {
-	Files  []DraftFile `json:"files" required:"true"`
+	Files  []DraftFile `json:"files" required:"true" desc:"The draft's files, each with a path and its text"`
 	Format string      `json:"format" required:"true" enum:"folder,zip" desc:"folder: a new folder named after the plugin inside the folder in to; zip: a .zip file at to"`
 	To     string      `json:"to" required:"true" desc:"The folder, or the .zip file, the person chose"`
 }

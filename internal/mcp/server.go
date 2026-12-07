@@ -1,6 +1,8 @@
 // Package mcp serves a command registry over the Model Context Protocol (JSON-RPC 2.0 on stdio,
-// one JSON message per line). Each registered command becomes one tool; the server adds no features
-// of its own.
+// one JSON message per line). It offers a few core tools for the most common tasks, then a gateway:
+// find_command searches the registry and run_command runs any command found, so the tool list stays
+// short however many commands there are. The server adds no features of its own. Commands marked
+// secret or internal are never offered and never run.
 package mcp
 
 import (
@@ -8,7 +10,6 @@ import (
 	"context"
 	"encoding/json"
 	"io"
-	"regexp"
 	"strings"
 
 	"github.com/Perlsowisdom/glossa/internal/command"
@@ -26,19 +27,23 @@ const (
 	codeInternal       = -32603
 )
 
-// Server exposes every command in Reg as a tool.
+// Server exposes the core tools and, through find_command and run_command, the commands in Reg.
 type Server struct {
 	Reg     *command.Registry
 	Env     *command.Env
 	Name    string
 	Version string
 
-	// Only, when set, offers just these tools instead of the registry's commands (the assistant
-	// mode: a fixed, read-only list). Reg and Env may then be nil.
+	// Core are the tools for the most common tasks, one call each. They are offered before the gateway.
+	// Whoever builds them decides what they return (the assistant's tools pass book text through the
+	// licence gate).
+	Core []Custom
+
+	// Only, when set, offers just these tools and no gateway (the assistant mode: a fixed, read-only
+	// list). Reg and Env may then be nil.
 	Only []Custom
 
 	tools  []tool
-	byTool map[string]string // tool name to command ID
 	custom map[string]Custom
 }
 
@@ -49,6 +54,8 @@ type Custom struct {
 	InputSchema map[string]any
 	// Call runs the tool; isError marks a failure the model should read and may retry.
 	Call func(ctx context.Context, args json.RawMessage) (text string, isError bool)
+	// Writes marks a tool that changes the library, so clients do not treat it as read-only.
+	Writes bool
 }
 
 type tool struct {
@@ -64,46 +71,27 @@ type annotations struct {
 	DestructiveHint bool   `json:"destructiveHint"`
 }
 
-var badName = regexp.MustCompile(`[^a-zA-Z0-9_-]`)
-
-// ToolName turns a command ID such as "note.create" into a tool name such as "note_create".
-func ToolName(id string) string {
-	name := badName.ReplaceAllString(strings.ReplaceAll(id, ".", "_"), "_")
-	if len(name) > 64 {
-		name = name[:64]
-	}
-	return name
-}
-
 func (s *Server) build() {
-	s.tools, s.byTool, s.custom = nil, map[string]string{}, map[string]Custom{}
+	s.tools, s.custom = nil, map[string]Custom{}
+	add := func(c Custom) {
+		s.custom[c.Name] = c
+		s.tools = append(s.tools, tool{Name: c.Name, Description: c.Description, InputSchema: c.InputSchema,
+			Annotations: annotations{Title: c.Name, ReadOnlyHint: !c.Writes}})
+	}
 	if s.Only != nil {
 		for _, c := range s.Only {
-			s.custom[c.Name] = c
-			s.tools = append(s.tools, tool{Name: c.Name, Description: c.Description, InputSchema: c.InputSchema,
-				Annotations: annotations{Title: c.Name, ReadOnlyHint: true}})
+			add(c)
 		}
 		return
 	}
-	for _, d := range s.Reg.List() {
-		name := ToolName(d.ID)
-		if _, dup := s.byTool[name]; dup {
-			continue
-		}
-		s.byTool[name] = d.ID
-		desc := d.Summary
-		if d.Writes {
-			desc += " Changes the library; recorded in history."
-		}
-		s.tools = append(s.tools, tool{
-			Name: name, Description: desc, InputSchema: inputSchema(d.Params),
-			Annotations: annotations{
-				Title:           d.ID,
-				ReadOnlyHint:    !d.Writes,
-				DestructiveHint: strings.HasSuffix(d.ID, ".delete") || strings.HasSuffix(d.ID, ".remove"),
-			},
-		})
+	for _, c := range s.Core {
+		add(c)
 	}
+	s.tools = append(s.tools,
+		tool{Name: toolFind, Description: findDescription, InputSchema: findSchema,
+			Annotations: annotations{Title: toolFind, ReadOnlyHint: true}},
+		tool{Name: toolRun, Description: runDescription, InputSchema: runSchema,
+			Annotations: annotations{Title: toolRun, DestructiveHint: true}})
 }
 
 func inputSchema(p *command.Schema) map[string]any {
@@ -252,7 +240,7 @@ func (s *Server) initialize(raw json.RawMessage) (any, *rpcError) {
 		"protocolVersion": version,
 		"capabilities":    map[string]any{"tools": map[string]any{"listChanged": false}},
 		"serverInfo":      map[string]any{"name": s.Name, "version": s.Version},
-		"instructions":    "Glossa Bible study tools. Each tool is one Glossa command.",
+		"instructions":    instructions(s.Only != nil),
 	}, nil
 }
 
@@ -271,15 +259,45 @@ func (s *Server) call(ctx context.Context, raw json.RawMessage) (any, *rpcError)
 		text, isErr := c.Call(ctx, p.Arguments)
 		return toolResult(text, nil, isErr), nil
 	}
-	id, ok := s.byTool[p.Name]
-	if !ok {
+	if s.Only != nil || (p.Name != toolFind && p.Name != toolRun) {
 		return nil, &rpcError{codeInvalidParams, "unknown tool: " + p.Name}
 	}
-	res, err := s.Reg.Run(ctx, s.Env, id, p.Arguments)
+	if len(p.Arguments) == 0 {
+		p.Arguments = json.RawMessage("{}")
+	}
+	if p.Name == toolFind {
+		return s.find(p.Arguments)
+	}
+	return s.runCommand(ctx, p.Arguments)
+}
+
+// runCommand is run_command: it runs any command find_command can list and refuses the rest.
+func (s *Server) runCommand(ctx context.Context, raw json.RawMessage) (any, *rpcError) {
+	var a struct {
+		ID     string          `json:"id"`
+		Params json.RawMessage `json:"params"`
+	}
+	if err := json.Unmarshal(raw, &a); err != nil || a.ID == "" {
+		return toolResult("bad_params: run_command needs an id, and params if the command takes any", nil, true), nil
+	}
+	if d, ok := s.Reg.Describe(a.ID); ok {
+		switch {
+		case d.Secret:
+			return toolResult("unavailable: "+a.ID+" takes a key, token or password. Type this in Glossa's Settings; it isn't sent through other apps.", nil, true), nil
+		case d.Internal:
+			return toolResult("unavailable: "+a.ID+" is only for Glossa's own interface. Use find_command to see what other apps can run.", nil, true), nil
+		}
+	}
+	res, err := s.Reg.Run(ctx, s.Env, a.ID, a.Params)
 	if err != nil {
 		msg := err.Error()
 		if ce, ok := err.(*command.Error); ok {
 			msg = ce.Code + ": " + ce.Message
+			if ce.Code == "unknown_command" {
+				if near := s.Reg.Nearest(a.ID, offered); len(near) > 0 {
+					msg += ". Did you mean " + strings.Join(near, ", ") + "?"
+				}
+			}
 		}
 		return toolResult(msg, nil, true), nil
 	}

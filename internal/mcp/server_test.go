@@ -28,7 +28,27 @@ func start(t *testing.T) *client {
 	t.Cleanup(func() { st.Close() })
 	reg := command.NewRegistry()
 	core.Register(reg)
-	s := &Server{Reg: reg, Env: &command.Env{Store: st}, Name: "glossa", Version: "test"}
+	// Two commands to refuse: one takes a secret, one is only for the interface.
+	reg.Add(
+		command.Define("test.set_key", "Store a key.", true, func(context.Context, *command.Env, struct {
+			Key string `json:"key" desc:"The key"`
+		}) (struct{}, error) {
+			return struct{}{}, nil
+		}),
+		command.Define("test.layout", "Draw the interface.", false, func(context.Context, *command.Env, struct{}) (struct{}, error) {
+			return struct{}{}, nil
+		}),
+	)
+	reg.MarkSecret("test.set_key")
+	reg.MarkInternal("test.layout")
+	echo := Custom{Name: "echo", Description: "Say back the text.",
+		InputSchema: map[string]any{"type": "object", "properties": map[string]any{"text": map[string]any{"type": "string"}}},
+		Call: func(_ context.Context, args json.RawMessage) (string, bool) {
+			var a struct{ Text string }
+			json.Unmarshal(args, &a)
+			return "echo: " + a.Text, false
+		}}
+	s := &Server{Reg: reg, Env: &command.Env{Store: st}, Name: "glossa", Version: "test", Core: []Custom{echo}}
 	inR, inW := io.Pipe()
 	outR, outW := io.Pipe()
 	go func() {
@@ -91,61 +111,134 @@ func TestInitializeAndNotifications(t *testing.T) {
 	}
 }
 
-func TestToolsList(t *testing.T) {
+func callTool(t *testing.T, c *client, name, args string) (map[string]any, string, bool) {
+	t.Helper()
+	r := c.rpc(t, `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"`+name+`","arguments":`+args+`}}`)
+	res, ok := r["result"].(map[string]any)
+	if !ok {
+		t.Fatalf("%s: %v", name, r)
+	}
+	text := res["content"].([]any)[0].(map[string]any)["text"].(string)
+	return res, text, res["isError"] == true
+}
+
+func TestToolsListIsCoreAndGateway(t *testing.T) {
 	c := start(t)
 	r := c.rpc(t, `{"jsonrpc":"2.0","id":1,"method":"tools/list"}`)
-	var create, del map[string]any
+	var names []string
+	byName := map[string]map[string]any{}
 	for _, x := range r["result"].(map[string]any)["tools"].([]any) {
 		tl := x.(map[string]any)
-		switch tl["name"] {
-		case "note_create":
-			create = tl
-		case "note_delete":
-			del = tl
-		}
+		names = append(names, tl["name"].(string))
+		byName[tl["name"].(string)] = tl
 	}
-	if create == nil || del == nil {
-		t.Fatalf("missing tools: %v", r)
+	if strings.Join(names, ",") != "echo,find_command,run_command" {
+		t.Fatalf("tools: %v", names)
 	}
-	schema := create["inputSchema"].(map[string]any)
-	props := schema["properties"].(map[string]any)
-	if schema["type"] != "object" || props["body"].(map[string]any)["type"] != "string" || props["ref"] == nil {
-		t.Fatalf("schema: %v", schema)
+	if a := byName["echo"]["annotations"].(map[string]any); a["readOnlyHint"] != true || a["destructiveHint"] != false {
+		t.Fatalf("echo annotations: %v", a)
 	}
-	if !strings.Contains(create["description"].(string), "recorded in history") {
-		t.Fatalf("description: %v", create["description"])
+	if a := byName["find_command"]["annotations"].(map[string]any); a["readOnlyHint"] != true {
+		t.Fatalf("find annotations: %v", a)
 	}
-	a := create["annotations"].(map[string]any)
-	if a["readOnlyHint"] != false || a["destructiveHint"] != false {
-		t.Fatalf("annotations: %v", a)
+	if a := byName["run_command"]["annotations"].(map[string]any); a["readOnlyHint"] != false || a["destructiveHint"] != true {
+		t.Fatalf("run annotations: %v", a)
 	}
-	if del["annotations"].(map[string]any)["destructiveHint"] != true {
-		t.Fatalf("delete annotations: %v", del["annotations"])
+	if req := byName["run_command"]["inputSchema"].(map[string]any)["required"].([]any); len(req) != 1 || req[0] != "id" {
+		t.Fatalf("run schema: %v", byName["run_command"]["inputSchema"])
 	}
 }
 
-func TestToolsCall(t *testing.T) {
+func TestCoreToolRuns(t *testing.T) {
 	c := start(t)
-	r := c.rpc(t, `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"verse_parse","arguments":{"ref":"John 3:16"}}}`)
-	res := r["result"].(map[string]any)
+	_, text, isErr := callTool(t, c, "echo", `{"text":"grace"}`)
+	if isErr || text != "echo: grace" {
+		t.Fatalf("echo: %q %v", text, isErr)
+	}
+}
+
+func TestFindCommand(t *testing.T) {
+	c := start(t)
+	res, text, isErr := callTool(t, c, "find_command", `{"query":"create note"}`)
+	if isErr {
+		t.Fatal(text)
+	}
+	sc := res["structuredContent"].(map[string]any)
+	cmds := sc["commands"].([]any)
+	if len(cmds) == 0 || len(cmds) > 15 {
+		t.Fatalf("matches: %v", text)
+	}
+	first := cmds[0].(map[string]any)
+	if first["id"] != "note.create" || first["writes"] != true || first["summary"] == "" {
+		t.Fatalf("first match: %v", first)
+	}
+	props := first["params"].(map[string]any)["properties"].(map[string]any)
+	if props["body"].(map[string]any)["type"] != "string" || props["ref"] == nil {
+		t.Fatalf("params: %v", first["params"])
+	}
+
+	// A parameter name finds the command; secret and internal commands are never listed.
+	_, text, _ = callTool(t, c, "find_command", `{"query":"locator"}`)
+	if !strings.Contains(text, "note.create") {
+		t.Fatalf("parameter search: %s", text)
+	}
+	for _, q := range []string{"key", "store a key", "test", "interface layout"} {
+		_, text, _ = callTool(t, c, "find_command", `{"query":"`+q+`"}`)
+		if strings.Contains(text, "test.set_key") || strings.Contains(text, "test.layout") {
+			t.Fatalf("find_command %q listed a refused command: %s", q, text)
+		}
+	}
+
+	// No words: the areas and their counts.
+	res, text, _ = callTool(t, c, "find_command", `{}`)
+	areas := res["structuredContent"].(map[string]any)["areas"].([]any)
+	if len(areas) == 0 || !strings.Contains(text, `"area":"note"`) || strings.Contains(text, `"area":"test"`) {
+		t.Fatalf("areas: %s", text)
+	}
+	if _, text, _ = callTool(t, c, "find_command", `{"query":"zzzzqq"}`); !strings.Contains(text, "Nothing matched") {
+		t.Fatalf("no match: %s", text)
+	}
+}
+
+func TestRunCommand(t *testing.T) {
+	c := start(t)
+	res, text, isErr := callTool(t, c, "run_command", `{"id":"verse.parse","params":{"ref":"John 3:16"}}`)
 	sc, _ := res["structuredContent"].(map[string]any)
-	if res["isError"] != false || sc["start"] != float64(43003016) {
-		t.Fatalf("verse_parse: %v", r)
+	if isErr || sc["start"] != float64(43003016) || !strings.Contains(text, "43003016") {
+		t.Fatalf("verse.parse: %v", res)
 	}
-	text := res["content"].([]any)[0].(map[string]any)["text"].(string)
-	if !strings.Contains(text, "43003016") {
-		t.Fatalf("text content: %s", text)
+	// A change goes through, and what it made can be read back.
+	if _, text, isErr = callTool(t, c, "run_command", `{"id":"note.create","params":{"body":"hi","ref":"Ps 23"}}`); isErr {
+		t.Fatal(text)
 	}
+	if _, text, _ = callTool(t, c, "run_command", `{"id":"note.list","params":{"ref":"Ps 23:1"}}`); !strings.Contains(text, `"hi"`) {
+		t.Fatalf("note.list: %s", text)
+	}
+	// Errors keep their codes.
+	if _, text, isErr = callTool(t, c, "run_command", `{"id":"verse.parse","params":{}}`); !isErr || !strings.Contains(text, "bad_params") {
+		t.Fatalf("bad params: %s", text)
+	}
+	if _, text, isErr = callTool(t, c, "run_command", `{"id":"note.creat"}`); !isErr || !strings.Contains(text, "unknown_command") || !strings.Contains(text, "note.create") {
+		t.Fatalf("unknown command: %s", text)
+	}
+	if _, text, isErr = callTool(t, c, "run_command", `{}`); !isErr || !strings.Contains(text, "bad_params") {
+		t.Fatalf("no id: %s", text)
+	}
+}
 
-	r = c.rpc(t, `{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"verse_parse","arguments":{}}}`)
-	res = r["result"].(map[string]any)
-	if res["isError"] != true || !strings.Contains(res["content"].([]any)[0].(map[string]any)["text"].(string), "bad_params") {
-		t.Fatalf("failing call: %v", r)
+func TestRunCommandRefusesSecretAndInternal(t *testing.T) {
+	c := start(t)
+	_, text, isErr := callTool(t, c, "run_command", `{"id":"test.set_key","params":{"key":"sk-123"}}`)
+	if !isErr || !strings.Contains(text, "Type this in Glossa's Settings; it isn't sent through other apps.") {
+		t.Fatalf("secret: %s", text)
 	}
-
-	r = c.rpc(t, `{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"nope"}}`)
-	if errCode(r) != codeInvalidParams {
-		t.Fatalf("unknown tool: %v", r)
+	_, text, isErr = callTool(t, c, "run_command", `{"id":"test.layout"}`)
+	if !isErr || !strings.Contains(text, "only for Glossa's own interface") {
+		t.Fatalf("internal: %s", text)
+	}
+	// An old per-command tool name is not a tool any more.
+	if r := c.rpc(t, `{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"note_create"}}`); errCode(r) != codeInvalidParams {
+		t.Fatalf("per-command tool: %v", r)
 	}
 }
 
@@ -160,11 +253,5 @@ func TestProtocolErrors(t *testing.T) {
 	}
 	if r := c.rpc(t, `{"jsonrpc":"1.0","id":1,"method":"ping"}`); errCode(r) != codeInvalidRequest {
 		t.Fatalf("bad version: %v", r)
-	}
-}
-
-func TestToolName(t *testing.T) {
-	if got := ToolName("note.create"); got != "note_create" {
-		t.Fatal(got)
 	}
 }
