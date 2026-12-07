@@ -54,6 +54,7 @@ type App struct {
 const rescanEvery = 10 * time.Minute
 
 func (a *App) startup(ctx context.Context) {
+	enableSpellChecking() // Linux only: WebKitGTK checks spelling once its web context is told to
 	// The assistant streams its replies to the interface as events.
 	emit := func(name string, data any) { runtime.EventsEmit(ctx, name, data) }
 	a.ctx = foldersync.WithEmitter(assistant.WithEmitter(ctx, emit), emit)
