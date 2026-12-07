@@ -1,12 +1,13 @@
 // Command glossa runs Glossa commands from the terminal, over a JSON channel and as an MCP server.
 //
 //	glossa commands             list every command as JSON
-//	glossa help [id]            list commands, or describe one: text on a terminal, JSON otherwise
+//	glossa help [--all] [id]    list commands, or describe one: text on a terminal, JSON otherwise;
+//	                            commands only Glossa's interface uses are listed only with --all
 //	glossa describe <id>        describe one command
 //	glossa run <id> [params]    run a command; params is JSON, - to read JSON from stdin, or key=value pairs
 //	glossa version              print the version (set at build time from the git tag)
 //	glossa serve                read one JSON request per line on stdin, write one response per line
-//	glossa mcp                  serve the commands to an MCP client over stdio
+//	glossa mcp                  serve core tools, find_command and run_command to an MCP client over stdio
 //	glossa mcp-assistant        serve only the AI assistant's read-only tools over stdio
 package main
 
@@ -33,7 +34,7 @@ import (
 	"github.com/Perlsowisdom/glossa/internal/store"
 )
 
-const usage = "usage: glossa [-library path] [-format auto|text|json] commands | help [id] | describe <id> | run <id> [params | key=value ...] | serve | mcp | mcp-assistant | version"
+const usage = "usage: glossa [-library path] [-format auto|text|json] commands | help [--all] [id] | describe <id> | run <id> [params | key=value ...] | serve | mcp | mcp-assistant | version"
 
 func main() {
 	if err := run(os.Args[1:], os.Stdin, os.Stdout); err != nil {
@@ -69,13 +70,18 @@ func run(args []string, stdin io.Reader, stdout io.Writer) error {
 	case "commands":
 		return out.Encode(reg.List())
 	case "help":
-		if len(args) == 2 {
-			return describe(reg, args[1], text, out, stdout)
+		showAll, rest := helpArgs(args[1:])
+		if len(rest) > 1 {
+			return errors.New("usage: glossa help [--all] [id]")
 		}
+		if len(rest) == 1 {
+			return describe(reg, rest[0], text, out, stdout)
+		}
+		list := helpList(reg.List(), showAll)
 		if text {
-			return writeHelp(stdout, reg.List())
+			return writeHelp(stdout, list, showAll)
 		}
-		return out.Encode(reg.List())
+		return out.Encode(list)
 	case "describe":
 		if len(args) != 2 {
 			return errors.New("usage: glossa describe <id>")
@@ -96,6 +102,10 @@ func run(args []string, stdin io.Reader, stdout io.Writer) error {
 		defer closeEnv()
 		res, err := reg.Run(context.Background(), env, args[1], params)
 		if err != nil {
+			var ce *command.Error
+			if errors.As(err, &ce) && ce.Code == "unknown_command" {
+				return unknownCommand(reg, args[1])
+			}
 			return err
 		}
 		return out.Encode(res)
@@ -112,7 +122,8 @@ func run(args []string, stdin io.Reader, stdout io.Writer) error {
 			return err
 		}
 		defer closeEnv()
-		s := &mcp.Server{Reg: reg, Env: env, Name: "glossa", Version: core.Version}
+		// The core tools pass book text through the licence gate, as mcp-assistant does (docs/mcp.md).
+		s := &mcp.Server{Reg: reg, Env: env, Name: "glossa", Version: core.Version, Core: assistant.CoreTools(reg, env)}
 		return s.Serve(context.Background(), stdin, stdout)
 	case "mcp-assistant":
 		// Only the assistant's read-only tools, through the licence gate (docs/mcp.md).
@@ -129,12 +140,46 @@ func run(args []string, stdin io.Reader, stdout io.Writer) error {
 func describe(reg *command.Registry, id string, text bool, out *json.Encoder, w io.Writer) error {
 	d, ok := reg.Describe(id)
 	if !ok {
-		return fmt.Errorf("no command %q", id)
+		return unknownCommand(reg, id)
 	}
 	if text {
 		return writeDescription(w, d)
 	}
 	return out.Encode(d)
+}
+
+// unknownCommand is the error for an id that is not a command, with the nearest ids if there are any.
+func unknownCommand(reg *command.Registry, id string) error {
+	if near := reg.Nearest(id, nil); len(near) > 0 {
+		return fmt.Errorf("no command %q; did you mean %s?", id, strings.Join(near, ", "))
+	}
+	return fmt.Errorf("no command %q (glossa help lists them)", id)
+}
+
+// helpArgs splits help's arguments into the --all flag and the rest.
+func helpArgs(args []string) (all bool, rest []string) {
+	for _, a := range args {
+		if a == "--all" || a == "-all" {
+			all = true
+		} else {
+			rest = append(rest, a)
+		}
+	}
+	return all, rest
+}
+
+// helpList is the commands help shows: without the ones only Glossa's interface uses, unless all.
+func helpList(list []command.Description, all bool) []command.Description {
+	if all {
+		return list
+	}
+	out := make([]command.Description, 0, len(list))
+	for _, d := range list {
+		if !d.Internal {
+			out = append(out, d)
+		}
+	}
+	return out
 }
 
 // runParams reads parameters from one JSON argument, - for stdin, or key=value arguments.

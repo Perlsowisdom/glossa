@@ -29,23 +29,36 @@ func wantText(format string, stdout io.Writer) (bool, error) {
 	return false, fmt.Errorf("unknown -format %q (use auto, text or json)", format)
 }
 
-func writeHelp(w io.Writer, list []command.Description) error {
+func writeHelp(w io.Writer, list []command.Description, all bool) error {
 	fmt.Fprintln(w, "Glossa commands (glossa describe <id> for details):")
 	width := 0
 	for _, d := range list {
 		width = max(width, len(d.ID))
 	}
 	for _, d := range list {
-		fmt.Fprintf(w, "  %-*s  %s\n", width, d.ID, d.Summary)
+		mark := ""
+		if d.Internal {
+			mark = " (internal)"
+		}
+		fmt.Fprintf(w, "  %-*s  %s%s\n", width, d.ID, d.Summary, mark)
 	}
-	_, err := fmt.Fprintln(w, "\nRun one with: glossa run <id> key=value ...")
-	return err
+	fmt.Fprintln(w, "\nRun one with: glossa run <id> key=value ...")
+	if !all {
+		fmt.Fprintln(w, "Commands only Glossa's own interface uses are left out; glossa help --all lists them too.")
+	}
+	return nil
 }
 
 func writeDescription(w io.Writer, d command.Description) error {
 	fmt.Fprintf(w, "%s\n  %s\n", d.ID, d.Summary)
 	if d.Writes {
-		fmt.Fprintln(w, "  Changes the library; recorded in history.")
+		fmt.Fprintln(w, "  Changes the library, settings or files.")
+	}
+	if d.Secret {
+		fmt.Fprintln(w, "  Takes a key, token or password. Other apps connected through MCP can't run it.")
+	}
+	if d.Internal {
+		fmt.Fprintln(w, "  Used by Glossa's own interface. Other apps connected through MCP can't run it.")
 	}
 	fmt.Fprintln(w, "\nParameters:")
 	if d.Params == nil || len(d.Params.Properties) == 0 {
