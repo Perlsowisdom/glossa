@@ -390,6 +390,13 @@ function freeBooksPage(): PageView {
   return { el, show };
 }
 
+// shortSends is the first part of a plugin's "what it sends" sentence: up to the first colon, semicolon or bracket.
+function shortSends(full: string): string {
+  const cut = full.search(/[:;(]|\. /);
+  const first = (cut > 0 ? full.slice(0, cut) : full).trim().replace(/[,.]$/, "");
+  return first.length < full.length ? first + "." : full;
+}
+
 // A change link inside the Privacy overview: it opens the page where the feature is set.
 function changeLink(host: ManagerHost, page: string, what: string): HTMLElement {
   return h("a", { href: `#settings/${page}`, class: "privacy-change", "aria-label": `Change ${what}`, onclick: (e: Event) => { e.preventDefault(); host.open(page); } }, "Change");
@@ -418,15 +425,26 @@ function privacyPage(host: ManagerHost): PageView {
     const state = (on: boolean | undefined, label = "On") => (on ? badge(label, "ok") : badge("Off"));
     const row = (name: string, note: string, st: HTMLElement, page: string) =>
       settingRow(name, note, h("div", { class: "row" }, st, changeLink(host, page, name)));
+    // A plugin's own sentence about what it sends can run long. The row shows its first part on one line, and the whole
+    // sentence opens under it, so nothing about what is sent or where is lost.
+    const sendsRow = (name: string, full: string, st: HTMLElement, page: string) => {
+      const short = shortSends(full);
+      const r = row(name, short, st, page);
+      if (short === full) return r;
+      const hint = r.querySelector<HTMLElement>(".hint")!;
+      const d = h("details", { class: "privacy-more" }, h("summary", { class: "hint", id: hint.id, title: "Show all of it" }, short), h("p", { class: "hint" }, full));
+      hint.replaceWith(d);
+      return r;
+    };
     clear(card,
       row("Bible catalogues", "Lists of Bibles to download, and the downloads you choose.", state(cat?.enabled), "freebooks"),
       row("Christian Classics Ethereal Library", "Asks ccel.org for its book list, and for the books you choose.", state(ccel?.enabled), "freebooks"),
       row("Project Gutenberg", "Asks gutenberg.org for its catalogue, and for the books you choose.", state(gut?.enabled), "freebooks"),
       row("Bibles online", "Reads Bibles from API.Bible with your own key.", state(key?.key_set), "online"),
       upd ? row("Updates", "Looks at GitHub’s releases page once a day. Nothing else is sent.", state(upd.enabled), "updates") : null,
-      row("Citation styles", "Searches and downloads styles from the Citation Style Language project. The words you search for stay on this computer.", state(styles?.enabled), "citations"),
-      ...plugins.map((p) => row(p.name, p.sends || "Open its page to see what it asks for.", state(p.enabled), p.card ? pageId(p.id) : "plugins")),
-      row("Assistant", !aiOn ? "Nothing is sent." : `${providerLine(ai!)}. Before the first message, the chat shows exactly what is sent and where.`,
+      row("Citation styles", "Downloads styles from the Citation Style Language project. Your searches stay here.", state(styles?.enabled), "citations"),
+      ...plugins.map((p) => sendsRow(p.name, p.sends || "Open its page to see what it asks for.", state(p.enabled), p.card ? pageId(p.id) : "plugins")),
+      row("Assistant", !aiOn ? "Nothing is sent." : `${providerLine(ai!)}. The chat shows what is sent first.`,
         badge(!aiOn ? "Off" : ai!.local ? "On this computer" : "On", aiOn ? "ok" : ""), "model"));
   }
   return { el, show };

@@ -100,7 +100,8 @@ export function pluginsSection(host: ManagerHost): { el: HTMLElement; show: () =
       h("div", { class: "plugin-row-main" },
         h("div", { class: "connection-head" }, h("h4", {}, p.name), h("span", { class: "plugin-version" }, `Version ${p.version}`),
           badge(KIND_WORDS[p.kind], ""), p.not_reviewed ? badge("Not reviewed", "warn") : null, p.built_in ? badge("Included", "") : null,
-          newer ? badge("Update available", "warn") : null, stopped ? badge(p.status_text ?? "Stopped", "bad") : null),
+          newer ? badge("Update available", "warn") : null, stopped ? badge(p.status_text ?? "Stopped", "bad") : null,
+          h("div", { class: "plugin-row-switch" }, sw)),
         p.description ? h("p", { class: "plugin-desc" }, p.description) : null,
         h("div", { class: "row wrap plugin-row-links" },
           hasPage ? h("a", { href: `#settings/${pageId(p.id)}`, "data-plugin-options": p.id, "aria-label": `Options for ${p.name}`, onclick: (e: Event) => { e.preventDefault(); host.open(pageId(p.id)); } }, "Options") : null,
@@ -111,8 +112,7 @@ export function pluginsSection(host: ManagerHost): { el: HTMLElement; show: () =
             b.disabled = false;
             if (done) { forgetUpdate(p.id); void show(); }
           }, { "data-plugin-update": p.id, "aria-label": `Update ${p.name}` }) : null,
-          hasPage ? null : button("Remove", async () => { if (await removePlugin(p, msg)) void show(); }, { class: "link danger-link", "data-plugin-remove": p.id, "aria-label": `Remove ${p.name}` }))),
-      h("div", { class: "plugin-row-switch" }, sw));
+          hasPage ? null : button("Remove", async () => { if (await removePlugin(p, msg)) void show(); }, { class: "link danger-link", "data-plugin-remove": p.id, "aria-label": `Remove ${p.name}` }))));
   }
 
   async function attempt<T>(fn: () => Promise<T>): Promise<T | null> {

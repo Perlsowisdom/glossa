@@ -43,8 +43,12 @@ try {
   await go("#bibles", "main");
   await shot("04-get-bibles.png");
 
-  await go("#settings/privacy", ".settings-section");
+  await go("#settings/privacy", ".settings-section:not([hidden])");
   await shot("05-privacy-settings.png");
+
+  // The switches for the free book libraries (and what each sends) moved from Privacy to Free books.
+  await go("#settings/freebooks", ".settings-section:not([hidden])");
+  await shot("06-free-books-settings.png");
   console.log(`Screenshots saved in ${out}`);
 } finally {
   await app.stop();
