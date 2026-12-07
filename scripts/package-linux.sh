@@ -93,7 +93,7 @@ Architecture: amd64
 Maintainer: Glossa project <52300301+Perlsowisdom@users.noreply.github.com>
 Installed-Size: $size_kb
 Depends: libc6 (>= 2.35), libgtk-3-0 | libgtk-3-0t64, libwebkit2gtk-4.1-0
-Recommends: xdg-utils
+Recommends: xdg-utils, hunspell-en-us | hunspell-dictionary
 Section: utils
 Priority: optional
 Homepage: https://github.com/Perlsowisdom/glossa
