@@ -49,7 +49,7 @@ export interface AssistantEvent {
   error?: string;
 }
 
-// The chips of Settings → Assistant → Model, in two groups.
+// The chips of Settings → Your data → Assistant model, in two groups.
 export const ONLINE_CHOICES = ["claude", "openai", "gemini", "openrouter"];
 export const LOCAL_CHOICES = ["claude-code", "codex", "local"];
 

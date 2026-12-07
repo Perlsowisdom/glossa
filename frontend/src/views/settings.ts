@@ -1,9 +1,7 @@
-// Settings: grouped pages down the left side. General holds Appearance (the rail and reading),
-// Right sidebar (which tools, in what order), Bibles online (the API.Bible key, kept in the system
-// keychain and never shown back), Privacy and Your data. Assistant holds the Model page: provider,
-// key, model and a connection test. Advanced holds every command and the app's details.
-//
-// Pages are addressed as #settings/<page>, so Help and the sidebar can link straight to one.
+// Settings: grouped pages down the left side, in five folding groups: Look and reading (Appearance, Writing,
+// Right sidebar), Books (Bibles online, Free books, Citations), Your data (Your data, Sync, Privacy, Assistant model),
+// Plugins (Plugins, Find new plugins, each plugin's own page) and Advanced (Updates, Commands, About). Pages are
+// addressed as #settings/<page>, so Help and the sidebar can link straight to one.
 
 import { ask } from "../ask";
 import { Message, RunError, run } from "../api";
