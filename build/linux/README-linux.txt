@@ -13,6 +13,8 @@ What Glossa needs on your system
       Arch:              sudo pacman -S gtk3 webkit2gtk-4.1
   - A glibc as new as Ubuntu 22.04's (2.35) or Debian 12's.
   - Optional: xdg-utils, so Glossa can open links and PDFs in your usual programs.
+  - Optional: a spelling dictionary. Glossa checks spelling with your system's dictionaries (hunspell), in
+    your system language. Add one with e.g. sudo apt install hunspell-de-de (Fedora: hunspell-de).
 
 Run it
 ------
