@@ -648,39 +648,47 @@ func listHighlights(ctx context.Context, d *Deps, raw json.RawMessage) (Result, 
 	return Result{Content: toJSON(rows), Label: label}, nil
 }
 
+// reportData is what a report command returns.
+type reportData struct {
+	Title    string `json:"title"`
+	Sections []struct {
+		Title   string `json:"title"`
+		Group   string `json:"group"`
+		Sources []struct {
+			Module  string `json:"module"`
+			Name    string `json:"name"`
+			Licence string `json:"licence"`
+		} `json:"sources"`
+		Entries []struct {
+			Heading  string   `json:"heading,omitempty"`
+			Text     string   `json:"text,omitempty"`
+			Snippet  string   `json:"snippet,omitempty"`
+			RefLabel string   `json:"ref_label,omitempty"`
+			Strong   string   `json:"strong,omitempty"`
+			Lemma    string   `json:"lemma,omitempty"`
+			Gloss    string   `json:"gloss,omitempty"`
+			Count    int      `json:"count,omitempty"`
+			Module   string   `json:"module,omitempty"`
+			Extra    []string `json:"extra,omitempty"`
+			Book     *struct {
+				ItemID string `json:"item_id"`
+				Title  string `json:"title"`
+			} `json:"book,omitempty"`
+		} `json:"entries"`
+	} `json:"sections"`
+}
+
 // report runs a report command and gates each section's text by its sources' licences.
 func report(ctx context.Context, d *Deps, id string, params map[string]any, what string) (Result, error) {
-	var rep struct {
-		Title    string `json:"title"`
-		Sections []struct {
-			Title   string `json:"title"`
-			Group   string `json:"group"`
-			Sources []struct {
-				Module  string `json:"module"`
-				Name    string `json:"name"`
-				Licence string `json:"licence"`
-			} `json:"sources"`
-			Entries []struct {
-				Heading  string   `json:"heading,omitempty"`
-				Text     string   `json:"text,omitempty"`
-				Snippet  string   `json:"snippet,omitempty"`
-				RefLabel string   `json:"ref_label,omitempty"`
-				Strong   string   `json:"strong,omitempty"`
-				Lemma    string   `json:"lemma,omitempty"`
-				Gloss    string   `json:"gloss,omitempty"`
-				Count    int      `json:"count,omitempty"`
-				Module   string   `json:"module,omitempty"`
-				Extra    []string `json:"extra,omitempty"`
-				Book     *struct {
-					ItemID string `json:"item_id"`
-					Title  string `json:"title"`
-				} `json:"book,omitempty"`
-			} `json:"entries"`
-		} `json:"sections"`
-	}
+	var rep reportData
 	if err := d.Run(ctx, id, params, &rep); err != nil {
 		return Result{}, err
 	}
+	return gateReport(ctx, d, rep, params, what)
+}
+
+// gateReport turns a report into text, each entry limited by the licence of the work it came from.
+func gateReport(ctx context.Context, d *Deps, rep reportData, params map[string]any, what string) (Result, error) {
 	mods, err := d.modules(ctx, "all")
 	if err != nil {
 		return Result{}, err

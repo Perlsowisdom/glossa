@@ -70,8 +70,11 @@ func TestEveryCommandFollowsTheRules(t *testing.T) {
 		if (d.Secret || d.Internal) && mcp.Offered(d) {
 			t.Errorf("%s is secret or internal but reachable over MCP", d.ID)
 		}
-		if !d.Secret && !d.Internal && !mcp.Offered(d) {
-			t.Errorf("%s is not offered over MCP though it is neither secret nor internal", d.ID)
+		if d.TextRefused && mcp.Offered(d) {
+			t.Errorf("%s is refused over MCP but offered", d.ID)
+		}
+		if !d.Secret && !d.Internal && !d.TextRefused && !mcp.Offered(d) {
+			t.Errorf("%s is not offered over MCP though it is not secret, internal or refused", d.ID)
 		}
 	}
 	for _, id := range []string{"apibible.set_key", "sync.unlock", "plugin.set_secret", "dbl.set_credentials", "connect.set_key", "assistant.config.set"} {

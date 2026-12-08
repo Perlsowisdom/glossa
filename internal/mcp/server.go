@@ -43,9 +43,18 @@ type Server struct {
 	// list). Reg and Env may then be nil.
 	Only []Custom
 
+	// Gate passes the result of a command marked as returning book or Bible text through the licence
+	// gate before run_command returns it. Without one, such commands are refused: nothing reaches the
+	// model ungated.
+	Gate ResultGate
+
 	tools  []tool
 	custom map[string]Custom
 }
+
+// ResultGate limits the result of command id (run with params) to what its sources' licences allow. An
+// error means the text could not be gated, and nothing is returned.
+type ResultGate func(ctx context.Context, id string, params json.RawMessage, result any) (any, error)
 
 // Custom is a tool the server offers on its own, not a registered command.
 type Custom struct {
@@ -280,13 +289,19 @@ func (s *Server) runCommand(ctx context.Context, raw json.RawMessage) (any, *rpc
 	if err := json.Unmarshal(raw, &a); err != nil || a.ID == "" {
 		return toolResult("bad_params: run_command needs an id, and params if the command takes any", nil, true), nil
 	}
+	text := false
 	if d, ok := s.Reg.Describe(a.ID); ok {
 		switch {
 		case d.Secret:
 			return toolResult("unavailable: "+a.ID+" takes a key, token or password. Type this in Glossa's Settings; it isn't sent through other apps.", nil, true), nil
 		case d.Internal:
 			return toolResult("unavailable: "+a.ID+" is only for Glossa's own interface. Use find_command to see what other apps can run.", nil, true), nil
+		case d.TextRefused:
+			return toolResult("unavailable: "+a.ID+" returns book or Bible text in a form that can't be limited by the text's licence, so it isn't sent through other apps. Use the core tools (read_passage, read_book, search_library) or open it in Glossa.", nil, true), nil
+		case d.Text && s.Gate == nil:
+			return toolResult("unavailable: "+a.ID+" returns book or Bible text, and no licence check is available to limit it.", nil, true), nil
 		}
+		text = d.Text
 	}
 	res, err := s.Reg.Run(ctx, s.Env, a.ID, a.Params)
 	if err != nil {
@@ -300,6 +315,11 @@ func (s *Server) runCommand(ctx context.Context, raw json.RawMessage) (any, *rpc
 			}
 		}
 		return toolResult(msg, nil, true), nil
+	}
+	if text {
+		if res, err = s.Gate(ctx, a.ID, a.Params, res); err != nil {
+			return toolResult("unavailable: the licence check of "+a.ID+"'s text failed, so nothing is sent: "+err.Error(), nil, true), nil
+		}
 	}
 	b, err := json.Marshal(res)
 	if err != nil {

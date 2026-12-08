@@ -54,4 +54,29 @@ func applyPolicy(r *command.Registry) {
 		// Glossa runs these itself.
 		"update.*", "backup.auto", "sync.auto", "export.print", "search.cancel", "book.set_position",
 	)
+
+	// Commands that return text from a book or a Bible. Over MCP, run_command passes their result through
+	// the licence gate, as the core tools do (assistant.TextGate): open text goes freely, limited text only
+	// up to its quoting limit, and a personal copy or a work that may not be kept not at all. A command
+	// added later that returns such text is listed here; the test in policy_test.go checks it has a gate.
+	r.MarkText(
+		"book.section", "book.excerpt",
+		"search.query", "search.refs",
+		"highlight.list", "highlight.export", // highlight.export: the file's text is never sent, only where it went
+		"bible.read", "bible.parallel", "bible.search",
+		"lexicon.lookup", "word.study", "reference.for_passage",
+		"report.passage", "report.word", "report.topic",
+		// The page's HTML is left out of the result; the file the command writes keeps the export rules.
+		"export.preview", "export.make",
+	)
+
+	// Text commands whose result cannot be gated sensibly: refused over MCP and never listed. The core
+	// tools (read_book, read_passage and the rest) cover what a model needs.
+	r.MarkTextRefused(
+		"book.file",       // the PDF's bytes
+		"book.verse_text", // text with no licence check; book.copy does that
+		"book.copy",       // copies text out of a book against the person's export limit
+		"document.quote",  // writes a quotation into a document under the export limit
+		"apibible.passage", "apibible.search", // API.Bible's terms, not a licence Glossa stores
+	)
 }

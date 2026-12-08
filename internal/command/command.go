@@ -56,9 +56,15 @@ type Command struct {
 	// Internal marks a command only the interface or Glossa itself uses. The CLI runs it but lists it
 	// only with --all; the MCP server never offers it and refuses to run it.
 	Internal bool
-	params   any
-	result   any
-	run      func(context.Context, *Env, json.RawMessage) (any, error)
+	// Text marks a command that returns text from a book or a Bible. Over MCP its result goes through the
+	// licence gate (the same limits as the AI assistant); the CLI and the interface are unchanged.
+	Text bool
+	// TextRefused marks a Text command whose result cannot be gated sensibly. The MCP server never offers
+	// it and refuses to run it.
+	TextRefused bool
+	params      any
+	result      any
+	run         func(context.Context, *Env, json.RawMessage) (any, error)
 }
 
 // Define makes a command from a typed function. P must be a struct (use struct{} for none); its
@@ -158,6 +164,18 @@ func (r *Registry) MarkInternal(patterns ...string) {
 	r.mark(func(c *Command) { c.Internal = true }, patterns)
 }
 
+// MarkText says these commands return text from books or Bibles (see Command.Text). Over MCP, run_command
+// passes their result through the licence gate.
+func (r *Registry) MarkText(patterns ...string) {
+	r.mark(func(c *Command) { c.Text = true }, patterns)
+}
+
+// MarkTextRefused says these commands return book or Bible text that cannot be gated sensibly, so the MCP
+// server refuses them (see Command.TextRefused). It also marks them as Text.
+func (r *Registry) MarkTextRefused(patterns ...string) {
+	r.mark(func(c *Command) { c.Text, c.TextRefused = true, true }, patterns)
+}
+
 // Add registers commands. IDs are dotted lowercase names such as "note.create".
 func (r *Registry) Add(cmds ...Command) {
 	for _, c := range cmds {
@@ -198,13 +216,15 @@ func (r *Registry) Run(ctx context.Context, env *Env, id string, params json.Raw
 
 // Description is a command's self-description, as shown to people and agents.
 type Description struct {
-	ID       string  `json:"id"`
-	Summary  string  `json:"summary"`
-	Writes   bool    `json:"writes"`
-	Secret   bool    `json:"secret,omitempty"`
-	Internal bool    `json:"internal,omitempty"`
-	Params   *Schema `json:"params"`
-	Result   *Schema `json:"result,omitempty"`
+	ID          string  `json:"id"`
+	Summary     string  `json:"summary"`
+	Writes      bool    `json:"writes"`
+	Secret      bool    `json:"secret,omitempty"`
+	Internal    bool    `json:"internal,omitempty"`
+	Text        bool    `json:"text,omitempty"`
+	TextRefused bool    `json:"text_refused,omitempty"`
+	Params      *Schema `json:"params"`
+	Result      *Schema `json:"result,omitempty"`
 }
 
 // Describe returns one command's description.
@@ -213,7 +233,7 @@ func (r *Registry) Describe(id string) (Description, bool) {
 	if !ok {
 		return Description{}, false
 	}
-	return Description{ID: c.ID, Summary: c.Summary, Writes: c.Writes, Secret: c.Secret, Internal: c.Internal, Params: schemaOf(c.params), Result: schemaOf(c.result)}, true
+	return Description{ID: c.ID, Summary: c.Summary, Writes: c.Writes, Secret: c.Secret, Internal: c.Internal, Text: c.Text, TextRefused: c.TextRefused, Params: schemaOf(c.params), Result: schemaOf(c.result)}, true
 }
 
 // List describes every command, sorted by ID.
