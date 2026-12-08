@@ -123,7 +123,7 @@ func run(args []string, stdin io.Reader, stdout io.Writer) error {
 		}
 		defer closeEnv()
 		// The core tools pass book text through the licence gate, as mcp-assistant does (docs/mcp.md).
-		s := &mcp.Server{Reg: reg, Env: env, Name: "glossa", Version: core.Version, Core: assistant.CoreTools(reg, env)}
+		s := &mcp.Server{Reg: reg, Env: env, Name: "glossa", Version: core.Version, Core: assistant.CoreTools(reg, env), Gate: assistant.TextGate(reg, env)}
 		return s.Serve(context.Background(), stdin, stdout)
 	case "mcp-assistant":
 		// Only the assistant's read-only tools, through the licence gate (docs/mcp.md).
