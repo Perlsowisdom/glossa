@@ -1,6 +1,6 @@
 # T65b: Docs for the CLI and MCP polish
 
-Brief for one agent (Haiku), 7 December 2026. Start only after T65a is merged. Read T65a's brief
+Brief for one agent (Haiku), 7 December 2026. Start only after T65a and T65c are merged (T65c: the licence gate for book text through run_command; describe it in docs/mcp.md). Read T65a's brief
 (`docs/tasks/T65a-cli-mcp-polish.md`), its renames table (`docs/tasks/T65a-renames.md`) and its merge commit message
 first.
 
