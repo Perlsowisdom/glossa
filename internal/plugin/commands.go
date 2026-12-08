@@ -341,7 +341,7 @@ func (m *Manager) disable(ctx context.Context, env *command.Env, p IDParams) (In
 
 // RemoveParams is what plugin.remove takes.
 type RemoveParams struct {
-	ID        string `json:"id" required:"true"`
+	ID        string `json:"id" required:"true" desc:"The plugin's id"`
 	KeepLinks *bool  `json:"keep_links,omitempty" desc:"Keep its links, so adding it back finds the same items (default true). False removes them"`
 }
 
@@ -497,7 +497,7 @@ func (m *Manager) field(id, key string) (entry, Field, error) {
 
 // SetSettingParams is what plugin.set_setting takes.
 type SetSettingParams struct {
-	ID    string          `json:"id" required:"true"`
+	ID    string          `json:"id" required:"true" desc:"The plugin's id"`
 	Key   string          `json:"key" required:"true" desc:"The field's id from plugin.card"`
 	Value json.RawMessage `json:"value" desc:"Text, true or false, or for a folder field the folder's path"`
 }
@@ -596,7 +596,7 @@ func (m *Manager) setLoopback(ctx context.Context, env *command.Env, p SetSettin
 
 // SecretParams carries a plugin's key.
 type SecretParams struct {
-	ID    string `json:"id" required:"true"`
+	ID    string `json:"id" required:"true" desc:"The plugin's id"`
 	Value string `json:"value" required:"true" desc:"The key; it goes to the system keychain and is never shown again"`
 }
 
@@ -635,7 +635,7 @@ func (m *Manager) clearSecret(ctx context.Context, env *command.Env, p IDParams)
 // MenuParams asks for the entries of one place.
 type MenuParams struct {
 	Where  string `json:"where" required:"true" enum:"note,sermon,highlight,book,work" desc:"The menu: note, sermon, highlight, book or work (My work)"`
-	ItemID string `json:"itemId,omitempty" desc:"The note or sermon the menu was opened on, so an entry can say what applies to it (for example Update in Any)"`
+	ItemID string `json:"item_id,omitempty" desc:"The note or sermon the menu was opened on, so an entry can say what applies to it (for example Update in Any)"`
 }
 
 // MenuEntry is one entry that can be used now.
@@ -758,7 +758,7 @@ type pendingCall struct {
 // InvokeParams is what plugin.invoke takes.
 type InvokeParams struct {
 	ID      string         `json:"id" required:"true" desc:"The plugin"`
-	Handler string         `json:"handler" required:"true" enum:"menu,button,resolve"`
+	Handler string         `json:"handler" required:"true" enum:"menu,button,resolve" desc:"What to run: menu, button or resolve"`
 	Arg     map[string]any `json:"arg,omitempty" desc:"For menu: {id, where, itemId}. For button: {id}"`
 }
 
@@ -856,7 +856,7 @@ func (m *Manager) pump(ctx context.Context, id string) (CallOut, error) {
 
 // ReplyParams is what plugin.reply takes.
 type ReplyParams struct {
-	Call   string          `json:"call" required:"true"`
+	Call   string          `json:"call" required:"true" desc:"The id of the plugin call that asked the question"`
 	Dialog int             `json:"dialog" required:"true" desc:"The question's number"`
 	Values json.RawMessage `json:"values,omitempty" desc:"The answers by field id; leave out to close the question without answering"`
 }

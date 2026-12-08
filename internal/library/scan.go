@@ -23,7 +23,7 @@ import (
 var scanMu sync.Mutex
 
 type ScanParams struct {
-	FolderID string `json:"folder_id" required:"true"`
+	FolderID string `json:"folder_id" required:"true" desc:"Scan only this library folder; every folder when omitted"`
 	Verify   bool   `json:"verify,omitempty" desc:"Re-hash every file, even those whose size and time are unchanged"`
 }
 

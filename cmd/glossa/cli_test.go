@@ -82,3 +82,56 @@ func TestMCPSubcommand(t *testing.T) {
 		t.Fatalf("mcp output: %s", out.String())
 	}
 }
+
+func TestHelpHidesInternalCommandsUnlessAll(t *testing.T) {
+	var out bytes.Buffer
+	if err := run([]string{"-format", "text", "help"}, nil, &out); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out.String(), "note.create") || strings.Contains(out.String(), "assistant.chat") || strings.Contains(out.String(), "app.info") {
+		t.Fatalf("help without --all:\n%.600s", out.String())
+	}
+	if !strings.Contains(out.String(), "help --all") {
+		t.Fatal("help does not say how to see the rest")
+	}
+	out.Reset()
+	if err := run([]string{"-format", "text", "help", "--all"}, nil, &out); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out.String(), "assistant.chat") || !strings.Contains(out.String(), "(internal)") {
+		t.Fatalf("help --all:\n%.600s", out.String())
+	}
+	// JSON help follows the same rule; `commands` lists everything with the marks.
+	out.Reset()
+	if err := run([]string{"-format", "json", "help"}, nil, &out); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(out.String(), `"app.info"`) {
+		t.Fatal("json help lists an internal command")
+	}
+	out.Reset()
+	if err := run([]string{"commands"}, nil, &out); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out.String(), `"internal": true`) || !strings.Contains(out.String(), `"secret": true`) {
+		t.Fatal("commands does not carry the marks")
+	}
+	// The CLI keeps a secret command.
+	out.Reset()
+	if err := run([]string{"-format", "text", "describe", "apibible.set_key"}, nil, &out); err != nil || !strings.Contains(out.String(), "key, token or password") {
+		t.Fatalf("describe apibible.set_key: %v\n%s", err, out.String())
+	}
+}
+
+func TestUnknownIDSuggestsTheNearest(t *testing.T) {
+	lib := filepath.Join(t.TempDir(), "library.db")
+	for _, args := range [][]string{{"describe", "note.creat"}, {"run", "note.creat", "body=x"}} {
+		err := run(append([]string{"-library", lib}, args...), nil, &bytes.Buffer{})
+		if err == nil || !strings.Contains(err.Error(), "did you mean") || !strings.Contains(err.Error(), "note.create") {
+			t.Fatalf("%v: %v", args, err)
+		}
+	}
+	if err := run([]string{"describe", "zzzzzzzzzzzz"}, nil, &bytes.Buffer{}); err == nil || strings.Contains(err.Error(), "did you mean") {
+		t.Fatalf("no near id: %v", err)
+	}
+}

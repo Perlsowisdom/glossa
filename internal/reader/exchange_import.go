@@ -818,13 +818,13 @@ func (s *service) unplacedList(ctx context.Context, env *command.Env, p Unplaced
 }
 
 type UnplacedRemoveParams struct {
-	ID string `json:"id" required:"true"`
+	ID string `json:"id" required:"true" desc:"The id of the unplaced highlight"`
 }
 
 // unplacedRemove forgets a highlight that could not be placed. It is the person's own list; the original file is
 // untouched, and the removal is in the history like any other change.
 func (s *service) unplacedRemove(ctx context.Context, env *command.Env, p UnplacedRemoveParams) (struct{}, error) {
-	return struct{}{}, env.Store.Write(ctx, "highlight.unplaced_remove", func(tx *store.Tx) error {
+	return struct{}{}, env.Store.Write(ctx, "highlight.unplaced.remove", func(tx *store.Tx) error {
 		return tx.Delete("unplaced_highlights", store.ByID(p.ID))
 	})
 }

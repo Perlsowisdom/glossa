@@ -32,7 +32,7 @@ async function cleanup(app) {
   await app.run("plugin.clear_secret", { id: ID }).catch(() => {});
   const list = await app.run("plugin.list").catch(() => ({ installed: [] }));
   for (const p of list.installed) await app.run("plugin.remove", { id: p.id, keep_links: false }).catch(() => {});
-  await app.run("connect.sync_set_on_open", { id: ID, on: true }).catch(() => {});
+  await app.run("connect.sync.set_on_open", { id: ID, on: true }).catch(() => {});
 }
 
 async function shot1536(t, name) {

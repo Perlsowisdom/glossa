@@ -418,7 +418,7 @@ function privacyPage(host: ManagerHost): PageView {
       run<{ enabled: boolean }>("ccel.settings").catch(() => null),
       run<{ enabled: boolean }>("gutenberg.settings").catch(() => null),
       run<{ installed: { id: string; name: string; kind: string; enabled: boolean; sends?: string; card?: unknown }[] }>("plugin.list").then((r) => r.installed.filter((p) => p.kind === "connection" || p.kind === "sync")).catch(() => []),
-      run<{ enabled: boolean }>("cite.styles_online").catch(() => null),
+      run<{ enabled: boolean }>("cite.styles.online").catch(() => null),
       run<{ enabled: boolean }>("update.settings.get").catch(() => null),
     ]);
     const aiOn = !!ai && ai.provider !== "off";

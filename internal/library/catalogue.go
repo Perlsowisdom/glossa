@@ -12,8 +12,8 @@ import (
 
 type Facet struct {
 	Facet      string  `json:"facet" required:"true" desc:"e.g. subject, type, tradition"`
-	Value      string  `json:"value" required:"true"`
-	Origin     string  `json:"origin,omitempty" enum:"metadata,bisac,user"`
+	Value      string  `json:"value" required:"true" desc:"The facet's value, such as a type or a tradition"`
+	Origin     string  `json:"origin,omitempty" enum:"metadata,bisac,user" desc:"Who set it: user, rule or suggested"`
 	Reason     string  `json:"reason,omitempty" desc:"For a value set automatically, why, in plain words"`
 	Confidence float64 `json:"confidence,omitempty" desc:"For a value set automatically, how sure the guess is, 0 to 1"`
 }
@@ -36,7 +36,7 @@ type ItemsParams struct {
 	YearTo       int    `json:"year_to,omitempty" desc:"Only books published in or before this year"`
 	CollectionID string `json:"collection_id,omitempty" desc:"Only books in this collection: one of yours, or a built-in grouping from collection.list"`
 	Limit        int    `json:"limit,omitempty" desc:"Most items to return (default 100, at most 1000)"`
-	Offset       int    `json:"offset,omitempty"`
+	Offset       int    `json:"offset,omitempty" desc:"How many books to skip, for paging"`
 
 	authorExact string // set by built-in groupings: a credited person's whole name
 	authorAny   bool   // set by the Author grouping: has a credited person

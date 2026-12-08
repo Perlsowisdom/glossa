@@ -11,7 +11,7 @@ import (
 )
 
 type SaveParams struct {
-	Kind   string   `json:"kind" required:"true" enum:"passage,word,topic"`
+	Kind   string   `json:"kind" required:"true" enum:"passage,word,topic" desc:"The kind of report: passage, word or topic"`
 	Query  string   `json:"query" required:"true" desc:"The passage, word or topic, as the report's query"`
 	Bibles []string `json:"bibles,omitempty" desc:"Bibles the report reads, as for the report command"`
 	Title  string   `json:"title,omitempty" desc:"The note's title; the report's title when omitted"`

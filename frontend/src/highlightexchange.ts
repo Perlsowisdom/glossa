@@ -1,6 +1,6 @@
 // Export and import of highlights as Readium Annotations (.annotation) files, and the "Couldn't place" list
 // of a book. Everything goes through highlight.export, highlight.import, highlight.unplaced and
-// highlight.unplaced_remove; nothing is added until the person has seen the summary and said yes.
+// highlight.unplaced.remove; nothing is added until the person has seen the summary and said yes.
 
 import { Message, pick, run, saveFile } from "./api";
 import { ask } from "./ask";
@@ -105,7 +105,7 @@ export function exchangeBar(scope: () => ExchangeScope | null, changed: () => vo
     if (rows.length === 0) { clear(unplaced); return; }
     const items = rows.map((r) => {
       const x = button("", async () => {
-        if (await msg.attempt(() => run("highlight.unplaced_remove", { id: r.id })) !== undefined) void drawUnplaced();
+        if (await msg.attempt(() => run("highlight.unplaced.remove", { id: r.id })) !== undefined) void drawUnplaced();
       }, { class: "ghost-btn hl-x", "aria-label": "Remove this one from the list", title: "Remove" });
       x.append(icon("close"));
       return h("li", { class: "hl-row" }, h("span", { class: "hl-main" },

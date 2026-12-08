@@ -216,7 +216,7 @@ differs from the text above.
   - A theme is installed turned on (it runs no code), so it appears at once in Settings → Appearance.
   - The `sync` kind and the built-in plugins are not here: the embedded folder for built-ins exists and is empty.
   - Zotero's entries in the editor only change their wording (the search hint) when Zotero is not usable.
-  - The sync when Glossa opens is started by the interface at boot (`connect.sync_start`, once per session), which
+  - The sync when Glossa opens is started by the interface at boot (`connect.sync.start`, once per session), which
     keeps the notice from being missed; the app itself runs nothing at start.
 
 ## Addendum, 29 November 2026: what T49 decided (Accepted by the user, 29 November 2026)
@@ -677,7 +677,7 @@ annotations to place. This records the two calls (`docs/glossa.d.ts`); `apiVersi
   never writes a highlight row. It gets back only counts (`added`, `alreadyThere`, `couldntPlace`, `notHighlights`), the book's id and
   `needsBook`.
 - **What a plugin cannot do.** `highlight.export` joins the read allow-list and `highlight.import` the write allow-list; `highlight.create`,
-  `highlight.update`, `highlight.delete`, `highlight.unplaced` and `highlight.unplaced_remove` stay out, so a plugin cannot delete a highlight or empty
+  `highlight.update`, `highlight.delete`, `highlight.unplaced` and `highlight.unplaced.remove` stay out, so a plugin cannot delete a highlight or empty
   the Couldn't place list. The host never forwards a `path` (a plugin cannot read a file from the disk through this) and never sets `remember`:
   only the person's own confirmation makes Glossa remember which book a file belongs to. Without a `bookId` and with no remembered match, nothing is
   added and `needsBook` is true. An import only adds: highlights already in the book are never changed, split or removed (`highlight.create` would

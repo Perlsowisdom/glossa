@@ -36,7 +36,7 @@ export default [
       await c.getByRole("switch", { name: /Use Obsidian/ }).click();
       await c.locator(".plugin-status", { hasText: "Choose your Obsidian vault folder" }).waitFor({ timeout: 15000 });
       const note = await app.run("note.create", { title: "Love in John 3", body: "God so loved the world.", ref: "John 3:16", tags: ["gospel"] });
-      t.assert.equal((await app.run("plugin.menu", { where: "note", itemId: note.id })).entries.length, 0, "an entry before a vault is chosen");
+      t.assert.equal((await app.run("plugin.menu", { where: "note", item_id: note.id })).entries.length, 0, "an entry before a vault is chosen");
 
       // Choose the vault (the folder dialog is a native window, so the setting is saved as the dialog would save it).
       await app.run("plugin.set_setting", { id: ID, key: "vault", value: vault });
@@ -44,7 +44,7 @@ export default [
       await page.locator(".settings-section:visible [data-plugin-master]").first().waitFor({ timeout: 15000 });
       await page.evaluate(() => { location.hash = "#settings/plugin-obsidian"; });
       await card(page).locator(".plugin-status", { hasText: "Notes and sermons go to the “Glossa” folder" }).waitFor({ timeout: 15000 });
-      const label = async () => (await app.run("plugin.menu", { where: "note", itemId: note.id })).entries.map((e) => e.label).join("|");
+      const label = async () => (await app.run("plugin.menu", { where: "note", item_id: note.id })).entries.map((e) => e.label).join("|");
       t.assert.equal(await label(), "Send to Obsidian");
 
       // Send to Obsidian: one Markdown file, with the front matter; the menu then says Update.

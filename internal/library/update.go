@@ -10,19 +10,19 @@ import (
 )
 
 type UpdateItemParams struct {
-	ID           string    `json:"id" required:"true"`
+	ID           string    `json:"id" required:"true" desc:"The book's id"`
 	Kind         *string   `json:"kind,omitempty" desc:"e.g. book, bible, commentary, monograph, dictionary, lexicon"`
-	Title        *string   `json:"title,omitempty"`
-	Subtitle     *string   `json:"subtitle,omitempty"`
+	Title        *string   `json:"title,omitempty" desc:"The title"`
+	Subtitle     *string   `json:"subtitle,omitempty" desc:"The subtitle"`
 	Language     *string   `json:"language,omitempty" desc:"BCP 47 tag, e.g. en or grc"`
-	Year         *int      `json:"year,omitempty"`
-	Publisher    *string   `json:"publisher,omitempty"`
-	Series       *string   `json:"series,omitempty"`
-	SeriesNo     *string   `json:"series_no,omitempty"`
-	ISBN         *string   `json:"isbn,omitempty"`
+	Year         *int      `json:"year,omitempty" desc:"The year published"`
+	Publisher    *string   `json:"publisher,omitempty" desc:"The publisher"`
+	Series       *string   `json:"series,omitempty" desc:"The series it belongs to"`
+	SeriesNo     *string   `json:"series_no,omitempty" desc:"Its number in the series"`
+	ISBN         *string   `json:"isbn,omitempty" desc:"The ISBN"`
 	Authors      *[]string `json:"authors,omitempty" desc:"Replace the authors with these names, in order"`
-	AddFacets    []Facet   `json:"add_facets,omitempty"`
-	RemoveFacets []Facet   `json:"remove_facets,omitempty"`
+	AddFacets    []Facet   `json:"add_facets,omitempty" desc:"Facets to put on the book"`
+	RemoveFacets []Facet   `json:"remove_facets,omitempty" desc:"Facets to take off the book"`
 }
 
 func (p UpdateItemParams) fields() (store.Row, error) {

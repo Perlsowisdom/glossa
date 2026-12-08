@@ -41,7 +41,7 @@ func register(r *command.Registry, s *service) {
 		command.Define("highlight.export", "Write a book's or a Bible's highlights as one Readium Annotations (.annotation) file, or return its text when no path is given.", false, s.exportCmd),
 		command.Define("highlight.import", "Read highlights from a Readium Annotations file or text: with preview set it only counts what would be added and what could not be placed; otherwise it adds them to the matched book or Bible.", true, s.importCmd),
 		command.Define("highlight.unplaced", "List highlights from imported files that could not be placed in a book, with their text.", false, s.unplacedList),
-		command.Define("highlight.unplaced_remove", "Remove one entry from the list of highlights that could not be placed.", true, s.unplacedRemove),
+		command.Define("highlight.unplaced.remove", "Remove one entry from the list of highlights that could not be placed.", true, s.unplacedRemove),
 		command.Define("ink.page.get", "Read the ink on a PDF page: its strokes, pinned to the page so they line up at any zoom.", false, s.inkGet),
 		command.Define("ink.page.set", "Replace the ink on a PDF page with these strokes (none clears it). The book file never changes; the ink is listed with highlights as \"Ink · page N\".", true, s.inkSet),
 	)

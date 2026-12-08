@@ -82,7 +82,7 @@ type IssueResult struct {
 
 type SaveParams struct {
 	Path string `json:"path" desc:"A .txt file"`
-	Text string `json:"text"`
+	Text string `json:"text" desc:"The report text to save"`
 }
 
 type SaveResult struct {
@@ -90,7 +90,7 @@ type SaveResult struct {
 }
 
 type DismissParams struct {
-	ID string `json:"id"`
+	ID string `json:"id" desc:"The problem's id"`
 }
 
 type SettingsParams struct {

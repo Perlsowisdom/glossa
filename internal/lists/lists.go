@@ -59,8 +59,8 @@ type List struct {
 }
 
 type CreateParams struct {
-	Kind string `json:"kind" required:"true" enum:"verses,words,excerpts"`
-	Name string `json:"name" required:"true"`
+	Kind string `json:"kind" required:"true" enum:"verses,words,excerpts" desc:"What the list holds: verses, words or excerpts"`
+	Name string `json:"name" required:"true" desc:"The list's name"`
 }
 
 func cleanName(s string) (string, error) {
@@ -113,8 +113,8 @@ func getList(ctx context.Context, env *command.Env, id string) (List, error) {
 }
 
 type RenameParams struct {
-	ID   string `json:"id" required:"true"`
-	Name string `json:"name" required:"true"`
+	ID   string `json:"id" required:"true" desc:"The list's id"`
+	Name string `json:"name" required:"true" desc:"The new name"`
 }
 
 // liveList reads a list that has not been deleted.
@@ -160,7 +160,7 @@ func (s *service) rename(ctx context.Context, env *command.Env, p RenameParams) 
 }
 
 type IDParams struct {
-	ID string `json:"id" required:"true"`
+	ID string `json:"id" required:"true" desc:"The list's id"`
 }
 
 func (s *service) delete(ctx context.Context, env *command.Env, p IDParams) (struct{}, error) {
@@ -283,7 +283,7 @@ type AddParams struct {
 	// Verse lists.
 	Ref           string `json:"ref,omitempty" desc:"Verse lists: the passage, e.g. \"John 3:16-18\""`
 	VerseStart    int    `json:"verse_start,omitempty" desc:"Verse lists: or the first verse ID (BBCCCVVV), with verse_end"`
-	VerseEnd      int    `json:"verse_end,omitempty"`
+	VerseEnd      int    `json:"verse_end,omitempty" desc:"Verse lists: the last verse ID (BBCCCVVV), with verse_start"`
 	Versification string `json:"versification,omitempty" enum:"english,hebrew" desc:"Numbering of the verses given; default english"`
 	// Word lists.
 	Word     string `json:"word,omitempty" desc:"Word lists: the word as shown in the text"`
@@ -474,7 +474,7 @@ func (s *service) remove(ctx context.Context, env *command.Env, p IDParams) (str
 }
 
 type ReorderParams struct {
-	List string   `json:"list" required:"true"`
+	List string   `json:"list" required:"true" desc:"The list's id"`
 	IDs  []string `json:"ids" required:"true" desc:"Entry IDs in the new order; entries left out follow in their old order"`
 }
 

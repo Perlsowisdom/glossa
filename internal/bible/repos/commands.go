@@ -159,7 +159,7 @@ type AvailableParams struct {
 	Source    string `json:"source,omitempty" desc:"Only items from this source"`
 	Supported bool   `json:"supported,omitempty" desc:"Only items Glossa can install"`
 	Limit     int    `json:"limit,omitempty" desc:"Most items to return (default 200)"`
-	Offset    int    `json:"offset,omitempty"`
+	Offset    int    `json:"offset,omitempty" desc:"How many Bibles to skip, for paging"`
 }
 
 type Language struct {

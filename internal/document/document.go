@@ -355,7 +355,7 @@ func (s *service) create(ctx context.Context, env *command.Env, p CreateParams) 
 }
 
 type IDParams struct {
-	ID string `json:"id" required:"true"`
+	ID string `json:"id" required:"true" desc:"The document's id"`
 }
 
 func (s *service) get(ctx context.Context, env *command.Env, p IDParams) (Document, error) {
@@ -442,7 +442,7 @@ func touches(d Document, r verse.Range) bool {
 }
 
 type UpdateParams struct {
-	ID       string    `json:"id" required:"true"`
+	ID       string    `json:"id" required:"true" desc:"The document's id"`
 	Kind     *string   `json:"kind,omitempty" enum:"sermon,lesson,study" desc:"Omit to keep"`
 	Title    *string   `json:"title,omitempty" desc:"Omit to keep"`
 	Passage  *string   `json:"passage,omitempty" desc:"The main passage; \"\" to clear; omit to keep"`
@@ -599,7 +599,7 @@ func (s *service) deleted(ctx context.Context, env *command.Env, p DeletedParams
 }
 
 type MoveParams struct {
-	ID       string `json:"id" required:"true"`
+	ID       string `json:"id" required:"true" desc:"The document's id"`
 	FolderID string `json:"folder_id,omitempty" desc:"The folder to file it in (folder.list); empty takes it out of its folder"`
 }
 

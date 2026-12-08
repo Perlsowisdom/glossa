@@ -78,7 +78,7 @@ const key = (kind: string, id: string) => `${kind}:${id}`;
 async function loadLinks(kind: "note" | "sermon", id: string): Promise<void> {
   const l: { labels: Record<string, string> } = { labels: {} };
   try {
-    const r = await run<{ entries: PluginEntry[] }>("plugin.menu", { where: kind, itemId: id });
+    const r = await run<{ entries: PluginEntry[] }>("plugin.menu", { where: kind, item_id: id });
     for (const e of r.entries) l.labels[e.plugin + "/" + e.id] = e.label;
   } catch {
     /* an entry that cannot say keeps its own label */

@@ -123,7 +123,7 @@ func (s *service) status(_ context.Context, _ *command.Env, _ struct{}) (StatusR
 
 type EntriesParams struct {
 	List   string `json:"list,omitempty" enum:"public,open_access,owned,publishable" desc:"Which list; default public"`
-	Type   string `json:"type,omitempty" enum:"text,audio"`
+	Type   string `json:"type,omitempty" enum:"text,audio" desc:"Only entries of this type: text or audio"`
 	Latest bool   `json:"latest,omitempty" desc:"Only the latest revision of each entry"`
 }
 
@@ -188,7 +188,7 @@ func (s *service) entry(ctx context.Context, _ *command.Env, p EntryParams) (Ent
 
 type DownloadParams struct {
 	Entry   string `json:"entry" required:"true" desc:"DBL entry ID"`
-	License string `json:"license" required:"true" desc:"A licence ID your organisation holds with publisher rights, or \"owner\" for entries it owns"`
+	Licence string `json:"licence" required:"true" desc:"A licence ID your organisation holds with publisher rights, or \"owner\" for entries it owns (the Digital Bible Library calls it a license)"`
 	Dest    string `json:"dest" required:"true" desc:"File to write the zip bundle to; it must not already exist"`
 }
 
@@ -211,7 +211,7 @@ func (s *service) download(ctx context.Context, _ *command.Env, p DownloadParams
 	if err != nil {
 		return DownloadResult{}, command.Errorf("bad_params", "cannot create %s: %v", dest, err)
 	}
-	n, err := c.Download(ctx, p.Entry, p.License, f, maxBundle)
+	n, err := c.Download(ctx, p.Entry, p.Licence, f, maxBundle)
 	if cerr := f.Close(); err == nil {
 		err = cerr
 	}

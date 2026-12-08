@@ -1018,13 +1018,13 @@ func TestSyncWhenGlossaOpensHonoursTheSwitch(t *testing.T) {
 			json.Unmarshal(b, out)
 		}
 		var list []connect.SyncInfo
-		run("connect.sync_list", nil, &list)
+		run("connect.sync.list", nil, &list)
 		if len(list) != 1 || list[0].ID != "any" || !list[0].Usable || !list[0].OnOpen || list[0].LastAt != 0 {
 			t.Fatalf("on by default: %+v", list)
 		}
-		run("connect.sync_set_on_open", connect.SyncOnOpenParams{ID: "any", On: on}, &list)
+		run("connect.sync.set_on_open", connect.SyncOnOpenParams{ID: "any", On: on}, &list)
 		var out connect.StartOut
-		run("connect.sync_start", nil, &out)
+		run("connect.sync.start", nil, &out)
 		if !on {
 			if len(out.Runs) != 0 || g.fake.page(c.pa).Markdown == "changed while closed" {
 				t.Fatalf("it synced with its switch off: %+v", out)
@@ -1035,11 +1035,11 @@ func TestSyncWhenGlossaOpensHonoursTheSwitch(t *testing.T) {
 			t.Fatalf("%+v", out)
 		}
 		// Once per session; and "Last synced" is kept, per device.
-		run("connect.sync_start", nil, &out)
+		run("connect.sync.start", nil, &out)
 		if len(out.Runs) != 0 {
 			t.Fatal("it ran twice")
 		}
-		run("connect.sync_list", nil, &list)
+		run("connect.sync.list", nil, &list)
 		if list[0].LastAt == 0 {
 			t.Fatal("the time of the sync was not kept")
 		}

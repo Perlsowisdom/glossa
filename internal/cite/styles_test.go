@@ -90,14 +90,14 @@ func TestStyleDownloadIsOffUntilTurnedOn(t *testing.T) {
 	f := newFakeStyles(t)
 	g := setup(t)
 	var on cite.Online
-	g.must("cite.styles_online", struct{}{}, &on)
+	g.must("cite.styles.online", struct{}{}, &on)
 	if on.Enabled || !strings.Contains(on.Sends, "github.com/citation-style-language/styles") || !strings.Contains(on.Sends, "nothing about you") {
 		t.Errorf("off, and says what it sends: %+v", on)
 	}
 	for _, c := range []struct {
 		cmd string
 		p   any
-	}{{"cite.styles_search", cite.SearchParams{Query: "tiny"}}, {"cite.styles_download", cite.DownloadParams{ID: "tiny"}}} {
+	}{{"cite.styles.search", cite.SearchParams{Query: "tiny"}}, {"cite.styles.download", cite.DownloadParams{ID: "tiny"}}} {
 		err := g.run(c.cmd, c.p, nil)
 		if err == nil || !strings.Contains(err.Error(), "off") {
 			t.Errorf("%s while off: %v", c.cmd, err)
@@ -106,16 +106,16 @@ func TestStyleDownloadIsOffUntilTurnedOn(t *testing.T) {
 	if n := f.count(); n != 0 {
 		t.Fatalf("%d requests were sent while the switch was off", n)
 	}
-	g.must("cite.styles_enable", struct{}{}, &on)
+	g.must("cite.styles.enable", struct{}{}, &on)
 	if !on.Enabled {
 		t.Fatal("not on")
 	}
-	g.must("cite.styles_online", struct{}{}, &on)
+	g.must("cite.styles.online", struct{}{}, &on)
 	if !on.Enabled {
 		t.Fatal("the switch is kept")
 	}
-	g.must("cite.styles_disable", struct{}{}, &on)
-	if err := g.run("cite.styles_search", cite.SearchParams{Query: "tiny"}, nil); err == nil {
+	g.must("cite.styles.disable", struct{}{}, &on)
+	if err := g.run("cite.styles.search", cite.SearchParams{Query: "tiny"}, nil); err == nil {
 		t.Error("off again")
 	}
 }
@@ -123,19 +123,19 @@ func TestStyleDownloadIsOffUntilTurnedOn(t *testing.T) {
 func TestStyleSearchAndDownload(t *testing.T) {
 	f := newFakeStyles(t)
 	g := setup(t)
-	g.must("cite.styles_enable", struct{}{}, nil)
+	g.must("cite.styles.enable", struct{}{}, nil)
 
 	var found cite.SearchStylesResult
-	g.must("cite.styles_search", cite.SearchParams{Query: "tiny"}, &found)
+	g.must("cite.styles.search", cite.SearchParams{Query: "tiny"}, &found)
 	if found.Total != 2 || found.Styles[0].ID != "tiny" || found.Styles[1].ID != "tiny-journal" || !found.Styles[1].Dependent || found.Styles[0].Have {
 		t.Errorf("search: %+v", found)
 	}
-	g.must("cite.styles_search", cite.SearchParams{Query: "apa"}, &found)
+	g.must("cite.styles.search", cite.SearchParams{Query: "apa"}, &found)
 	if len(found.Styles) != 1 || !found.Styles[0].Have {
 		t.Errorf("a bundled style is marked as here: %+v", found)
 	}
 	// The words searched for stay on this computer.
-	g.must("cite.styles_search", cite.SearchParams{Query: "zebra secret words"}, &found)
+	g.must("cite.styles.search", cite.SearchParams{Query: "zebra secret words"}, &found)
 	for _, r := range f.reqs {
 		if strings.Contains(r, "zebra") || strings.Contains(r, "secret") {
 			t.Errorf("the search words were sent: %s", r)
@@ -143,7 +143,7 @@ func TestStyleSearchAndDownload(t *testing.T) {
 	}
 
 	var got cite.Downloaded
-	g.must("cite.styles_download", cite.DownloadParams{ID: "tiny-journal"}, &got)
+	g.must("cite.styles.download", cite.DownloadParams{ID: "tiny-journal"}, &got)
 	if got.Parent != "tiny" || got.Style.ID != "tiny-journal" || got.Style.Class != "note" {
 		t.Errorf("download: %+v", got)
 	}
@@ -191,11 +191,11 @@ func TestStyleSearchAndDownload(t *testing.T) {
 
 	// A document can use it, and it can be removed again.
 	g.must("cite.set_style", cite.SetStyleParams{ID: "d1", Style: "tiny"}, nil)
-	g.must("cite.styles_remove", cite.RemoveParams{ID: "tiny-journal"}, nil)
+	g.must("cite.styles.remove", cite.RemoveParams{ID: "tiny-journal"}, nil)
 	if _, err := os.Stat(filepath.Join(styles, "tiny-journal.csl")); err == nil {
 		t.Error("not removed")
 	}
-	if err := g.run("cite.styles_remove", cite.RemoveParams{ID: "apa"}, nil); err == nil {
+	if err := g.run("cite.styles.remove", cite.RemoveParams{ID: "apa"}, nil); err == nil {
 		t.Error("a bundled style stays")
 	}
 }
@@ -203,10 +203,10 @@ func TestStyleSearchAndDownload(t *testing.T) {
 func TestStyleDownloadFailures(t *testing.T) {
 	newFakeStyles(t)
 	g := setup(t)
-	g.must("cite.styles_enable", struct{}{}, nil)
+	g.must("cite.styles.enable", struct{}{}, nil)
 	styles := filepath.Join(g.data, "styles")
 	for id, want := range map[string]string{"nonesuch": "not_found", "../escape": "bad_params", "Tiny": "bad_params", "broken": "not a usable style"} {
-		err := g.run("cite.styles_download", cite.DownloadParams{ID: id}, nil)
+		err := g.run("cite.styles.download", cite.DownloadParams{ID: id}, nil)
 		if err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("%q: %v, want %q", id, err, want)
 		}
@@ -221,8 +221,8 @@ func TestStyleSiteUnreachable(t *testing.T) {
 	f := newFakeStyles(t)
 	f.srv.Close()
 	g := setup(t)
-	g.must("cite.styles_enable", struct{}{}, nil)
-	err := g.run("cite.styles_search", cite.SearchParams{Query: "other"}, nil)
+	g.must("cite.styles.enable", struct{}{}, nil)
+	err := g.run("cite.styles.search", cite.SearchParams{Query: "other"}, nil)
 	if err == nil || strings.Contains(err.Error(), "127.0.0.1") || !strings.Contains(err.Error(), "internet connection") {
 		t.Errorf("unreachable: %v", err)
 	}

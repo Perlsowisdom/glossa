@@ -194,7 +194,7 @@ func readBooks(db *sql.DB) ([]LibraryBook, error) {
 	return out, rs.Err()
 }
 
-// RefreshParams are logos.library_refresh's parameters.
+// RefreshParams are logos.library.refresh's parameters.
 type RefreshParams struct {
 	Folder string `json:"folder,omitempty" desc:"A folder holding Logos's Data and Documents folders; leave out to look where Logos keeps them"`
 }
@@ -237,7 +237,7 @@ func (s *service) refreshLibrary(ctx context.Context, env *command.Env, p Refres
 	}
 	res := RefreshResult{Books: len(books), Source: src.Root, RefreshedAt: nowMS()}
 	now := map[string]bool{}
-	err = env.Store.Write(ctx, "logos.library_refresh", func(tx *store.Tx) error {
+	err = env.Store.Write(ctx, "logos.library.refresh", func(tx *store.Tx) error {
 		for _, b := range books {
 			now[b.ResourceID] = true
 			if b.PublicDomain {
@@ -331,7 +331,7 @@ type LibraryParams struct {
 	FreeCopy     bool   `json:"free_copy,omitempty" desc:"Only books with a free copy Glossa can get"`
 	State        string `json:"state,omitempty" enum:"free,already,none" desc:"Only books in this state: free (a free copy is available to get), already (in Glossa already) or none (no free copy found)"`
 	Limit        int    `json:"limit,omitempty" desc:"Most books to return (default 100)"`
-	Offset       int    `json:"offset,omitempty"`
+	Offset       int    `json:"offset,omitempty" desc:"How many books to skip, for paging"`
 }
 
 // TypeCount is the number of books of one kind.

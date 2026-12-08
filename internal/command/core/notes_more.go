@@ -220,7 +220,7 @@ func noteSearch(ctx context.Context, env *command.Env, p NoteSearchParams) ([]No
 // Move -----------------------------------------------------------------------------------------
 
 type NoteMoveParams struct {
-	ID      string         `json:"id" required:"true"`
+	ID      string         `json:"id" required:"true" desc:"The note's id"`
 	Ref     string         `json:"ref,omitempty" desc:"Attach the note to these Bible verses"`
 	ItemID  string         `json:"item_id,omitempty" desc:"Attach the note to this library book; give locator too"`
 	Locator map[string]any `json:"locator,omitempty" desc:"Where in the book, as note.create's locator"`

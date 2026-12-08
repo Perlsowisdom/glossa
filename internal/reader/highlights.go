@@ -308,7 +308,7 @@ func (s *service) verseText(ctx context.Context, env *command.Env, module string
 }
 
 type HighlightUpdateParams struct {
-	ID    string `json:"id" required:"true"`
+	ID    string `json:"id" required:"true" desc:"The highlight's id"`
 	Style string `json:"style,omitempty" enum:"yellow,green,blue,pink,purple,orange,underline,yellow-underline,green-underline,blue-underline,pink-underline,purple-underline,orange-underline,yellow-strikethrough,green-strikethrough,blue-strikethrough,pink-strikethrough,purple-strikethrough,orange-strikethrough,yellow-outline,green-outline,blue-outline,pink-outline,purple-outline,orange-outline" desc:"The new colour, with -underline, -strikethrough or -outline to mark it that way"`
 	RangeParams
 }
@@ -375,7 +375,7 @@ func (s *service) highlightUpdate(ctx context.Context, env *command.Env, p Highl
 }
 
 type IDParams struct {
-	ID string `json:"id" required:"true"`
+	ID string `json:"id" required:"true" desc:"The highlight's id"`
 }
 
 func (s *service) highlightDelete(ctx context.Context, env *command.Env, p IDParams) (struct{}, error) {

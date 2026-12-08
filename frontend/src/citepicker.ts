@@ -241,7 +241,7 @@ async function citePicker(anchor: HTMLElement, existing: CiteData | null, done: 
       const y = Number(year.value.trim());
       if (year.value.trim() && !(y > 0 && y < 3000)) { why.textContent = "The year should be a number such as 1996."; year.focus(); return; }
       try {
-        const s = await run<CiteSource>("cite.manual_save", {
+        const s = await run<CiteSource>("cite.manual.save", {
           type: type.value, title: title.value.trim(), authors: authors.value.split(";").map((a) => a.trim()).filter(Boolean),
           ...(y ? { year: y } : {}), publisher: publisher.value.trim(), place: place.value.trim(), container: container.value.trim(),
           volume: vol.value.trim(), issue: issue.value.trim(), pages: pages.value.trim(), url: url.value.trim(),

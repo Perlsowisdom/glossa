@@ -572,14 +572,14 @@ func TestAPluginSyncHandlerJoinsTheSharedRunner(t *testing.T) {
 		return reg.Run(context.Background(), g.env, id, raw)
 	}
 	// Not ready: no key yet, so Sync now says so, and the start of a session skips it.
-	if _, err := run("connect.sync_now", map[string]string{"id": "fixture-connection"}); err == nil || !strings.Contains(err.Error(), "not ready") {
+	if _, err := run("connect.sync.now", map[string]string{"id": "fixture-connection"}); err == nil || !strings.Contains(err.Error(), "not ready") {
 		t.Fatal(err)
 	}
-	if out, _ := run("connect.sync_start", nil); len(out.(connect.StartOut).Runs) != 0 {
+	if out, _ := run("connect.sync.start", nil); len(out.(connect.StartOut).Runs) != 0 {
 		t.Fatal("synced a plugin that is not ready")
 	}
 	g.run(t, "plugin.set_secret", SecretParams{ID: "fixture-connection", Value: "k"}, nil)
-	out, err := run("connect.sync_now", map[string]string{"id": "fixture-connection"})
+	out, err := run("connect.sync.now", map[string]string{"id": "fixture-connection"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -587,7 +587,7 @@ func TestAPluginSyncHandlerJoinsTheSharedRunner(t *testing.T) {
 	if r.Message != "Synced 12 with Fixture connection: 3 updated there, 2 updated here, 1 needs you" || len(r.Conflicts) != 1 || r.Conflicts[0].Title != "A note that changed twice" {
 		t.Fatalf("%+v", r)
 	}
-	if _, err := run("connect.sync_resolve", connect.ResolveParams{ID: "fixture-connection", Kind: "note", ItemID: "note-conflict", Choice: "theirs"}); err != nil {
+	if _, err := run("connect.sync.resolve", connect.ResolveParams{ID: "fixture-connection", Kind: "note", ItemID: "note-conflict", Choice: "theirs"}); err != nil {
 		t.Fatal(err)
 	}
 	vals, _ := (StoreSettings{Store: g.env.Store}).Load(context.Background(), "fixture-connection", "device")

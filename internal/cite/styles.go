@@ -127,9 +127,9 @@ func (d *Downloader) setOnline(on bool) func(context.Context, *command.Env, stru
 			return Online{}, command.Errorf("unavailable", "this needs an open library")
 		}
 		raw, _ := json.Marshal(map[string]bool{"enabled": on})
-		name := "cite.styles_disable"
+		name := "cite.styles.disable"
 		if on {
-			name = "cite.styles_enable"
+			name = "cite.styles.enable"
 		}
 		err := env.Store.Write(ctx, name, func(tx *store.Tx) error { return putSetting(tx, switchKey, string(raw)) })
 		return Online{Enabled: on, Sends: SendsWords}, err
@@ -465,7 +465,7 @@ func writeAtomic(path string, data []byte) error {
 
 // RemoveParams names a downloaded style to remove.
 type RemoveParams struct {
-	ID string `json:"id" required:"true"`
+	ID string `json:"id" required:"true" desc:"The style's id"`
 }
 
 func (d *Downloader) remove(_ context.Context, _ *command.Env, p RemoveParams) (struct{}, error) {

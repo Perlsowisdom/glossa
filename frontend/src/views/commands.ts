@@ -64,7 +64,7 @@ export function commandsView() {
       const row = settingRow(c.id, c.summary, pick);
       const label = row.querySelector(".setting-label")!;
       label.classList.add("mono");
-      if (c.writes) label.append(" ", h("span", { class: "badge", title: "Recorded in history" }, "writes"));
+      if (c.writes) label.append(" ", h("span", { class: "badge", title: "Changes something: the library (recorded in the change history), a setting, the keychain or files" }, "writes"));
       return h("li", { role: "option", "aria-selected": String(c === current), class: c === current ? "on" : "" }, row);
     }));
   }
@@ -72,7 +72,7 @@ export function commandsView() {
   function choose(c: CommandInfo) {
     current = c;
     title.textContent = c.id;
-    summary.textContent = c.summary + (c.writes ? " Recorded in the change history." : "");
+    summary.textContent = c.summary + (c.writes ? " Changes something; changes to the library are recorded in the change history." : "");
     params.value = exampleParams(c.params);
     schema.querySelector("pre")!.textContent = JSON.stringify({ params: c.params, result: c.result }, null, 2);
     runBtn.disabled = false;

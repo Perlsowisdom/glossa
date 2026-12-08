@@ -128,7 +128,7 @@ func TestRefreshAndList(t *testing.T) {
 	}
 
 	var ref RefreshResult
-	h.run("logos.library_refresh", map[string]any{"folder": root}, &ref)
+	h.run("logos.library.refresh", map[string]any{"folder": root}, &ref)
 	if ref.Books != 10 || ref.Added != 10 || ref.PublicDomain != 6 {
 		t.Fatalf("refresh = %+v", ref)
 	}
@@ -184,7 +184,7 @@ func TestRefreshAndList(t *testing.T) {
 func TestListSearchSortFilter(t *testing.T) {
 	root := libraryFixture(t)
 	h := newLibHarness(t, stdFree)
-	h.run("logos.library_refresh", map[string]any{"folder": root}, &RefreshResult{})
+	h.run("logos.library.refresh", map[string]any{"folder": root}, &RefreshResult{})
 
 	titles := func(p map[string]any) []string {
 		var res LibraryResult
@@ -238,9 +238,9 @@ func TestRefreshUpdatesInPlace(t *testing.T) {
 	root := libraryFixture(t)
 	h := newLibHarness(t, nil)
 	var ref RefreshResult
-	h.run("logos.library_refresh", map[string]any{"folder": root}, &ref)
+	h.run("logos.library.refresh", map[string]any{"folder": root}, &ref)
 	again := RefreshResult{}
-	h.run("logos.library_refresh", map[string]any{"folder": root}, &again)
+	h.run("logos.library.refresh", map[string]any{"folder": root}, &again)
 	if again.Added != 0 || again.Changed != 0 || again.Removed != 0 || again.Books != 10 {
 		t.Fatalf("an unchanged catalogue changed the list: %+v", again)
 	}
@@ -252,7 +252,7 @@ func TestRefreshUpdatesInPlace(t *testing.T) {
 	mustExec(t, db, `UPDATE Records SET Title = 'King James Bible' WHERE ResourceId = 'LLS:KJV'`)
 	mustExec(t, db, `DELETE FROM Records WHERE ResourceId = 'LLS:MEDIA'`)
 	db.Close()
-	h.run("logos.library_refresh", map[string]any{"folder": root}, &again)
+	h.run("logos.library.refresh", map[string]any{"folder": root}, &again)
 	if again.Added != 1 || again.Changed != 1 || again.Removed != 1 || again.Books != 10 {
 		t.Fatalf("refresh = %+v", again)
 	}
@@ -267,7 +267,7 @@ func TestRefreshUpdatesInPlace(t *testing.T) {
 	}
 	// The change is in the history, so it can be seen and undone like any other.
 	var n int
-	if err := h.st.QueryRow(context.Background(), `SELECT COUNT(*) FROM changes WHERE command = 'logos.library_refresh'`).Scan(&n); err != nil || n == 0 {
+	if err := h.st.QueryRow(context.Background(), `SELECT COUNT(*) FROM changes WHERE command = 'logos.library.refresh'`).Scan(&n); err != nil || n == 0 {
 		t.Fatalf("changes logged: %d %v", n, err)
 	}
 }
@@ -276,14 +276,14 @@ func TestRefreshCatalogueMissingOrBare(t *testing.T) {
 	h := newLibHarness(t, nil)
 	// No Logos folder at all.
 	raw, _ := json.Marshal(map[string]any{"folder": t.TempDir()})
-	if _, err := h.r.Run(context.Background(), h.env, "logos.library_refresh", raw); err == nil {
+	if _, err := h.r.Run(context.Background(), h.env, "logos.library.refresh", raw); err == nil {
 		t.Fatal("expected an error with no Logos data")
 	}
 	// A catalogue with only the columns an older Logos had still lists its books.
 	root, _, data := logosFolder(t)
 	makeDB(t, data, fileCatalog, catalogSchema, `INSERT INTO Records VALUES ('LLS:A', NULL, 'Only A Title', NULL, 'text.monograph')`)
 	var ref RefreshResult
-	h.run("logos.library_refresh", map[string]any{"folder": root}, &ref)
+	h.run("logos.library.refresh", map[string]any{"folder": root}, &ref)
 	var res LibraryResult
 	h.run("logos.library", map[string]any{}, &res)
 	if ref.Books != 1 || len(res.Books) != 1 || res.Books[0].Title != "Only A Title" || res.Books[0].PublicDomain {
@@ -351,7 +351,7 @@ func TestCCELFreeCopies(t *testing.T) {
 			{"id": "easton/bibledict", "title": "Easton's Bible Dictionary", "author": "M. G. Easton", "kind": "dictionary", "installed": true},
 		}}, nil
 	}))
-	h.run("logos.library_refresh", map[string]any{"folder": root}, &RefreshResult{})
+	h.run("logos.library.refresh", map[string]any{"folder": root}, &RefreshResult{})
 
 	var res LibraryResult
 	h.run("logos.library", map[string]any{"limit": 100}, &res)

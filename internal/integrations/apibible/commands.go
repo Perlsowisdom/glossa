@@ -228,7 +228,7 @@ func (s *service) status(ctx context.Context, _ *command.Env, p StatusParams) (S
 type BiblesParams struct {
 	Language     string `json:"language,omitempty" desc:"ISO 639-3 language code, e.g. \"eng\""`
 	Abbreviation string `json:"abbreviation,omitempty" desc:"e.g. \"KJV\""`
-	Name         string `json:"name,omitempty"`
+	Name         string `json:"name,omitempty" desc:"Only Bibles whose name has these words"`
 }
 
 type BibleInfo struct {
@@ -314,8 +314,8 @@ type SearchParams struct {
 	Bible  string `json:"bible" required:"true" desc:"API.Bible Bible ID, from apibible.bibles"`
 	Query  string `json:"query" required:"true" desc:"Words to find, or a reference"`
 	Limit  int    `json:"limit,omitempty" desc:"Most results to return (API.Bible default 10)"`
-	Offset int    `json:"offset,omitempty"`
-	Sort   string `json:"sort,omitempty" enum:"relevance,canonical,reverse-canonical"`
+	Offset int    `json:"offset,omitempty" desc:"How many results to skip, for paging"`
+	Sort   string `json:"sort,omitempty" enum:"relevance,canonical,reverse-canonical" desc:"How to order results: relevance, canonical or reverse-canonical"`
 }
 
 type SearchResponse struct {

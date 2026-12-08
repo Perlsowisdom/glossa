@@ -219,7 +219,7 @@ func (r *Runner) setOnOpen(ctx context.Context, env *command.Env, id string, on 
 		On bool `json:"on"`
 	}{on})
 	key := syncOpenPrefix + id
-	return env.Store.Write(ctx, "connect.sync_set_on_open", func(tx *store.Tx) error {
+	return env.Store.Write(ctx, "connect.sync.set_on_open", func(tx *store.Tx) error {
 		k := store.Row{"key": key}
 		if _, err := tx.Get("settings", k); errors.Is(err, store.ErrNotFound) {
 			return tx.Create("settings", store.Row{"key": key, "value_json": string(raw)})
@@ -408,7 +408,7 @@ func (r *Runner) list(ctx context.Context, env *command.Env, _ struct{}) ([]Sync
 
 // SyncNowParams chooses the connection and whether to look at everything again.
 type SyncNowParams struct {
-	ID  string `json:"id" required:"true" desc:"Connection ID, from connect.sync_list"`
+	ID  string `json:"id" required:"true" desc:"Connection ID, from connect.sync.list"`
 	All bool   `json:"all,omitempty" desc:"Look at everything again, not only what changed since the last sync (for a connection that offers it, such as importing everything from Readwise again)"`
 }
 
@@ -438,7 +438,7 @@ func (r *Runner) syncNow(ctx context.Context, env *command.Env, p SyncNowParams)
 
 // SyncOnOpenParams is the switch.
 type SyncOnOpenParams struct {
-	ID string `json:"id" required:"true"`
+	ID string `json:"id" required:"true" desc:"The connection's id"`
 	On bool   `json:"on" desc:"Sync with this connection when Glossa opens"`
 }
 
@@ -492,8 +492,8 @@ func (r *Runner) sourcesLocked() []string {
 // ResolveParams settles one conflict.
 type ResolveParams struct {
 	ID     string `json:"id" required:"true" desc:"The connection"`
-	Kind   string `json:"kind" required:"true"`
-	ItemID string `json:"item_id" required:"true"`
+	Kind   string `json:"kind" required:"true" desc:"What kind of item it is: note or sermon"`
+	ItemID string `json:"item_id" required:"true" desc:"The item's id"`
 	Choice string `json:"choice" required:"true" enum:"glossa,theirs,both" desc:"Keep Glossa's, keep theirs, or keep both"`
 }
 
@@ -531,11 +531,11 @@ func (r *Runner) resolve(ctx context.Context, env *command.Env, p ResolveParams)
 
 func (r *Runner) commands() []command.Command {
 	return []command.Command{
-		command.Define("connect.sync_list", "List the connections that can sync, whether each is ready, whether it syncs when Glossa opens, and what its last sync said. Never uses the network.", false, r.list),
-		command.Define("connect.sync_now", "Sync with one connection now and say in one line what changed. Items that changed on both sides are not touched: they go to the conflict list.", false, r.syncNow),
-		command.Define("connect.sync_set_on_open", "Turn \"Sync with this connection when Glossa opens\" on or off, for this device. It is on by default.", false, r.setOpen),
-		command.Define("connect.sync_start", "Run the sync that happens once at the start of a session, for each ready connection whose switch is on. The app calls it in the background after the library loads; a second call in the same session does nothing.", false, r.start),
-		command.Define("connect.sync_conflicts", "List the items that changed on both sides during a sync and wait for a decision.", false, r.conflictList),
-		command.Define("connect.sync_resolve", "Settle one conflict: keep Glossa's text, keep the other side's, or keep both.", false, r.resolve),
+		command.Define("connect.sync.list", "List the connections that can sync, whether each is ready, whether it syncs when Glossa opens, and what its last sync said. Never uses the network.", false, r.list),
+		command.Define("connect.sync.now", "Sync with one connection now and say in one line what changed. Items that changed on both sides are not touched: they go to the conflict list.", false, r.syncNow),
+		command.Define("connect.sync.set_on_open", "Turn \"Sync with this connection when Glossa opens\" on or off, for this device. It is on by default.", false, r.setOpen),
+		command.Define("connect.sync.start", "Run the sync that happens once at the start of a session, for each ready connection whose switch is on. The app calls it in the background after the library loads; a second call in the same session does nothing.", false, r.start),
+		command.Define("connect.sync.conflicts", "List the items that changed on both sides during a sync and wait for a decision.", false, r.conflictList),
+		command.Define("connect.sync.resolve", "Settle one conflict: keep Glossa's text, keep the other side's, or keep both.", false, r.resolve),
 	}
 }

@@ -254,7 +254,7 @@ func listFolders(ctx context.Context, env *command.Env, _ struct{}) ([]Folder, e
 }
 
 type RenameFolderParams struct {
-	ID    string `json:"id" required:"true"`
+	ID    string `json:"id" required:"true" desc:"The library folder's id"`
 	Label string `json:"label" required:"true" desc:"New name"`
 }
 
@@ -279,7 +279,7 @@ func renameFolder(ctx context.Context, env *command.Env, p RenameFolderParams) (
 }
 
 type IDParams struct {
-	ID string `json:"id" required:"true"`
+	ID string `json:"id" required:"true" desc:"The id of the book or library folder"`
 }
 
 type RemoveResult struct {
@@ -312,7 +312,7 @@ func removeFolder(ctx context.Context, env *command.Env, p IDParams) (RemoveResu
 }
 
 type RelocateParams struct {
-	ID    string `json:"id" required:"true"`
+	ID    string `json:"id" required:"true" desc:"The library folder's id"`
 	Path  string `json:"path" required:"true" desc:"The folder's new path"`
 	Force bool   `json:"force,omitempty" desc:"Adopt a folder that has no marker file, writing one"`
 }

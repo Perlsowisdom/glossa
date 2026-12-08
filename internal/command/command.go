@@ -47,10 +47,18 @@ func Errorf(code, format string, args ...any) *Error {
 type Command struct {
 	ID      string
 	Summary string
-	Writes  bool // changes library.db, so it is logged in the change history
-	params  any
-	result  any
-	run     func(context.Context, *Env, json.RawMessage) (any, error)
+	// Writes is true when the command changes anything: the library (which is logged in the change
+	// history), settings, the system keychain or files. Read-only commands leave it false.
+	Writes bool
+	// Secret marks a command that takes a key, token or password. The CLI runs it; the MCP server
+	// never offers it and refuses to run it, so the secret does not pass through another app's model.
+	Secret bool
+	// Internal marks a command only the interface or Glossa itself uses. The CLI runs it but lists it
+	// only with --all; the MCP server never offers it and refuses to run it.
+	Internal bool
+	params   any
+	result   any
+	run      func(context.Context, *Env, json.RawMessage) (any, error)
 }
 
 // Define makes a command from a typed function. P must be a struct (use struct{} for none); its
@@ -105,6 +113,51 @@ func (r *Registry) SetBookLinker(l BookLinker) { r.books = l }
 
 func NewRegistry() *Registry { return &Registry{cmds: map[string]Command{}} }
 
+// match returns the IDs a pattern names: one ID, or an area with a trailing ".*" (every command whose
+// ID starts with that area and a dot).
+func (r *Registry) match(pattern string) []string {
+	var ids []string
+	if area, ok := strings.CutSuffix(pattern, ".*"); ok {
+		for id := range r.cmds {
+			if strings.HasPrefix(id, area+".") {
+				ids = append(ids, id)
+			}
+		}
+	} else if _, ok := r.cmds[pattern]; ok {
+		ids = append(ids, pattern)
+	}
+	if len(ids) == 0 {
+		panic("command: no command matches " + pattern)
+	}
+	return ids
+}
+
+func (r *Registry) mark(set func(*Command), patterns []string) {
+	for _, p := range patterns {
+		for _, id := range r.match(p) {
+			c := r.cmds[id]
+			set(&c)
+			r.cmds[id] = c
+		}
+	}
+}
+
+// MarkWrites says these commands change something (see Command.Writes). A pattern is an ID or "area.*".
+// It panics for a pattern that matches nothing, so a renamed command cannot silently lose its mark.
+func (r *Registry) MarkWrites(patterns ...string) {
+	r.mark(func(c *Command) { c.Writes = true }, patterns)
+}
+
+// MarkSecret says these commands take a key, token or password (see Command.Secret).
+func (r *Registry) MarkSecret(patterns ...string) {
+	r.mark(func(c *Command) { c.Secret = true }, patterns)
+}
+
+// MarkInternal says only the interface or Glossa itself uses these commands (see Command.Internal).
+func (r *Registry) MarkInternal(patterns ...string) {
+	r.mark(func(c *Command) { c.Internal = true }, patterns)
+}
+
 // Add registers commands. IDs are dotted lowercase names such as "note.create".
 func (r *Registry) Add(cmds ...Command) {
 	for _, c := range cmds {
@@ -145,11 +198,13 @@ func (r *Registry) Run(ctx context.Context, env *Env, id string, params json.Raw
 
 // Description is a command's self-description, as shown to people and agents.
 type Description struct {
-	ID      string  `json:"id"`
-	Summary string  `json:"summary"`
-	Writes  bool    `json:"writes"`
-	Params  *Schema `json:"params"`
-	Result  *Schema `json:"result,omitempty"`
+	ID       string  `json:"id"`
+	Summary  string  `json:"summary"`
+	Writes   bool    `json:"writes"`
+	Secret   bool    `json:"secret,omitempty"`
+	Internal bool    `json:"internal,omitempty"`
+	Params   *Schema `json:"params"`
+	Result   *Schema `json:"result,omitempty"`
 }
 
 // Describe returns one command's description.
@@ -158,7 +213,7 @@ func (r *Registry) Describe(id string) (Description, bool) {
 	if !ok {
 		return Description{}, false
 	}
-	return Description{ID: c.ID, Summary: c.Summary, Writes: c.Writes, Params: schemaOf(c.params), Result: schemaOf(c.result)}, true
+	return Description{ID: c.ID, Summary: c.Summary, Writes: c.Writes, Secret: c.Secret, Internal: c.Internal, Params: schemaOf(c.params), Result: schemaOf(c.result)}, true
 }
 
 // List describes every command, sorted by ID.
@@ -173,4 +228,56 @@ func (r *Registry) List() []Description {
 		out[i], _ = r.Describe(id)
 	}
 	return out
+}
+
+// Nearest suggests up to three commands whose IDs look like a mistyped id, for an error message. keep,
+// if set, says which commands may be suggested.
+func (r *Registry) Nearest(id string, keep func(Description) bool) []string {
+	type cand struct {
+		id string
+		d  int
+	}
+	var cs []cand
+	for _, d := range r.List() {
+		if keep != nil && !keep(d) {
+			continue
+		}
+		dist := distance(id, d.ID)
+		if dist <= 3 || strings.Contains(d.ID, id) || strings.Contains(id, d.ID) {
+			cs = append(cs, cand{d.ID, dist})
+		}
+	}
+	sort.Slice(cs, func(i, j int) bool {
+		if cs[i].d != cs[j].d {
+			return cs[i].d < cs[j].d
+		}
+		return cs[i].id < cs[j].id
+	})
+	var out []string
+	for i := 0; i < len(cs) && i < 3; i++ {
+		out = append(out, cs[i].id)
+	}
+	return out
+}
+
+// distance is the edit distance between two strings.
+func distance(a, b string) int {
+	ra, rb := []rune(a), []rune(b)
+	prev := make([]int, len(rb)+1)
+	for j := range prev {
+		prev[j] = j
+	}
+	for i := 1; i <= len(ra); i++ {
+		cur := make([]int, len(rb)+1)
+		cur[0] = i
+		for j := 1; j <= len(rb); j++ {
+			c := 1
+			if ra[i-1] == rb[j-1] {
+				c = 0
+			}
+			cur[j] = min(prev[j]+1, cur[j-1]+1, prev[j-1]+c)
+		}
+		prev = cur
+	}
+	return prev[len(rb)]
 }
