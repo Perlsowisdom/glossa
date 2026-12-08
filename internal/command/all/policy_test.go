@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/Perlsowisdom/glossa/internal/assistant"
 	"github.com/Perlsowisdom/glossa/internal/command"
 	"github.com/Perlsowisdom/glossa/internal/integrations/secrets"
 	"github.com/Perlsowisdom/glossa/internal/mcp"
@@ -91,5 +92,34 @@ func TestEveryCommandFollowsTheRules(t *testing.T) {
 		if d, _ := reg.Describe(id); !d.Writes {
 			t.Errorf("%s changes things, so it must say it writes", id)
 		}
+	}
+}
+
+// TestEveryTextCommandIsGatedOrRefusedOverMCP checks that a command marked as returning book or Bible text
+// either has a licence gate for run_command (assistant.TextGate) or is refused over MCP, and never both.
+func TestEveryTextCommandIsGatedOrRefusedOverMCP(t *testing.T) {
+	reg := Registry(t.TempDir(), secrets.NewMemory())
+	gated := map[string]bool{}
+	for _, id := range assistant.GatedTextCommands() {
+		gated[id] = true
+		if d, ok := reg.Describe(id); !ok || !d.Text {
+			t.Errorf("%s has a licence gate but is not a marked text command", id)
+		}
+	}
+	marked := 0
+	for _, d := range reg.List() {
+		if !d.Text {
+			continue
+		}
+		marked++
+		switch {
+		case d.TextRefused && gated[d.ID]:
+			t.Errorf("%s is both refused and gated over MCP", d.ID)
+		case !d.TextRefused && !gated[d.ID]:
+			t.Errorf("%s returns book or Bible text but has no licence gate and is not refused over MCP", d.ID)
+		}
+	}
+	if marked < 20 {
+		t.Errorf("only %d text commands are marked", marked)
 	}
 }
