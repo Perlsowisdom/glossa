@@ -81,12 +81,18 @@ type Runtime struct {
 	names map[string]bool // the handlers the plugin registered
 
 	curMu sync.Mutex
-	cur   *Invocation
-	dlg   map[int]dialogWaiter
-	dlgID int
+	cur   *Invocation // the interactive call in progress, if any (only one at a time)
+	// active is the call whose JavaScript is running right now. Only the plugin's goroutine touches it. A person-started
+	// call and a command call can overlap, so "is a person using the plugin" is asked of this call and not of the runtime.
+	active *Invocation
+	dlg    map[int]dialogWaiter
+	dlgID  int
 }
 
-type dialogWaiter struct{ resolve, reject func(any) error }
+type dialogWaiter struct {
+	resolve, reject func(any) error
+	inv             *Invocation // the call that asked: the answer continues it
+}
 
 // NewRuntime loads a plugin's code and returns it ready to be called. A plugin that does not load, or
 // takes too long to load, is an error.
@@ -325,6 +331,7 @@ func (r *Runtime) goValue(v any) (goja.Value, error) {
 // the plugin is stopped.
 func (r *Runtime) async(work func(ctx context.Context) (any, error)) goja.Value {
 	promise, resolve, reject := r.vm.NewPromise()
+	owner := r.active
 	if int(r.pending.Add(1)) > r.lim.MaxPending {
 		r.pending.Add(-1)
 		r.Stop("used too many waiting calls")
@@ -337,17 +344,36 @@ func (r *Runtime) async(work func(ctx context.Context) (any, error)) goja.Value 
 		v, err := work(r.ctx)
 		r.post(func() {
 			r.pending.Add(-1)
-			if err != nil {
-				_ = reject(r.errorValue(err))
-			} else if jv, jerr := r.goValue(v); jerr != nil {
-				_ = reject(r.vm.NewGoError(jerr))
-			} else {
-				_ = resolve(jv)
-			}
-			_, _ = r.drain(goja.Undefined())
+			r.as(owner, func() {
+				if err != nil {
+					_ = reject(r.errorValue(err))
+				} else if jv, jerr := r.goValue(v); jerr != nil {
+					_ = reject(r.vm.NewGoError(jerr))
+				} else {
+					_ = resolve(jv)
+				}
+				_, _ = r.drain(goja.Undefined())
+			})
 		})
 	}()
 	return r.vm.ToValue(promise)
+}
+
+// as runs fn (and the promise callbacks it triggers) on behalf of inv. It runs on the plugin's goroutine.
+func (r *Runtime) as(inv *Invocation, fn func()) {
+	prev := r.active
+	r.active = inv
+	defer func() { r.active = prev }()
+	fn()
+}
+
+// person is the call the person started, when the JavaScript running now belongs to one; nil for a command or for
+// anything not tied to a call. It runs on the plugin's goroutine.
+func (r *Runtime) person() *Invocation {
+	if r.active != nil && r.active.inter {
+		return r.active
+	}
+	return nil
 }
 
 // Event is something that happens during a call.
@@ -369,12 +395,21 @@ type Invocation struct {
 // Start calls the handler with arg (JSON). An interactive call may show notices and ask questions; any
 // other may not (its notices are kept, its questions are refused). Only one interactive call runs at a time.
 func (r *Runtime) Start(name string, arg any, interactive bool) (*Invocation, error) {
+	return r.StartArgs(name, []any{arg}, interactive)
+}
+
+// StartArgs is Start for a handler that takes several arguments (command(id, args, context)).
+func (r *Runtime) StartArgs(name string, args []any, interactive bool) (*Invocation, error) {
 	if why := r.Stopped(); why != "" {
 		return nil, r.stoppedError()
 	}
-	raw, err := json.Marshal(arg)
-	if err != nil {
-		return nil, err
+	raws := make([]json.RawMessage, len(args))
+	for i, a := range args {
+		raw, err := json.Marshal(a)
+		if err != nil {
+			return nil, err
+		}
+		raws[i] = raw
 	}
 	inv := &Invocation{r: r, events: make(chan Event, 64), inter: interactive}
 	if interactive {
@@ -386,7 +421,7 @@ func (r *Runtime) Start(name string, arg any, interactive bool) (*Invocation, er
 		r.cur = inv
 		r.curMu.Unlock()
 	}
-	if !r.post(func() { r.run(inv, name, raw) }) {
+	if !r.post(func() { r.run(inv, name, raws) }) {
 		inv.release()
 		return nil, r.stoppedError()
 	}
@@ -405,7 +440,7 @@ func (inv *Invocation) release() {
 }
 
 // run executes on the plugin's goroutine.
-func (r *Runtime) run(inv *Invocation, name string, raw json.RawMessage) {
+func (r *Runtime) run(inv *Invocation, name string, raws []json.RawMessage) {
 	finish := func(out json.RawMessage, err error) {
 		if r.m.Kind != KindSync {
 			r.held.clear() // files held for this call (a download, a file read) are let go of when it ends
@@ -421,12 +456,19 @@ func (r *Runtime) run(inv *Invocation, name string, raw json.RawMessage) {
 		finish(nil, &Error{Plugin: r.name(), Message: fmt.Sprintf("it has no %q to answer with.", name)})
 		return
 	}
-	arg, err := r.toJS(raw)
-	if err != nil {
-		finish(nil, r.jsError(err))
-		return
+	args := make([]goja.Value, len(raws))
+	for i, raw := range raws {
+		a, err := r.toJS(raw)
+		if err != nil {
+			finish(nil, r.jsError(err))
+			return
+		}
+		args[i] = a
 	}
-	v, err := h(r.handlers, arg)
+	// Everything the handler starts, and what continues it later, belongs to this call.
+	r.active = inv
+	defer func() { r.active = nil }()
+	v, err := h(r.handlers, args...)
 	if err != nil {
 		finish(nil, r.jsError(err))
 		return

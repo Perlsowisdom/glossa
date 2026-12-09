@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"sort"
 	"strings"
+	"sync"
 
 	"github.com/Perlsowisdom/glossa/internal/store"
 	"github.com/Perlsowisdom/glossa/internal/verse"
@@ -64,7 +65,9 @@ type Command struct {
 	TextRefused bool
 	params      any
 	result      any
-	run         func(context.Context, *Env, json.RawMessage) (any, error)
+	// schema, when set, is the parameters' schema (a command made at run time has no Go struct to read it from).
+	schema *Schema
+	run    func(context.Context, *Env, json.RawMessage) (any, error)
 }
 
 // Define makes a command from a typed function. P must be a struct (use struct{} for none); its
@@ -94,8 +97,15 @@ func Define[P, R any](id, summary string, writes bool, fn func(context.Context, 
 	}
 }
 
-// Registry holds every command.
+// Dynamic makes a command whose parameters are described by a schema instead of a Go struct, for commands that
+// come and go while Glossa runs (a plugin's). run gets the parameters as the caller gave them.
+func Dynamic(id, summary string, writes bool, params *Schema, run func(context.Context, *Env, json.RawMessage) (any, error)) Command {
+	return Command{ID: id, Summary: summary, Writes: writes, schema: params, run: run}
+}
+
+// Registry holds every command. Commands can be added and removed while it is in use (see ReplaceArea).
 type Registry struct {
+	mu      sync.RWMutex
 	cmds    map[string]Command
 	books   BookLinker
 	closers []func()
@@ -115,13 +125,17 @@ func (r *Registry) Close() {
 }
 
 // SetBookLinker registers what maps places in books to verses (the reader does this at start-up).
-func (r *Registry) SetBookLinker(l BookLinker) { r.books = l }
+func (r *Registry) SetBookLinker(l BookLinker) {
+	r.mu.Lock()
+	r.books = l
+	r.mu.Unlock()
+}
 
 func NewRegistry() *Registry { return &Registry{cmds: map[string]Command{}} }
 
 // match returns the IDs a pattern names: one ID, or an area with a trailing ".*" (every command whose
 // ID starts with that area and a dot).
-func (r *Registry) match(pattern string) []string {
+func (r *Registry) match(pattern string) []string { // the caller holds r.mu
 	var ids []string
 	if area, ok := strings.CutSuffix(pattern, ".*"); ok {
 		for id := range r.cmds {
@@ -139,6 +153,8 @@ func (r *Registry) match(pattern string) []string {
 }
 
 func (r *Registry) mark(set func(*Command), patterns []string) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
 	for _, p := range patterns {
 		for _, id := range r.match(p) {
 			c := r.cmds[id]
@@ -178,10 +194,10 @@ func (r *Registry) MarkTextRefused(patterns ...string) {
 
 // Add registers commands. IDs are dotted lowercase names such as "note.create".
 func (r *Registry) Add(cmds ...Command) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
 	for _, c := range cmds {
-		if c.ID == "" || strings.ToLower(c.ID) != c.ID || strings.ContainsAny(c.ID, " /") {
-			panic(fmt.Sprintf("command: bad ID %q", c.ID))
-		}
+		checkID(c.ID)
 		if _, dup := r.cmds[c.ID]; dup {
 			panic("command: duplicate ID " + c.ID)
 		}
@@ -189,15 +205,44 @@ func (r *Registry) Add(cmds ...Command) {
 	}
 }
 
+func checkID(id string) {
+	if id == "" || strings.ToLower(id) != id || strings.ContainsAny(id, " /") {
+		panic(fmt.Sprintf("command: bad ID %q", id))
+	}
+}
+
+// ReplaceArea makes the commands whose ID starts with prefix (such as "plugin.zotero.") exactly cmds: the ones
+// not listed are removed, the new ones added and the others replaced. It is how commands that depend on a switch
+// follow it. Every command given must start with prefix.
+func (r *Registry) ReplaceArea(prefix string, cmds ...Command) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	for id := range r.cmds {
+		if strings.HasPrefix(id, prefix) {
+			delete(r.cmds, id)
+		}
+	}
+	for _, c := range cmds {
+		checkID(c.ID)
+		if !strings.HasPrefix(c.ID, prefix) {
+			panic(fmt.Sprintf("command: %q is not in the area %q", c.ID, prefix))
+		}
+		r.cmds[c.ID] = c
+	}
+}
+
 // Run executes a command with JSON parameters.
 func (r *Registry) Run(ctx context.Context, env *Env, id string, params json.RawMessage) (any, error) {
+	r.mu.RLock()
 	c, ok := r.cmds[id]
+	books := r.books
+	r.mu.RUnlock()
 	if !ok {
 		return nil, Errorf("unknown_command", "no command %q", id)
 	}
-	if env != nil && env.Books == nil && r.books != nil {
+	if env != nil && env.Books == nil && books != nil {
 		e := *env
-		e.Books = r.books
+		e.Books = books
 		env = &e
 	}
 	res, err := c.run(ctx, env, params)
@@ -229,15 +274,27 @@ type Description struct {
 
 // Describe returns one command's description.
 func (r *Registry) Describe(id string) (Description, bool) {
+	r.mu.RLock()
 	c, ok := r.cmds[id]
+	r.mu.RUnlock()
 	if !ok {
 		return Description{}, false
 	}
-	return Description{ID: c.ID, Summary: c.Summary, Writes: c.Writes, Secret: c.Secret, Internal: c.Internal, Text: c.Text, TextRefused: c.TextRefused, Params: schemaOf(c.params), Result: schemaOf(c.result)}, true
+	return describe(c), true
+}
+
+func describe(c Command) Description {
+	d := Description{ID: c.ID, Summary: c.Summary, Writes: c.Writes, Secret: c.Secret, Internal: c.Internal, Text: c.Text, TextRefused: c.TextRefused, Params: schemaOf(c.params), Result: schemaOf(c.result)}
+	if c.schema != nil {
+		d.Params = c.schema
+	}
+	return d
 }
 
 // List describes every command, sorted by ID.
 func (r *Registry) List() []Description {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
 	ids := make([]string, 0, len(r.cmds))
 	for id := range r.cmds {
 		ids = append(ids, id)
@@ -245,7 +302,7 @@ func (r *Registry) List() []Description {
 	sort.Strings(ids)
 	out := make([]Description, len(ids))
 	for i, id := range ids {
-		out[i], _ = r.Describe(id)
+		out[i] = describe(r.cmds[id])
 	}
 	return out
 }

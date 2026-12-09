@@ -155,16 +155,14 @@ func (r *Runtime) uiDialog(call goja.FunctionCall) goja.Value {
 	if err != nil {
 		return fail(err.Error())
 	}
-	r.curMu.Lock()
-	inv := r.cur
-	r.curMu.Unlock()
+	inv := r.person()
 	if inv == nil {
 		return fail("a question can only be asked while the person is using the plugin")
 	}
 	r.mu.Lock()
 	r.dlgID++
 	id := r.dlgID
-	r.dlg[id] = dialogWaiter{resolve, reject}
+	r.dlg[id] = dialogWaiter{resolve: resolve, reject: reject, inv: inv}
 	r.mu.Unlock()
 	select {
 	case inv.events <- Event{Kind: "dialog", Dialog: &DialogRequest{ID: id, Spec: spec}}:
@@ -201,8 +199,10 @@ func (r *Runtime) ReplyDialog(id int, values json.RawMessage) {
 				v = jv
 			}
 		}
-		_ = w.resolve(v)
-		_, _ = r.drain(goja.Undefined())
+		r.as(w.inv, func() {
+			_ = w.resolve(v)
+			_, _ = r.drain(goja.Undefined())
+		})
 	})
 }
 
@@ -212,10 +212,7 @@ func (r *Runtime) uiNotice(call goja.FunctionCall) goja.Value {
 	if msg := CheckWords("The notice", text, 200); msg != "" {
 		panic(r.vm.NewTypeError(msg))
 	}
-	r.curMu.Lock()
-	inv := r.cur
-	r.curMu.Unlock()
-	if inv != nil {
+	if inv := r.person(); inv != nil {
 		select {
 		case inv.events <- Event{Kind: "notice", Text: text}:
 		default: // notices never block

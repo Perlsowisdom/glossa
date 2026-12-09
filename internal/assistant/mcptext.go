@@ -52,6 +52,9 @@ func GatedTextCommands() []string {
 func TextGate(reg *command.Registry, env *command.Env) mcp.ResultGate {
 	return func(ctx context.Context, id string, params json.RawMessage, result any) (any, error) {
 		f, ok := textGates[id]
+		if !ok && isPluginCommand(id) {
+			f, ok = gatePluginResult, true
+		}
 		if !ok {
 			return nil, fmt.Errorf("no licence check for %s", id)
 		}
@@ -69,6 +72,38 @@ func TextGate(reg *command.Registry, env *command.Env) mcp.ResultGate {
 }
 
 type tree = map[string]any
+
+// isPluginCommand says whether id is one a plugin added (plugin.<plugin>.<name>; Glossa's own plugin.* commands have one dot).
+func isPluginCommand(id string) bool {
+	return strings.HasPrefix(id, "plugin.") && strings.Count(id, ".") == 2
+}
+
+// maxPluginResult is the most text, and the most data in characters of JSON, a plugin's command may send to another program.
+const maxPluginResult = 60000
+
+// gatePluginResult limits what a plugin's command returns when it has text.read (its commands are marked as returning text).
+// The plugin got any book or Bible text through glossa.text, which applies the licence gate to each read, so the licences are
+// already kept; here the whole result is held to the size of one text read, so that the commands cannot be used to carry out more
+// than a gated read could. A result with no text and no data in the usual shape passes as it is, within that size.
+func gatePluginResult(_ context.Context, _ *Deps, _ json.RawMessage, v any) (any, error) {
+	m, ok := v.(tree)
+	if !ok {
+		return v, nil
+	}
+	if s, ok := m["text"].(string); ok {
+		if cut, short := Budget(s, maxPluginResult); short {
+			m["text"] = cut
+			m["notice"] = "The text was shortened to the size one licensed read may give."
+		}
+	}
+	if d, ok := m["data"]; ok {
+		if b, err := json.Marshal(d); err != nil || len(b) > maxPluginResult {
+			delete(m, "data")
+			m["notice"] = "The data was left out: it was larger than one licensed read may give."
+		}
+	}
+	return m, nil
+}
 
 func str_(m tree, k string) string { s, _ := m[k].(string); return s }
 
