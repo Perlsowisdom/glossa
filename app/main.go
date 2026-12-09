@@ -28,6 +28,7 @@ import (
 	"github.com/Perlsowisdom/glossa/internal/command/core"
 	"github.com/Perlsowisdom/glossa/internal/integrations/secrets"
 	"github.com/Perlsowisdom/glossa/internal/library"
+	"github.com/Perlsowisdom/glossa/internal/localapi"
 	"github.com/Perlsowisdom/glossa/internal/plugin"
 	"github.com/Perlsowisdom/glossa/internal/problems"
 	"github.com/Perlsowisdom/glossa/internal/store"
@@ -48,6 +49,8 @@ type App struct {
 	problems *problems.Service
 	// plugins tells the interface when a plugin's state changed; nil in tests.
 	plugins *plugin.Manager
+	// api is the local API for other apps (ADR 0019); off until the person turns it on, nil in tests.
+	api *localapi.Service
 }
 
 // rescanEvery is how often library folders are rescanned. Unchanged files are skipped, so it is cheap.
@@ -65,6 +68,12 @@ func (a *App) startup(ctx context.Context) {
 	a.bg, a.stop = bg, stop
 	if a.plugins != nil {
 		a.plugins.Emit = emit
+	}
+	if a.api != nil {
+		a.api.Attach(a.reg, a.env, core.Version, emit, func() { bringToFront(ctx) })
+		if err := a.api.Resume(); err != nil {
+			log.Printf("local API: %v", err)
+		}
 	}
 	a.every(bg, time.Hour, "backup.auto", nil)
 	// Folder sync, if the person set it up: at start, every few minutes, and at quit (shutdown).
@@ -96,10 +105,19 @@ func (a *App) startup(ctx context.Context) {
 	}
 }
 
+// bringToFront shows the window and brings it forward, as far as the system lets it (Windows may only flash it).
+func bringToFront(ctx context.Context) {
+	runtime.WindowUnminimise(ctx)
+	runtime.WindowShow(ctx)
+}
+
 // quitSyncLimit bounds the last sync at quit, so closing the app is never slow.
 const quitSyncLimit = 8 * time.Second
 
 func (a *App) shutdown(context.Context) {
+	if a.api != nil {
+		a.api.Stop()
+	}
 	a.stop()
 	a.wg.Wait()
 	if a.problems != nil {
@@ -212,7 +230,7 @@ func main() {
 		log.Fatal(err)
 	}
 	defer s.Close()
-	reg, plugins := all.RegistryWithPlugins(filepath.Dir(lib), secrets.OS())
+	reg, plugins, api := all.RegistryFull(filepath.Dir(lib), secrets.OS())
 	// The problem log (T32): Glossa's own messages go there, a panic becomes a plain error, and a crash that
 	// ends the process leaves a marker the next start finds. It never leaves the computer by itself.
 	pl := problems.ForDir(filepath.Dir(lib))
@@ -224,7 +242,7 @@ func main() {
 	pl.Install()
 	slog.Info("Glossa started", "version", core.Version)
 	defer pl.Stop()
-	app := &App{reg: reg, env: &command.Env{Store: s}, shot: screenshotArg(os.Args[1:]), problems: pl, plugins: plugins}
+	app := &App{reg: reg, env: &command.Env{Store: s}, shot: screenshotArg(os.Args[1:]), problems: pl, plugins: plugins, api: api}
 
 	err = wails.Run(&options.App{
 		Title:       "Glossa",
