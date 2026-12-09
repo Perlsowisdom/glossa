@@ -466,9 +466,18 @@ func TestStopEndsWaitingQuestions(t *testing.T) {
 	r := newRig(t)
 	r.on()
 	done := make(chan int, 1)
+	port := r.svc.Status().Port
 	go func() {
-		st, _, _ := r.call("POST", "/v1/connect", "", map[string]any{"name": "Waiting", "levels": []string{"read"}})
-		done <- st
+		// A plain request, not r.call: Stop may close the connection before an answer is written (an error, not
+		// a status), and r.call's t.Fatal must not run outside the test's goroutine.
+		resp, err := r.client.Post("http://127.0.0.1:"+strconv.Itoa(port)+"/v1/connect", "application/json",
+			strings.NewReader(`{"name":"Waiting","levels":["read"]}`))
+		if err != nil {
+			done <- 0
+			return
+		}
+		resp.Body.Close()
+		done <- resp.StatusCode
 	}()
 	for i := 0; i < 100 && len(r.svc.Pending()) == 0; i++ {
 		time.Sleep(20 * time.Millisecond)
