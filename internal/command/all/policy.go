@@ -20,6 +20,7 @@ func applyPolicy(r *command.Registry) {
 		"connect.sync.now", "connect.sync.resolve", "connect.sync.start",
 		"dbl.clear_credentials", "dbl.download", "dbl.set_credentials",
 		"export.data", "highlight.export",
+		"localapi.answer", "localapi.remove", "localapi.settings",
 		"plugin.add_back", "plugin.all_off", "plugin.clear_secret", "plugin.disable", "plugin.enable",
 		"plugin.install", "plugin.invoke", "plugin.set_secret", "plugin.set_setting",
 		"problems.dismiss", "problems.log", "problems.save", "problems.settings",
@@ -51,6 +52,8 @@ func applyPolicy(r *command.Registry) {
 		"plugin.remove", "plugin.set_setting", "plugin.clear_secret", "store.install",
 		// A model must not grant itself rights: the licence of a book or Bible is the person's decision.
 		"library.set_licence", "bible.set_licence",
+		// An app must not turn the local API on or off, answer its own question or remove apps.
+		"localapi.*",
 		// Glossa runs these itself.
 		"update.*", "backup.auto", "sync.auto", "export.print", "search.cancel", "book.set_position",
 	)

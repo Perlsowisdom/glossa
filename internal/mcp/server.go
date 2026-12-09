@@ -11,6 +11,7 @@ import (
 	"encoding/json"
 	"io"
 	"strings"
+	"sync"
 
 	"github.com/Perlsowisdom/glossa/internal/command"
 )
@@ -50,6 +51,7 @@ type Server struct {
 
 	tools  []tool
 	custom map[string]Custom
+	once   sync.Once
 }
 
 // ResultGate limits the result of command id (run with params) to what its sources' licences allow. An
@@ -342,3 +344,62 @@ func toolResult(text string, structured any, isError bool) map[string]any {
 	}
 	return m
 }
+
+// ToolInfo describes one tool the server offers, for a caller that is not an MCP client.
+type ToolInfo struct {
+	Name        string         `json:"name"`
+	Description string         `json:"description"`
+	InputSchema map[string]any `json:"input_schema"`
+	Writes      bool           `json:"writes"`
+}
+
+// Result is what a tool returned: its text, the same as JSON when it is a JSON object, and whether it failed.
+type Result struct {
+	Text    string
+	Data    json.RawMessage
+	IsError bool
+}
+
+// Tools lists the tools the server offers: the core tools, find_command and run_command.
+func (s *Server) Tools() []ToolInfo {
+	s.once.Do(s.build)
+	out := make([]ToolInfo, len(s.tools))
+	for i, t := range s.tools {
+		out[i] = ToolInfo{t.Name, t.Description, t.InputSchema, !t.Annotations.ReadOnlyHint}
+	}
+	return out
+}
+
+// Call runs a tool by name as tools/call does, with all its rules (secret, internal and refused commands
+// are never run, and book text goes through Gate). The error is for a call that is not valid at all.
+func (s *Server) Call(ctx context.Context, name string, args json.RawMessage) (Result, error) {
+	s.once.Do(s.build)
+	raw, err := json.Marshal(map[string]any{"name": name, "arguments": args})
+	if err != nil {
+		return Result{}, err
+	}
+	res, rerr := s.call(ctx, raw)
+	if rerr != nil {
+		return Result{}, &CallError{Code: rerr.Code, Message: rerr.Message}
+	}
+	m, _ := res.(map[string]any)
+	var out Result
+	if c, ok := m["content"].([]any); ok && len(c) > 0 {
+		if t, ok := c[0].(map[string]any); ok {
+			out.Text, _ = t["text"].(string)
+		}
+	}
+	out.IsError, _ = m["isError"].(bool)
+	if d, ok := m["structuredContent"].(json.RawMessage); ok {
+		out.Data = d
+	}
+	return out, nil
+}
+
+// CallError is a call that is not valid: an unknown tool or bad arguments.
+type CallError struct {
+	Code    int
+	Message string
+}
+
+func (e *CallError) Error() string { return e.Message }
