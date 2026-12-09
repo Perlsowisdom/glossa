@@ -47,10 +47,10 @@ func instructions(assistant bool) string {
 }
 
 // offered reports whether a command may be listed and run over MCP.
-func offered(d command.Description) bool { return !d.Secret && !d.Internal }
+func offered(d command.Description) bool { return !d.Secret && !d.Internal && !d.TextRefused }
 
-// Offered reports whether the MCP server lists and runs a command: not one that takes a secret and not
-// one only Glossa's own interface uses.
+// Offered reports whether the MCP server lists and runs a command: not one that takes a secret, not
+// one only Glossa's own interface uses and not one whose book or Bible text cannot be gated.
 func Offered(d command.Description) bool { return offered(d) }
 
 type found struct {
