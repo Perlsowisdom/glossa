@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"time"
 	"unicode"
 	"unicode/utf8"
 
@@ -36,6 +37,7 @@ var permWords = map[string]string{
 	PermSettings:   "permission to keep settings",
 	PermSync:       "permission to take part in sync",
 	PermCite:       "permission to offer sources to cite",
+	PermReading:    "permission to see and set where you are in your books, and how long you read",
 }
 
 // need throws unless one of the permissions was declared.
@@ -232,6 +234,24 @@ func (r *Runtime) installServices(g *goja.Object) {
 		})
 	})
 	_ = g.Set("links", links)
+
+	reading := vm.NewObject()
+	set(reading, "position", func(call goja.FunctionCall) goja.Value {
+		r.need(PermReading)
+		id := r.argString(call, 0, "The book id")
+		return r.async(func(ctx context.Context) (any, error) { return r.readingPosition(ctx, id) })
+	})
+	set(reading, "setPosition", func(call goja.FunctionCall) goja.Value {
+		r.need(PermReading)
+		id, place, asked := r.argString(call, 0, "The book id"), r.argMap(call, 1), time.Now().UnixMilli()
+		return r.async(func(ctx context.Context) (any, error) { return r.readingSetPosition(ctx, id, place, asked) })
+	})
+	set(reading, "sessions", func(call goja.FunctionCall) goja.Value {
+		r.need(PermReading)
+		opts := r.argMap(call, 0)
+		return r.async(func(ctx context.Context) (any, error) { return r.readingSessions(ctx, opts) })
+	})
+	_ = g.Set("reading", reading)
 
 	netObj := vm.NewObject()
 	set(netObj, "fetch", func(call goja.FunctionCall) goja.Value {

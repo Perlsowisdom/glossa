@@ -149,6 +149,9 @@ type SetPlaceParams struct {
 	Spine *int   `json:"spine,omitempty" desc:"EPUB: the chapter's place in the reading order, from 0"`
 	CFI   string `json:"cfi,omitempty" desc:"EPUB: an EPUB CFI; it finds the paragraph, and the chapter when spine is not given"`
 	Page  *int   `json:"page,omitempty" desc:"PDF: the page, from 0"`
+	// AskedAt is when whoever wants the move asked for it, in Unix milliseconds. An open book follows the move only if the
+	// person has not moved since; the reader's own events carry this time.
+	AskedAt int64 `json:"asked_at,omitempty" desc:"When the move was asked for, in Unix milliseconds; an open book follows it only if the person has not moved since"`
 }
 
 // setPlaceCmd moves the saved position the way the reader does (book.set_position, logged like any change). It does not know

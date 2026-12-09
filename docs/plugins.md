@@ -130,6 +130,7 @@ Each is enforced inside Glossa. A call the plugin did not declare throws an erro
 | `books.add` | `glossa.books.add`: add a book; never change or remove one. |
 | `text.read` | `glossa.text.passage` and `glossa.text.book`: read a Bible passage or part of a book, only what the book's licence lets other programs read. |
 | `folder:sync` | **Only a `sync` plugin.** Make, replace and delete Glossa's encrypted sync files in one folder the person picks: `glossa.syncFolder`. No `..`, no links followed, never outside that folder. A sync plugin may not ask for `folder`. |
+| `reading` | `glossa.reading`: where the person is in a book, moving it, and reading sessions; the `readingChanged` handler. Kept on this device. See "Reading position and time". |
 | `secret` | One slot in the computer's password store. |
 | `settings` | The plugin's own settings, as declared. |
 | `sync` | Join "Sync now" and the sync when Glossa opens. |
@@ -157,6 +158,7 @@ The words the install screen shows for each permission above, and the same words
 - `settings`: Keep its own settings.
 - `sync`: Join "Sync now" and the sync when Glossa opens.
 - `cite`: Offer sources for you to cite in your writing. It tells Glossa about them and can't change anything else.
+- `reading`: See and set where you are in your books, and how long you read.
 
 ## The JavaScript level
 
@@ -217,7 +219,6 @@ glossa.ui.notice(text);  glossa.ui.dialog(form);  glossa.ui.stateChanged();
 glossa.ui.open({ kind: "passage", ref });  // or book (bookId, place), note and sermon (id), search (query): only while the person is using the plugin
 ```
 
-- `net.fetch` sets `User-Agent: Glossa/<version>`. HTTPS goes only to the declared hosts, a redirect may not leave them, and a host name that points at this computer or a private network is refused.
 - `sync.decide` is the one rule every connection uses to decide which side wins: compare each side with its
   fingerprint from the last sync. `"ask"` means both changed, and the item goes to the conflict list.
 - `items.books` lists the library's books (`id`, `title`, `subtitle`, `authors`) so a plugin can match an outside item to one, and `items.create("note", { bookId })`
@@ -338,6 +339,33 @@ Detail on single calls that `glossa.d.ts` also says in its comments, and how the
 
 `Check` (the same code the install screen runs, and the one the in-app assistant's draft check uses) reads the folder,
 says in plain words what is wrong, and does a trial load of the code in a runtime that has no permissions at all.
+
+## Reading position and time
+
+A plugin with the `reading` permission ("See and set where you are in your books, and how long you read.") can use `glossa.reading`, and may register
+`readingChanged(bookId)`. Reading time is kept on this device and leaves it only through a plugin the person approved with this permission; Glossa itself sends none of it
+anywhere. Chapters and pages count from 0, as other reading apps count them; times are milliseconds since 1970.
+
+```js
+glossa.reading.position(bookId);                  // { bookId, format: "epub" | "pdf" | "other", spine?, cfi?, page?, updatedAt } or null if never opened
+glossa.reading.setPosition(bookId, { spine, cfi }); // EPUB; or { page } for a PDF. Resolves to the new position
+glossa.reading.sessions({ since, limit });        // [{ id, bookId, start, end, seconds }], oldest first, those that ended at or after `since`
+glossa.register({ readingChanged(bookId) { /* a position or a session changed: sync it */ } });
+```
+
+- **Position.** For an EPUB it is the chapter's `spine` and a `cfi`, the top of the view as an EPUB CFI (`epubcfi(/6/4[ch2]!/4/10/1:0)`); for a PDF, the `page`.
+  `setPosition` is the reader's own move (`book.set_position`), logged like any change. The `cfi` finds the paragraph; one that does not fit the chapter moves to the chapter.
+  If the book is open, the reader follows only when the person has not moved since the plugin asked; otherwise the place is kept for the next time the book opens.
+- **Sessions.** Glossa counts time while a book is open, its window has focus and the person did something (moved the mouse, scrolled, pressed a key) in the last 3
+  minutes. The window sends a beat every 15 seconds; beats at most 45 seconds apart are one session, and a longer silence starts a new one. A session keeps its `id` while it grows,
+  and the last one may still be growing. A beat on its own counts for nothing and is not listed.
+- **`readingChanged(bookId)`** is called when the saved position or a session of that book changed, for plugins that are on and have the permission. It is called at most
+  once a minute for a book: the first change at once, and what happens inside that minute is delivered together when it ends. A plugin is not called for a move it made itself.
+  A plugin that is off, stopped or has no such handler is not called and nothing is lost: read `position` and `sessions` the next time.
+- **Highlight places.** `items.annotations` gives each EPUB highlight a `glossa:ChapterSelector` (`spine` and `startOffset`/`endOffset`) and each PDF highlight a
+  `glossa:PageSelector` (`page` and `boxes`), next to the quote with about 32 characters either side, the CFI and the boxes; `items.placeAnnotations` accepts them.
+  The offsets count UTF-16 code units into the chapter's text: every text node under `<body>` in document order, nothing added between them (text in script, style and head is not counted).
+  Where the offsets or the CFI disagree with the quoted words, the words decide. See the types in `glossa.d.ts`.
 
 ## Commands other apps can run
 

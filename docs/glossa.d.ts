@@ -42,6 +42,10 @@ interface Glossa {
   readonly sync: GlossaSync;
   /** Notices and forms, drawn by Glossa. */
   readonly ui: GlossaUi;
+  // guide:skip (the assistant's guide leaves out what it does not write plugins for, to stay small)
+  /** Where the person is in their books, and how long they read. Needs reading. */
+  readonly reading: GlossaReading;
+  // guide:end
 }
 
 /** A thrown error whose message is for the person can say so: set `plain = true` on it and Glossa shows the message as it
@@ -99,6 +103,11 @@ interface PluginHandlers {
   /** The person turned the plugin off. Forget what should not outlive that (it has a few seconds). It never stops
    *  the switch, and settings, key and links are kept as they are unless you change them here. */
   disabled?(): unknown | Promise<unknown>;
+  // guide:skip
+  /** A book's saved position or a reading session changed (needs reading). Sync what you need to. Glossa calls it at most once a minute for a book: a change inside
+   *  the minute is delivered when it ends. It is not called for a move this plugin made itself. `bookId` is the library book. */
+  readingChanged?(bookId: string): unknown | Promise<unknown>;
+  // guide:end
 }
 
 /** What a command gives back: `text` to read, `data` for a program. */
@@ -246,6 +255,22 @@ interface AnnotationsResult {
   count: number;
   quotesLeftOut: boolean;
 }
+
+// guide:skip
+/** The two places Glossa adds to an annotation's selectors, next to the TextQuoteSelector (whose prefix and suffix give about 32 characters either side), the
+ *  EPUBCFISelector and the SpatialSelector. `items.annotations` gives them and `items.placeAnnotations` accepts them. Where they disagree with the quoted words,
+ *  the words decide.
+ *
+ *  EPUB: `{ type: "glossa:ChapterSelector", spine, startOffset, endOffset }`. `spine` counts the book's reading order from 0. The offsets are UTF-16 code units
+ *  (what JavaScript's `string.length` and `slice` count) into the chapter's text: every text node under `<body>` in document order, joined with nothing between
+ *  them; text in script, style and head is not part of it. `endOffset` is one past the last unit.
+ *
+ *  PDF: `{ type: "glossa:PageSelector", page, boxes }`. `page` counts from 0. Each box is `[left, top, right, bottom]`, fractions of the page from 0 to 1. */
+interface GlossaPlaceSelectors {
+  chapter: { type: "glossa:ChapterSelector"; spine: number; startOffset: number; endOffset: number };
+  page: { type: "glossa:PageSelector"; page: number; boxes: [number, number, number, number][] };
+}
+// guide:end
 
 interface AnnotationSet {
   type: "AnnotationSet";
@@ -561,6 +586,51 @@ interface DialogSpec {
 /** Where `ui.open` shows. `bible` is accepted, but the window uses the Bible the person is reading. */
 type OpenTarget = { kind: "passage"; ref: string; bible?: string } | { kind: "book"; bookId: string; place?: { file?: string; spine?: number; page?: number; para?: number; offset?: number } } |
   { kind: "note" | "sermon"; id: string } | { kind: "search"; query: string };
+
+// guide:skip
+/** Where a book is saved to open. Chapters and pages count from 0. */
+interface ReadingPosition {
+  bookId: string;
+  format: "epub" | "pdf" | "other";
+  /** EPUB: the chapter's place in the reading order. */
+  spine?: number;
+  /** EPUB: the place as an EPUB CFI with the chapter's own part, such as `epubcfi(/6/4[ch2]!/4/10/1:0)`. */
+  cfi?: string;
+  /** PDF: the page. */
+  page?: number;
+  /** When Glossa saved it, in milliseconds since 1970 (what `Date.now()` counts). */
+  updatedAt: number;
+}
+
+/** Where to move to. Give `spine` (and a `cfi`, to find the paragraph) for an EPUB, or `page` for a PDF. A CFI that does not fit the chapter moves to the chapter. */
+interface ReadingPlace {
+  spine?: number;
+  cfi?: string;
+  page?: number;
+}
+
+/** One stretch of reading: a book open, the window in front, and the person doing something in the last few minutes. */
+interface ReadingSession {
+  /** Stays the same while the session grows, so you can tell one you have reported from a longer version of it. */
+  id: string;
+  bookId: string;
+  /** Milliseconds since 1970. */
+  start: number;
+  end: number;
+  /** The time that counted. */
+  seconds: number;
+}
+
+interface GlossaReading {
+  /** Where the book is saved to open, or null if it has never been opened. */
+  position(bookId: string): Promise<ReadingPosition | null>;
+  /** Move the saved position, as turning to that place would (logged like any change). If the book is open, the reader follows only when the person has not moved since you
+   *  asked; otherwise the place is kept for the next time the book opens. Resolves to the new position. */
+  setPosition(bookId: string, place: ReadingPlace): Promise<ReadingPosition>;
+  /** The reading sessions that ended at or after `since` (milliseconds since 1970; default all), oldest first, up to `limit` (default 1000, at most 5000). The last one may still grow. */
+  sessions(options?: { since?: number; limit?: number }): Promise<ReadingSession[]>;
+}
+// guide:end
 
 interface GlossaUi {
   /** Show a short notice. It never blocks. Up to 200 characters, in plain words. */

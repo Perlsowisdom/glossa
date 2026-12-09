@@ -109,6 +109,19 @@ type Registry struct {
 	cmds    map[string]Command
 	books   BookLinker
 	closers []func()
+	afters  map[string][]func(ctx context.Context, env *Env, params json.RawMessage, result any)
+}
+
+// AfterRun registers f to run after the command id has run without an error, with the parameters it was given and what it
+// returned. f runs on the caller's goroutine and must not block: start a goroutine for anything slow. It is how the plugin host
+// hears that a reading position or a reading session changed.
+func (r *Registry) AfterRun(id string, f func(ctx context.Context, env *Env, params json.RawMessage, result any)) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.afters == nil {
+		r.afters = map[string][]func(context.Context, *Env, json.RawMessage, any){}
+	}
+	r.afters[id] = append(r.afters[id], f)
 }
 
 // OnClose registers something to run when the registry is closed: closing a database, say.
@@ -236,6 +249,7 @@ func (r *Registry) Run(ctx context.Context, env *Env, id string, params json.Raw
 	r.mu.RLock()
 	c, ok := r.cmds[id]
 	books := r.books
+	afters := r.afters[id]
 	r.mu.RUnlock()
 	if !ok {
 		return nil, Errorf("unknown_command", "no command %q", id)
@@ -255,6 +269,9 @@ func (r *Registry) Run(ctx context.Context, env *Env, id string, params json.Raw
 			return nil, Errorf("not_found", "%v", err)
 		}
 		return nil, Errorf("failed", "%s: %v", id, err)
+	}
+	for _, f := range afters {
+		f(ctx, env, params, res)
 	}
 	return res, nil
 }

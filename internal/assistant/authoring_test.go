@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/Perlsowisdom/glossa/docs"
 	"github.com/Perlsowisdom/glossa/internal/plugin"
 )
 
@@ -241,5 +242,24 @@ func TestAModelCanWriteAndCheckADraftInOneChat(t *testing.T) {
 	g.must("assistant.chat", map[string]any{"message": "Write me a plugin that counts words"}, &res)
 	if len(res.Tools) != 2 || !strings.Contains(res.Tools[1].Label, "no problems") || !strings.Contains(res.Reply, "```plugin") {
 		t.Fatalf("%+v %s", res.Tools, res.Reply)
+	}
+}
+
+// Reference detail the assistant does not need is marked in glossa.d.ts and left out of the guide, so the guide stays under its cap.
+func TestMarkedPartsOfTheTypesAreLeftOutOfTheGuide(t *testing.T) {
+	if strings.Count(docs.GlossaTypes, "// guide:skip") != strings.Count(docs.GlossaTypes, "// guide:end") {
+		t.Fatal("a guide:skip in glossa.d.ts has no guide:end")
+	}
+	guide, _ := Guide("plugin")
+	for _, gone := range []string{"GlossaReading", "ReadingSession", "guide:skip", "guide:end", "glossa:ChapterSelector"} {
+		if strings.Contains(guide, gone) {
+			t.Errorf("the guide holds %q", gone)
+		}
+	}
+	if !strings.Contains(guide, "interface GlossaItems") || !strings.Contains(guide, "readonly ui: GlossaUi;") {
+		t.Error("the guide lost what is not marked")
+	}
+	if got := dropMarked("a\n// guide:skip x\nb\n// guide:end\nc"); got != "a\nc" {
+		t.Errorf("dropMarked gave %q", got)
 	}
 }

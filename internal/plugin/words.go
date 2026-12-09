@@ -66,6 +66,8 @@ func DescribePerm(s string) string {
 		return "Join \"Sync now\" and the sync when Glossa opens."
 	case PermCite:
 		return "Offer sources for you to cite in your writing. It tells Glossa about them and can't change anything else."
+	case PermReading:
+		return "See and set where you are in your books, and how long you read."
 	case PermLoopbackAsk:
 		return "Talk to one program on this computer, at an address you type in its settings."
 	case "net":
