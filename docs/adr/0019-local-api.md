@@ -1,6 +1,6 @@
 # 0019: A local API on the running app, for other apps on this computer
 
-Status: Proposed (7 December 2026). Waits for the user's approval before any build (T66). Builds on ADR 0009
+Status: Accepted (approved by the user, 9 December 2026, who confirmed it stays off by default). Built in T66. Builds on ADR 0009
 (privacy), 0011 (the licence gate), 0017 (plugins) and T65 (the tidied command surface).
 
 ## Context
