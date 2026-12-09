@@ -1,6 +1,7 @@
 package plugin
 
 import (
+	"context"
 	"fmt"
 	"strings"
 	"time"
@@ -22,8 +23,12 @@ type Services struct {
 	// Secrets that must never appear in a log line (the plugin's key, say).
 	Redact func() []string
 
+	// Open shows a place in Glossa's window (glossa.ui.open). The plugin host calls it only while the person is using the plugin.
+	Open func(ctx context.Context, target map[string]any) error
+
 	Items    Items
 	Books    Books
+	Text     Text
 	Links    Links
 	Settings Settings
 	Secret   Secret
@@ -79,6 +84,7 @@ func (r *Runtime) installGlossa() {
 	ui := vm.NewObject()
 	_ = ui.Set("notice", r.uiNotice)
 	_ = ui.Set("dialog", r.uiDialog)
+	_ = ui.Set("open", r.uiOpen)
 	_ = ui.Set("stateChanged", func(goja.FunctionCall) goja.Value {
 		if r.svc.Changed != nil {
 			r.svc.Changed(r.m.ID)
