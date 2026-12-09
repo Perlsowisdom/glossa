@@ -486,3 +486,14 @@ ships no dictionary: the checking is done by your operating system's own spell c
 through the web view that draws Glossa's window. Your words and your personal dictionary stay with the system.
 For this, the window's own right-click menu (with suggestions and "Add to dictionary") is on in notes, sermons,
 titles and the chat box, and hidden everywhere else.
+
+## Other apps on this computer (T66a, ADR 0019)
+
+Off until you turn it on: Settings → Advanced → Other apps, the switch "Let other apps on this computer use Glossa", or
+`localapi.settings {"enable": true}`. Nothing listens while it is off. While it is on, Glossa listens only while it is
+open, on this computer only (`127.0.0.1` and `::1`). It never uses the internet, and nothing about you or your library
+is sent anywhere by this feature.
+
+Each app asks first. A window shows the app's name and what it wants, and you allow or deny it. Allowed apps are listed
+in Settings → Advanced → Other apps, with what each may do, and Remove stops an app's access at once. Glossa keeps only
+a hash of each app's token. How apps use the API is in `docs/local-api.md`.
