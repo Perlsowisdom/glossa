@@ -1,10 +1,10 @@
 // Settings: grouped pages down the left side, in five folding groups: Look and reading (Appearance, Writing,
 // Right sidebar), Books (Bibles online, Free books, Citations), Your data (Your data, Sync, Privacy, Assistant model),
-// Plugins (Plugins, Find new plugins, each plugin's own page) and Advanced (Updates, Commands, About). Pages are
+// Plugins (Plugins, Find new plugins, each plugin's own page) and Advanced (Other apps, Updates, Commands, About). Pages are
 // addressed as #settings/<page>, so Help and the sidebar can link straight to one.
 
 import { ask } from "../ask";
-import { Message, RunError, run } from "../api";
+import { Message, RunError, onEvent, run } from "../api";
 import { AssistantConfig, CLIInfo, LOCAL_CHOICES, ONLINE_CHOICES, providerLine } from "../assistantwords";
 import { segmented, settingRow, tick, toggleSwitch } from "../controls";
 import { badge, button, clear, field, h } from "../dom";
@@ -17,6 +17,7 @@ import { FOLD_KEY, NAV_GROUPS, NavGroup, isOpen, normalizeFold, opened, toggled 
 import { commandsView } from "./commands";
 import { citationsSection } from "./citations";
 import { pageId } from "../pluginlist";
+import { formatTime } from "../helpers";
 import { Info, PluginList } from "../pluginstate";
 import { ManagerHost, browsePageSection, pluginsSection } from "./plugins";
 import { pluginPage } from "./pluginpage";
@@ -26,6 +27,7 @@ import { logosSection } from "./logos";
 import { readingControls } from "./reader";
 import { setSpell, spellOn } from "../spellcheck";
 import { syncSection } from "./sync";
+import { ApiStatus, AppInfo, PRIVACY_NOTE, SWITCH_HINT, SWITCH_LABEL, levelWords } from "../localapiwords";
 import { refreshUpdates, restartToUpdate } from "../updates";
 import { CHANNELS, Channel, NO_KEY_LINE, UpdateInfo, channelHint, lastCheckedText, lastErrorText, updateAction, versionLine } from "../updatewords";
 
@@ -53,6 +55,7 @@ const PAGES: Page[] = [
   { id: "model", label: "Assistant model", make: modelPage },
   { id: "plugins", label: "Plugins", make: pluginsPage },
   { id: "plugins-browse", label: "Find new plugins", make: browsePage },
+  { id: "apps", label: "Other apps", make: appsPage },
   { id: "updates", label: "Updates", make: updatesPage },
   { id: "commands", label: "Commands", make: commandsPage },
   { id: "about", label: "About", make: aboutPage },
@@ -411,7 +414,7 @@ function privacyPage(host: ManagerHost): PageView {
     card);
 
   async function show() {
-    const [key, cat, ai, ccel, gut, plugins, styles, upd] = await Promise.all([
+    const [key, cat, ai, ccel, gut, plugins, styles, upd, api] = await Promise.all([
       run<KeyStatus>("apibible.status").catch(() => null),
       run<{ enabled: boolean }>("bible.sources").catch(() => null),
       run<AssistantConfig>("assistant.config.get").catch(() => null),
@@ -420,6 +423,7 @@ function privacyPage(host: ManagerHost): PageView {
       run<{ installed: { id: string; name: string; kind: string; enabled: boolean; sends?: string; card?: unknown }[] }>("plugin.list").then((r) => r.installed.filter((p) => p.kind === "connection" || p.kind === "sync")).catch(() => []),
       run<{ enabled: boolean }>("cite.styles.online").catch(() => null),
       run<{ enabled: boolean }>("update.settings.get").catch(() => null),
+      run<ApiStatus>("localapi.settings").catch(() => null),
     ]);
     const aiOn = !!ai && ai.provider !== "off";
     const state = (on: boolean | undefined, label = "On") => (on ? badge(label, "ok") : badge("Off"));
@@ -444,6 +448,7 @@ function privacyPage(host: ManagerHost): PageView {
       upd ? row("Updates", "Looks at GitHub’s releases page once a day. Nothing else is sent.", state(upd.enabled), "updates") : null,
       row("Citation styles", "Downloads styles from the Citation Style Language project. Your searches stay here.", state(styles?.enabled), "citations"),
       ...plugins.map((p) => sendsRow(p.name, p.sends || "Open its page to see what it asks for.", state(p.enabled), p.card ? pageId(p.id) : "plugins")),
+      api ? row("Other apps on this computer", PRIVACY_NOTE, state(api.enabled), "apps") : null,
       row("Assistant", !aiOn ? "Nothing is sent." : `${providerLine(ai!)}. The chat shows what is sent first.`,
         badge(!aiOn ? "Off" : ai!.local ? "On this computer" : "On", aiOn ? "ok" : ""), "model"));
   }
@@ -721,6 +726,44 @@ function hostOf(url?: string): string {
 }
 
 // Advanced ----------------------------------------------------------------------------------------
+
+// Other apps (ADR 0019): the switch for the local API, where it listens, and the apps the person allowed. Nothing
+// here uses the internet; the API listens on this computer only.
+function appsPage(): PageView {
+  const msg = new Message();
+  const card = h("div", { class: "settings-card" });
+  const list = h("div", { class: "settings-card" });
+  const el = pageEl("Other apps", "Other apps on this computer can open places in Glossa and use your library, but only the ones you allow, and only for what you allowed.", card, h("h3", {}, "Allowed apps"), list, msg.el);
+
+  async function setOn(on: boolean) {
+    if ((await msg.attempt(() => run("localapi.settings", { enable: on }))) === undefined) return void show();
+    msg.info(on ? "Other apps can now ask to connect." : "Switched off. No app can reach Glossa now; allowed apps stay in the list.");
+    void show();
+  }
+  async function remove(a: AppInfo) {
+    if ((await msg.attempt(() => run("localapi.remove", { id: a.id }))) === undefined) return;
+    msg.ok(`${a.name} was removed. It has to ask again to connect.`);
+    void show();
+  }
+  async function show() {
+    const [st, apps] = await Promise.all([
+      msg.attempt(() => run<ApiStatus>("localapi.settings")),
+      msg.attempt(() => run<AppInfo[]>("localapi.apps")),
+    ]);
+    if (!st || !apps) return;
+    clear(card,
+      toggleSwitch({ label: SWITCH_LABEL, checked: st.enabled, hint: SWITCH_HINT, onChange: (on) => void setOn(on) }),
+      st.enabled ? settingRow("Address", "Apps find the port in a small file in Glossa's settings folder.", h("span", { class: "setting-value" }, st.address ? h("code", { id: "localapi-address" }, st.address) : "Not listening")) : null);
+    clear(list, ...(apps.length === 0
+      ? [h("p", { class: "hint" }, "No apps are allowed yet. An app asks first, and a window opens here for you to allow or deny it.")]
+      : apps.map((a) => settingRow(a.name, `Can ${levelWords(a.levels).join(", ")}. Connected ${formatTime(a.connected_at)}.`,
+        button("Remove", () => void remove(a), { "aria-label": `Remove ${a.name}` })))));
+  }
+  onEvent("localapi:changed", () => {
+    if (el.isConnected) void show();
+  });
+  return { el, show };
+}
 
 function commandsPage(): PageView {
   const v = commandsView();

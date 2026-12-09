@@ -27,6 +27,7 @@ import { notesSectionView } from "./views/notes";
 import { plansView } from "./views/plans";
 import { readerView } from "./views/reader";
 import { follow, reportView } from "./views/report";
+import { startLocalApi } from "./localapi";
 import { highlightsView } from "./highlightspanel";
 import { searchFor, searchView } from "./views/search";
 import { sermonsView } from "./views/sermons";
@@ -236,6 +237,15 @@ function boot(tries = 10) {
   window.addEventListener("focus", () => void biblesChanged());
   void startUpdates();
   startProblems();
+  startLocalApi({
+    // Another app asked to open a place: use the same routes as a link inside Glossa.
+    address: (a) => {
+      if (follow(a)) return;
+      if (location.hash === a) show(a.slice(1));
+      else location.hash = a;
+    },
+    search: (q) => searchFor(q),
+  });
   void startSync();
   void applyInstalledThemes();
   void refreshConnections();
