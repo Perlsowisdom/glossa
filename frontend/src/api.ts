@@ -80,9 +80,11 @@ export async function runRaw(id: string, params: string): Promise<string> {
 }
 
 let cached: CommandInfo[] | null = null;
-export async function commands(): Promise<CommandInfo[]> {
+// fresh asks again: a plugin's commands come and go while Glossa runs.
+export async function commands(fresh = false): Promise<CommandInfo[]> {
   const app = bound();
   if (!app) return [];
+  if (fresh) cached = null;
   cached ??= await app.Commands();
   return cached;
 }

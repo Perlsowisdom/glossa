@@ -552,6 +552,11 @@ dl.info dd { margin: 0; }
 .cmd-list .setting-label { overflow-wrap: anywhere; }
 .cmd-list .badge { margin-left: 6px; }
 .cmd-list li.on .setting-label { color: var(--accent); }
+.cmd-list li.cmd-group { padding: 10px 12px 2px; }
+.cmd-list li.cmd-group h4 { margin: 0; }
+.cmd-list li.cmd-group p { margin: 2px 0 6px; }
+.plugin-commands ul { margin: 4px 0; padding-left: 1.2em; }
+.plugin-commands .badge { margin-left: 4px; }
 #cmd-filter { width: 100%; max-width: 28rem; margin: 0; }
 .console.settings-card { padding: 12px 16px; margin-top: 12px; }
 .console textarea { min-height: 120px; }

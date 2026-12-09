@@ -44,6 +44,9 @@ func needed(m Manifest) []neededHandler {
 			break
 		}
 	}
+	if len(m.Commands) > 0 {
+		out = append(out, neededHandler{"command", "plugin.json declares commands"})
+	}
 	if m.Settings != nil && len(m.Settings.Buttons) > 0 {
 		hasOwn := false
 		for _, b := range m.Settings.Buttons {

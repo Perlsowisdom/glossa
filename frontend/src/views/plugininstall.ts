@@ -67,6 +67,7 @@ function installScreen(c: Check, from: string): Promise<boolean> {
       reviewedUpdate
         ? h("div", { class: "plugin-permissions" }, c.more_permissions?.length ? [h("h4", {}, "This update also asks to"), h("ul", {}, c.more_permissions.map((p) => h("li", {}, p)))] : h("p", { class: "hint" }, "It asks for nothing new."))
         : c.permissions.length ? h("div", { class: "plugin-permissions" }, h("h4", {}, "It asks to"), h("ul", {}, c.permissions.map((p) => h("li", {}, p)))) : (m.kind === "theme" ? null : h("p", { class: "hint" }, "It asks for nothing.")),
+      c.adds_commands ? h("p", { class: "plugin-commands", "data-plugin-commands": "1" }, c.adds_commands) : null,
       !reviewedUpdate && c.more_permissions?.length ? h("p", { class: "msg warn plugin-more" }, `This update asks for more than before: ${c.more_permissions.join(" ")}`) : null,
       c.dropped?.length ? h("div", { class: "plugin-dropped" }, h("h4", {}, "Left out of the theme"), h("p", { class: "hint" }, "A theme can only set Glossa’s colours, sizes and fonts."), h("ul", {}, c.dropped.map((d) => h("li", {}, d)))) : null,
       h("p", { class: "hint" }, from),

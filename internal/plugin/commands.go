@@ -25,6 +25,7 @@ func Register(r *command.Registry, dir string, s secrets.Store, builtin fs.FS) *
 	m.Store = StoreConfigFromEnv()
 	cite.SetProviders(r, m.CiteProviders)
 	r.OnClose(m.Close)
+	defer m.syncAllCommands() // the commands of the plugins that are on
 	r.Add(
 		command.Define("plugin.list", "List the installed plugins and themes with their switches, what each can do in plain words, and the ones that come with Glossa and can be added back.", false, m.list),
 		command.Define("plugin.check_file", "Check a plugin folder or .zip the person chose, and say what it is, what it asks for, what is wrong with it, and whether it is an update. Installs nothing.", false, m.checkFile),
@@ -230,6 +231,7 @@ func (m *Manager) finish(ctx context.Context, env *command.Env, dir string, from
 	if err := m.save(e); err != nil {
 		return Info{}, err
 	}
+	m.syncCommands(id)
 	m.invalidate(id)
 	return m.info(ctx, env, e), nil
 }
@@ -275,10 +277,12 @@ func (m *Manager) setEnabled(ctx context.Context, env *command.Env, id string, o
 	if err := m.save(e); err != nil {
 		return Info{}, err
 	}
+	m.syncCommands(id) // a plugin's commands follow its switch
 	if on && e.Manifest.Kind != KindTheme && !m.AllOff() {
 		if _, err := m.runtime(env, id); err != nil {
 			e.State.Enabled = false
 			_ = m.save(e)
+			m.syncCommands(id)
 			return Info{}, err
 		}
 	}
@@ -300,6 +304,7 @@ func (m *Manager) allOff(ctx context.Context, env *command.Env, p AllOffParams) 
 	if err := m.setAllOff(p.Off); err != nil {
 		return AllOffOut{}, command.Errorf("failed", "could not save the switch: %v", err)
 	}
+	defer m.syncAllCommands() // while every plugin is off, none of their commands is there
 	if p.Off {
 		for _, e := range m.installed() {
 			m.stop(e.Manifest.ID) // closed without running any code of theirs
@@ -380,6 +385,7 @@ func (m *Manager) remove(ctx context.Context, env *command.Env, p RemoveParams) 
 	if err := os.RemoveAll(e.Dir); err != nil {
 		return out, err
 	}
+	m.syncCommands(p.ID)
 	m.invalidate(p.ID)
 	return out, nil
 }

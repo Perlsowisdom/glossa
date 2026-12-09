@@ -13,6 +13,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/Perlsowisdom/glossa/internal/cite"
 	"github.com/Perlsowisdom/glossa/internal/command/core"
@@ -80,6 +81,35 @@ type Button struct {
 	Action string `json:"action,omitempty"`
 }
 
+// CommandArg is one argument of a command a plugin adds.
+type CommandArg struct {
+	Type        string   `json:"type"` // string, number, integer or boolean
+	Description string   `json:"description"`
+	Required    bool     `json:"required,omitempty"`
+	Enum        []string `json:"enum,omitempty"` // for a string: the values allowed
+}
+
+// Command is a command a plugin adds for other apps and AI tools to run. Glossa lists it as plugin.<pluginId>.<id>
+// while the plugin is installed and on.
+type Command struct {
+	ID          string `json:"id"`
+	Description string `json:"description"`
+	// Writes says the command changes the library, settings or files. A plugin with a permission that can change the library
+	// is treated as writing whatever it says, because Glossa cannot see what its code does.
+	Writes bool                  `json:"writes,omitempty"`
+	Args   map[string]CommandArg `json:"args,omitempty"`
+}
+
+// Limits on the commands a plugin adds.
+const (
+	MaxCommands       = 20
+	MaxCommandArgs    = 12
+	MaxCommandDescLen = 300
+)
+
+// CommandWrites are the permissions that can change the library.
+var CommandWrites = []string{PermItemsWrite, PermBooksAdd, PermLinks}
+
 // SyncWords are the words and the default of a plugin that joins Sync now and the sync when Glossa opens, for one
 // that does not "sync" in both directions (a plugin that only brings things in says "Import from X now").
 type SyncWords struct {
@@ -116,6 +146,7 @@ type Manifest struct {
 	Sends    string     `json:"sends,omitempty"`
 	Links    string     `json:"links,omitempty"` // "device" or "library", with the links permission
 	Menus    []Menu     `json:"menus,omitempty"`
+	Commands []Command  `json:"commands,omitempty"`
 	Settings *Card      `json:"settings,omitempty"`
 	Sync     *SyncWords `json:"sync,omitempty"`
 }
@@ -126,6 +157,8 @@ var (
 	spdxRe    = regexp.MustCompile(`^[A-Za-z0-9.+-]+( (AND|OR|WITH) [A-Za-z0-9.+-]+)*$`)
 	hostRe    = regexp.MustCompile(`^([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$`)
 	fieldIDRe = regexp.MustCompile(`^[a-z][a-zA-Z0-9]*$`)
+	// commandIDRe is a command's id and an argument's name: lowercase words and underscores.
+	commandIDRe = regexp.MustCompile(`^[a-z][a-z0-9]*(_[a-z0-9]+)*$`)
 )
 
 // Limits on a plugin folder's files, in bytes.
@@ -416,8 +449,8 @@ func (m Manifest) validateInterface() []string {
 	var out []string
 	bad := func(format string, a ...any) { out = append(out, fmt.Sprintf(format, a...)) }
 	if m.Kind == KindTheme {
-		if len(m.Menus) > 0 || m.Settings != nil {
-			bad("A theme has no menus or settings card.")
+		if len(m.Menus) > 0 || m.Settings != nil || len(m.Commands) > 0 {
+			bad("A theme has no menus, commands or settings card.")
 		}
 		return out
 	}
@@ -428,7 +461,11 @@ func (m Manifest) validateInterface() []string {
 		if m.Links != "" {
 			bad("A sync plugin keeps no links.")
 		}
+		if len(m.Commands) > 0 {
+			bad("A sync plugin adds no commands.")
+		}
 	}
+	out = append(out, m.validateCommands()...)
 	ids := map[string]bool{}
 	for _, e := range m.Menus {
 		switch {
@@ -555,6 +592,74 @@ func (m Manifest) validateInterface() []string {
 	return out
 }
 
+// canWrite says whether the plugin's commands count as writing: it has a permission that can change the library.
+func (m Manifest) canWrite() bool {
+	for _, p := range m.Permissions {
+		if contains(CommandWrites, p) {
+			return true
+		}
+	}
+	return false
+}
+
+// WritesFor says whether a command is marked as writing: it says so, or its plugin has a permission that can change
+// the library (Glossa can't see what the code does, so it errs safe).
+func (m Manifest) WritesFor(c Command) bool { return c.Writes || m.canWrite() }
+
+func (m Manifest) validateCommands() []string {
+	var out []string
+	bad := func(format string, a ...any) { out = append(out, fmt.Sprintf(format, a...)) }
+	if len(m.Commands) == 0 {
+		return nil
+	}
+	if m.Main == "" {
+		bad("Commands need code to answer them.")
+	}
+	if len(m.Commands) > MaxCommands {
+		bad("A plugin adds at most %d commands, and this one has %d.", MaxCommands, len(m.Commands))
+	}
+	seen := map[string]bool{}
+	for _, c := range m.Commands {
+		switch {
+		case !commandIDRe.MatchString(c.ID) || len(c.ID) > 40:
+			bad("The command id %q is not allowed: use lowercase words joined by underscores, up to 40 characters.", c.ID)
+		case seen[c.ID]:
+			bad("Two commands share the id %q.", c.ID)
+		}
+		seen[c.ID] = true
+		if d := strings.TrimSpace(c.Description); d == "" {
+			bad("The command %q has no description.", c.ID)
+		} else if n := utf8.RuneCountInString(d); n > MaxCommandDescLen {
+			bad("The description of the command %q is too long: %d characters, and %d is the most.", c.ID, n, MaxCommandDescLen)
+		} else if strings.ContainsAny(d, "<>") {
+			bad("The description of the command %q has markup in it. Use plain words.", c.ID)
+		}
+		if c.Writes && !m.canWrite() {
+			bad("The command %q says it writes, but the plugin has no permission that can change your library (%s).", c.ID, strings.Join(CommandWrites, ", "))
+		}
+		if len(c.Args) > MaxCommandArgs {
+			bad("The command %q has %d arguments, and %d is the most.", c.ID, len(c.Args), MaxCommandArgs)
+		}
+		for name, a := range c.Args {
+			if !commandIDRe.MatchString(name) || len(name) > 40 {
+				bad("The argument %q of the command %q is not allowed: use lowercase words joined by underscores.", name, c.ID)
+			}
+			switch a.Type {
+			case "string", "number", "integer", "boolean":
+			default:
+				bad("The argument %q of the command %q has the type %q (use string, number, integer or boolean).", name, c.ID, a.Type)
+			}
+			if len(a.Enum) > 0 && a.Type != "string" {
+				bad("The argument %q of the command %q has choices, so its type is string.", name, c.ID)
+			}
+			if n := utf8.RuneCountInString(strings.TrimSpace(a.Description)); n == 0 || n > 200 {
+				bad("The argument %q of the command %q needs a description of up to 200 characters.", name, c.ID)
+			}
+		}
+	}
+	return out
+}
+
 func contains(list []string, s string) bool {
 	for _, x := range list {
 		if x == s {
@@ -569,8 +674,10 @@ type Report struct {
 	Manifest    Manifest `json:"manifest"`
 	Problems    []string `json:"problems" desc:"What is wrong, in plain words; empty when the plugin is fine"`
 	Permissions []string `json:"permissions" desc:"What the plugin asks for, in plain words"`
-	Dropped     []string `json:"dropped,omitempty" desc:"For a theme: what was left out of its stylesheet"`
-	Theme       string   `json:"theme_css,omitempty" desc:"For a theme: the stylesheet that will be used"`
+	// AddsCommands is the install screen's line about the commands the plugin adds for other apps, or empty.
+	AddsCommands string   `json:"adds_commands,omitempty" desc:"Says which commands it adds for other apps to run, when it adds any"`
+	Dropped      []string `json:"dropped,omitempty" desc:"For a theme: what was left out of its stylesheet"`
+	Theme        string   `json:"theme_css,omitempty" desc:"For a theme: the stylesheet that will be used"`
 }
 
 // OK is true when nothing is wrong.
@@ -597,6 +704,7 @@ func CheckWith(dir string, o CheckOptions) Report {
 	r.Manifest = m
 	r.Problems = m.Validate(o)
 	r.Permissions = DescribePerms(m.Permissions)
+	r.AddsCommands = DescribeCommands(m)
 	if m.Kind == KindTheme {
 		return checkTheme(dir, m, r)
 	}

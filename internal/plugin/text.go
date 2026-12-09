@@ -324,10 +324,7 @@ func openRequest(t map[string]any) (map[string]any, error) {
 // answered): a plugin cannot move Glossa's window around on its own.
 func (r *Runtime) uiOpen(call goja.FunctionCall) goja.Value {
 	t := r.argMap(call, 0)
-	r.curMu.Lock()
-	inv := r.cur
-	r.curMu.Unlock()
-	if inv == nil {
+	if r.person() == nil {
 		r.throw("a place can only be opened while the person is using the plugin")
 	}
 	req, err := openRequest(t)

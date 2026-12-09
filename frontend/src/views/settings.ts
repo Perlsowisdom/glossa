@@ -128,7 +128,7 @@ export function settingsView() {
   };
 
   function setPluginPages(installed: Info[]) {
-    const next: Page[] = installed.filter((p) => p.card && p.kind !== "theme")
+    const next: Page[] = installed.filter((p) => (p.card || p.commands?.length) && p.kind !== "theme")
       .map((p) => ({ id: pageId(p.id), label: p.name, make: () => pluginPage(p.id, host) }));
     if (next.map((p) => p.id + p.label).join("|") === pluginPages.map((p) => p.id + p.label).join("|")) return;
     pluginPages = next;
@@ -420,7 +420,7 @@ function privacyPage(host: ManagerHost): PageView {
       run<AssistantConfig>("assistant.config.get").catch(() => null),
       run<{ enabled: boolean }>("ccel.settings").catch(() => null),
       run<{ enabled: boolean }>("gutenberg.settings").catch(() => null),
-      run<{ installed: { id: string; name: string; kind: string; enabled: boolean; sends?: string; card?: unknown }[] }>("plugin.list").then((r) => r.installed.filter((p) => p.kind === "connection" || p.kind === "sync")).catch(() => []),
+      run<{ installed: { id: string; name: string; kind: string; enabled: boolean; sends?: string; card?: unknown; commands?: unknown[] }[] }>("plugin.list").then((r) => r.installed.filter((p) => p.kind === "connection" || p.kind === "sync")).catch(() => []),
       run<{ enabled: boolean }>("cite.styles.online").catch(() => null),
       run<{ enabled: boolean }>("update.settings.get").catch(() => null),
       run<ApiStatus>("localapi.settings").catch(() => null),
@@ -447,7 +447,7 @@ function privacyPage(host: ManagerHost): PageView {
       row("Bibles online", "Reads Bibles from API.Bible with your own key.", state(key?.key_set), "online"),
       upd ? row("Updates", "Looks at GitHub’s releases page once a day. Nothing else is sent.", state(upd.enabled), "updates") : null,
       row("Citation styles", "Downloads styles from the Citation Style Language project. Your searches stay here.", state(styles?.enabled), "citations"),
-      ...plugins.map((p) => sendsRow(p.name, p.sends || "Open its page to see what it asks for.", state(p.enabled), p.card ? pageId(p.id) : "plugins")),
+      ...plugins.map((p) => sendsRow(p.name, p.sends || "Open its page to see what it asks for.", state(p.enabled), p.card || p.commands?.length ? pageId(p.id) : "plugins")),
       api ? row("Other apps on this computer", PRIVACY_NOTE, state(api.enabled), "apps") : null,
       row("Assistant", !aiOn ? "Nothing is sent." : `${providerLine(ai!)}. The chat shows what is sent first.`,
         badge(!aiOn ? "Off" : ai!.local ? "On this computer" : "On", aiOn ? "ok" : ""), "model"));

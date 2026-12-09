@@ -85,6 +85,12 @@ To find commands about reading plans first:
   JSON-RPC errors: -32700 parse error, -32600 invalid request, -32601 method not found, -32602 invalid
   params (including an unknown tool).
 
+### Commands that plugins add
+
+A plugin can add commands (`plugin.<plugin>.<name>`). They show up in `find_command` and run with `run_command` like any other, but only
+while the plugin is installed and on. A plugin that can change the library counts as writing, and one that can read text has its results
+passed through the licence check. A plugin command is never marked secret or only for Glossa's own window. See `docs/plugins.md`.
+
 ### What is never offered over MCP
 
 `find_command` does not list these, and `run_command` refuses them with a plain message.

@@ -93,9 +93,18 @@ interface PluginHandlers {
    *  Throw an error with `plain = true` to give the person a sentence ("Zotero is not running."). Throw one with `code` set to "not_found"
    *  when the source is not there. */
   cite?(call: CiteCall): CiteReply | Promise<CiteReply>;
+  /** Runs a command declared in plugin.json's "commands" when another app runs it. `args` is already checked. Return `{ text, data }` or a string (the text).
+   *  Nobody is using the plugin then, so glossa.ui.dialog and glossa.ui.open throw. */
+  command?(id: string, args: Record<string, unknown>, context: { via: "command" }): CommandResult | string | void | Promise<CommandResult | string | void>;
   /** The person turned the plugin off. Forget what should not outlive that (it has a few seconds). It never stops
    *  the switch, and settings, key and links are kept as they are unless you change them here. */
   disabled?(): unknown | Promise<unknown>;
+}
+
+/** What a command gives back: `text` to read, `data` for a program. */
+interface CommandResult {
+  text?: string;
+  data?: unknown;
 }
 
 /** What Glossa asks of a plugin that offers sources to cite. */
@@ -558,7 +567,7 @@ interface GlossaUi {
   notice(text: string): void;
   /** Ask the person with a form drawn by Glossa. Resolves to the answers by field id, or null if closed. Only while the person is using the plugin. */
   dialog(form: DialogSpec): Promise<Record<string, unknown> | null>;
-  /** Show a place in Glossa's window. No permission, but like `dialog` only while the person is using the plugin (menu entry, button, form answered); else it throws. */
+  /** Show a place in Glossa's window. No permission, but like `dialog` only while the person is using the plugin (menu entry, button, form answered); else it throws, and never inside a command. */
   open(target: OpenTarget): Promise<void>;
   /** Say that something ready() depends on has changed (a key was saved, a folder chosen), so Glossa asks ready() again. */
   stateChanged(): void;

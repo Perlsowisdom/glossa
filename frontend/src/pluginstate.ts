@@ -9,13 +9,13 @@ export interface Card { id: string; name: string; fields: CardField[]; buttons: 
 export interface Info {
   id: string; name: string; version: string; author: string; licence: string; kind: Kind; description?: string;
   enabled: boolean; not_reviewed: boolean; built_in: boolean; permissions: string[]; status?: string; status_text?: string;
-  card?: { fields?: Field[]; buttons?: unknown[] }; can_sync: boolean; links: number; sync_words?: { button?: string; openLabel?: string };
+  card?: { fields?: Field[]; buttons?: unknown[] }; can_sync: boolean; commands?: { id: string; description: string; writes: boolean }[]; links: number; sync_words?: { button?: string; openLabel?: string };
 }
 export interface Included { id: string; name: string; version: string; description?: string }
 export interface PluginList { installed: Info[]; included: Included[]; all_off: boolean }
 export interface Check {
   manifest: { id: string; name: string; version: string; author: string; licence: string; kind: Kind; description?: string };
-  problems: string[]; permissions: string[]; dropped?: string[]; not_reviewed: boolean; installed: boolean; from_version?: string; more_permissions?: string[];
+  problems: string[]; permissions: string[]; adds_commands?: string; dropped?: string[]; not_reviewed: boolean; installed: boolean; from_version?: string; more_permissions?: string[];
 }
 export interface StoreItem {
   id: string; name: string; kind: Kind; version: string; author: string; licence: string; description: string; permissions: string[];
