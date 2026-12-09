@@ -241,6 +241,18 @@ open was dropped, duplicates were merged, and the dates of the original notes ar
 - Network sync plugins (WebDAV and the like) need a way to send a large file's pieces over the network; `glossa.net.fetch`
   carries text only (ADR 0017's T52a addendum).
 
+### Local API (T66a, T66b, 9 December 2026)
+
+- The T66a report is not in the repository, so this list has only what the code shows. Check it against that report.
+- `POST /v1/open` answers `{"opened":true}` for a book, note or sermon id without checking that the item exists. Only a passage
+  is checked (`verse.parse`). Decide whether to check the others.
+- A second app that connects under the same name replaces the first one's token at once, so both cannot stay connected.
+  Decide whether to refuse that, or to key apps some other way.
+- The pause after wrong tokens stops only new connection requests. Calls with a wrong token still get a 401 at full speed.
+  Decide whether that is enough.
+- ADR 0019 and the T66a brief say changes are recorded "by" the app. The code writes ` via <app>` in the command column,
+  and `docs/local-api.md` says "via". Pick one and change the other.
+
 
 ## Fixed
 
