@@ -8,6 +8,8 @@ appears through `find_command` without any change to the server.
 Supported protocol versions: 2025-06-18, 2025-03-26 and 2024-11-05 (the server answers with the
 client's version when it knows it, and with 2025-06-18 otherwise). It offers the `tools` capability.
 
+An app that needs to reach the Glossa window that is already open, rather than the library file, uses the local API instead. See `docs/local-api.md`.
+
 ## Add it to a client
 
 Most clients take a JSON entry like this (Claude Desktop, Claude Code `.mcp.json`, and others):

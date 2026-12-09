@@ -241,6 +241,20 @@ open was dropped, duplicates were merged, and the dates of the original notes ar
 - Network sync plugins (WebDAV and the like) need a way to send a large file's pieces over the network; `glossa.net.fetch`
   carries text only (ADR 0017's T52a addendum).
 
+### Local API (T66a, T66b, 9 December 2026)
+
+- A write token can run any writing command that is not secret or internal (for example `backup.create`, `export.data`),
+  as MCP's `run_command` can. ADR 0019 doesn't narrow it; decide whether it should.
+- A call that times out answers 504 at once, but the command keeps running until it notices its cancelled context.
+- No Go test feeds real book text through the gate from the API; it only checks the gate is wired (the gate is T65c's).
+- On Windows, bringing the window to the front for `/v1/open` may only flash it in the taskbar.
+- `POST /v1/open` answers `{"opened":true}` for a book, note or sermon id without checking that the item exists. Only a passage
+  is checked (`verse.parse`). Decide whether to check the others.
+- A second app that connects under the same name replaces the first one's token at once, so both cannot stay connected.
+  Decide whether to refuse that, or to key apps some other way.
+- The pause after wrong tokens stops only new connection requests. Calls with a wrong token still get a 401 at full speed.
+  Decide whether that is enough.
+
 
 ## Fixed
 
