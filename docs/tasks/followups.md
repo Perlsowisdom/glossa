@@ -201,6 +201,22 @@ open was dropped, duplicates were merged, and the dates of the original notes ar
 - `frontend/e2e/store-shots.mjs` still opens `#settings/privacy` for the store screenshots. Privacy is now an overview, so
   decide whether the store screenshots should be taken again with the new Settings. The script was not run. [6 Dec]
 
+### CLI and MCP (T65a, T65b, 7 December 2026)
+
+- The plugin API keeps `itemId` in the menu handler (`menu({ id, where, itemId })`), in `plugin.invoke`'s `arg` and in
+  `docs/glossa.d.ts`; only the `plugin.menu` command's parameter became `item_id`. Rename the plugin API's field with
+  the plugin API task (T67). [7 Dec]
+- Old command ids and the two renamed parameters stop working, with no alias, as the alpha rule says. Saved scripts,
+  client setups and notes need the new names (`docs/tasks/T65a-renames.md`). Rows already in the change history keep
+  the old names. [7 Dec]
+- An MCP client that kept the old list of 263 tools sees the new 16 only after it reconnects. [7 Dec]
+- A command that returns book or Bible text is gated over MCP only when it is marked `MarkText` in
+  `internal/command/all/policy.go`. The tests check the marked ones; nothing yet finds an unmarked one. [7 Dec]
+- A command that changes something but is not listed in the `MarkWrites` list reads as read-only over MCP, and a new
+  command is offered unless it is listed in `MarkSecret` or `MarkInternal`. Check the lists when a command is added. [7 Dec]
+- `find_command` ranks by words over ids, summaries and parameter names. It has not been checked against the questions
+  people ask with a real library. [7 Dec]
+
 ### Calibre plugin (T56a, 5 December 2026)
 
 - Highlights are not checked against a real Calibre. The viewer addresses (`ROUTES` in `plugins/calibre/src/api.ts`) come from
