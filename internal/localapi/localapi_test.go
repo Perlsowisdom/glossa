@@ -56,6 +56,7 @@ func newRig(t *testing.T) *rig {
 	reg, _, svc := all.RegistryFull(dir, secrets.NewMemory())
 	r := &rig{t: t, dir: dir, svc: svc, store: s, reg: reg,
 		client: &http.Client{Transport: &http.Transport{DisableKeepAlives: true}, Timeout: 20 * time.Second}}
+	svc.Port = 0 // any free port, so tests never meet a real Glossa
 	svc.ApproveTimeout, svc.CallTimeout = 3*time.Second, 5*time.Second
 	svc.Attach(reg, &command.Env{Store: s}, "test", r.emit, nil)
 	t.Cleanup(func() {
@@ -483,5 +484,26 @@ func TestStopEndsWaitingQuestions(t *testing.T) {
 		}
 	case <-time.After(5 * time.Second):
 		t.Fatal("the request was not ended by Stop")
+	}
+}
+
+func TestPortFallsBackWhenTheDefaultIsTaken(t *testing.T) {
+	r := newRig(t)
+	if localapi.New(t.TempDir()).Port != localapi.DefaultPort {
+		t.Fatal("the default port is not the fixed one")
+	}
+	taken, err := net.Listen("tcp4", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer taken.Close()
+	want := taken.Addr().(*net.TCPAddr).Port
+	r.svc.Port = want
+	got := r.on()
+	if got == want || got < want || got >= want+10 {
+		t.Fatalf("listening on %d with %d taken", got, want)
+	}
+	if st, _, _ := r.call("GET", "/v1/me", "", nil); st != 401 {
+		t.Fatalf("the fallback port does not answer: %d", st)
 	}
 }

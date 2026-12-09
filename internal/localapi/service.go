@@ -45,7 +45,7 @@ const (
 // and off with SetEnabled. The zero values of the timing fields are the real ones.
 type Service struct {
 	Dir string // Glossa's settings folder (holds localapi.json and the port file)
-	// Port is the first port to try; 0 lets the system choose (tests).
+	// Port is the first port to try (DefaultPort); 0 lets the system choose (tests).
 	Port int
 	// ApproveTimeout is how long a connection request waits for the person (default 2 minutes), CallTimeout
 	// how long one call may run (default 60 seconds) and Pause how long new connection requests wait after
@@ -70,7 +70,7 @@ type Service struct {
 
 // New loads the saved state from dir. Nothing listens yet.
 func New(dir string) *Service {
-	return &Service{Dir: dir, st: loadState(dir), pending: map[string]*ask{}}
+	return &Service{Dir: dir, Port: DefaultPort, st: loadState(dir), pending: map[string]*ask{}}
 }
 
 // Attach gives the service what it serves: the commands, the open library, a way to tell the interface
