@@ -67,11 +67,16 @@ the list in use.
 
 ## Plugins that ship with Glossa
 
-Some plugins come inside Glossa: Any, Readwise, Obsidian, Zotero, Calibre and Folder sync. Each is installed, turned off, the first
+Some plugins come inside Glossa: Any, Readwise, Obsidian, Zotero, Calibre, BookFusion and Folder sync. Each is installed, turned off, the first
 time a library is used on a device, with no download. The person turns it on in Settings → Plugins. Remove deletes its
 code, settings and key and, if the person agrees, keeps its links; a removed one stays removed and is offered under
 "Included with Glossa", where Add back puts it back. Their source is TypeScript in `plugins/<id>/src` in the repository,
 bundled to the one file Glossa embeds by `npm run build` in `plugins/` (esbuild); a test fails when the two differ.
+
+**BookFusion** (T68b, `plugins/bookfusion/`) adds books from the person's BookFusion library, links books by title (the person always picks), and keeps highlights,
+the reading position and, only if switched on, reading time in step. It declares `net:www.bookfusion.com`, `secret`, `settings`, `links`, `items.write`, `highlights.edit`, `books.add`,
+`reading` and `sync`. It signs in with BookFusion's device code (the password never reaches Glossa), uses the client id `glossa` (BookFusion must issue it), and syncs on Sync now, when
+Glossa opens and when a book's position or reading time changes, at most once a minute per book. A highlight deleted in BookFusion goes to Glossa's bin. See its README.
 
 ## plugin.json
 
@@ -99,7 +104,7 @@ bundled to the one file Glossa embeds by `npm run build` in `plugins/` (esbuild)
 
 | Field | Rule |
 | --- | --- |
-| `id` | Lowercase letters, digits and single dashes, up to 40 characters. Not the id of a plugin that comes with Glossa (`any`, `readwise`, `obsidian`, `zotero`, `calibre`, `sync`, `foldersync`). |
+| `id` | Lowercase letters, digits and single dashes, up to 40 characters. Not the id of a plugin that comes with Glossa (`any`, `readwise`, `obsidian`, `zotero`, `calibre`, `bookfusion`, `sync`, `foldersync`). |
 | `name`, `author`, `description` | Plain words. No code or markup. |
 | `version` | A version number such as `1.2.0`. |
 | `licence` | An SPDX name such as `MIT` or `Apache-2.0`. |

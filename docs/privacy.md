@@ -495,6 +495,21 @@ through the web view that draws Glossa's window. Your words and your personal di
 For this, the window's own right-click menu (with suggestions and "Add to dictionary") is on in notes, sermons,
 titles and the chat box, and hidden everywhere else.
 
+## Plugin: BookFusion (T68b, ADR 0017)
+
+The BookFusion plugin ships with Glossa and is off until you turn it on in Settings → Plugins. It talks only to `www.bookfusion.com`, and only after you sign in on
+BookFusion's own page with a code (Glossa never sees your password; the token it gets is kept in your system keychain). What it sends, and when:
+
+| You do this | Glossa sends BookFusion |
+| --- | --- |
+| Sign in | Glossa's client name, then the code BookFusion gave |
+| Add a book from BookFusion, or search to match one | Your search words; the id of the book you chose |
+| Sync now, Glossa opens, or you read or close a linked book (at most once a minute per book) | For linked books only: highlights (the words, their place, colour, note; a deletion) and your place in the book |
+| The switch "Send reading time to BookFusion" is on | Which linked books you read, with start, end and seconds, from when you turned it on |
+
+The reading-time switch is off until you turn it on. Reading time is kept on this device and leaves it only through this switch. Books that are not linked are never looked at.
+A highlight you delete in Glossa is deleted in BookFusion, and one deleted in BookFusion goes to Glossa's bin, where it can be brought back.
+
 ## Other apps on this computer (T66a, ADR 0019)
 
 Off until you turn it on: Settings → Advanced → Other apps, the switch "Let other apps on this computer use Glossa", or

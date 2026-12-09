@@ -1,0 +1,55 @@
+{
+  "id": "bookfusion",
+  "name": "BookFusion",
+  "version": "1.0.0",
+  "author": "Glossa",
+  "licence": "MIT OR Apache-2.0",
+  "minGlossa": "0.7.0",
+  "apiVersion": 1,
+  "kind": "connection",
+  "main": "main.js",
+  "description": "Add books from your BookFusion library to Glossa, and keep your highlights, notes and place in each book in step with BookFusion. Sending your reading time is off unless you turn it on.",
+  "sends": "Glossa talks only to www.bookfusion.com, after you sign in on BookFusion's own page (it never sees your password). It lists your books, downloads the ones you choose, and for linked books reads and sends highlights (words, place, colour, note, deletes) and your place in the book. Reading time goes only if you turn that on.",
+  "permissions": [
+    "net:www.bookfusion.com",
+    "secret",
+    "settings",
+    "links",
+    "items.write",
+    "highlights.edit",
+    "books.add",
+    "reading",
+    "sync"
+  ],
+  "links": "device",
+  "menus": [
+    { "id": "add", "label": "Add a book from BookFusion…", "where": ["work"], "when": "ready" },
+    { "id": "find", "label": "Find in BookFusion…", "where": ["book"], "when": "ready" },
+    { "id": "syncNow", "label": "Sync with BookFusion now", "where": ["work"], "when": "ready", "action": "sync" }
+  ],
+  "sync": {
+    "button": "Sync with BookFusion now",
+    "openLabel": "Sync with BookFusion when Glossa opens",
+    "onOpen": true
+  },
+  "settings": {
+    "fields": [
+      {
+        "id": "readingTime",
+        "type": "checkbox",
+        "label": "Send reading time to BookFusion",
+        "help": "Off until you turn it on. When it is on, Glossa tells BookFusion which linked books you read and for how long (start, end and seconds), from the moment you turn it on. Nothing else about your reading is sent."
+      },
+      { "id": "who", "type": "text", "label": "Signed in as", "hidden": true },
+      { "id": "blocked", "type": "text", "label": "BookFusion has not enabled Glossa", "hidden": true },
+      { "id": "last", "type": "text", "label": "What the last check said", "hidden": true },
+      { "id": "rt", "type": "text", "label": "Reading time already sent", "hidden": true },
+      { "id": "rtFrom", "type": "text", "label": "Reading time is sent from", "hidden": true },
+      { "id": "rtOffAt", "type": "text", "label": "Reading time was last off at", "hidden": true }
+    ],
+    "buttons": [
+      { "id": "signin", "label": "Sign in to BookFusion", "when": "notReady" },
+      { "id": "signout", "label": "Sign out", "when": "ready" }
+    ]
+  }
+}
