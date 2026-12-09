@@ -61,6 +61,12 @@ type Manager struct {
 	ready   map[string]bool
 	calls   map[string]*pendingCall
 	callSeq int
+
+	// readingChanged: the calls are spaced out (debouncer), run on their own goroutines, and end with the manager.
+	reading *debouncer
+	rctx    context.Context
+	rcancel context.CancelFunc
+	rwg     sync.WaitGroup
 }
 
 // syncCallLimit is how long one call to a sync plugin may go on without finishing: a big file moves to a slow USB drive or a
@@ -74,12 +80,16 @@ type loaded struct {
 
 // NewManager makes a manager that keeps plugins in dir. builtin may be nil.
 func NewManager(dir string, s secrets.Store, reg *command.Registry, builtin fs.FS) *Manager {
+	rctx, rcancel := context.WithCancel(context.Background())
 	return &Manager{dir: dir, secrets: s, reg: reg, builtin: builtin, Limits: DefaultLimits,
-		rts: map[string]*loaded{}, ready: map[string]bool{}, calls: map[string]*pendingCall{}, prepared: map[*store.Store]bool{}}
+		rts: map[string]*loaded{}, ready: map[string]bool{}, calls: map[string]*pendingCall{}, prepared: map[*store.Store]bool{},
+		reading: newDebouncer(ReadingWindow), rctx: rctx, rcancel: rcancel}
 }
 
 // Close stops every running plugin.
 func (m *Manager) Close() {
+	m.rcancel()
+	m.reading.close()
 	m.mu.Lock()
 	rts := m.rts
 	m.rts = map[string]*loaded{}
@@ -87,6 +97,7 @@ func (m *Manager) Close() {
 	for _, l := range rts {
 		l.rt.Close()
 	}
+	m.rwg.Wait()
 }
 
 // entry is an installed plugin.

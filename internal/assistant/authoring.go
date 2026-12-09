@@ -24,7 +24,7 @@ var authoringFS embed.FS
 // how a person tests by hand, the privacy promise, the wording the install screen uses for each permission (the guide lists it already, for the permissions the assistant may ask for), and the short example (the guide ends with a full one as a draft).
 var guideSkip = []string{"Managing plugins and themes", "Plugins that ship with Glossa", "A sync plugin",
 	"Asking the assistant to write one", "Testing a plugin", "What Glossa promises", "A short example connection",
-	"What the install screen says for each permission", "Reference notes"}
+	"What the install screen says for each permission", "Reference notes", "Reading position and time"}
 
 // MaxGuideBytes is the most the guide may hold, for either kind. A test keeps it under.
 const MaxGuideBytes = 48 << 10
@@ -43,6 +43,24 @@ func dropSections(md string, titles []string) string {
 			}
 		}
 		if !skipping {
+			out = append(out, line)
+		}
+	}
+	return strings.Join(out, "\n")
+}
+
+// dropMarked removes the parts of glossa.d.ts between a "// guide:skip" line and the next "// guide:end" line, the reference detail
+// the assistant needs no more than the sections in guideSkip: it keeps the guide under MaxGuideBytes.
+func dropMarked(ts string) string {
+	var out []string
+	skipping := false
+	for _, line := range strings.Split(ts, "\n") {
+		switch t := strings.TrimSpace(line); {
+		case strings.HasPrefix(t, "// guide:skip"):
+			skipping = true
+		case strings.HasPrefix(t, "// guide:end"):
+			skipping = false
+		case !skipping:
 			out = append(out, line)
 		}
 	}
@@ -104,7 +122,7 @@ func Guide(kind string) (string, error) {
 		b.WriteString(draftFormat + "\n\n")
 		b.WriteString(dropSections(docs.Plugins, guideSkip) + "\n\n")
 		b.WriteString(permissionList() + "\n")
-		b.WriteString("## glossa.d.ts: the types of everything a plugin can call\n\n```ts\n" + strings.TrimSpace(docs.GlossaTypes) + "\n```\n\n")
+		b.WriteString("## glossa.d.ts: the types of everything a plugin can call\n\n```ts\n" + strings.TrimSpace(dropMarked(docs.GlossaTypes)) + "\n```\n\n")
 		b.WriteString("## An example plugin, as a draft\n\n```plugin\n" + example("example-tool", "plugin.json", "main.js") + "```\n")
 	case "theme":
 		b.WriteString("# Writing a Glossa theme\n\nThis is everything you need. Follow it exactly.\n\n")

@@ -25,6 +25,7 @@ func Register(r *command.Registry, dir string, s secrets.Store, builtin fs.FS) *
 	m.Store = StoreConfigFromEnv()
 	cite.SetProviders(r, m.CiteProviders)
 	r.OnClose(m.Close)
+	m.watchReading(r)
 	defer m.syncAllCommands() // the commands of the plugins that are on
 	r.Add(
 		command.Define("plugin.list", "List the installed plugins and themes with their switches, what each can do in plain words, and the ones that come with Glossa and can be added back.", false, m.list),

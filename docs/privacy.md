@@ -479,6 +479,14 @@ comes from. A book whose licence does not allow its words in a file is exported 
 A plugin with the items permissions can read a book's highlights and place highlights from a file, through the same
 rules. What it then sends is limited by its network permission, as in the section above.
 
+## Reading time (T68a, ADR 0009 note)
+
+**Reading time is kept on this device, and it leaves it only through a plugin you allowed.** While a book is open, its window has focus and you have done something in the last
+few minutes, Glossa adds the seconds to a record of the book, when the stretch started and when it ended. It records nothing about what you read. The record is in your library
+file (table `reading_sessions`) but is never written to the change history, never synced to your other devices (a backup copy of the library file keeps it, as it keeps everything in that file). Glossa sends nothing
+about it. Only a plugin that asked for the "reading" permission ("See and set where you are in your books, and how long you read."), was shown to you on its install screen
+and was approved can read it, and what that plugin sends is limited by the hosts it was allowed to talk to. Other apps, AI tools and the assistant cannot read it.
+
 ## Spell checking (T58)
 
 Settings → Writing → "Check spelling" is on by default and kept on this device only. Glossa sends nothing for it and

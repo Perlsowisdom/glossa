@@ -412,6 +412,11 @@ func (t *bookText) markFor(r hlRow, m *annotations.Mark) {
 	if t.e == nil {
 		return
 	}
+	if r1, ok1 := rawAt(ch.r.runs, sp.start.para, sp.start.off, false); ok1 {
+		if r2, ok2 := rawAt(ch.r.runs, sp.end.para, sp.end.off, true); ok2 && r2 > r1 {
+			m.Chapter = &annotations.ChapterRef{Spine: a.Section - 1, Start: r1, End: r2}
+		}
+	}
 	p1, o1, f1 := cfiAt(ch.r.runs, sp.start.para, sp.start.off, false)
 	p2, o2, f2 := cfiAt(ch.r.runs, sp.end.para, sp.end.off, true)
 	if f1 && f2 {
@@ -429,6 +434,10 @@ func pointOf(path []int, off int) annotations.Point {
 
 func (t *bookText) pdfMark(a *Anchor, m *annotations.Mark) {
 	m.Page = strconv.Itoa(a.Page)
+	if a.Page >= 1 {
+		idx := a.Page - 1
+		m.PageIndex = &idx
+	}
 	m.Source = filepath.Base(t.b.file.RelPath) + "#page=" + m.Page
 	m.Quote.Exact = strings.TrimSpace(a.Text)
 	for _, r := range a.Rects {

@@ -83,7 +83,7 @@ func TestEveryCommandFollowsTheRules(t *testing.T) {
 			t.Errorf("%s must be marked secret", id)
 		}
 	}
-	for _, id := range []string{"app.info", "assistant.chat", "problems.log", "plugin.invoke", "connect.sync.start", "localapi.settings", "localapi.answer"} {
+	for _, id := range []string{"app.info", "assistant.chat", "problems.log", "plugin.invoke", "connect.sync.start", "localapi.settings", "localapi.answer", "book.place", "book.set_place", "book.reading_beat", "book.reading_sessions"} {
 		if d, ok := reg.Describe(id); !ok || !d.Internal {
 			t.Errorf("%s must be marked internal", id)
 		}

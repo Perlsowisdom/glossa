@@ -36,6 +36,8 @@ export interface BookCtx {
   pdfSeq: number;
   back: { section: number; para: number }[];
   saveTimer: number;
+  lastMoved: number; // when the reader last moved in the book (scrolled, turned, jumped): a plugin's move is followed only if this is not after it asked
+  touched: number; // when the person last used this pane, for the reading time of the book they are reading
   loadSeq: number;
   alive: boolean;
   tocAt: number; // the contents entry the reader is in
@@ -82,7 +84,7 @@ export function newCtx(host: DocHost): BookCtx {
     host, msg, copyMsg, prefs: loadPrefs(), book: null, section: 1, toc: [], pdf: null, page: null,
     store: new Map(), layout: currentLayout(), growing: false, syncFrame: 0,
     slots: new Map(), drawn: new Map(), pending: new Set(), near: new Set(), observer: null, planTimer: 0, pdfSeq: 0,
-    back: [], saveTimer: 0, loadSeq: 0, alive: true, tocAt: -1, typing: false, passCopy: false, announcing: false,
+    back: [], saveTimer: 0, lastMoved: 0, touched: 0, loadSeq: 0, alive: true, tocAt: -1, typing: false, passCopy: false, announcing: false,
     lastWidth: 0, resizeTimer: 0, unwirePaging: () => {}, unwireMarks: () => {}, ink: newInk(), unwireInk: () => {},
     byline, text, pdfBox, body, attribution, editor, picker, reader, el,
   } as unknown as BookCtx;

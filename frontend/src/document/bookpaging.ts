@@ -207,6 +207,7 @@ export function visiblePara(c: BookCtx): number {
 }
 
 export function savePosition(c: BookCtx) {
+  c.lastMoved = Date.now();
   clearTimeout(c.saveTimer);
   c.saveTimer = window.setTimeout(() => {
     if (!c.book) return;

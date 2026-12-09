@@ -753,3 +753,37 @@ Status: Proposed, with the rest of this ADR. `apiVersion` stays 1: both are addi
   permission is shown on the install screen in plain words, a sync plugin may not ask for it, and an update that adds it is listed as asking for more.
 - **`glossa.ui.open(target)`**, no permission. It goes through the local API's open (`localapi.Service.OpenPlace`: the same checks of references and ids, the same event),
   not a second route, and only while the person is using the plugin (the rule `ui.dialog` follows), so a plugin cannot move the window by itself.
+
+## Addendum, 9 December 2026: reading position, reading time and highlight places, T68a (Proposed)
+
+Status: Proposed, with the rest of this ADR. `apiVersion` stays 1: all of it is additions. It gives a plugin what a reading-app plugin such as BookFusion's needs and nothing
+BookFusion-specific. The host-side facts are in `docs/plugins.md` ("Reading position and time") and `docs/glossa.d.ts`.
+
+- **Highlight places.** `items.annotations` gives each EPUB highlight a `glossa:ChapterSelector` (`spine`, 0-based, and `startOffset`/`endOffset`) and each PDF highlight a
+  `glossa:PageSelector` (`page`, 0-based, and `boxes` as `[left, top, right, bottom]` fractions), as extra selectors beside the TextQuoteSelector (its `prefix` and `suffix`
+  are the 32 characters either side that ADR 0018 already writes), the EPUBCFISelector and the SpatialSelector. `items.placeAnnotations` accepts them, by the same rule as every
+  other selector: the most exact one that agrees with the quoted words places the highlight, and where they disagree the words decide. Offsets are UTF-16 code units into the
+  chapter's text, meaning every text node under `<body>` in document order with nothing added between them (script, style, head and title text is not counted). The reader
+  records each text run's place in that text while it already follows the element tree for CFIs (`textRun.Raw`), so the offsets and the CFI come from the same walk. They go
+  into every exported `.annotation` file too; other apps keep selectors they do not know.
+- **`reading` permission** ("See and set where you are in your books, and how long you read."). It is shown on the install screen in plain words, a sync plugin and a theme
+  cannot ask for it, an update that adds it is listed as asking for more and asks again, and a plugin's commands count as writing when it has it (it can move the place).
+  - `glossa.reading.position(bookId)` gives `{ bookId, format, spine?, cfi?, page?, updatedAt }` or null. `setPosition(bookId, { spine, cfi } | { page })` goes through the
+    reader's own `book.set_position` (logged like any change, shown in the book's history). The reader follows a move to an open book only when the person has not moved
+    since the plugin asked (the request time travels with the `book:moved` event); otherwise it is saved for the next time the book opens.
+  - `glossa.reading.sessions({ since, limit })` lists sessions. A plugin with `reading` is the only way the data leaves this device.
+  - The optional handler `readingChanged(bookId)` says a position or a session changed. It is called at most once a minute per book and plugin: the first change at once, and
+    changes inside the minute as one call at its end, so the last change is never lost. The plugin that made a move is not called for it.
+- **How the host hears.** The reader's commands are the one source of truth (`book.set_position`, `book.set_place`, `book.reading_beat`); `command.Registry.AfterRun` lets
+  the plugin manager hear of them without the reader importing the plugin host. The four reader commands that serve this (`book.place`, `book.set_place`, `book.reading_beat`,
+  `book.reading_sessions`) are marked internal, so other apps, MCP and the assistant never see reading time.
+- **Reading sessions** are recorded by the reader, not by a plugin (migration 0022, table `reading_sessions`). See the ADR 0009 note below.
+- **Not changed:** the install screen, "Not reviewed", permission approval, plugin limits, the licence gate, sync encryption and the merge and bin rules. The assistant's guide is
+  kept under its cap by marking this reference detail in `glossa.d.ts` (`// guide:skip` … `// guide:end`) and in `plugins.md` (a `guideSkip` section), never by raising the cap.
+
+### What T68b must know
+
+- A highlight's text is looked for through the quote, with the offsets and CFI as the most exact aids; send BookFusion's `quote_prefix`/`quote_suffix` as the selector's
+  `prefix`/`suffix` and its `chapter_index`/`start_offset`/`end_offset` as the `glossa:ChapterSelector`. A PDF's corners map to `boxes`.
+- Positions are 0-based for chapters and pages, as BookFusion's `chapter_index` is.
+- `readingChanged` may arrive while a sync is running; keep the plugin's own once-a-minute rule too (it is cheap).

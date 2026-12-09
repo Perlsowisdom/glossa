@@ -38,3 +38,17 @@ This settles the open question above (T32).
 - **No crash-reporting SDK.** The local log, the crash marker and the report builder are Glossa's own code.
 - **Consequence:** "crash reports" are no longer a network feature in the list above: nothing is sent unless the
   person opens the issue page themselves.
+
+## Addendum, 9 December 2026: reading time (Proposed, T68a)
+
+Glossa now keeps a record of when a book was read, on this device, so that a plugin the person allows can report it (for example to a reading service).
+
+- **What is kept.** For each stretch of reading: the book, when it started and ended, and the seconds that counted. Nothing about what was read, no text, no places. It counts only
+  while a book is open, its window has focus and the person did something in the last few minutes.
+- **Where.** In `library.db`, table `reading_sessions` (migration 0022), which is per device: its rows are never written to the change history, never sent by folder sync, and
+  never part of a shared file. Another device of the same person keeps its own.
+- **Who can read it.** Only the person (in a plugin's own card) and a plugin that asked for the `reading` permission, was shown it on the install screen in plain words, and was
+  approved. Other apps, MCP tools and the assistant cannot run the commands that read it.
+- **What leaves.** Glossa itself sends nothing. A plugin with `reading` may send it to the host it declared with `net:<host>`, and the install screen shows both. This is the
+  same rule as for every plugin: no plugin gets the network without the person's yes, and the person can turn the plugin off, which stops it.
+- **No new feature uses the network.** This changes nothing in the list of named features above.

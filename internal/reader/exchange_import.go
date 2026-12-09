@@ -233,6 +233,9 @@ var pageRe = regexp.MustCompile(`(?i)(?:#|\b)page=(\d+)|(\d+)$`)
 // pageOf reads the page a PDF annotation is on: from "#page=N" in the source, else the page in meta, else a number
 // at the end of the source.
 func pageOf(pl annotations.Place) int {
+	if pl.PageIndex >= 0 {
+		return pl.PageIndex + 1 // a glossa:PageSelector counts pages from 0
+	}
 	if m := regexp.MustCompile(`(?i)page=(\d+)`).FindStringSubmatch(pl.Source); m != nil {
 		n, _ := strconv.Atoi(m[1])
 		return n
@@ -268,6 +271,9 @@ func (s *service) placeBook(t *bookText, pl annotations.Place) (placedBook, stri
 	if pl.CFI != nil && pl.CFI.Spine > 0 && pl.CFI.Spine <= t.sections() {
 		sec = pl.CFI.Spine
 	}
+	if sec == 0 && pl.Chapter != nil && pl.Chapter.Spine+1 <= t.sections() && t.e != nil {
+		sec = pl.Chapter.Spine + 1
+	}
 	if sec == 0 {
 		sec = t.sectionOfSource(pl.Source)
 	}
@@ -280,6 +286,16 @@ func (s *service) placeBook(t *bookText, pl annotations.Place) (placedBook, stri
 			if got, ok := cfiPlace(ch, pl.CFI); ok {
 				if !pl.HasQuote || squash(ch.doc.Slice(got[0], got[1])) == squash(pl.Quote.Exact) {
 					return placedBook{section: sec, a: got[0], b: got[1]}, ""
+				}
+			}
+		}
+	}
+	// 1b. The chapter and the offsets in its text, on the same condition: where they disagree with the words, the words decide.
+	if c := pl.Chapter; c != nil && t.e != nil && c.Spine+1 >= 1 && c.Spine+1 <= t.sections() {
+		if ch, err := t.chapter(c.Spine + 1); err == nil {
+			if got, ok := rawPlace(ch, c.Start, c.End); ok {
+				if !pl.HasQuote || squash(ch.doc.Slice(got[0], got[1])) == squash(pl.Quote.Exact) {
+					return placedBook{section: c.Spine + 1, a: got[0], b: got[1]}, ""
 				}
 			}
 		}
@@ -349,10 +365,28 @@ func cfiPlace(ch *chapView, r *annotations.CFIRange) ([2]int, bool) {
 	return [2]int{a, b}, true
 }
 
+// rawPlace turns offsets into the chapter's body text (UTF-16 units) into rune positions in the chapter.
+func rawPlace(ch *chapView, start, end int) ([2]int, bool) {
+	p1, o1, ok1 := paraOfRaw(ch.r.runs, start, false)
+	p2, o2, ok2 := paraOfRaw(ch.r.runs, end, true)
+	if !ok1 || !ok2 {
+		return [2]int{}, false
+	}
+	a, ok1 := ch.doc.Index(p1-1, o1)
+	b, ok2 := ch.doc.Index(p2-1, o2)
+	if !ok1 || !ok2 || a >= b {
+		return [2]int{}, false
+	}
+	return [2]int{a, b}, true
+}
+
 func placePDF(t *bookText, pl annotations.Place) (placedBook, string) {
 	page := pageOf(pl)
 	if page < 1 || page > t.sections() {
 		return placedBook{}, "The page it is on is not in this book."
+	}
+	if len(pl.Boxes) == 0 {
+		pl.Boxes = pl.PageBoxes
 	}
 	if len(pl.Boxes) == 0 {
 		return placedBook{}, "It has no place on the page, and a PDF cannot be searched for words to mark."

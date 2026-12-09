@@ -12,6 +12,7 @@ import { wireMarks } from "./bookmarks";
 import { wireInk } from "./bookink";
 import { wireLinks } from "./booklinks";
 import { bookMenu, choose } from "./bookmenu";
+import { trackReading } from "./bookreading";
 
 export type { Anchor } from "./bookinfo";
 
@@ -21,6 +22,7 @@ export function bookDoc(host: DocHost): DocView {
     wireLinks(c);
     wireMarks(c);
     wireInk(c);
+    const untrack = trackReading(c);
   const menu = bookMenu(c);
 
 const t = host.tab();
@@ -34,6 +36,7 @@ if (t.locator || t.anchor) queueMicrotask(() => host.update({ locator: undefined
     destroy() {
       c.unwireMarks();
       c.unwireInk();
+      untrack();
       destroy(c);
     },
   };

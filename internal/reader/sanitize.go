@@ -101,7 +101,7 @@ func sanitize(doc []byte, res resources) rendered { return sanitizeRuns(doc, res
 func sanitizeRuns(doc []byte, res resources, runs bool) rendered {
 	s := &sanitizer{res: res}
 	if runs {
-		s.runs = &pathTracker{frames: []pathFrame{{}}}
+		s.runs = newPathTracker(doc)
 	}
 	z := xhtml.NewTokenizer(bytes.NewReader(doc))
 	for {

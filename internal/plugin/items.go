@@ -102,7 +102,7 @@ func itemsPassages(in any) ([]string, error) {
 
 // runItem runs one allowed command and returns its result as plain JSON values.
 func (r *Runtime) runItem(ctx context.Context, cmd string, params any) (any, error) {
-	if !itemsReadCommands[cmd] && !itemsWriteCommands[cmd] {
+	if !itemsReadCommands[cmd] && !itemsWriteCommands[cmd] && !readingCommands[cmd] {
 		return nil, fmt.Errorf("that is not something a plugin may do")
 	}
 	if r.svc.Items == nil {

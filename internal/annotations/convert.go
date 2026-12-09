@@ -28,6 +28,10 @@ type Mark struct {
 	Boxes       []Box     // PDF
 	Page        string
 	Headings    []Heading
+	// Chapter is an EPUB highlight's chapter and offsets, and PageIndex a PDF highlight's page (0-based), for the
+	// glossa: selectors that other reading apps' places map to. Both are nil when unknown.
+	Chapter   *ChapterRef
+	PageIndex *int
 
 	// A Bible: the verses and, for exact words, the characters in the first and last verse.
 	Verse *VerseRef
@@ -35,6 +39,13 @@ type Mark struct {
 	// Original is the annotation as a file gave it, when the highlight came from one. What Glossa does not
 	// know in it is written back.
 	Original json.RawMessage
+}
+
+// ChapterRef is a glossa:ChapterSelector: the chapter's place in the reading order (0-based) and the words in it, as
+// UTF-16 code units into the chapter's text: every text node under <body> joined in document order, nothing added between them.
+type ChapterRef struct {
+	Spine      int
+	Start, End int
 }
 
 // VerseRef is a glossa:VerseSelector.
@@ -123,6 +134,14 @@ func selectorsFor(m Mark) []Selector {
 	for _, b := range m.Boxes {
 		out = append(out, NewSelector(Spatial, "value", b.String()))
 	}
+	if c := m.Chapter; c != nil {
+		out = append(out, NewSelector(Chapter, "spine", c.Spine, "startOffset", c.Start, "endOffset", c.End))
+	}
+	if m.PageIndex != nil {
+		s := NewSelector(Page, "page", *m.PageIndex)
+		s.set("boxes", corners(m.Boxes))
+		out = append(out, s)
+	}
 	if v := m.Verse; v != nil {
 		s := NewSelector(Verse, "start", v.Start, "end", v.End, "versification", v.Versification)
 		if v.StartOffset != nil && v.EndOffset != nil {
@@ -136,7 +155,7 @@ func selectorsFor(m Mark) []Selector {
 
 // writes are the selector types ToAnnotation writes itself; an original's selectors of these types are
 // replaced by the new ones, and every other selector in it stays.
-var writes = map[string]bool{TextQuote: true, CFI: true, Progression: true, Spatial: true, Verse: true}
+var writes = map[string]bool{TextQuote: true, CFI: true, Progression: true, Spatial: true, Verse: true, Chapter: true, Page: true}
 
 func mergeSelectors(original, mine []Selector) []Selector {
 	var out []Selector
@@ -170,9 +189,14 @@ type Place struct {
 	Page         string
 	Headings     []Heading
 
-	Verse       *VerseRef
-	CFI         *CFIRange
-	Boxes       []Box
+	Verse *VerseRef
+	CFI   *CFIRange
+	Boxes []Box
+	// Chapter and PageIndex are what the glossa: selectors say (PageIndex is -1 when there is none); PageBoxes are the
+	// corners of a PageSelector as boxes, for when the annotation has no SpatialSelector.
+	Chapter     *ChapterRef
+	PageIndex   int
+	PageBoxes   []Box
 	Quote       Quote
 	HasQuote    bool
 	Progression float64 // -1 when the annotation has none
@@ -186,7 +210,7 @@ type Place struct {
 
 // Read reads one annotation for placing.
 func Read(a Annotation) Place {
-	p := Place{ID: a.ID, Source: a.Target.Source, Progression: -1, Colour: "yellow", Look: "solid"}
+	p := Place{ID: a.ID, Source: a.Target.Source, Progression: -1, PageIndex: -1, Colour: "yellow", Look: "solid"}
 	if t, err := time.Parse(time.RFC3339, a.Created); err == nil {
 		p.Created = t
 	}
@@ -223,6 +247,20 @@ func Read(a Annotation) Place {
 			} else {
 				p.Boxes = append(p.Boxes, b)
 			}
+		case Chapter:
+			sp, okS := s.Num("spine")
+			a, okA := s.Num("startOffset")
+			b, okB := s.Num("endOffset")
+			if okS && okA && okB && sp >= 0 && a >= 0 && b > a {
+				p.Chapter = &ChapterRef{Spine: int(sp), Start: int(a), End: int(b)}
+			} else {
+				p.Problems = append(p.Problems, "a chapter place that could not be read")
+			}
+		case Page:
+			if n, ok := s.Num("page"); ok && n >= 0 {
+				p.PageIndex = int(n)
+			}
+			p.PageBoxes = append(p.PageBoxes, boxesFromCorners(s["boxes"])...)
 		case Verse:
 			p.Verse = &VerseRef{Start: s.Str("start"), End: s.Str("end"), Versification: s.Str("versification")}
 			a, okA := s.Num("startOffset")
@@ -233,7 +271,7 @@ func Read(a Annotation) Place {
 			}
 		}
 	}
-	p.Bookmark = !p.HasQuote && p.CFI == nil && len(p.Boxes) == 0 && p.Verse == nil
+	p.Bookmark = !p.HasQuote && p.CFI == nil && len(p.Boxes) == 0 && p.Verse == nil && p.Chapter == nil && len(p.PageBoxes) == 0
 	if raw, err := json.Marshal(a); err == nil {
 		p.Original = raw
 	}
@@ -247,4 +285,34 @@ func readCFI(p *Place, value string) {
 		return
 	}
 	p.CFI = &r
+}
+
+// corners writes boxes as [left, top, right, bottom], each a fraction of the page from 0 to 1.
+func corners(boxes []Box) [][4]float64 {
+	r6 := func(v float64) float64 { return float64(int64(v*1e6+0.5)) / 1e6 }
+	out := make([][4]float64, 0, len(boxes))
+	for _, b := range boxes {
+		if !b.Percent {
+			continue
+		}
+		out = append(out, [4]float64{r6(b.X / 100), r6(b.Y / 100), r6((b.X + b.W) / 100), r6((b.Y + b.H) / 100)})
+	}
+	return out
+}
+
+// boxesFromCorners reads a PageSelector's "boxes": a list of [left, top, right, bottom] fractions of the page. A box that
+// is not four numbers in order from 0 to 1 is left out.
+func boxesFromCorners(raw json.RawMessage) []Box {
+	var list [][]float64
+	if json.Unmarshal(raw, &list) != nil {
+		return nil
+	}
+	var out []Box
+	for _, c := range list {
+		if len(c) != 4 || c[0] < 0 || c[1] < 0 || c[2] > 1.01 || c[3] > 1.01 || c[2] <= c[0] || c[3] <= c[1] {
+			continue
+		}
+		out = append(out, Box{X: c[0] * 100, Y: c[1] * 100, W: (c[2] - c[0]) * 100, H: (c[3] - c[1]) * 100, Percent: true})
+	}
+	return out
 }
