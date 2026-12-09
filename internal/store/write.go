@@ -22,11 +22,29 @@ type Tx struct {
 	command string
 }
 
+type sourceKey struct{}
+
+// WithSource marks writes made under ctx as made for another app: each change is logged under the command
+// ID followed by " via <name>", so the change history shows which app made it. No schema change: the
+// command column is free text that nothing parses.
+func WithSource(ctx context.Context, name string) context.Context {
+	return context.WithValue(ctx, sourceKey{}, name)
+}
+
+// SourceSuffix is the text a change's command carries when an app made it (" via Name"), or "".
+func SourceSuffix(ctx context.Context) string {
+	if n, _ := ctx.Value(sourceKey{}).(string); n != "" {
+		return " via " + n
+	}
+	return ""
+}
+
 // Write runs fn in a transaction. Every change fn makes is logged under the command ID.
 func (s *Store) Write(ctx context.Context, command string, fn func(*Tx) error) error {
 	if command == "" {
 		return errors.New("store: write without a command ID")
 	}
+	command += SourceSuffix(ctx)
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return err
