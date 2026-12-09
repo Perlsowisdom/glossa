@@ -25,19 +25,20 @@ import (
 // declared permissions in Go. A call the plugin did not declare throws "This plugin didn't ask for ...".
 
 var permWords = map[string]string{
-	PermItemsRead:  "permission to read your items",
-	PermItemsWrite: "permission to change your items",
-	PermLinks:      "permission to keep links",
-	PermFolder:     "permission to use a folder",
-	PermFolderRead: "permission to read a folder",
-	PermBooksAdd:   "permission to add books",
-	PermTextRead:   "permission to read Bible and book text",
-	PermFolderSync: "permission to keep sync files in a folder",
-	PermSecret:     "permission to keep a key",
-	PermSettings:   "permission to keep settings",
-	PermSync:       "permission to take part in sync",
-	PermCite:       "permission to offer sources to cite",
-	PermReading:    "permission to see and set where you are in your books, and how long you read",
+	PermItemsRead:      "permission to read your items",
+	PermItemsWrite:     "permission to change your items",
+	PermLinks:          "permission to keep links",
+	PermFolder:         "permission to use a folder",
+	PermFolderRead:     "permission to read a folder",
+	PermBooksAdd:       "permission to add books",
+	PermTextRead:       "permission to read Bible and book text",
+	PermFolderSync:     "permission to keep sync files in a folder",
+	PermSecret:         "permission to keep a key",
+	PermSettings:       "permission to keep settings",
+	PermSync:           "permission to take part in sync",
+	PermCite:           "permission to offer sources to cite",
+	PermReading:        "permission to see and set where you are in your books, and how long you read",
+	PermHighlightsEdit: "permission to change your highlights",
 }
 
 // need throws unless one of the permissions was declared.
@@ -143,6 +144,16 @@ func (r *Runtime) installServices(g *goja.Object) {
 		r.need(PermItemsWrite)
 		data, opts := r.argAny(call, 0), r.argMap(call, 1)
 		return r.async(func(ctx context.Context) (any, error) { return r.itemsPlaceAnnotations(ctx, data, opts) })
+	})
+	set(items, "changeHighlight", func(call goja.FunctionCall) goja.Value {
+		r.need(PermHighlightsEdit)
+		id, fields := r.argString(call, 0, "The highlight id"), r.argMap(call, 1)
+		return r.async(func(ctx context.Context) (any, error) { return r.itemsChangeHighlight(ctx, id, fields) })
+	})
+	set(items, "binHighlight", func(call goja.FunctionCall) goja.Value {
+		r.need(PermHighlightsEdit)
+		id := r.argString(call, 0, "The highlight id")
+		return r.async(func(ctx context.Context) (any, error) { return r.itemsBinHighlight(ctx, id) })
 	})
 	set(items, "passages", func(call goja.FunctionCall) goja.Value {
 		r.need(PermItemsRead, PermItemsWrite)

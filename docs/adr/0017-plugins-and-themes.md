@@ -787,3 +787,17 @@ BookFusion-specific. The host-side facts are in `docs/plugins.md` ("Reading posi
   `prefix`/`suffix` and its `chapter_index`/`start_offset`/`end_offset` as the `glossa:ChapterSelector`. A PDF's corners map to `boxes`.
 - Positions are 0-based for chapters and pages, as BookFusion's `chapter_index` is.
 - `readingChanged` may arrive while a sync is running; keep the plugin's own once-a-minute rule too (it is cheap).
+
+## Addendum, 9 December 2026: the BookFusion plugin and `highlights.edit`, T68b (Proposed)
+
+Status: Proposed, with the rest of this ADR. `apiVersion` stays 1.
+
+- **A new permission, `highlights.edit`** ("Change the colour and the note of your highlights, and move a highlight to the bin, where you can bring it back. It can't erase one for good."). T68a gave
+  a plugin `items.placeAnnotations`, which only adds, so a plugin could not keep a highlight's colour or note in step with another app, or follow a delete. `items.changeHighlight(id, { style, note })` and
+  `items.binHighlight(id)` run `highlight.update`, the new `highlight.set_note` and `highlight.delete` (a delete is the bin: the row stays and the history brings it back). It is not part of `items.write`,
+  whose words say it never deletes, so no installed plugin gains it; it is shown on the install screen, an update that adds it is flagged, a sync plugin and a theme cannot ask for it, and its commands count as
+  writing. The commands are checked again where they run, so `items.write` alone never reaches them. Highlights now list `annotationId` (the id in the `items.annotations` set) and `updatedAt` (when the note was set).
+- **BookFusion** (`plugins/bookfusion`, facts from `docs/sources/bookfusion-api.md`, nothing from BookFusion's AGPL plugin). One host, `www.bookfusion.com`; the download address BookFusion gives must be on it, or the plugin says so in
+  words. Sign-in is the device code flow with `CLIENT_ID = "glossa"`, one constant; a plugin has no timers, so each press of "Check" asks once and never sooner than BookFusion's interval. Highlights carry the
+  chapter, UTF-16 offsets and the words around the quote both ways; the newer change wins when both changed; a delete never overrides a change on the other side; a sudden loss of nearly every highlight is not believed.
+  Reading time is off until the person turns on its switch, and only reading after that is sent.

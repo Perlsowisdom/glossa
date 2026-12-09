@@ -34,7 +34,7 @@ const (
 )
 
 // BuiltInIDs are the ids of the plugins that ship with Glossa (ADR 0017). Only those plugins may use them.
-var BuiltInIDs = []string{"any", "readwise", "obsidian", "zotero", "calibre", "sync", "foldersync"}
+var BuiltInIDs = []string{"any", "readwise", "obsidian", "zotero", "calibre", "bookfusion", "sync", "foldersync"}
 
 // Menu is one entry a plugin adds to Glossa's menus.
 type Menu struct {
@@ -108,7 +108,7 @@ const (
 )
 
 // CommandWrites are the permissions that can change the library.
-var CommandWrites = []string{PermItemsWrite, PermBooksAdd, PermLinks, PermReading}
+var CommandWrites = []string{PermItemsWrite, PermBooksAdd, PermLinks, PermReading, PermHighlightsEdit}
 
 // SyncWords are the words and the default of a plugin that joins Sync now and the sync when Glossa opens, for one
 // that does not "sync" in both directions (a plugin that only brings things in says "Import from X now").
@@ -190,6 +190,9 @@ const (
 	// PermReading lets a plugin see where the person is in their books and how long they read, and move the place in a book
 	// the way turning to it would. Reading time is kept on this device and leaves it only through a plugin that has this permission.
 	PermReading = "reading"
+	// PermHighlightsEdit lets a plugin change the colour and the note of the highlights in the person's books, and move one to the bin (where it
+	// can be brought back from the highlight's history). It cannot make, move or erase one for good: new highlights go through items.placeAnnotations.
+	PermHighlightsEdit = "highlights.edit"
 	// PermLoopbackAsk lets the person type the address of a program on this computer in the plugin's card
 	// (a "loopback" field). After that, and only for that one port, the plugin may talk to it.
 	PermLoopbackAsk = "net:loopback:ask"
@@ -205,7 +208,7 @@ type Perm struct {
 // ParsePerm reads one permission string. It does not say whether the permission is available yet.
 func ParsePerm(s string) (Perm, error) {
 	switch s {
-	case PermItemsRead, PermItemsWrite, PermLinks, PermFolder, PermFolderRead, PermBooksAdd, PermTextRead, PermFolderSync, PermSecret, PermSettings, PermSync, PermCite, PermReading, PermLoopbackAsk:
+	case PermItemsRead, PermItemsWrite, PermLinks, PermFolder, PermFolderRead, PermBooksAdd, PermTextRead, PermFolderSync, PermSecret, PermSettings, PermSync, PermCite, PermReading, PermHighlightsEdit, PermLoopbackAsk:
 		return Perm{Kind: s}, nil
 	}
 	if rest, ok := strings.CutPrefix(s, "net:loopback:"); ok {
@@ -435,7 +438,7 @@ func (m Manifest) validatePermissions() []string {
 
 // syncRefused are the permissions a sync plugin may not have: it sees encrypted files and their names, never the
 // person's items, and it does not take part in the item sync.
-var syncRefused = []string{PermItemsRead, PermItemsWrite, PermLinks, PermSync, PermCite, PermFolder, PermFolderRead, PermBooksAdd, PermTextRead, PermReading}
+var syncRefused = []string{PermItemsRead, PermItemsWrite, PermLinks, PermSync, PermCite, PermFolder, PermFolderRead, PermBooksAdd, PermTextRead, PermReading, PermHighlightsEdit}
 
 // kindPermission says what is wrong with one permission for this kind of plugin.
 func (m Manifest) kindPermission(p Perm, s string) []string {

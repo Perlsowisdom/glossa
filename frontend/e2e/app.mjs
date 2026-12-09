@@ -25,6 +25,7 @@ import { startFakeZotero } from "./fake-zotero.mjs";
 import { startFakeAny } from "./fake-any.mjs";
 import { startFakeReadwise } from "./fake-readwise.mjs";
 import { startFakeCalibre } from "./fake-calibre.mjs";
+import { startFakeBookFusion } from "./fake-bookfusion.mjs";
 import { startFakeReleases } from "./fake-releases.mjs";
 import { startFakeStore } from "./fake-store.mjs";
 
@@ -261,6 +262,8 @@ export async function startApp({ build: doBuild = true, port, sweep: doSweep = t
   const calibre = await startFakeCalibre();
   const calibreBooks = join(run, "calibre-books");
   mkdirSync(calibreBooks, { recursive: true });
+  // ... and this fake BookFusion, never bookfusion.com: the host sends the BookFusion plugin's one declared host here.
+  const bookfusion = await startFakeBookFusion();
   // Downloaded citation styles come from this fake, never from GitHub.
   const styles = await startFakeStyles();
   // Updates come from this fake GitHub, never from the real one.
@@ -290,7 +293,7 @@ export async function startApp({ build: doBuild = true, port, sweep: doSweep = t
         WEBVIEW2_USER_DATA_FOLDER: profile,
         // Keys the tests save go to their own keychain entries, never the person's.
         GLOSSA_KEYRING_SERVICE: keyring,
-        GLOSSA_PLUGIN_HOSTS: `readwise.io=${new URL(readwise.url).host},api.zotero.org=${new URL(zotero.webUrl).host},localhost:23119=${new URL(zotero.localUrl).host}`,
+        GLOSSA_PLUGIN_HOSTS: `www.bookfusion.com=${bookfusion.host},readwise.io=${new URL(readwise.url).host},api.zotero.org=${new URL(zotero.webUrl).host},localhost:23119=${new URL(zotero.localUrl).host}`,
         GLOSSA_PLUGIN_BOOKS_INTO: calibreBooks,
         GLOSSA_CSL_LIST_URL: styles.listUrl,
         GLOSSA_CSL_RAW_URL: styles.rawUrl,
@@ -382,6 +385,7 @@ export async function startApp({ build: doBuild = true, port, sweep: doSweep = t
     any: anyApp,
     readwise,
     calibre,
+    bookfusion,
     styles,
     releases,
     store,
@@ -425,6 +429,10 @@ export async function startApp({ build: doBuild = true, port, sweep: doSweep = t
       app.any.reset();
       app.readwise.reset();
       app.calibre.reset();
+      app.bookfusion.reset();
+      // BookFusion is a plugin too: put it back as it ships (off, signed out, no links).
+      await app.run("plugin.remove", { id: "bookfusion", keep_links: false }).catch(() => {});
+      await app.run("plugin.add_back", { id: "bookfusion" }).catch((e) => remember(`restore BookFusion: ${e.message}`));
       // Readwise is a plugin too: put it back as it ships (off, no token, no links).
       await app.run("plugin.remove", { id: "readwise", keep_links: false }).catch(() => {});
       await app.run("plugin.add_back", { id: "readwise" }).catch((e) => remember(`restore Readwise: ${e.message}`));
@@ -498,6 +506,7 @@ export async function startApp({ build: doBuild = true, port, sweep: doSweep = t
         await anyApp.close().catch(() => {});
         await readwise.close().catch(() => {});
         await calibre.close().catch(() => {});
+        await bookfusion.close().catch(() => {});
         await styles.close().catch(() => {});
         await releases.close().catch(() => {});
         await store.close().catch(() => {});

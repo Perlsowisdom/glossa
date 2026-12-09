@@ -8,7 +8,7 @@
   "scripts": {
     "build": "node build.mjs",
     "check": "node build.mjs --check",
-    "types": "tsc --noEmit -p any && tsc --noEmit -p readwise && tsc --noEmit -p obsidian && tsc --noEmit -p foldersync && tsc --noEmit -p zotero && tsc --noEmit -p calibre"
+    "types": "tsc --noEmit -p any && tsc --noEmit -p readwise && tsc --noEmit -p obsidian && tsc --noEmit -p foldersync && tsc --noEmit -p zotero && tsc --noEmit -p calibre && tsc --noEmit -p bookfusion"
   },
   "devDependencies": {
     "esbuild": "0.21.5",
