@@ -741,3 +741,15 @@ everything here is an addition. T56b writes the documents.
 
 - The documents (`docs/plugins.md`, `docs/glossa.d.ts`) are near the assistant guide's 48 KB cap (about 230 bytes of headroom): write compactly or shorten
   elsewhere, and run `TestTheGuideLoadsOnlyWhenAskedAndStaysSmall`.
+
+## Addendum, 9 December 2026: reading text and opening places, T67a (Proposed)
+
+Status: Proposed, with the rest of this ADR. `apiVersion` stays 1: both are additions.
+
+- **`text.read` and `glossa.text.passage(ref, { bible? })`, `glossa.text.book(bookId, { section?, query? })`.** A plugin reads Bible and book text only after the result
+  has passed `assistant.TextGate`, the licence gate MCP and the local API use. `internal/plugin` cannot import `internal/assistant` (the assistant imports the plugin
+  host), so the gate is a function the manager is given when the registry is built (`Manager.TextGate`, set in `internal/command/all`). With no gate a plugin gets no
+  text. A text a licence refuses is a plain error, never the text; a limited one is shortened with the gate's `notice`; a call returns at most 60,000 characters. The
+  permission is shown on the install screen in plain words, a sync plugin may not ask for it, and an update that adds it is listed as asking for more.
+- **`glossa.ui.open(target)`**, no permission. It goes through the local API's open (`localapi.Service.OpenPlace`: the same checks of references and ids, the same event),
+  not a second route, and only while the person is using the plugin (the rule `ui.dialog` follows), so a plugin cannot move the window by itself.

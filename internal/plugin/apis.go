@@ -30,6 +30,7 @@ var permWords = map[string]string{
 	PermFolder:     "permission to use a folder",
 	PermFolderRead: "permission to read a folder",
 	PermBooksAdd:   "permission to add books",
+	PermTextRead:   "permission to read Bible and book text",
 	PermFolderSync: "permission to keep sync files in a folder",
 	PermSecret:     "permission to keep a key",
 	PermSettings:   "permission to keep settings",
@@ -298,6 +299,19 @@ func (r *Runtime) installServices(g *goja.Object) {
 		})
 	})
 	_ = g.Set("books", books)
+
+	text := vm.NewObject()
+	set(text, "passage", func(call goja.FunctionCall) goja.Value {
+		r.need(PermTextRead)
+		ref, opts := r.argString(call, 0, "The reference"), r.argMap(call, 1)
+		return r.async(func(ctx context.Context) (any, error) { return r.textPassage(ctx, ref, str(opts["bible"])) })
+	})
+	set(text, "book", func(call goja.FunctionCall) goja.Value {
+		r.need(PermTextRead)
+		id, opts := r.argString(call, 0, "The book id"), r.argMap(call, 1)
+		return r.async(func(ctx context.Context) (any, error) { return r.textBook(ctx, id, opts) })
+	})
+	_ = g.Set("text", text)
 
 	folder := vm.NewObject()
 	set(folder, "info", func(call goja.FunctionCall) goja.Value {

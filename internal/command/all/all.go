@@ -86,6 +86,11 @@ func RegistryFull(dataDir string, s secrets.Store) (*command.Registry, *plugin.M
 	problems.Register(r, dataDir)
 	api := localapi.New(dataDir)
 	localapi.Register(r, api)
+	// A plugin with text.read gets text only through the gate MCP and the local API use, and ui.open uses the local API's open.
+	pm.TextGate = func(reg *command.Registry, env *command.Env) plugin.ResultGate {
+		return plugin.ResultGate(assistant.TextGate(reg, env))
+	}
+	pm.Open = api.OpenPlace
 	applyPolicy(r)
 	return r, pm, api
 }

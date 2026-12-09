@@ -429,3 +429,20 @@ func (s *Service) hOpen(w http.ResponseWriter, r *http.Request, app App) {
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"opened": true})
 }
+
+// OpenPlace shows a place in the window, the way POST /v1/open does and with the same checks of references and ids, for something the
+// person started inside Glossa (a plugin's menu entry or button). It does not bring the window forward: the person is already in it.
+func (s *Service) OpenPlace(ctx context.Context, req map[string]any) error {
+	ev, e := s.openAddress(ctx, req)
+	if e != nil {
+		return errors.New(e.Message)
+	}
+	s.mu.Lock()
+	emit := s.emit
+	s.mu.Unlock()
+	if emit == nil {
+		return errors.New("there is no window to show it in")
+	}
+	emit(EventOpen, ev)
+	return nil
+}

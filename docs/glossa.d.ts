@@ -24,6 +24,8 @@ interface Glossa {
   readonly items: GlossaItems;
   /** Add a book to the library. Needs books.add. */
   readonly books: GlossaBooks;
+  /** Bible and book text from the library, within each book's licence. Needs text.read. */
+  readonly text: GlossaText;
   /** What this plugin remembers about which Glossa item matches which outside item. Needs links. */
   readonly links: GlossaLinks;
   /** Web requests to the hosts declared as net:<host>, and local programs declared as net:loopback:<port>. */
@@ -218,16 +220,13 @@ interface GlossaItems {
   /** Each text as Glossa writes the passage it names ("Jn 3:16" becomes "John 3:16"), or "" where Glossa cannot read it as a passage. Up to 200 at a
    *  time. Changes nothing. */
   passages(texts: string[]): Promise<string[]>;
-  /** A book's highlights (`bookId`) or a Bible's (`bible`, a module id) as a Readium Annotations set, the same file Glossa's "Export highlights" writes
-   *  (ADR 0018). Reads only; nothing is written to disk. If the book's licence does not allow its words in a file, the quotes are left out
-   *  (`quotesLeftOut`) and only places are given. */
+  /** A book's highlights (`bookId`) or a Bible's (`bible`, a module id) as a Readium Annotations set, the file Glossa's "Export highlights" writes (ADR 0018).
+   *  Reads only. If the book's licence does not allow its words in a file, the quotes are left out (`quotesLeftOut`) and only places are given. */
   annotations(options: { bookId: string } | { bible: string }): Promise<AnnotationsResult>;
-  /** Hand Glossa an AnnotationSet, one annotation or a list of annotations (as an object or as the file's text) to place on a library book
-   *  (`bookId`) or a Bible (`bible`). Glossa does the placing with the rules of "Import highlights": the most exact selector first, then the
-   *  quote with the words around it; highlights it cannot place go to the book's "Couldn't place" list; the same file twice adds nothing; and
-   *  highlights already in the book are never changed or removed. Without a `bookId`, a book Glossa remembers from the person's earlier
-   *  confirmation is used, and otherwise nothing is added and `needsBook` is true. With `preview` nothing is added: only the counts come back.
-   *  Needs items.write. A plugin never writes highlight rows itself and cannot delete a highlight. */
+  /** Hand Glossa an AnnotationSet, one annotation or a list (as an object or the file's text) to place on a library book (`bookId`) or a Bible (`bible`), by the rules of
+   *  "Import highlights": the most exact selector first, then the quote with its words around it. What it cannot place goes to the book's "Couldn't place" list, the same
+   *  file twice adds nothing, and highlights already there are never changed or removed. Without a `bookId`, a book Glossa remembers from the person's earlier confirmation
+   *  is used, else nothing is added and `needsBook` is true. With `preview` only the counts come back. Needs items.write. A plugin cannot delete a highlight. */
   placeAnnotations(data: AnnotationSet | Annotation | Annotation[] | string, options?: { bookId?: string; bible?: string; preview?: boolean }): Promise<PlaceResult>;
 }
 
@@ -422,6 +421,16 @@ interface GlossaBooks {
     series?: string; seriesNo?: string; language?: string }): Promise<{ bookId: string; added: boolean; alreadyThere: boolean }>;
 }
 
+/** Text that has passed the licence check other programs go through: a book whose licence refuses text gives an error, never
+ *  the text. Up to 60,000 characters; `notice` says when text was cut short. */
+interface GlossaText {
+  /** A passage from one of the person's Bibles; `bible` is its id or abbreviation (default: the first whose licence allows keeping a copy). */
+  passage(ref: string, opts?: { bible?: string }): Promise<{ ref: string; bible: string; text: string; verses: { ref: string; text: string }[]; attribution?: string; notice?: string }>;
+  /** Section `section` (from 1, default 1) of a library book, or with `query` the best matches inside it (not both). */
+  book(bookId: string, opts?: { section?: number; query?: string }): Promise<{ bookId: string; title: string; section: number; sections: number; text: string; notice?: string } |
+    { bookId: string; hits: { heading: string; text: string }[]; notice?: string }>;
+}
+
 interface FolderEntry {
   name: string;
   /** The path inside the folder, with forward slashes. */
@@ -540,11 +549,17 @@ interface DialogSpec {
   cancel?: string;
 }
 
+/** Where `ui.open` shows. `bible` is accepted, but the window uses the Bible the person is reading. */
+type OpenTarget = { kind: "passage"; ref: string; bible?: string } | { kind: "book"; bookId: string; place?: { file?: string; spine?: number; page?: number; para?: number; offset?: number } } |
+  { kind: "note" | "sermon"; id: string } | { kind: "search"; query: string };
+
 interface GlossaUi {
   /** Show a short notice. It never blocks. Up to 200 characters, in plain words. */
   notice(text: string): void;
   /** Ask the person with a form drawn by Glossa. Resolves to the answers by field id, or null if closed. Only while the person is using the plugin. */
   dialog(form: DialogSpec): Promise<Record<string, unknown> | null>;
+  /** Show a place in Glossa's window. No permission, but like `dialog` only while the person is using the plugin (menu entry, button, form answered); else it throws. */
+  open(target: OpenTarget): Promise<void>;
   /** Say that something ready() depends on has changed (a key was saved, a folder chosen), so Glossa asks ready() again. */
   stateChanged(): void;
 }

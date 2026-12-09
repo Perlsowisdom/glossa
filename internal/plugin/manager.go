@@ -46,6 +46,10 @@ type Manager struct {
 	Limits Limits
 	// BooksInto is the folder books a plugin adds are copied into; empty is the library folder in Documents (tests name one).
 	BooksInto string
+	// TextGate makes the licence gate for the text glossa.text gives a plugin (the one MCP and the local API use). Without it a plugin gets no text.
+	TextGate func(reg *command.Registry, env *command.Env) ResultGate
+	// Open shows a place in the window for glossa.ui.open (the local API's open). Without it ui.open has nowhere to show it.
+	Open func(ctx context.Context, target map[string]any) error
 	// Store says where the store's list comes from; the zero value is the real store.
 	Store StoreConfig
 
@@ -261,6 +265,7 @@ func (m *Manager) services(e entry, env *command.Env) *Services {
 			return []string{v}
 		},
 	}
+	svc.Open = m.Open
 	svc.Secret = Secret{Store: m.secrets}
 	if env != nil && env.Store != nil {
 		st := StoreSettings{Store: env.Store}
@@ -273,6 +278,9 @@ func (m *Manager) services(e entry, env *command.Env) *Services {
 				into = os.Getenv(BooksIntoEnv)
 			}
 			svc.Books = registryBooks{reg: m.reg, env: env, into: into}
+			if m.TextGate != nil {
+				svc.Text = NewRegistryText(m.reg, env, m.TextGate(m.reg, env))
+			}
 		}
 	}
 	return svc

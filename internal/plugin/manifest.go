@@ -144,6 +144,9 @@ const (
 	PermFolderRead = "folder:read"
 	// PermBooksAdd lets a plugin hand Glossa a book file to add to the library, as if the person had added it. It cannot change or remove a book.
 	PermBooksAdd = "books.add"
+	// PermTextRead lets a plugin read Bible and book text in the person's library. What it gets passes through the same licence
+	// gate as the text MCP and the local API give other programs: a book whose licence refuses text gives an error, never the text.
+	PermTextRead = "text.read"
 	// PermFolderSync lets a sync plugin make, replace and delete the encrypted sync files in one folder the person chose,
 	// and nothing else. Only the sync kind may ask for it, and the sync kind may not ask for PermFolder.
 	PermFolderSync = "folder:sync"
@@ -166,7 +169,7 @@ type Perm struct {
 // ParsePerm reads one permission string. It does not say whether the permission is available yet.
 func ParsePerm(s string) (Perm, error) {
 	switch s {
-	case PermItemsRead, PermItemsWrite, PermLinks, PermFolder, PermFolderRead, PermBooksAdd, PermFolderSync, PermSecret, PermSettings, PermSync, PermCite, PermLoopbackAsk:
+	case PermItemsRead, PermItemsWrite, PermLinks, PermFolder, PermFolderRead, PermBooksAdd, PermTextRead, PermFolderSync, PermSecret, PermSettings, PermSync, PermCite, PermLoopbackAsk:
 		return Perm{Kind: s}, nil
 	}
 	if rest, ok := strings.CutPrefix(s, "net:loopback:"); ok {
@@ -396,7 +399,7 @@ func (m Manifest) validatePermissions() []string {
 
 // syncRefused are the permissions a sync plugin may not have: it sees encrypted files and their names, never the
 // person's items, and it does not take part in the item sync.
-var syncRefused = []string{PermItemsRead, PermItemsWrite, PermLinks, PermSync, PermCite, PermFolder, PermFolderRead, PermBooksAdd}
+var syncRefused = []string{PermItemsRead, PermItemsWrite, PermLinks, PermSync, PermCite, PermFolder, PermFolderRead, PermBooksAdd, PermTextRead}
 
 // kindPermission says what is wrong with one permission for this kind of plugin.
 func (m Manifest) kindPermission(p Perm, s string) []string {

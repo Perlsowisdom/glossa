@@ -130,18 +130,18 @@ Each is enforced inside Glossa. A call the plugin did not declare throws an erro
 | `folder` | Read and write text files in one folder the person picks in the plugin's settings card. No delete, no rename, no links, no `..`. | Read and write files in one folder you choose. |
 | `folder:read` | Like `folder`, for reading only, and files of any kind. | Read the files in one folder you choose. It can't change, delete or rename them. |
 | `books.add` | `glossa.books.add`: add a book; never change or remove one. | Add books to your library from files it gets for you, the same way you add one yourself. It can't change or remove a book. |
-| `folder:sync` | **Only a `sync` plugin.** Make, replace and delete Glossa's encrypted sync files in one folder the person picks in the plugin's settings card: `glossa.syncFolder`. No `..`, no links followed, never outside that folder. A sync plugin may not ask for `folder`. | Keep Glossa's encrypted sync files in one folder you choose: make, replace and delete them there. It sees only their names and scrambled contents, and nothing outside that folder. |
+| `text.read` | `glossa.text.passage` and `glossa.text.book`: read a Bible passage or part of a book, only what the book's licence lets other programs read. | Read Bible and book text in your library, within each book's licence. |
+| `folder:sync` | **Only a `sync` plugin.** Make, replace and delete Glossa's encrypted sync files in one folder the person picks: `glossa.syncFolder`. No `..`, no links followed, never outside that folder. A sync plugin may not ask for `folder`. | Keep Glossa's encrypted sync files in one folder you choose: make, replace and delete them there. It sees only their names and scrambled contents, and nothing outside that folder. |
 | `secret` | One slot in the computer's password store. | Keep one key or password in your computer's password store. |
 | `settings` | The plugin's own settings, as declared. | Keep its own settings. |
 | `sync` | Join "Sync now" and the sync when Glossa opens. | Join "Sync now" and the sync when Glossa opens. |
-| `cite` | Offer sources to the citation engine: the plugin answers a `cite` handler (a page of sources or a search, collections, one source as CSL-JSON, "did it change"). Glossa keeps the copies, draws the citations and checks every item; the plugin cannot write anything. Its id is the start of its sources' keys (`zotero:ABCD2345`), so an id Glossa uses for its own sources (`lib`, `bible`, `manual`) is refused, and for now only the ids Glossa's writing format knows (`zotero`) can offer sources. | Offer sources for you to cite in your writing. It tells Glossa about them and can't change anything else. |
+| `cite` | Offer sources to the citation engine: the plugin answers a `cite` handler (a page of sources or a search, collections, one source as CSL-JSON, "did it change"). Glossa keeps the copies, draws the citations and checks every item; the plugin cannot write anything. Its id starts its sources' keys (`zotero:ABCD2345`), so Glossa's own ids (`lib`, `bible`, `manual`) are refused; for now only `zotero` can offer sources. | Offer sources for you to cite in your writing. It tells Glossa about them and can't change anything else. |
 
 Updating a plugin to a version that asks for more asks the person again.
 
 ## The JavaScript level
 
-The code runs in [goja](https://github.com/dop251/goja), a JavaScript engine written in Go, inside Glossa. The same
-code runs on Windows, macOS and Linux, and later on phones.
+The code runs in [goja](https://github.com/dop251/goja), a JavaScript engine written in Go, inside Glossa, the same on every system.
 
 - **Language: ES2020 and most of ES2022**, including `async`/`await`, classes with private fields, optional
   chaining, spread, `Promise.all`/`allSettled`, `String.prototype.replaceAll` and `Array.prototype.at`. Write
@@ -193,41 +193,30 @@ glossa.syncFolder.list(dir);  glossa.syncFolder.read(name);  glossa.syncFolder.c
 glossa.secret.get();  glossa.secret.set(value);  glossa.secret.clear();
 glossa.settings.get(key);  glossa.settings.set(key, value);  glossa.settings.all();
 glossa.sync.hash(...parts);  glossa.sync.decide(glossaNow, glossaThen, theirsNow, theirsThen, same);  glossa.sync.excerpt(a, b);
+glossa.text.passage("John 3:16", { bible });  glossa.text.book(bookId, { section });  glossa.text.book(bookId, { query });   // text.read
 glossa.ui.notice(text);  glossa.ui.dialog(form);  glossa.ui.stateChanged();
+glossa.ui.open({ kind: "passage", ref });  // or book (bookId, place), note and sermon (id), search (query): only while the person is using the plugin
 ```
 
-- `net.fetch` sets `User-Agent: Glossa/<version>`. With `waitOnLimit: true`, a 429 (slow down) answer with a `Retry-After` of up to
-  90 seconds makes Glossa wait and ask again (3 times and 100 seconds at most) before handing over the last reply, because a plugin
-  has no timers. HTTPS goes only to the declared hosts and a redirect may not
-  leave them. A host name that points at this computer or a private network is refused.
+- `net.fetch` sets `User-Agent: Glossa/<version>`. With `waitOnLimit: true`, a 429 with a `Retry-After` of up to 90 seconds makes Glossa wait and ask again
+  (3 times, 100 seconds at most) before handing over the last reply, because a plugin has no timers. HTTPS goes only to the declared hosts, a redirect may not
+  leave them, and a host name that points at this computer or a private network is refused.
 - `sync.decide` is the one rule every connection uses to decide which side wins: compare each side with its
   fingerprint from the last sync. `"ask"` means both changed, and the item goes to the conflict list.
-- `items.books` lists the library's books (`id`, `title`, `subtitle`, `authors`) so a plugin can match an outside item to one, and
-  `items.create("note", { bookId })` makes a note on that book as a whole. `links.batch` writes up to 2000 link changes in one step
-  (all or none), and `links.list(kind, { prefix })` reads the links whose item id starts with the prefix, for a plugin that keeps
-  many small records as links of its own.
-- `items.list(kind, { limit, offset })` reads on past one page (newest first), so a plugin can go through everything. `items.update` with a note's
-  `passage` moves the note to that passage (`""` frees it), and a sermon takes `passages`, all its passages in order. `items.passages(texts)` says how
-  Glossa writes each passage a text names (`"Jn 3:16"` is `"John 3:16"`), or `""` for one it cannot read, so a plugin can compare passages the way
-  Glossa does. None of this can delete.
+- `items.books` lists the library's books (`id`, `title`, `subtitle`, `authors`) so a plugin can match an outside item to one, and `items.create("note", { bookId })`
+  makes a note on a book as a whole. `links.batch` writes up to 2000 link changes in one step (all or none); `links.list(kind, { prefix })` reads links by item id prefix.
+- `items.list(kind, { limit, offset })` reads past one page (newest first). `items.update` with a note's `passage` moves the note to that passage (`""` frees it), and a
+  sermon takes `passages`. `items.passages(texts)` says how Glossa writes each passage a text names (`"Jn 3:16"` is `"John 3:16"`, `""` if unreadable). None of this can delete.
 - `items.annotations({ bookId })` (or `{ bible }`) gives a book's or a Bible's highlights as a Readium Annotations set (`items.read`); `items.placeAnnotations(set, { bookId })`
   (`items.write`) hands Glossa a set, one annotation or a list to place by the rules of "Import highlights". The plugin never writes highlight rows
   and cannot delete: what cannot be placed goes to the book's Couldn't place list, a file imported twice adds nothing, and highlights already there are
   never changed. `apiVersion` stays 1: these are additions.
-
-  ```js
-  // Read a book's highlights (items.read). The set is the same shape as a .annotation file.
-  const { set } = await glossa.items.annotations({ bookId });
-  // Place them in another book (items.write). With preview nothing is added; show the counts, then place once the person agrees.
-  const preview = await glossa.items.placeAnnotations(set, { bookId: otherId, preview: true }); // preview.added, preview.couldntPlace
-  await glossa.items.placeAnnotations(set, { bookId: otherId });
-  ```
-
 - `net.download` and `folder.readBytes` give a handle to a file Glossa holds (up to 96 MB, until the call ends); `books.add` takes it. A book the library already had is left as it is.
-- `folder.info()` says whether the person has picked a folder, its path and name, whether it can be used (`problem` is a sentence when it is gone or
-  cannot be written to), and an `id` that stays the same for the same folder: keep it, and a plugin notices when the person picks another folder
-  (and forgets what it remembered about the old one). It makes and removes one empty file to find out whether the folder can be written to; the
-  plugin itself still cannot delete or rename anything.
+- `text.read` text has passed Glossa's licence check, the one MCP and the local API use: a book whose licence refuses text throws a plain error, and a limited one
+  comes back shortened with a `notice`. `text.book` reads a `section` (from 1) or the best matches for a `query`; up to 60,000 characters a call.
+- `ui.open(target)` is checked as the local API's open is, and works only while the person is using the plugin (as `ui.dialog` does); otherwise it throws.
+- `folder.info()` says whether the person has picked a folder, its path and name, whether it can be used (`problem` is a sentence when it is gone or cannot be written
+  to), and an `id` that stays the same for the same folder: keep it to notice when the person picks another one. The plugin still cannot delete or rename anything.
 - Highlights are handed over in a plain shape (`text`, `passage`, `style`, `bookId`, `notes`). That shape is made
   in one place so it can follow ADR 0018 later.
 
