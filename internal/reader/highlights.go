@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"strings"
 
 	"github.com/Perlsowisdom/glossa/internal/command"
@@ -98,6 +99,10 @@ type Highlight struct {
 	Parts     []QuotePart `json:"parts,omitempty" desc:"Each verse's highlighted words"`
 	Note      string      `json:"note,omitempty" desc:"A note that came with an imported highlight, as Markdown"`
 	Tags      []string    `json:"tags,omitempty" desc:"Tags that came with an imported highlight"`
+	// AnnotationID is the id the highlight had in the file it was imported from; a highlight made in Glossa has none until it is exported.
+	AnnotationID string `json:"annotation_id,omitempty" desc:"The id the highlight had in the file it was imported from"`
+	// UpdatedAt is when its note was last set (milliseconds); 0 when it has none.
+	UpdatedAt int64 `json:"updated_at,omitempty" desc:"When the note kept with the highlight was last set, in milliseconds since 1970"`
 }
 
 func (s *service) highlightCreate(ctx context.Context, env *command.Env, p HighlightCreateParams) (Highlight, error) {
@@ -374,6 +379,47 @@ func (s *service) highlightUpdate(ctx context.Context, env *command.Env, p Highl
 	return list[0], nil
 }
 
+type HighlightNoteParams struct {
+	ID   string `json:"id" required:"true" desc:"The highlight's id"`
+	Note string `json:"note" desc:"The note kept with the highlight, as Markdown; empty clears it"`
+}
+
+// highlightSetNote keeps a note with a highlight (the same place an imported highlight's note lives), so it is exported with it.
+func (s *service) highlightSetNote(ctx context.Context, env *command.Env, p HighlightNoteParams) (Highlight, error) {
+	if len(p.Note) > 1<<20 {
+		return Highlight{}, command.Errorf("bad_params", "highlight.set_note: the note is too long")
+	}
+	err := env.Store.Write(ctx, "highlight.set_note", func(tx *store.Tx) error {
+		cur, err := tx.Get("highlights", store.ByID(p.ID))
+		if err != nil {
+			return err
+		}
+		if cur["deleted_at"] != nil {
+			return command.Errorf("not_found", "highlight %s is deleted", p.ID)
+		}
+		key := store.Row{"highlight_id": p.ID}
+		x, err := tx.Get("highlight_extras", key)
+		if errors.Is(err, store.ErrNotFound) {
+			return tx.Create("highlight_extras", store.Row{"highlight_id": p.ID, "annotation_id": "", "note_md": p.Note, "tags_json": "[]", "extra_json": "{}", "updated_at": now()})
+		}
+		if err != nil {
+			return err
+		}
+		if x["note_md"] == p.Note {
+			return nil
+		}
+		return tx.Update("highlight_extras", key, store.Row{"note_md": p.Note, "updated_at": now()})
+	})
+	if err != nil {
+		return Highlight{}, err
+	}
+	list, err := queryHighlights(ctx, env.Store, ` AND h.id = ?`, p.ID)
+	if err != nil || len(list) == 0 {
+		return Highlight{}, err
+	}
+	return list[0], nil
+}
+
 type IDParams struct {
 	ID string `json:"id" required:"true" desc:"The highlight's id"`
 }
@@ -395,7 +441,7 @@ func queryHighlights(ctx context.Context, st *store.Store, where string, args ..
 	if !strings.Contains(where, "ORDER BY") {
 		where += ` ORDER BY h.created_at, h.id`
 	}
-	rows, err := st.Query(ctx, `SELECT h.id, h.style, h.created_at, a.item_id, a.locator_json, a.verse_start, a.verse_end, COALESCE(i.title, ''), COALESCE(x.note_md, ''), COALESCE(x.tags_json, '[]')
+	rows, err := st.Query(ctx, `SELECT h.id, h.style, h.created_at, a.item_id, a.locator_json, a.verse_start, a.verse_end, COALESCE(i.title, ''), COALESCE(x.note_md, ''), COALESCE(x.tags_json, '[]'), COALESCE(x.annotation_id, ''), COALESCE(x.updated_at, 0)
 		FROM highlights h JOIN anchors a ON a.id = h.anchor_id LEFT JOIN items i ON i.id = a.item_id LEFT JOIN highlight_extras x ON x.highlight_id = h.id WHERE h.deleted_at IS NULL AND (h.style != 'ink' OR json_array_length(json_extract(a.locator_json, '$.ink.strokes')) > 0)`+where, args...)
 	if err != nil {
 		return nil, err
@@ -407,7 +453,7 @@ func queryHighlights(ctx context.Context, st *store.Store, where string, args ..
 		var item, loc sql.NullString
 		var tags string
 		var start, end sql.NullInt64
-		if err := rows.Scan(&h.ID, &h.Style, &h.CreatedAt, &item, &loc, &start, &end, &h.ItemTitle, &h.Note, &tags); err != nil {
+		if err := rows.Scan(&h.ID, &h.Style, &h.CreatedAt, &item, &loc, &start, &end, &h.ItemTitle, &h.Note, &tags, &h.AnnotationID, &h.UpdatedAt); err != nil {
 			return nil, err
 		}
 		h.ItemID = item.String

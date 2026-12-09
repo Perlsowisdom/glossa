@@ -68,6 +68,8 @@ func DescribePerm(s string) string {
 		return "Offer sources for you to cite in your writing. It tells Glossa about them and can't change anything else."
 	case PermReading:
 		return "See and set where you are in your books, and how long you read."
+	case PermHighlightsEdit:
+		return "Change the colour and the note of your highlights, and move a highlight to the bin, where you can bring it back. It can't erase one for good."
 	case PermLoopbackAsk:
 		return "Talk to one program on this computer, at an address you type in its settings."
 	case "net":

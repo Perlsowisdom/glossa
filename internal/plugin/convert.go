@@ -1,5 +1,7 @@
 package plugin
 
+import "github.com/Perlsowisdom/glossa/internal/annotations"
+
 // What a plugin sees of an item is a plain shape, not the command's own: camelCase names, and only what a
 // connection needs. These converters are the one place that shape is made.
 
@@ -45,6 +47,15 @@ func highlightForPlugin(h map[string]any, notesByBook map[string][]map[string]an
 	out := map[string]any{
 		"id": h["id"], "kind": "highlight", "text": str(h["text"]), "passage": str(h["ref"]), "style": str(h["style"]),
 		"bookId": str(h["item_id"]), "bookTitle": str(h["item_title"]), "createdAt": h["created_at"], "location": h["locator"],
+	}
+	// The id the highlight has in the Readium set items.annotations gives (the one it came with, else the one Glossa makes for it).
+	if a := str(h["annotation_id"]); a != "" {
+		out["annotationId"] = a
+	} else if id := str(h["id"]); id != "" {
+		out["annotationId"] = annotations.NewID(id)
+	}
+	if u, ok := h["updated_at"]; ok {
+		out["updatedAt"] = u
 	}
 	if n := str(h["note"]); n != "" {
 		out["importedNote"] = n

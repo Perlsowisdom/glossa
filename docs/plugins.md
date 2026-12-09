@@ -154,6 +154,7 @@ The words the install screen shows for each permission above, and the same words
 - `books.add`: Add books to your library from files it gets for you, the same way you add one yourself. It can't change or remove a book.
 - `text.read`: Read Bible and book text in your library, within each book's licence.
 - `folder:sync`: Keep Glossa's encrypted sync files in one folder you choose: make, replace and delete them there. It sees only their names and scrambled contents, and nothing outside that folder.
+- `highlights.edit`: Change the colour and the note of your highlights, and move a highlight to the bin, where you can bring it back. It can't erase one for good.
 - `secret`: Keep one key or password in your computer's password store.
 - `settings`: Keep its own settings.
 - `sync`: Join "Sync now" and the sync when Glossa opens.
@@ -366,6 +367,11 @@ glossa.register({ readingChanged(bookId) { /* a position or a session changed: s
   `glossa:PageSelector` (`page` and `boxes`), next to the quote with about 32 characters either side, the CFI and the boxes; `items.placeAnnotations` accepts them.
   The offsets count UTF-16 code units into the chapter's text: every text node under `<body>` in document order, nothing added between them (text in script, style and head is not counted).
   Where the offsets or the CFI disagree with the quoted words, the words decide. See the types in `glossa.d.ts`.
+- **Changing and binning highlights (`highlights.edit`).** `items.placeAnnotations` only adds. A plugin that keeps highlights in step with another app also needs to change them, so
+  `items.changeHighlight(id, { style, note })` sets the colour (yellow, green, blue, pink, purple or orange) and the note kept with the highlight (what `items.annotations` gives as
+  its `body.value`), and `items.binHighlight(id)` moves it to the bin as the person deleting it does; the highlight's history brings it back. `id` is the highlight's id from
+  `items.list("highlight")`; its `annotationId` is the id the same highlight has in the `items.annotations` set. The plugin cannot erase a highlight for good, and nothing
+  already in the bin is changed. The permission is shown on the install screen, flagged when an update adds it, and refused to sync plugins and themes.
 
 ## Commands other apps can run
 

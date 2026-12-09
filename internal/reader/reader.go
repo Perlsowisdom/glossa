@@ -41,6 +41,7 @@ func register(r *command.Registry, s *service) {
 		command.Define("highlight.create", "Highlight a passage in a book, Bible verses, or exact words within verses.", true, s.highlightCreate),
 		command.Define("highlight.list", "List highlights: in a book, on Bible verses, in a book of the Bible or everywhere, by colour or words.", false, s.highlightList),
 		command.Define("highlight.update", "Change a highlight's colour, whether it underlines, or the exact words of a Bible highlight.", true, s.highlightUpdate),
+		command.Define("highlight.set_note", "Keep a note with a highlight (empty clears it). The note goes out with the highlight when it is exported.", true, s.highlightSetNote),
 		command.Define("highlight.delete", "Delete a highlight. It can be restored from its history.", true, s.highlightDelete),
 		command.Define("highlight.export", "Write a book's or a Bible's highlights as one Readium Annotations (.annotation) file, or return its text when no path is given.", false, s.exportCmd),
 		command.Define("highlight.import", "Read highlights from a Readium Annotations file or text: with preview set it only counts what would be added and what could not be placed; otherwise it adds them to the matched book or Bible.", true, s.importCmd),

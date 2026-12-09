@@ -14,7 +14,9 @@ import (
 var (
 	itemsReadCommands = map[string]bool{"note.list": true, "note.get": true, "document.list": true, "document.get": true, "highlight.list": true, "library.items": true, "highlight.export": true}
 	// note.move is only reached through items.update with a passage: it attaches a note to other verses or frees it.
-	itemsWriteCommands = map[string]bool{"note.create": true, "note.update": true, "note.move": true, "document.create": true, "document.update": true, "highlight.import": true}
+	// The commands behind items.changeHighlight and items.binHighlight, reached only with the highlights.edit permission.
+	highlightEditCommands = map[string]bool{"highlight.update": true, "highlight.set_note": true, "highlight.delete": true}
+	itemsWriteCommands    = map[string]bool{"note.create": true, "note.update": true, "note.move": true, "document.create": true, "document.update": true, "highlight.import": true}
 )
 
 const (
@@ -80,6 +82,53 @@ func (r *Runtime) itemsPlaceAnnotations(ctx context.Context, data any, opts map[
 		"bookId": str(obj(o["book"])["item_id"]), "needsBook": o["needs_book"] == true}, nil
 }
 
+// itemsChangeHighlight is glossa.items.changeHighlight: a highlight's colour (`style`, one of the six colours) and its note. It reads
+// the highlight first, so one in the bin is left alone, and it only changes what is given.
+func (r *Runtime) itemsChangeHighlight(ctx context.Context, id string, fields map[string]any) (any, error) {
+	if id == "" {
+		return nil, fmt.Errorf("give the highlight's id")
+	}
+	var out any
+	if s, ok := fields["style"].(string); ok && s != "" {
+		if !highlightColours[s] {
+			return nil, fmt.Errorf("the colour must be yellow, green, blue, pink, purple or orange")
+		}
+		v, err := r.runItem(ctx, "highlight.update", map[string]any{"id": id, "style": s})
+		if err != nil {
+			return nil, err
+		}
+		out = v
+	}
+	if n, ok := fields["note"].(string); ok {
+		v, err := r.runItem(ctx, "highlight.set_note", map[string]any{"id": id, "note": n})
+		if err != nil {
+			return nil, err
+		}
+		out = v
+	}
+	if out == nil {
+		return nil, fmt.Errorf("give a colour (style) or a note to change")
+	}
+	return map[string]any{"id": id, "style": str(obj(out)["style"]), "note": str(obj(out)["note"])}, nil
+}
+
+var highlightColours = map[string]bool{"yellow": true, "green": true, "blue": true, "pink": true, "purple": true, "orange": true}
+
+// itemsBinHighlight is glossa.items.binHighlight: the highlight goes to the bin, as when the person deletes it, and its history can bring it
+// back. A highlight already in the bin is not an error.
+func (r *Runtime) itemsBinHighlight(ctx context.Context, id string) (any, error) {
+	if id == "" {
+		return nil, fmt.Errorf("give the highlight's id")
+	}
+	if _, err := r.runItem(ctx, "highlight.delete", map[string]any{"id": id}); err != nil {
+		if strings.Contains(err.Error(), "is deleted") {
+			return map[string]any{"binned": false}, nil
+		}
+		return nil, err
+	}
+	return map[string]any{"binned": true}, nil
+}
+
 // itemsPassages is glossa.items.passages: each text as Glossa writes the passage it names ("Jn 3:16" is "John 3:16"), or
 // "" when Glossa cannot read it as a passage. It changes nothing.
 func itemsPassages(in any) ([]string, error) {
@@ -102,7 +151,10 @@ func itemsPassages(in any) ([]string, error) {
 
 // runItem runs one allowed command and returns its result as plain JSON values.
 func (r *Runtime) runItem(ctx context.Context, cmd string, params any) (any, error) {
-	if !itemsReadCommands[cmd] && !itemsWriteCommands[cmd] && !readingCommands[cmd] {
+	if !itemsReadCommands[cmd] && !itemsWriteCommands[cmd] && !readingCommands[cmd] && !highlightEditCommands[cmd] {
+		return nil, fmt.Errorf("that is not something a plugin may do")
+	}
+	if highlightEditCommands[cmd] && !r.perms.Has(PermHighlightsEdit) {
 		return nil, fmt.Errorf("that is not something a plugin may do")
 	}
 	if r.svc.Items == nil {

@@ -246,6 +246,14 @@ interface GlossaItems {
    *  file twice adds nothing, and highlights already there are never changed or removed. Without a `bookId`, a book Glossa remembers from the person's earlier confirmation
    *  is used, else nothing is added and `needsBook` is true. With `preview` only the counts come back. Needs items.write. A plugin cannot delete a highlight. */
   placeAnnotations(data: AnnotationSet | Annotation | Annotation[] | string, options?: { bookId?: string; bible?: string; preview?: boolean }): Promise<PlaceResult>;
+  // guide:skip
+  /** Change a highlight's colour (`style`: yellow, green, blue, pink, purple or orange) and/or the note kept with it (Markdown; "" clears it). `id` is the highlight's id from
+   *  `items.list("highlight")`. Needs highlights.edit. A highlight in the bin is refused. */
+  changeHighlight(id: string, fields: { style?: "yellow" | "green" | "blue" | "pink" | "purple" | "orange"; note?: string }): Promise<{ id: string; style: string; note: string }>;
+  /** Move a highlight to the bin, as the person deleting it does; its history can bring it back. Needs highlights.edit. It cannot erase one for good, and one already in
+   *  the bin is not an error (`binned` is false). */
+  binHighlight(id: string): Promise<{ binned: boolean }>;
+  // guide:end
 }
 
 interface AnnotationsResult {
@@ -396,6 +404,12 @@ interface HighlightItem {
   createdAt: number;
   /** A note that came with a highlight imported from a file, as Markdown, and its tags. */
   importedNote?: string;
+  // guide:skip
+  /** The id this highlight has in the set `items.annotations` gives (the one it came with from a file, else the one Glossa makes), to tell which is which. */
+  annotationId?: string;
+  /** When the note kept with the highlight was last set (milliseconds since 1970), if it has one. */
+  updatedAt?: number;
+  // guide:end
   tags?: string[];
 }
 
