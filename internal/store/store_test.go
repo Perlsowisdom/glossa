@@ -234,3 +234,22 @@ func body(t *testing.T, s *Store, id string) string {
 	}
 	return b
 }
+
+func TestWriteForAnAppIsLoggedWithItsName(t *testing.T) {
+	s := open(t)
+	id := NewID()
+	ctx := WithSource(context.Background(), "Reading Helper")
+	err := s.Write(ctx, "note.create", func(tx *Tx) error {
+		return tx.Create("notes", Row{"id": id, "body_md": "x", "created_at": int64(1), "updated_at": int64(1)})
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	h, err := s.History(context.Background(), "notes", id)
+	if err != nil || len(h) == 0 {
+		t.Fatalf("history = %v, %v", h, err)
+	}
+	if h[0].Command != "note.create via Reading Helper" {
+		t.Fatalf("command = %q", h[0].Command)
+	}
+}

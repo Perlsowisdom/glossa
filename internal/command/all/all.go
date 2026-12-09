@@ -24,6 +24,7 @@ import (
 	"github.com/Perlsowisdom/glossa/internal/integrations/secrets"
 	"github.com/Perlsowisdom/glossa/internal/library"
 	"github.com/Perlsowisdom/glossa/internal/lists"
+	"github.com/Perlsowisdom/glossa/internal/localapi"
 	"github.com/Perlsowisdom/glossa/internal/logosimport"
 	"github.com/Perlsowisdom/glossa/internal/plan"
 	"github.com/Perlsowisdom/glossa/internal/plugin"
@@ -44,6 +45,13 @@ func Registry(dataDir string, s secrets.Store) *command.Registry {
 
 // RegistryWithPlugins is Registry that also returns the plugin manager, for the desktop app to hear of changes.
 func RegistryWithPlugins(dataDir string, s secrets.Store) (*command.Registry, *plugin.Manager) {
+	r, pm, _ := RegistryFull(dataDir, s)
+	return r, pm
+}
+
+// RegistryFull is RegistryWithPlugins that also returns the local API's service (ADR 0019), which only the
+// desktop app attaches and starts.
+func RegistryFull(dataDir string, s secrets.Store) (*command.Registry, *plugin.Manager, *localapi.Service) {
 	r := command.NewRegistry()
 	core.Register(r)
 	library.Register(r)
@@ -76,6 +84,8 @@ func RegistryWithPlugins(dataDir string, s secrets.Store) (*command.Registry, *p
 	cite.Register(r, filepath.Join(dataDir, "styles"))
 	update.Register(r) // nothing in the Store build
 	problems.Register(r, dataDir)
+	api := localapi.New(dataDir)
+	localapi.Register(r, api)
 	applyPolicy(r)
-	return r, pm
+	return r, pm, api
 }

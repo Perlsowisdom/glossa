@@ -9,7 +9,7 @@ export const NAV_GROUPS: NavGroup[] = [
   { id: "books", label: "Books", pages: ["online", "freebooks", "citations"], startsOpen: true },
   { id: "data", label: "Your data", pages: ["data", "sync", "privacy", "model"], startsOpen: true },
   { id: "plugins", label: "Plugins", pages: ["plugins", "plugins-browse"], startsOpen: false },
-  { id: "advanced", label: "Advanced", pages: ["updates", "commands", "about"], startsOpen: true },
+  { id: "advanced", label: "Advanced", pages: ["apps", "updates", "commands", "about"], startsOpen: true },
 ];
 
 export const FOLD_KEY = "settings.groups";
