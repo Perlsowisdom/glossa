@@ -1,6 +1,7 @@
 package reader
 
 import (
+	"bytes"
 	"strings"
 
 	xhtml "golang.org/x/net/html"
@@ -16,6 +17,7 @@ type textRun struct {
 	Len       int   // UTF-16 units
 	Path      []int // the steps down from the chapter's root element's children, the last one the text's own (odd)
 	Chunk     int   // UTF-16 units into that text where the run starts (CFI counts text between elements as one)
+	Raw       int   // UTF-16 units into the chapter's body text (every text node under <body> joined) where the run starts
 }
 
 type pathFrame struct {
@@ -32,12 +34,51 @@ type pathTracker struct {
 	found  []textRun
 	// the text just seen
 	step, chunk int
+
+	// The chapter's body text, counted as other reading apps count it: every text node under <body> in document order,
+	// nothing between them, in UTF-16 code units. Text in script, style, head and title is not part of it. A document with
+	// no <body> element counts all its text outside those.
+	inBody   bool
+	rawSkip  int
+	rawLen   int
+	rawStart int // where the text just seen starts in it, or -1 when it is not part of it
+}
+
+// newPathTracker starts a tracker for a document; bodyTag says whether the document has a <body> element.
+func newPathTracker(doc []byte) *pathTracker {
+	return &pathTracker{frames: []pathFrame{{}}, inBody: !bytes.Contains(bytes.ToLower(doc), []byte("<body"))}
+}
+
+func (p *pathTracker) rawTrack(tt xhtml.TokenType, t xhtml.Token) {
+	switch tt {
+	case xhtml.StartTagToken:
+		switch strings.ToLower(t.Data) {
+		case "body":
+			p.inBody = true
+		case "script", "style", "head", "title":
+			p.rawSkip++
+		}
+	case xhtml.EndTagToken:
+		switch strings.ToLower(t.Data) {
+		case "body":
+			p.inBody = false
+		case "script", "style", "head", "title":
+			p.rawSkip = max(p.rawSkip-1, 0)
+		}
+	case xhtml.TextToken:
+		p.rawStart = -1
+		if p.inBody && p.rawSkip == 0 {
+			p.rawStart = p.rawLen
+			p.rawLen += utf16Len(t.Data)
+		}
+	}
 }
 
 var htmlVoid = map[string]bool{"area": true, "base": true, "br": true, "col": true, "embed": true, "hr": true, "img": true, "input": true,
 	"link": true, "meta": true, "param": true, "source": true, "track": true, "wbr": true}
 
 func (p *pathTracker) track(tt xhtml.TokenType, t xhtml.Token) {
+	p.rawTrack(tt, t)
 	top := &p.frames[len(p.frames)-1]
 	switch tt {
 	case xhtml.StartTagToken, xhtml.SelfClosingTagToken:
@@ -75,7 +116,7 @@ func (p *pathTracker) keep(para, off, n int) {
 		path = append(path, p.frames[i].step)
 	}
 	path = append(path, p.step)
-	p.found = append(p.found, textRun{Para: para, Off: off, Len: n, Path: path, Chunk: p.chunk})
+	p.found = append(p.found, textRun{Para: para, Off: off, Len: n, Path: path, Chunk: p.chunk, Raw: p.rawStart})
 }
 
 func samePath(a, b []int) bool {
@@ -120,6 +161,41 @@ func positionOf(runs []textRun, path []int, offset int, end bool) (para, off int
 		}
 		if in {
 			return r.Para, r.Off + offset - r.Chunk, true
+		}
+	}
+	return 0, 0, false
+}
+
+// rawAt gives the place of a paragraph position in the chapter's body text, in UTF-16 units. For the end of a range (end
+// true) a position at the very end of a run belongs to that run.
+func rawAt(runs []textRun, para, off int, end bool) (int, bool) {
+	for _, r := range runs {
+		if r.Para != para || r.Raw < 0 {
+			continue
+		}
+		in := off >= r.Off && off < r.Off+r.Len
+		if end {
+			in = off > r.Off && off <= r.Off+r.Len
+		}
+		if in {
+			return r.Raw + off - r.Off, true
+		}
+	}
+	return 0, false
+}
+
+// paraOfRaw is the inverse: the paragraph position of a place in the chapter's body text.
+func paraOfRaw(runs []textRun, raw int, end bool) (para, off int, ok bool) {
+	for _, r := range runs {
+		if r.Raw < 0 {
+			continue
+		}
+		in := raw >= r.Raw && raw < r.Raw+r.Len
+		if end {
+			in = raw > r.Raw && raw <= r.Raw+r.Len
+		}
+		if in {
+			return r.Para, r.Off + raw - r.Raw, true
 		}
 	}
 	return 0, 0, false

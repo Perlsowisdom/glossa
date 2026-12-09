@@ -270,6 +270,10 @@ const (
 	Progression = "ProgressionSelector"
 	Spatial     = "SpatialSelector"
 	Verse       = "glossa:VerseSelector"
+	// Chapter and Page are Glossa's own places for what other reading apps keep (T68a, ADR 0017 addendum): an EPUB highlight's
+	// chapter by number and by UTF-16 offsets into the chapter's text, and a PDF highlight's page by number and corners.
+	Chapter = "glossa:ChapterSelector"
+	Page    = "glossa:PageSelector"
 )
 
 // NewSelector makes a selector from a type and key/value pairs.
