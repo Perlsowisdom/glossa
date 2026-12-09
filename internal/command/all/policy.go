@@ -55,7 +55,7 @@ func applyPolicy(r *command.Registry) {
 		// An app must not turn the local API on or off, answer its own question or remove apps.
 		"localapi.*",
 		// Glossa runs these itself.
-		"update.*", "backup.auto", "sync.auto", "export.print", "search.cancel", "book.set_position",
+		"update.*", "backup.auto", "sync.auto", "export.print", "search.cancel", "book.set_position", "book.place", "book.set_place", "book.reading_beat", "book.reading_sessions",
 	)
 
 	// Commands that return text from a book or a Bible. Over MCP, run_command passes their result through
