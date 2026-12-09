@@ -172,6 +172,12 @@ Book and Bible text follows the same licence limits as the AI assistant and the 
 Some commands return book or Bible text in a form the licence check cannot limit. Those are never reachable
 through the API. Use the core tools instead, such as `read_passage`, `read_book` and `search_library`.
 
+## Commands that plugins add
+
+A plugin can add commands, named `plugin.<plugin>.<name>`. They appear in `find_command` and run with `run_command` while the plugin is
+installed and on. One that writes, or whose plugin can change the library, needs a token with the write level, and a plugin that reads book
+text has its results passed through the licence check. See `docs/plugins.md`.
+
 ## What is never reachable
 
 Whatever level was allowed, the API never runs these:

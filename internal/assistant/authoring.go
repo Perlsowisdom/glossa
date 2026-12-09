@@ -21,9 +21,10 @@ var authoringFS embed.FS
 
 // guideSkip are the parts of plugins.md the assistant has no use for: how a person manages plugins in Settings, the
 // plugins that ship with Glossa, sync plugins (the assistant writes none), how a person asks the assistant for one,
-// how a person tests by hand, the privacy promise, and the short example (the guide ends with a full one as a draft).
+// how a person tests by hand, the privacy promise, the wording the install screen uses for each permission (the guide lists it already, for the permissions the assistant may ask for), and the short example (the guide ends with a full one as a draft).
 var guideSkip = []string{"Managing plugins and themes", "Plugins that ship with Glossa", "A sync plugin",
-	"Asking the assistant to write one", "Testing a plugin", "What Glossa promises", "A short example connection"}
+	"Asking the assistant to write one", "Testing a plugin", "What Glossa promises", "A short example connection",
+	"What the install screen says for each permission", "Reference notes"}
 
 // MaxGuideBytes is the most the guide may hold, for either kind. A test keeps it under.
 const MaxGuideBytes = 48 << 10
