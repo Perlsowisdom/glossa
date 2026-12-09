@@ -89,7 +89,7 @@ export function pluginsSection(host: ManagerHost): { el: HTMLElement; show: () =
 
   function row(p: Info): HTMLElement {
     const stopped = p.status === "stopped";
-    const hasPage = !!p.card && p.kind !== "theme";
+    const hasPage = (!!p.card || !!p.commands?.length) && p.kind !== "theme";
     const newer = updateFor(p.id);
     const sw = switchInput(p.enabled, async (on) => {
       await attempt(() => run(on ? "plugin.enable" : "plugin.disable", { id: p.id }));

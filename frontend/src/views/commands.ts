@@ -1,7 +1,7 @@
 // Commands: every registered command with its schema, run with JSON. This is the same surface
 // the CLI and MCP server offer, so anything the interface does can be repeated here.
 
-import { CommandInfo, Message, commands, runRaw } from "../api";
+import { CommandInfo, Message, commands, run, runRaw } from "../api";
 import { settingRow } from "../controls";
 import { clear, h } from "../dom";
 import { exampleParams } from "../helpers";
@@ -17,6 +17,7 @@ export function commandsView() {
   const out = h("pre", { class: "mono out", "aria-live": "polite", tabindex: "0", "aria-label": "Result" });
   const schema = h("details", {}, h("summary", {}, "Schema"), h("pre", { class: "mono" }));
   let all: CommandInfo[] = [];
+  let pluginNames = new Map<string, string>(); // plugin id -> name, for the commands plugins add
   let current: CommandInfo | null = null;
 
   const form = h("form", { class: "console settings-card" },
@@ -57,16 +58,28 @@ export function commandsView() {
     form,
     h("label", { for: "cmd-filter", class: "sr-only" }, "Find a command"), filter, list);
 
+  // A command a plugin added is plugin.<plugin>.<name>; Glossa's own plugin commands have only two parts.
+  const pluginOf = (c: CommandInfo): string | null => { const p = c.id.split("."); return p[0] === "plugin" && p.length === 3 ? p[1] : null; };
+
   function render() {
     const q = filter.value.toLowerCase();
-    clear(list, all.filter((c) => !q || (c.id + " " + c.summary).toLowerCase().includes(q)).map((c) => {
-      const pick = h("button", { type: "button", "aria-pressed": String(c === current), "aria-label": `Choose ${c.id}`, onclick: () => choose(c) }, c === current ? "Chosen" : "Choose");
-      const row = settingRow(c.id, c.summary, pick);
-      const label = row.querySelector(".setting-label")!;
-      label.classList.add("mono");
-      if (c.writes) label.append(" ", h("span", { class: "badge", title: "Changes something: the library (recorded in the change history), a setting, the keychain or files" }, "writes"));
-      return h("li", { role: "option", "aria-selected": String(c === current), class: c === current ? "on" : "" }, row);
-    }));
+    const shown = all.filter((c) => !q || (c.id + " " + c.summary + " " + (pluginNames.get(pluginOf(c) ?? "") ?? "")).toLowerCase().includes(q));
+    // Glossa's own commands first, then each plugin's under its name.
+    const rows: HTMLElement[] = shown.filter((c) => !pluginOf(c)).map(row);
+    for (const id of [...new Set(shown.map(pluginOf).filter((x): x is string => !!x))]) {
+      rows.push(h("li", { class: "cmd-group", role: "presentation", "data-plugin-commands": id }, h("h4", {}, pluginNames.get(id) ?? id), h("p", { class: "hint" }, "Commands this plugin adds. They are here only while it is on.")));
+      rows.push(...shown.filter((c) => pluginOf(c) === id).map(row));
+    }
+    clear(list, rows);
+  }
+
+  function row(c: CommandInfo): HTMLElement {
+    const pick = h("button", { type: "button", "aria-pressed": String(c === current), "aria-label": `Choose ${c.id}`, onclick: () => choose(c) }, c === current ? "Chosen" : "Choose");
+    const line = settingRow(c.id, c.summary, pick);
+    const label = line.querySelector(".setting-label")!;
+    label.classList.add("mono");
+    if (c.writes) label.append(" ", h("span", { class: "badge", title: "Changes something: the library (recorded in the change history), a setting, the keychain or files" }, "writes"));
+    return h("li", { role: "option", "aria-selected": String(c === current), class: c === current ? "on" : "" }, line);
   }
 
   function choose(c: CommandInfo) {
@@ -83,7 +96,12 @@ export function commandsView() {
   }
 
   async function show() {
-    if (!all.length) all = await commands();
+    all = await commands(true); // plugins add and remove commands while Glossa runs
+    try {
+      const l = await run<{ installed: { id: string; name: string }[] }>("plugin.list", {});
+      pluginNames = new Map(l.installed.map((p) => [p.id, p.name]));
+    } catch { /* the ids are shown instead of names */ }
+    current = current ? all.find((c) => c.id === current!.id) ?? null : null;
     render();
   }
 
