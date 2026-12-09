@@ -73,10 +73,10 @@ func applyPolicy(r *command.Registry) {
 	// Text commands whose result cannot be gated sensibly: refused over MCP and never listed. The core
 	// tools (read_book, read_passage and the rest) cover what a model needs.
 	r.MarkTextRefused(
-		"book.file",       // the PDF's bytes
-		"book.verse_text", // text with no licence check; book.copy does that
-		"book.copy",       // copies text out of a book against the person's export limit
-		"document.quote",  // writes a quotation into a document under the export limit
+		"book.file",                           // the PDF's bytes
+		"book.verse_text",                     // text with no licence check; book.copy does that
+		"book.copy",                           // copies text out of a book against the person's export limit
+		"document.quote",                      // writes a quotation into a document under the export limit
 		"apibible.passage", "apibible.search", // API.Bible's terms, not a licence Glossa stores
 	)
 }
