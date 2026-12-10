@@ -434,9 +434,9 @@ func agentLabel(name, args string) string {
 }
 
 // agentPrompt is what a tool is sent: Glossa's instructions, the chat so far, and the question.
-func agentPrompt(history []Message, question string) string {
+func agentPrompt(system string, history []Message, question string) string {
 	var b strings.Builder
-	b.WriteString(SystemPrompt + "\n\n")
+	b.WriteString(system + "\n\n")
 	if len(history) > 0 {
 		b.WriteString("The conversation so far:\n\n")
 		for _, m := range history {

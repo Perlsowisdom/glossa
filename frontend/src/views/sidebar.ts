@@ -11,8 +11,11 @@ import { button, clear, h } from "../dom";
 import { Column, alignColumns, verseParts } from "../helpers";
 import { WordInfo } from "../markup";
 import { openInStudy } from "../document/open";
-import { selectedMarkScope } from "../gridhook";
+import { selectedMarkScope, selectedTab } from "../gridhook";
+import { DOC_EVENT, activeDoc } from "../activedoc";
 import { MarkScope, highlightsPanel } from "../highlightspanel";
+import { Focus, focusOf } from "../sidebarwords";
+import type { AttachSpec } from "../chatwords";
 
 // fitTabs decides which tabs show in the strip: all of them when they fit, otherwise as many as fit
 // beside the "more" button, always including the chosen one. Returns indices in original order.
@@ -47,6 +50,23 @@ interface Tool {
   stale: boolean;
 }
 
+// The library books typed Bible, asked for at most once a minute: the Notes tool needs them only when a book is focused.
+let bibleBookIds: { at: number; ids: Set<string> } | null = null;
+async function bibleBookSet(): Promise<Set<string>> {
+  if (!bibleBookIds || Date.now() - bibleBookIds.at > 60000) bibleBookIds = { at: Date.now(), ids: new Set((await bibleTypedBooks()).map((b) => b.id)) };
+  return bibleBookIds.ids;
+}
+
+// notesFocus is what the focused pane shows, for the Notes tool: the passage of a Bible, a book, a note or a sermon.
+async function notesFocus(): Promise<Focus | null> {
+  const sel = selectedTab();
+  if (sel) return focusOf(sel.tab, sel.ref, sel.tab.kind === "book" ? await bibleBookSet() : new Set());
+  // The grid is not on screen: a note or sermon page of My work may be.
+  const d = activeDoc();
+  const id = d?.id();
+  return d && id ? { kind: "doc", docKind: d.kind, id, title: d.title() } : null;
+}
+
 async function go(ref: string) {
   const p = await run<Ref>("verse.parse", { ref }).catch(() => null);
   if (!p) return;
@@ -59,6 +79,7 @@ function makeSidebar() {
   const word = wordPanel(go);
   const notes = notesPanel({
     scope: () => (state.parsed ? { ref: state.parsed.osis, display: state.parsed.display } : null),
+    focus: notesFocus,
     openTab: (n) => openInStudy({ kind: "note", target: n.id, title: noteName(n) }),
   });
   const compare = comparePanel();
@@ -227,6 +248,17 @@ function makeSidebar() {
     if (prefs.sidebar.open && activeTool(prefs.sidebar.tools, prefs.sidebar.tool) === "highlights") load("highlights");
   };
   document.addEventListener("glossa:pane-changed", marksStale);
+  // The Notes tool follows the focused pane too, but reloads only when that pane shows something else.
+  const notesFollow = () => {
+    void notes.focusChanged().then((changed) => {
+      if (!changed) return;
+      tools.notes.stale = true;
+      if (prefs.sidebar.open && activeTool(prefs.sidebar.tools, prefs.sidebar.tool) === "notes") load("notes");
+    });
+  };
+  document.addEventListener("glossa:pane-changed", notesFollow);
+  document.addEventListener(DOC_EVENT, notesFollow);
+  window.addEventListener("hashchange", () => window.setTimeout(notesFollow, 300)); // a page of My work draws just after the address changes
   document.addEventListener("glossa:book-section", marksStale);
   document.addEventListener("glossa:marks-changed", marksStale);
 
@@ -252,6 +284,12 @@ function makeSidebar() {
     notesHere() {
       open("notes");
       void notes.showList();
+    },
+    // askAbout opens the AI chat with something attached as a chip ("Ask about this"); the chat is tied to nothing else.
+    async askAbout(spec: AttachSpec) {
+      open("chat");
+      await chat.refresh();
+      await chat.attachTo(spec);
     },
     showWord(w: WordInfo) {
       open("word");

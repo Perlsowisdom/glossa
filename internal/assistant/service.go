@@ -102,6 +102,8 @@ type service struct {
 	detect      func(ctx context.Context, p Preset) CLIInfo
 	mu          sync.Mutex
 	convs       map[string]*conversation
+	attachments map[string]*attached // what the person attached with +, kept for the session (attach.go)
+	attachOrder []string
 }
 
 // Register adds the assistant commands to r. Tools run other commands through r.
@@ -121,6 +123,9 @@ func Register(r *command.Registry, keys secrets.Store, opts ...Option) {
 		command.Define("assistant.preview", "Show exactly what the first message of a chat would send, and where, without sending it.", false, s.preview),
 		command.Define("assistant.chat", "Ask the AI assistant. It reads the library with read-only tools through the licence gate and streams "+
 			"its reply as assistant:event events; it never changes the library.", false, s.chat),
+		command.Define("assistant.attach", "Attach a note, sermon, Bible passage, library book or file from this computer to the chat. A passage or book goes through the licence gate; "+
+			"a file may be text, Markdown, PDF, DOCX or EPUB, up to 5 MB and 100,000 characters of text. Nothing is sent until the next message.", false, s.attach),
+		command.Define("assistant.detach", "Take an attachment off the chat, so later messages no longer send it.", false, s.detach),
 		command.Define("assistant.cancel", "Stop the reply a chat is writing.", false, s.cancel),
 		command.Define("assistant.conversation", "Show a chat of this session: its questions, replies and tool calls.", false, s.conversation),
 		command.Define("assistant.save", "Keep a chat of this session as a note.", true, s.save),

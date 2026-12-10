@@ -53,6 +53,10 @@ type Result struct {
 	Content string `json:"content" desc:"Exactly what is sent to the model"`
 	Label   string `json:"label" desc:"The tool call in words, e.g. \"Read Romans 8 (NET)\""`
 	Notice  string `json:"notice,omitempty" desc:"What the licence gate did"`
+
+	// What the gate did, for attachments (T71); not part of what the model reads.
+	Refused   bool `json:"-"`
+	Shortened bool `json:"-"`
 }
 
 // Tool is one read-only tool. The list (Tools) is the only place tools are defined, so the MCP
@@ -380,7 +384,7 @@ func readPassage(ctx context.Context, d *Deps, raw json.RawMessage) (Result, err
 	case g.Shortened:
 		label = fmt.Sprintf("Read %s (%s, shortened to the licence limit)", where, m.short())
 	}
-	return Result{Content: head + "\n" + g.Text, Label: label, Notice: g.Notice}, nil
+	return Result{Content: head + "\n" + g.Text, Label: label, Notice: g.Notice, Refused: g.Refused, Shortened: g.Shortened}, nil
 }
 
 func readBook(ctx context.Context, d *Deps, raw json.RawMessage) (Result, error) {

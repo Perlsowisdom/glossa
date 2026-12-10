@@ -219,9 +219,26 @@ kbd { font-family: inherit; font-size: .8rem; border: 1px solid var(--line); bor
 .privacy-panel dd { margin: 0 0 8px; }
 .privacy-panel code { word-break: break-all; }
 .chat-compose { position: sticky; bottom: -24px; background: var(--bg); padding: 6px 0 4px; border-top: 1px solid var(--line); }
-.chat-context { margin: 0 0 4px; }
-.chat-context:empty { display: none; }
 .chat-row { gap: 6px; align-items: flex-end; }
+.chat-plus { flex: none; padding: 6px; border-radius: 8px; }
+.chat-plus .icon { width: 18px; height: 18px; }
+.chat-chips { display: flex; flex-wrap: wrap; gap: 4px; margin: 0 0 6px; }
+.chat-chips[hidden] { display: none; }
+.chat-chip { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; padding: 2px 4px 2px 9px; border: 1px solid var(--line); border-radius: 999px;
+  background: var(--fill-soft); color: var(--fill-soft-fg); font-size: .8rem; }
+.chat-chip-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 16em; }
+.chat-chip-note { color: var(--muted); font-size: .72rem; }
+.chat-chip[data-state="refused"] { border-style: dashed; }
+.chat-chip[data-state="refused"] .chat-chip-name { text-decoration: line-through; }
+.chat-chip-x { border: 0; background: none; color: inherit; cursor: pointer; padding: 0 6px; border-radius: 999px; font-size: 1rem; line-height: 1.3; }
+.chat-chip-x:hover { background: var(--ghost-hover); }
+.chat-plus-menu { display: flex; flex-direction: column; gap: 2px; min-width: 240px; max-width: 300px; }
+.chat-plus-item { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; text-align: left; white-space: normal; border: 0; background: none; padding: 7px 9px; border-radius: 8px; }
+.chat-plus-item:hover { background: var(--ghost-hover); }
+.chat-plus-item .hint { font-size: .74rem; }
+.chat-section-pop { display: flex; flex-direction: column; gap: 8px; min-width: 240px; }
+.chat-section-field { display: flex; flex-direction: column; gap: 3px; font-size: .84rem; }
+.privacy-attached { margin: 0; padding-left: 18px; }
 .chat-input { flex: 1; min-width: 0; resize: vertical; font: inherit; }
 .chat-stopped { margin: 0; }
 .compare-verse { border-top: 1px solid var(--line); padding: 6px 0; }
@@ -1583,6 +1600,17 @@ button.danger-link { color: var(--bad); margin-top: 8px; display: block; }
 .side-caption { margin: 0; color: var(--muted); font-size: .82rem; }
 .side-new { color: var(--accent); }
 .side-notes { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.side-search { width: 100%; margin: 0 0 8px; }
+.side-groups { display: flex; flex-direction: column; gap: 12px; }
+.side-group-title { margin: 0 0 6px; font-size: .72rem; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
+.side-card { position: relative; }
+.side-card .side-note { padding-right: 38px; }
+.side-card.drop-here { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 10px; }
+.side-pin { position: absolute; top: 6px; right: 6px; border: 0; background: none; color: var(--faint); padding: 4px; border-radius: 6px; cursor: pointer; line-height: 0; }
+.side-pin .icon { width: 16px; height: 16px; }
+.side-pin:hover { color: var(--text); background: var(--ghost-hover); }
+.side-pin[aria-pressed="true"] { color: var(--accent); }
+.side-pin[aria-pressed="true"] .icon { fill: currentColor; }
 .side-note { display: flex; flex-direction: column; gap: 3px; width: 100%; text-align: left; white-space: normal; padding: 9px 11px;
   border: 1px solid var(--line); border-radius: 10px; background: var(--bg); cursor: pointer; transition: border-color .12s, box-shadow .12s; }
 .side-note:hover:not(:disabled) { border-color: var(--chip-line-hover); box-shadow: 0 2px 10px rgb(0 0 0 / .06); }

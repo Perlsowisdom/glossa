@@ -12,6 +12,7 @@
 // The same request is also sent as a "glossa:grid-presets" event on window, with the anchor as its
 // detail, for code that would rather listen than replace the handler.
 
+import type { Tab } from "./document/grid";
 import { h } from "./dom";
 import { togglePopover } from "./popover";
 
@@ -40,6 +41,18 @@ export function setSelectedView(fn: () => { markScope?(): unknown } | null): voi
 
 export function selectedMarkScope(): unknown {
   return selected()?.markScope?.() ?? null;
+}
+
+// The selected pane's current tab and the passage the pane is at, for the sidebar's Notes tool, which lists the notes
+// related to what that pane shows.
+let selectedTabFn: () => { tab: Tab; ref: string } | null = () => null;
+
+export function setSelectedTab(fn: () => { tab: Tab; ref: string } | null): void {
+  selectedTabFn = fn;
+}
+
+export function selectedTab(): { tab: Tab; ref: string } | null {
+  return selectedTabFn();
 }
 
 export function openGridPresets(anchor: HTMLElement): void {
