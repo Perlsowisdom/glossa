@@ -24,8 +24,7 @@ export default [
 // openNothingToPrint puts the Reader in Study mode with a Library browser tab selected: a pane with nothing to print.
 async function openNothingToPrint(t) {
   const { page } = t;
-  const study = page.locator(".topbar .segmented button", { hasText: "Study" });
-  if ((await study.getAttribute("aria-pressed")) !== "true") await study.click();
+  await t.showMode("Study");
   await page.locator(".grid-pane:visible").first().waitFor();
   await page.locator(".grid-plus:visible").first().click();
   await page.locator(".popover .menu-list button", { hasText: "Library browser" }).click();

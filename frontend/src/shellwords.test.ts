@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { focusing, normalizeRail, normalizeTools, stepSize } from "./shellwords";
+import {
+  RAIL_PLACES, focusing, isView, modeOfRoute, normalizeReading, normalizeRail, normalizeTools, placeForKey, placeOf, readingRoute, stepSize, viewKey,
+} from "./shellwords";
 
 describe("rail preferences", () => {
   it("keeps valid values and drops the rest", () => {
@@ -34,5 +36,41 @@ describe("Focus", () => {
     expect(focusing("read", "sermon")).toBe(true);
     for (const kind of ["bible", "book", "commentary", "list", "library", "work", undefined]) expect(focusing("read", kind)).toBe(false);
     expect(focusing("study", "note")).toBe(false);
+  });
+});
+
+describe("Reader and Study places", () => {
+  it("are two rail places with their own Alt shortcuts, side by side", () => {
+    expect(RAIL_PLACES).toEqual(["search", "library", "reader", "study", "work"]);
+    expect(placeForKey("3")).toBe("reader");
+    expect(placeForKey("4")).toBe("study");
+    expect(placeForKey("5")).toBe("work");
+    expect(placeForKey("6")).toBeNull();
+  });
+  it("study is a route of its own, in its own place", () => {
+    expect(isView("study")).toBe(true);
+    expect(placeOf("study").id).toBe("study");
+    expect(placeOf("reader").id).toBe("reader");
+  });
+  it("a route that only says reader goes to the view used last; study and a named Reader keep theirs", () => {
+    expect(readingRoute("reader", "study")).toBe("study");
+    expect(readingRoute("reader", "read")).toBe("reader");
+    expect(readingRoute("study", "read")).toBe("study");
+    expect(readingRoute("library", "study")).toBe("library");
+  });
+  it("shows the mode of the route, and both routes share one mounted view", () => {
+    expect(modeOfRoute("study")).toBe("study");
+    expect(modeOfRoute("reader")).toBe("read");
+    expect(modeOfRoute("notes")).toBeNull();
+    expect(viewKey("study")).toBe(viewKey("reader"));
+    expect(viewKey("notes")).toBe("notes");
+  });
+  it("layout saved before the split still says which one it was in", () => {
+    expect(normalizeReading({ mode: "study" }).mode).toBe("study");
+    expect(normalizeReading({ mode: "read" }).mode).toBe("read");
+    expect(normalizeReading({}).mode).toBe("read");
+    expect(normalizeReading({ mode: "bogus" }).mode).toBe("read");
+    // a saved rail from before has no Study entry and never hid it
+    expect(normalizeRail({ hidden: ["study", "reader"] }).hidden).toEqual([]);
   });
 });

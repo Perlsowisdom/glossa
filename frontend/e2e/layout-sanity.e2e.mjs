@@ -78,10 +78,7 @@ const audit = () => {
 };
 
 async function mode(t, which) {
-  const b = t.page.locator(".topbar button", { hasText: new RegExp(`^${which}$`) }).first();
-  await b.waitFor({ timeout: 10000 });
-  if ((await b.getAttribute("aria-pressed")) !== "true") await b.click();
-  await t.page.waitForFunction((w) => [...document.querySelectorAll(".topbar button")].some((x) => x.textContent.trim() === w && x.getAttribute("aria-pressed") === "true"), which, { timeout: 8000 });
+  await t.showMode(which);
 }
 
 // freshGrid forgets the saved panes and reloads, leaving one pane in the given mode.

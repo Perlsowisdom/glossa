@@ -154,11 +154,11 @@ kbd { font-family: inherit; font-size: .8rem; border: 1px solid var(--line); bor
 .place-tabs a[aria-current="page"] { color: var(--fg); border-bottom-color: var(--accent); font-weight: 600; }
 .place-tabs.back { border-bottom: 0; padding-bottom: 0; }
 
-/* Focus (a note or sermon in Read mode, views/reader.ts): only the page shows, with the switch to leave it. */
+/* Focus (a note or sermon in Read mode, views/reader.ts): only the page shows, with a button to leave it. */
 .shell[data-focus], .shell.autohide[data-focus] { grid-template-columns: 0 minmax(0, 1fr) 0 0; }
 .shell[data-focus] > .rail, .shell[data-focus] > .rail-edge, .shell[data-focus] > .rail-reveal, .shell[data-focus] > .rightbar,
 .shell[data-focus] > .right-rail, .shell.autohide[data-focus]::before { display: none; }
-.reader[data-focus] .topbar > :not(.segmented):not(.spacer), .reader[data-focus] .today-strip { display: none; }
+.reader[data-focus] .topbar > :not(.leave-focus):not(.spacer), .reader[data-focus] .today-strip { display: none; }
 /* Right rail: the slim column at the window's right edge with the one study tools toggle. It does not follow the
    left rail's width or hiding. The sidebar sits in the column to its left, so the toggle never moves. */
 .right-rail { grid-column: 4; grid-row: 1; width: 44px; display: flex; flex-direction: column; align-items: center; padding: 10px 0; background: var(--rail-bg);

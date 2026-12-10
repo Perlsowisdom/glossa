@@ -22,10 +22,8 @@ const both = async (t, name, fn) => {
 // study makes sure the Reader is in Study mode and shows the grid.
 async function study(t) {
   const { page } = t;
-  await page.evaluate(() => { location.hash = "#reader"; });
-  const btn = page.locator(".topbar .segmented button").nth(1);
-  await btn.waitFor();
-  if ((await btn.getAttribute("aria-pressed")) !== "true") await btn.click();
+  await page.evaluate(() => { location.hash = "#study"; });
+  await t.showMode("Study");
   await page.waitForSelector(".grid-pane", { timeout: 10000 });
 }
 const tabNames = (page) => page.locator(".grid-pane:visible .grid-tab-btn").allTextContents();
@@ -133,7 +131,7 @@ export default [
     },
   },
   {
-    row: "T70 R1: for a note the Read control is Focus: only the note shows, still editable, Esc leaves; a Bible keeps Read",
+    row: "T70 R1: for a note the Reader is Focus: only the note shows, still editable, Esc leaves; a Bible keeps Read",
     shot: "t70-focus.png",
     async run(t) {
       const { page, app } = t;
@@ -141,15 +139,18 @@ export default [
       const n = await app.run("note.create", { title: "Focus note", body: "Some words.", tags: [] });
       await openNoteInStudy(t, n.id, "Focus note");
       await study(t);
-      const first = page.locator(".topbar .segmented button").first();
-      t.assert.equal(await first.textContent(), "Focus");
+      const leave = page.locator(".topbar .leave-focus");
+      t.assert.equal(await leave.isVisible(), false, "Study never focuses");
+      // a Bible in the Reader is Read: no Focus
       await page.locator(".grid-pane:visible .grid-tab-btn", { hasText: /^(?!Focus note)/ }).first().click();
-      t.assert.equal(await first.textContent(), "Read", "a Bible keeps Read");
+      await t.showMode("Reader");
+      t.assert.equal(await page.locator(".shell[data-focus]").count(), 0, "a Bible keeps Read");
+      await t.showMode("Study");
+      // a note in the Reader is Focus
       await page.locator(".grid-pane:visible .grid-tab-btn", { hasText: "Focus note" }).click();
-      t.assert.equal(await first.textContent(), "Focus");
-      t.assert.ok((await first.getAttribute("title")).includes("Esc"));
-      await first.click();
+      await t.showMode("Reader");
       await page.waitForSelector(".shell[data-focus]");
+      t.assert.ok((await leave.getAttribute("title")).includes("Esc"));
       for (const sel of [".rail", ".rightbar", ".right-rail"]) t.assert.equal(await page.locator(sel).first().isVisible(), false, `${sel} is hidden`);
       t.assert.equal(await page.locator(".grid-pane:visible").count(), 1);
       t.assert.equal(await page.locator(".grid-bar:visible").count(), 0);
@@ -161,11 +162,12 @@ export default [
       await page.keyboard.press("Escape");
       await page.waitForFunction(() => !document.querySelector(".shell[data-focus]"));
       t.assert.equal(await page.locator(".rail").first().isVisible(), true);
-      // the same control leaves it too
-      await first.click();
+      // so does the Leave Focus button, and it goes to Study
+      await t.showMode("Reader");
       await page.waitForSelector(".shell[data-focus]");
-      await first.click();
+      await leave.click();
       await page.waitForFunction(() => !document.querySelector(".shell[data-focus]"));
+      t.assert.equal(await page.evaluate(() => location.hash), "#study");
       await app.run("note.delete", { id: n.id });
     },
   },

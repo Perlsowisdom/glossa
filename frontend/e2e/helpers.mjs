@@ -3,6 +3,16 @@
 
 import assert from "node:assert/strict";
 
+// showMode presses the Reader or Study icon on the left rail (T73) and waits until it shows as the current place.
+// "Read" is accepted for "Reader". It does nothing when that place is already showing.
+export async function showMode(page, which) {
+  const name = which === "Read" ? "Reader" : which;
+  const link = page.locator(".rail a.rail-item", { hasText: new RegExp(`^${name}$`) }).first();
+  await link.waitFor({ timeout: 10000 });
+  if ((await link.getAttribute("aria-current")) !== "page") await link.click();
+  await page.waitForFunction((n) => [...document.querySelectorAll(".rail a.rail-item[aria-current=page]")].some((e) => e.textContent.trim() === n), name, { timeout: 8000 });
+}
+
 export function helpers(app, shotName) {
   const { page } = app;
   const t = {
@@ -10,6 +20,8 @@ export function helpers(app, shotName) {
     page,
     assert,
     shotTaken: false,
+    // showMode("Reader" | "Study") presses that icon on the left rail.
+    showMode: (which) => showMode(page, which),
     // shot saves this check's screenshot (once the check has set the screen up).
     async shot(name = shotName) {
       t.shotTaken = true;

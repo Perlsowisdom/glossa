@@ -1,4 +1,4 @@
-// The left rail: the places (Search, Library, Reader, My work), the grid presets button in Study
+// The left rail: the places (Search, Library, Reader, Study, My work), the grid presets button in Study
 // mode, and Rail settings and Help at the bottom. Condensed shows icons with a tooltip on hover and
 // on keyboard focus; Expanded adds labels. With "Hide automatically" the rail slides away and comes
 // back over the page when the pointer reaches the left edge, from the "show rail" button, or from
@@ -24,7 +24,7 @@ export interface RailHooks {
   settings(page?: string): void;
 }
 
-const ICONS: Record<string, string> = { search: "search", library: "library", reader: "reader", work: "work" };
+const ICONS: Record<string, string> = { search: "search", library: "library", reader: "reader", study: "study", work: "work" };
 const RECENT_KEY = "glossa.search.recent";
 
 function placeLabel(p: PlaceId): string {
@@ -198,7 +198,7 @@ export function rail(shell: HTMLElement, hooks: RailHooks) {
     if (!r.autoHide) shell.classList.remove("peek");
     const shown = railPlaces(r);
     for (const [p, el] of links) el.hidden = !shown.includes(p);
-    grid.hidden = !(place === "reader" && gridButtonPlace(mode, r) === "rail");
+    grid.hidden = !(place === "study" && gridButtonPlace(mode, r) === "rail");
   }
   onPrefs(apply);
   apply();
@@ -236,18 +236,18 @@ export function railControls(): HTMLElement {
     })),
     h("div", { class: "setting stacked" },
       h("div", { class: "setting-text" }, h("span", { class: "setting-label", id: "rail-show" }, "Show on the rail"),
-        h("small", { class: "hint" }, "The Reader is always there.")),
+        h("small", { class: "hint" }, "The Reader and Study are always there.")),
       h("div", { class: "chips-row", role: "group", "aria-labelledby": "rail-show" },
         HIDEABLE.map((p) => chip({ label: placeLabel(p), checked: !r.hidden.includes(p), onChange: (on) => setPrefs({ rail: toggleHidden(prefs.rail, p, !on) }) })))),
     toggleSwitch({ label: "Hide automatically", checked: r.autoHide, onChange: (autoHide) => set({ autoHide }),
       hint: "The rail comes back when you point at the left edge of the window, or press Alt+0." }),
     toggleSwitch({ label: "Grid presets on the rail", checked: r.gridOnRail, onChange: (gridOnRail) => set({ gridOnRail }),
-      hint: "In Study mode. When off, they are in the Reader's top bar." }));
+      hint: "In Study. When off, they are in the top bar." }));
 }
 
 function helpContent(hooks: RailHooks): HTMLElement {
   const keys: [string, string][] = [
-    ["Alt+1 to Alt+4", "Search, Library, Reader, My work"],
+    ["Alt+1 to Alt+5", "Search, Library, Reader, Study, My work"],
     ["Alt+0 or F6", "Go to the rail"],
     ["Ctrl+L", "Type a passage"],
     ["Alt+← and Alt+→", "Previous and next chapter"],

@@ -21,7 +21,7 @@ const near = (t, a, b, tol, what) => t.assert.ok(Math.abs(a - b) <= tol, `${what
 async function chooseLayout(t, which) {
   const page = t.app.page;
   await page.evaluate(() => { location.hash = "#reader"; });
-  if (!(await page.locator(".aa-btn:visible").count())) await page.locator(".topbar button", { hasText: /^Read$/ }).first().click();
+  if (!(await page.locator(".aa-btn:visible").count())) await t.showMode("Reader");
   await page.locator(".aa-btn:visible").first().click();
   await page.getByRole("radiogroup", { name: "Books" }).locator("label", { hasText: which }).click();
   await page.keyboard.press("Escape");
