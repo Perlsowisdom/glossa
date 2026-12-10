@@ -23,6 +23,7 @@ import { setSelectedTab, setSelectedView } from "../gridhook";
 import { mountDoc } from "./mount";
 import { DocHost, DocView, followsPassage, tabLabel } from "./view";
 import { paneMenu as paneMenuGroups } from "../docwords";
+import { speechControls, watchSelected } from "../readaloud";
 import { flash } from "../listpicker";
 
 const GRID_KEY = "glossa.grid";
@@ -47,6 +48,7 @@ interface PaneUI {
   link: HTMLButtonElement;
   contents: HTMLButtonElement;
   more: HTMLButtonElement;
+  speak: HTMLElement;
   body: HTMLElement;
   preview: HTMLElement;
 }
@@ -242,8 +244,9 @@ export function studyGrid(o: StudyGridOptions) {
   function syncControls() {
     const ui = uis.get(g.selected);
     const v = selectedView();
-    const show = !!ui && !!(v?.placeBox || v?.menu?.contents || v?.tools);
-    setChildren(o.controls, show && ui ? [ui.place, ui.tools, ui.contents, ui.more] : []);
+    const show = !!ui && !!(v?.placeBox || v?.menu?.contents || v?.tools || v?.speech);
+    ui?.speak.toggleAttribute("hidden", !v?.speech);
+    setChildren(o.controls, show && ui ? [ui.place, ui.tools, ui.speak, ui.contents, ui.more] : []);
     o.controls.hidden = !show;
   }
 
@@ -424,6 +427,8 @@ export function studyGrid(o: StudyGridOptions) {
     contents.addEventListener("click", () => viewOf(paneId)?.menu?.contents?.(contents));
     const more: HTMLButtonElement = h("button", { type: "button", class: "icon-btn", "aria-label": "Pane menu", title: "More", "aria-haspopup": "menu", "aria-expanded": "false" }, icon("more"));
     more.addEventListener("click", () => togglePopover(more, () => paneMenu(paneId, more), { label: "Pane menu", side: "below", menu: true, className: "pane-menu" }));
+    // Read aloud: play, previous, stop, next, for the document this pane shows (readaloud.ts).
+    const speak = speechControls(() => viewOf(paneId)?.speech ?? null);
     // The place box, Bibles button, contents and ⋯ are drawn in the top bar for the selected pane (syncControls).
     const bar = h("div", { class: "grid-bar" }, h("div", { class: "grid-tabstrip" }, tabs), plus, link);
     const body = h("div", { class: "grid-body" });
@@ -466,7 +471,7 @@ export function studyGrid(o: StudyGridOptions) {
       endDrag();
       setGrid(d.tabId ? dropTab(g, d.tabId, paneId, zone) : insertTab(g, d.spec!, paneId, zone));
     });
-    return { el: pel, tabs, place, tools, link, contents, more, body, preview };
+    return { el: pel, tabs, place, tools, link, contents, more, speak, body, preview };
   }
 
   function endDrag() {
@@ -725,6 +730,7 @@ export function studyGrid(o: StudyGridOptions) {
 
   render();
   setSelectedView(selectedView);
+  watchSelected(() => selectedView()?.speech ?? null);
   setSelectedTab(() => {
     if (el.offsetParent === null) return null; // the grid is not on screen (a note page or the Library is)
     const p = findPane(g, g.selected)?.pane;

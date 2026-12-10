@@ -24,6 +24,7 @@ export function noteDoc(host: DocHost): DocView {
     el,
     focus: () => page.focus(),
     menu: { print: () => page.print() },
+    speech: page.speech,
     destroy: () => page.destroy(),
   };
 }

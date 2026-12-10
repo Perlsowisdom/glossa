@@ -27,6 +27,7 @@ import { sidebar } from "../views/sidebar";
 import { attachContextMenu, selectedIn } from "./contextmenu";
 import { chapterGrid, contentsPopover } from "./contentspop";
 import { DocHost, DocView, bibleBooks, bibleModules } from "./view";
+import { SpeechSource, SpeechUnit, speaking, speechRedrawn, stopIf, textOfElement } from "../readaloud";
 import { NodeLike, QuotePart, VerseRange, cpLength, nodeAt, paintFor, partsOf, pointOf, tidyRange, verseTextOf } from "../verserange";
 
 interface Hit { id: number; module: string; ref: string; text: string; snippet?: string }
@@ -159,6 +160,7 @@ export function bibleDoc(host: DocHost): DocView {
 
   // markChosen scrolls the verses asked for into view in the whole chapter and marks them briefly.
   function markChosen(p: Ref) {
+    if (speaking(speech)) return; // reading carries on from where it is; it has the view
     const els = [...text.querySelectorAll<HTMLElement>("[data-base]")].filter((e) => Number(e.dataset.base) >= p.start && Number(e.dataset.base) <= p.end);
     for (const e of els) e.classList.add("jumped");
     els[0]?.scrollIntoView({ block: "center" });
@@ -283,6 +285,7 @@ export function bibleDoc(host: DocHost): DocView {
       c.attribution ? h("footer", { class: "attribution" }, c.attribution) : null);
     paint();
     paintMarks();
+    drawn();
   }
 
   function renderParallel(columns: Column[]) {
@@ -302,7 +305,59 @@ export function bibleDoc(host: DocHost): DocView {
       : null);
     paint();
     paintMarks();
+    drawn();
   }
+
+  // Read aloud ------------------------------------------------------------------------------------------------
+  // The verses (or, side by side, the rows: the first Bible's text) and the chapter headings, as drawn. Verse numbers are
+  // not read. At the end of the passage the whole chapter is shown if only some verses were, then the next chapter follows.
+  let waiting: (() => boolean)[] = [];
+  function drawn() {
+    waiting = waiting.filter((done) => !done());
+    speechRedrawn(speech);
+  }
+  const speech: SpeechSource = {
+    el,
+    label: "this chapter",
+    lang: () => modules.find((m) => m.id === chosen()[0])?.language ?? "",
+    units() {
+      const out: SpeechUnit[] = [];
+      for (const e of text.querySelectorAll<HTMLElement>("h3.chapter, .verse, tr[data-base]")) {
+        if (e.matches("h3.chapter")) {
+          const t = textOfElement(e);
+          if (t) out.push({ el: e, kind: "heading", text: t });
+          continue;
+        }
+        const vt = e.querySelector(".vt");
+        const t = vt ? textOfElement(vt) : "";
+        if (t) out.push({ el: e, key: Number(e.dataset.base), kind: "verse", text: t });
+      }
+      return out;
+    },
+    async more() {
+      if (!parsed) return false;
+      const until = (cond: () => boolean) => new Promise<boolean>((res) => {
+        const t = setTimeout(() => { waiting = waiting.filter((w) => w !== done); res(false); }, 10000);
+        const done = () => { if (!cond()) return false; clearTimeout(t); res(true); return true; };
+        waiting.push(done);
+      });
+      if (chapter && !expanded && parsed.end < chapter.end) {
+        expanded = true;
+        expandedFor = parsed.display;
+        const w = until(() => expanded);
+        void read(host.ref());
+        return w;
+      }
+      if (!neighbours.next) return false;
+      // The end of what the shown Bibles hold (a Bible without the next book) is the end of the book: reading stops there.
+      const have = booksOf(chosen().map((id) => modules.find((m) => m.id === id)?.books ?? []));
+      if (have && !have.has(neighbours.next.split(" ")[0])) return false;
+      const was = parsed.display;
+      const w = until(() => parsed?.display !== was);
+      await go(neighbours.next);
+      return w;
+    },
+  };
 
   function verseButton(base: number) {
     const label = `${verseParts(base).chapter}:${verseParts(base).verse}`;
@@ -719,6 +774,7 @@ export function bibleDoc(host: DocHost): DocView {
     el,
     placeBox,
     menu,
+    speech,
     refChanged(ref) {
       if (ref !== wanted) void read(ref);
     },
@@ -730,6 +786,7 @@ export function bibleDoc(host: DocHost): DocView {
     destroy() {
       alive = false;
       seq++;
+      stopIf(speech);
       stopBibles();
       marking.close();
       document.removeEventListener("glossa:marks-changed", onMarks);

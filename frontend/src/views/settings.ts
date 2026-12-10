@@ -25,6 +25,7 @@ import { applyInstalledThemes, chooseTheme, chosenThemeId } from "../themes";
 import { dataSection } from "./data";
 import { logosSection } from "./logos";
 import { readingControls } from "./reader";
+import { speechSettings } from "./speechsettings";
 import { setSpell, spellOn } from "../spellcheck";
 import { syncSection } from "./sync";
 import { ApiStatus, AppInfo, PRIVACY_NOTE, SWITCH_HINT, SWITCH_LABEL, levelWords } from "../localapiwords";
@@ -249,7 +250,7 @@ function appearancePage(): PageView {
         label: "Show tagged words", checked: prefs.reading.taggedWords,
         hint: "Mark words that carry Strong's numbers, and look one up with a click. Off: words look like plain text; Alt+click looks one up.",
         onChange: (taggedWords) => setPrefs({ reading: { ...prefs.reading, taggedWords } }),
-      }));
+      }), speechSettings());
     },
   };
 }

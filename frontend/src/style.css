@@ -2078,3 +2078,17 @@ button.link.danger-link { color: var(--bad); }
 .picture-block .picture-caption:hover, .picture-block .picture-caption:focus { border-bottom-color: var(--line); outline: 0; box-shadow: none; color: var(--fg); }
 .picture-caption:placeholder-shown:not(:focus) { opacity: 0; }
 .picture-block:hover .picture-caption:placeholder-shown { opacity: 1; }
+
+/* Read aloud (readaloud.ts): the play bar in the top bar, and the verse or paragraph being read. */
+.speak-bar { display: flex; align-items: center; gap: 2px; flex: none; }
+.speak-bar[hidden], .speak-bar [hidden] { display: none; }
+.speak-bar .icon-btn { flex: none; padding: 4px; border-radius: 6px; }
+.speak-bar .icon { width: 17px; height: 17px; }
+.speak-bar .icon-btn.on { color: var(--accent); }
+.speak-bar .icon-btn[aria-disabled="true"] { opacity: .55; }
+.reading-now { background: color-mix(in srgb, var(--accent) 16%, transparent); box-shadow: -3px 0 0 var(--accent); border-radius: 3px; scroll-margin: 24px; }
+@media (forced-colors: active) { .reading-now { outline: 2px solid Highlight; box-shadow: none; } }
+.speech-notice { max-width: 280px; }
+.speech-notice p { margin: 0; }
+.voice-select { max-width: 100%; min-width: 14rem; }
+.speech-test { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
