@@ -278,6 +278,13 @@ open was dropped, duplicates were merged, and the dates of the original notes ar
 - Attached chat text is re-sent with every message while its chip is on (so removing it stops it); the chip shows the size.
 - In the notes sidebar, a search result can repeat a pinned note. "Linked to a book" means notes anchored in that book only.
 
+### Pictures (T72, 10 December 2026)
+
+- Word and PDF export show an SVG or WebP picture as `[picture: caption]`; drawing them needs a decoder Glossa doesn't have.
+- A device waiting for a picture looks again every 4 seconds and after each sync; there is no "fetch it now" button.
+- `TestDeviceIsListedAsSoonAsItHasJoined` (plugin transport) timed out once under a full parallel `go test ./...` on a busy
+  machine; it passed alone and in a whole-package run. Watch for it in CI.
+
 ## Fixed
 
 - Asked for by the user, 1 December 2026, all merged: T58 spellcheck in the app (`961b321`), T59 choose the book from
