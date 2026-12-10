@@ -162,8 +162,8 @@ func TestChatNeedsChoiceAndConfirmation(t *testing.T) {
 		t.Fatalf("unconfirmed: %v", err)
 	}
 	var pv Preview
-	g.must("assistant.preview", map[string]any{"message": "What is grace?", "context": map[string]any{"ref": "Romans 8", "bible": "KJV"}}, &pv)
-	if !contains(pv.Body, "What is grace?", "Romans 8", "read_passage") || pv.Model != "m" || !strings.HasSuffix(pv.Endpoint, "/v1/chat/completions") || strings.Contains(pv.Body, `"k"`) {
+	g.must("assistant.preview", map[string]any{"message": "What is grace?", "context": map[string]any{"bible": "KJV"}}, &pv)
+	if !contains(pv.Body, "What is grace?", "read_passage") || pv.Model != "m" || !strings.HasSuffix(pv.Endpoint, "/v1/chat/completions") || strings.Contains(pv.Body, `"k"`) {
 		t.Fatalf("%+v", pv)
 	}
 	if len(g.fake.requests()) != 0 {
@@ -194,7 +194,7 @@ func TestChatStreamsWithToolsThroughTheGate(t *testing.T) {
 	g := newRig(t, script([2]string{"read_passage", `{"ref":"Romans 8","bible":"NETfree"}`}))
 	g.setUp("openai")
 	var res ChatResult
-	g.must("assistant.chat", map[string]any{"message": "Summarise Romans 8", "context": map[string]any{"ref": "Romans 8", "note_id": "n1", "note_title": "Grace"}}, &res)
+	g.must("assistant.chat", map[string]any{"message": "Summarise Romans 8", "context": map[string]any{"bible": "NETfree"}}, &res)
 	if !strings.HasPrefix(res.Reply, "From the text: Romans 8:28") || len(res.Tools) != 1 {
 		t.Fatalf("%+v", res)
 	}
@@ -210,9 +210,10 @@ func TestChatStreamsWithToolsThroughTheGate(t *testing.T) {
 	if sent != line.Content || len([]rune(sent)) > 2300 {
 		t.Fatalf("the model got something other than the line shows (%d chars)", len(sent))
 	}
+	// Nothing the person has open is tied to the question: it is the question and nothing else.
 	msgs := reqs[0]["messages"].([]any)
-	if q := msgs[1].(map[string]any)["content"].(string); !contains(q, "passage Romans 8", `note "Grace" (id n1)`, "Summarise Romans 8") {
-		t.Fatalf("context not sent: %q", q)
+	if q := msgs[1].(map[string]any)["content"].(string); q != "Summarise Romans 8" {
+		t.Fatalf("the question was changed: %q", q)
 	}
 	types := []string{}
 	for _, e := range g.evs {

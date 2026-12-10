@@ -34,6 +34,7 @@ func Register(r *command.Registry) {
 		command.Define("note.sources", "List the books of the Bible and library books that have notes, to filter notes by.", false, noteSources),
 		command.Define("note.move", "Attach a note to other verses or a book place, detach it so it belongs to none, or file it in a folder.", true, noteMove),
 		command.Define("note.deleted", "List deleted notes, most recently deleted first.", false, noteDeleted),
+		command.Define("note.related", "Show the notes connected to a note or sermon: those its text links to, those that link to it, and those sharing a tag with it.", false, noteRelated),
 		command.Define("note.restore", "Bring a deleted note back.", true, noteRestore),
 		command.Define("history.list", "List the recorded changes to one object, oldest first.", false, historyList),
 		command.Define("history.restore", "Return an object to how it was just after a recorded change.", true, historyRestore),

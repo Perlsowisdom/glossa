@@ -2,10 +2,16 @@
 // → Model with what is open now; the reply streams in, each tool call shows as a line that opens to
 // exactly what was sent, references become verse chips and drafts become cards the person inserts.
 // Before the first message to a provider, a panel shows what is sent and where (ADR 0009, 0011).
+// A chat is tied to nothing: what the model sees besides the question is what the person attaches with the + button
+// (a note or sermon, a book or Bible passage, a file from this computer), each a chip above the box (ADR 0020).
 
-import { Message, RunError, onEvent, pick, run, saveFile } from "../api";
+import { Message, Note, RunError, onEvent, pick, pickDocument, run, saveFile } from "../api";
 import { proseField } from "../spellcheck";
-import { activeDoc } from "../activedoc";
+import { shownDocs } from "../activedoc";
+import { AttachSpec, Attachment, FILE_LIMIT_WORDS, InsertTarget, attachKey, chipNote, orderTargets } from "../chatwords";
+import { icon } from "../icons";
+import { closePopover, openPopover } from "../popover";
+import { LinkItem, listNotesAndSermons, parseRef, pickerPopover } from "../insertpop";
 import { AssistantConfig, AssistantEvent, DraftFile, FoundRef, ToolLine, draftFilesText, draftManifest, draftParts, linkRefs, pluginFiles, runningLabel, segments } from "../assistantwords";
 import { button, clear, h } from "../dom";
 import { actionsMenu } from "../docpage";
@@ -36,18 +42,21 @@ export function chatPanel() {
   let conv = "";
   let busy = false;
   let confirming = false; // the privacy panel is waiting for an answer
+  const attached: { a: Attachment; key: string }[] = []; // what is attached to this chat, until removed
   let turn: Turn | null = null;
   const tools = new Map<string, HTMLDetailsElement>();
 
   const log = h("div", { class: "chat-log", "aria-live": "polite", "aria-label": "Conversation" });
   const input = proseField(h("textarea", { class: "chat-input", rows: 2, placeholder: "Ask about the passage, your notes or your books…", "aria-label": "Your question" }));
   const send = h("button", { type: "button", class: "primary chat-send" }, "Send");
-  const where = h("p", { class: "hint chat-context" });
+  const chips = h("div", { class: "chat-chips", role: "list", "aria-label": "Attached to this chat", hidden: true });
+  const plus = h("button", { type: "button", class: "ghost-btn chat-plus", "aria-haspopup": "menu", "aria-label": "Add to the chat", title: "Add a note, a book or passage, or a file" }, icon("plus"));
+  plus.addEventListener("click", () => plusMenu(plus));
   const saveBtn = button("Save as note", () => void saveChat(), { class: "ghost-btn text", disabled: true });
   const head = h("div", { class: "chat-head" },
     h("span", { class: "hint chat-provider" }),
     h("span", { class: "chat-head-actions" }, saveBtn, button("New chat", () => reset(), { class: "ghost-btn text" })));
-  const composer = h("div", { class: "chat-compose" }, where, h("div", { class: "row chat-row" }, input, send));
+  const composer = h("div", { class: "chat-compose" }, chips, h("div", { class: "row chat-row" }, plus, input, send));
   const on = h("div", { class: "chat-on" }, head, log, msg.el, composer);
 
   input.addEventListener("keydown", (e) => {
@@ -56,7 +65,6 @@ export function chatPanel() {
       if (!busy) void ask();
     }
   });
-  input.addEventListener("focus", () => showContext());
   send.addEventListener("click", () => (busy ? void stop() : void ask()));
 
   listen((e) => {
@@ -95,26 +103,136 @@ export function chatPanel() {
     if (!el.contains(on)) clear(el, on);
     const p = head.querySelector<HTMLElement>(".chat-provider")!;
     p.textContent = `${cfg.label}${cfg.model ? ` · ${cfg.model}` : ""}${cfg.local ? " · on this computer" : ""}${cfg.presets.find((x) => x.id === cfg!.provider)?.cli ? " · signed in on this computer" : ""}`;
-    showContext();
   }
 
+  // context is all the chat is told about what is open: the Bible the Reader shows, so a passage read with no Bible named
+  // comes from it. No text, and no note or passage.
   function context() {
-    const doc = activeDoc();
-    const c: Record<string, string> = {};
-    if (state.parsed) c.ref = state.parsed.display;
-    if (state.modules[0]) c.bible = state.modules[0];
-    if (doc) {
-      c.note_id = doc.id() ?? "";
-      c.note_kind = doc.kind;
-      c.note_title = doc.title();
-    }
-    return c;
+    return state.modules[0] ? { bible: state.modules[0] } : {};
   }
 
-  function showContext() {
-    const c = context();
-    const parts = [c.ref, c.note_title && `${c.note_kind === "sermon" ? "sermon" : "note"} “${c.note_title}”`].filter(Boolean);
-    where.textContent = parts.length ? `Sent with: ${parts.join(" · ")}` : "";
+  // The + button ------------------------------------------------------------------------------------------------------
+
+  function plusMenu(anchor: HTMLElement) {
+    const item = (label: string, sub: string, go: () => void) => {
+      const b = h("button", { type: "button", class: "chat-plus-item" }, h("span", {}, label), h("small", { class: "hint" }, sub));
+      b.addEventListener("click", go);
+      return b;
+    };
+    openPopover(anchor, h("div", { class: "pop-body chat-plus-menu" },
+      item("A note or sermon in Glossa…", "Search your notes and sermons", () => pickNote(anchor)),
+      item("A book or Bible passage…", "Search your books, or type a passage such as Romans 8:28", () => pickBook(anchor)),
+      item("A file from this computer…", FILE_LIMIT_WORDS, () => void pickFileToAttach())),
+    { label: "Add to the chat", menu: true, side: "below", className: "chat-plus-pop" });
+  }
+
+  function pickNote(anchor: HTMLElement) {
+    let all: LinkItem[] | null = null;
+    pickerPopover<LinkItem>(anchor, {
+      title: "Attach a note or sermon", placeholder: "Search by title", className: "note-pick", empty: "Nothing with that title.",
+      async load(query) {
+        all ??= await listNotesAndSermons();
+        const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+        return all.filter((x) => words.every((w) => x.title.toLowerCase().includes(w))).slice(0, 60);
+      },
+      row: (x) => [h("span", { class: "pick-kind", "aria-hidden": "true" }, x.kind === "sermon" ? "§" : "¶"),
+        h("span", { class: "pick-main" }, h("span", { class: "pick-text" }, x.title), h("span", { class: "pick-where" }, x.kind === "sermon" ? "Sermon" : "Note"))],
+      choose(x) {
+        closePopover();
+        void attach({ kind: x.kind, id: x.id });
+      },
+    });
+  }
+
+  type BookChoice = { kind: "passage"; display: string } | { kind: "book"; id: string; title: string; by: string };
+
+  function pickBook(anchor: HTMLElement) {
+    pickerPopover<BookChoice>(anchor, {
+      title: "Attach a book or Bible passage", placeholder: "Search your books, or type a passage", className: "book-pick", empty: "No book or passage matches.",
+      async load(query) {
+        const out: BookChoice[] = [];
+        const ref = query ? await parseRef(query) : null;
+        if (ref) out.push({ kind: "passage", display: ref.display });
+        const found = await run<{ items: { id: string; title: string; authors: string[]; status: string }[] }>("library.items", { text: query, limit: 30 }).catch(() => ({ items: [] }));
+        for (const i of found.items) if (i.status === "online") out.push({ kind: "book", id: i.id, title: i.title, by: i.authors.join(", ") });
+        return out;
+      },
+      row: (x) => x.kind === "passage"
+        ? [h("span", { class: "pick-kind", "aria-hidden": "true" }, "✦"), h("span", { class: "pick-main" }, h("span", { class: "pick-text" }, x.display), h("span", { class: "pick-where" }, "Bible passage"))]
+        : [h("span", { class: "pick-kind", "aria-hidden": "true" }, "▯"), h("span", { class: "pick-main" }, h("span", { class: "pick-text" }, x.title), h("span", { class: "pick-where" }, x.by || "Book"))],
+      choose(x) {
+        if (x.kind === "passage") {
+          closePopover();
+          return void attach({ kind: "passage", ref: x.display, ...(state.modules[0] ? { bible: state.modules[0] } : {}) });
+        }
+        pickSection(anchor, x);
+      },
+    });
+  }
+
+  // pickSection is the book's second step: all of it from the start, or one section (an EPUB chapter or a PDF page).
+  function pickSection(anchor: HTMLElement, book: { id: string; title: string }) {
+    const num = h("input", { type: "number", min: "1", step: "1", placeholder: "Whole book", "aria-label": "Section or page number, optional" });
+    const go = () => {
+      closePopover();
+      void attach({ kind: "book", id: book.id, ...(num.value ? { section: Math.max(1, Math.floor(Number(num.value))) } : {}) });
+    };
+    num.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); go(); } });
+    openPopover(anchor, h("div", { class: "pop-body chat-section-pop" },
+      h("p", { class: "pop-title" }, book.title),
+      h("p", { class: "hint" }, "Attach the book from its start, or only one section: an EPUB chapter or a PDF page."),
+      h("label", { class: "chat-section-field" }, h("span", {}, "Section or page (optional)"), num),
+      button("Attach", go, { class: "primary" })),
+    { label: "Attach a book", className: "doc-pop" });
+    num.focus();
+  }
+
+  async function pickFileToAttach() {
+    closePopover();
+    let path = "";
+    try {
+      path = await pickDocument("Choose a file to attach to the chat");
+    } catch (e) {
+      return msg.error(e);
+    }
+    if (path) await attach({ kind: "file", path });
+  }
+
+  // attach reads the thing now (assistant.attach), so the chip can say how much will be sent, and adds the chip. Attaching
+  // what is already attached changes nothing. It is the one way anything reaches the chat besides the question.
+  async function attach(spec: AttachSpec) {
+    const key = attachKey(spec);
+    if (attached.some((x) => x.key === key)) return msg.info("That is already attached.");
+    const a = await msg.attempt(() => run<Attachment>("assistant.attach", spec));
+    if (!a) return;
+    attached.push({ a, key });
+    drawChips();
+    a.refused ? msg.info(a.summary) : msg.clear();
+  }
+
+  async function detach(id: string) {
+    const i = attached.findIndex((x) => x.a.id === id);
+    if (i < 0) return;
+    attached.splice(i, 1);
+    drawChips();
+    await run("assistant.detach", { id }).catch(() => {});
+  }
+
+  function drawChips() {
+    chips.hidden = attached.length === 0;
+    clear(chips, attached.map(({ a }) => {
+      const note = chipNote(a);
+      const x = h("button", { type: "button", class: "chat-chip-x", "aria-label": `Remove ${a.name} from the chat`, title: "Remove" }, "×");
+      x.addEventListener("click", () => void detach(a.id));
+      return h("span", { class: "chat-chip", role: "listitem", title: a.summary, "data-kind": a.kind, "data-state": a.refused ? "refused" : a.shortened ? "shortened" : "full" },
+        h("span", { class: "chat-chip-name" }, a.name), note ? h("span", { class: "chat-chip-note" }, note) : null, x);
+    }));
+  }
+
+  async function detachAll() {
+    const all = attached.splice(0);
+    drawChips();
+    await Promise.all(all.map((x) => run("assistant.detach", { id: x.a.id }).catch(() => {})));
   }
 
   function bubble(text: string) {
@@ -182,12 +300,7 @@ export function chatPanel() {
 
   function draftCard(md: string, open: boolean): HTMLElement {
     const note = new Message();
-    const into = button("Insert into note", () => {
-      const doc = activeDoc();
-      if (!doc) return note.info("Open a note or sermon first, then insert.");
-      doc.insert(md);
-      note.ok(`Inserted into “${doc.title()}”.`);
-    }, { class: "primary" });
+    const into = button("Insert into note", (e) => void insertInto(md, note, e.currentTarget as HTMLElement), { class: "primary" });
     const fresh = button("New note", async () => {
       const { title, body } = draftParts(md);
       const n = await note.attempt(() => run<{ id: string }>("note.create", { title, body }));
@@ -282,8 +395,8 @@ export function chatPanel() {
 
   // privacy shows, before the first message to a provider, what is sent and where.
   async function privacy(question: string): Promise<boolean> {
-    const pv = await msg.attempt(() => run<{ provider: string; endpoint: string; model: string; local: boolean; cli?: boolean; question: string; tools: string[]; body: string }>(
-      "assistant.preview", { message: question, context: context() }));
+    const pv = await msg.attempt(() => run<{ provider: string; endpoint: string; model: string; local: boolean; cli?: boolean; question: string; tools: string[]; body: string; attached?: string[] }>(
+      "assistant.preview", { message: question, context: context(), attachments: attachedIds() }));
     if (!pv) return false;
     return new Promise((done) => {
       const finish = async (yes: boolean) => {
@@ -299,6 +412,7 @@ export function chatPanel() {
           h("dt", {}, pv.cli ? "Runs" : "Sent to"), h("dd", {}, h("code", {}, pv.endpoint)),
           h("dt", {}, "Model"), h("dd", {}, pv.model || "The one set in the tool itself"),
           h("dt", {}, "Your question"), h("dd", {}, h("pre", { class: "privacy-question" }, pv.question)),
+          pv.attached?.length ? [h("dt", {}, "Attached"), h("dd", {}, h("ul", { class: "privacy-attached" }, pv.attached.map((l) => h("li", {}, l))))] : null,
           h("dt", {}, "What it reads"), h("dd", {},
             "The assistant may read your library with ", String(pv.tools.length), " read-only tools. Their results are sent too: passage text, your notes, sermons and highlights, and book passages, within each work's quoting limit.",
             pv.local ? null : " Personal copies of books are never sent to an online service.",
@@ -334,7 +448,7 @@ export function chatPanel() {
     turn = newTurn();
     const t = turn;
     try {
-      const res = await run<{ conversation_id: string; reply: string; stopped?: boolean }>("assistant.chat", { conversation_id: conv || undefined, message: q, context: context() });
+      const res = await run<{ conversation_id: string; reply: string; stopped?: boolean }>("assistant.chat", { conversation_id: conv || undefined, message: q, context: context(), attachments: attachedIds() });
       conv = res.conversation_id;
       t.text = res.reply;
       const texts = segments(t.text).filter((s) => s.kind === "text").map((s) => s.text);
@@ -371,9 +485,58 @@ export function chatPanel() {
     clear(log);
     msg.clear();
     saveBtn.disabled = true;
+    void detachAll(); // a new chat starts with nothing attached
     input.focus();
   }
 
+  const attachedIds = () => attached.map((x) => x.a.id);
+
+  // insertInto puts a draft into a note or sermon. With exactly one on screen that is the one; otherwise it asks which,
+  // offering the ones on screen first and then any note or sermon by title. The chat never picks one by itself.
+  async function insertInto(md: string, note: Message, anchor: HTMLElement) {
+    const docs = shownDocs();
+    if (docs.length === 1) {
+      docs[0].insert(md);
+      return note.ok(`Inserted into “${docs[0].title() || "Untitled"}”.`);
+    }
+    let saved: InsertTarget[] | null = null;
+    pickerPopover<InsertTarget>(anchor, {
+      title: "Insert into which note?", placeholder: "Search your notes and sermons", className: "note-pick", empty: "Nothing with that title. Use New note to keep the draft.",
+      async load(query) {
+        saved ??= (await listNotesAndSermons()).map((x) => ({ kind: x.kind, id: x.id, title: x.title, open: false }));
+        const open = docs.map((d): InsertTarget => ({ kind: d.kind, id: d.id() ?? "", title: d.title() || "Untitled", open: true }));
+        return orderTargets(open, saved, query).slice(0, 60);
+      },
+      row: (x) => [h("span", { class: "pick-kind", "aria-hidden": "true" }, x.kind === "sermon" ? "§" : "¶"),
+        h("span", { class: "pick-main" }, h("span", { class: "pick-text" }, x.title), h("span", { class: "pick-where" }, `${x.kind === "sermon" ? "Sermon" : "Note"}${x.open ? " · open now" : ""}`))],
+      async choose(x, say) {
+        const live = docs.find((d) => d.id() === x.id && d.kind === x.kind);
+        if (live) {
+          closePopover();
+          live.insert(md);
+          return note.ok(`Inserted into “${x.title}”.`);
+        }
+        try {
+          if (x.kind === "note") {
+            const n = await run<Note>("note.get", { id: x.id });
+            await run("note.update", { id: x.id, body: `${n.body.replace(/\s+$/, "")}\n\n${md}\n` });
+          } else {
+            const d = await run<{ body: string }>("document.get", { id: x.id });
+            await run("document.update", { id: x.id, body: `${d.body.replace(/\s+$/, "")}\n\n${md}\n` });
+          }
+        } catch (e) {
+          return say(e instanceof Error ? e.message : "Could not insert there.");
+        }
+        closePopover();
+        note.ok(`Added to the end of “${x.title}”.`);
+      },
+    });
+  }
+
+  // attachTo is how the rest of the app attaches something to the chat ("Ask about this"): it becomes a chip, and nothing
+  // ties the chat to it silently.
+  const attachTo = (spec: AttachSpec) => attach(spec);
+
   off();
-  return { el, refresh };
+  return { el, refresh, attachTo };
 }

@@ -2,13 +2,15 @@
 // and the Notes section (views/notes.ts): where a note is attached in words, deleting with Undo,
 // the sidebar's Notes tool and the history drawer that restores earlier versions.
 
-import { Change, Message, Note, run } from "./api";
+import { Change, Message, Note, RunError, run } from "./api";
 import { button, clear, h } from "./dom";
 import { binned } from "./deletenotice";
 import { formatTime, summarise } from "./helpers";
 import { appOfChange } from "./localapiwords";
 import { icon } from "./icons";
 import { NotePage, notePage } from "./notepage";
+import { Focus, Group, captionFor, dedupe, emptyLine, movePin, newestFirst, pinsOf, relatedGroups, togglePin, withoutPinned, focusKey } from "./sidebarwords";
+import { loadPref, savePref } from "./state";
 import { firstLine } from "./workwords";
 
 // Where a note is attached, in words.
@@ -29,40 +31,116 @@ export async function deleteNote(msg: Message, n: Note, changed: () => void) {
 }
 
 // The notes beside the Bible text -------------------------------------------------------------------
-// The right sidebar's Notes tool: the notes on the passage as small cards, and the note page in its
-// compact form. Choosing a card opens it there; "Open in a tab" opens the full page in Study.
+// The right sidebar's Notes tool: small cards for the notes related to what the focused pane shows (T71), the notes
+// the person pinned above them, a search box that finds any note, and the note page in its compact form. Choosing a
+// card opens it there; "Open in a tab" opens the full page in Study.
+//
+// Relevant means: for a Bible passage, the notes on those verses; for a book, the notes made in it (and, for a book typed
+// Bible, the notes on the verses it is at); for a note or sermon, the notes it links to, those that link to it and those
+// that share its tags. Each is one indexed command (note.list by verse or book, note.related), and the panel asks again
+// only when the focus changes, not at every redraw of the grid.
 
 export interface NotesOptions {
-  // scope returns the reference to list and attach notes to, or null for every note.
+  // scope returns the reference a new note is attached to, or null for none.
   scope: () => { ref: string; display: string } | null;
+  // focus says what the focused pane shows.
+  focus: () => Promise<Focus | null>;
   openTab(n: Note): void;
 }
+
+export const PINS_KEY = "glossa.notes.pinned";
+export const NOTE_DRAG = "application/x-glossa-note";
 
 export function notesPanel(opts: NotesOptions) {
   const msg = new Message();
   const caption = h("p", { class: "side-caption" });
-  const list = h("ul", { class: "side-notes", "aria-live": "polite" });
+  const list = h("div", { class: "side-groups", "aria-live": "polite" });
   const newBtn = h("button", { type: "button", class: "ghost-btn text side-new", "aria-keyshortcuts": "Alt+N" }, icon("plus"), h("span", {}, "New note"));
   newBtn.addEventListener("click", () => open());
-  const listView = h("div", { class: "side-list" }, h("div", { class: "side-head" }, caption, newBtn), msg.el, list);
+  const search = h("input", { type: "search", class: "side-search", placeholder: "Find a note by title or text", "aria-label": "Find a note", autocomplete: "off", spellcheck: "false" });
+  const listView = h("div", { class: "side-list" }, h("div", { class: "side-head" }, caption, newBtn), search, msg.el, list);
   const pageView = h("div", { class: "side-page", hidden: true });
   const el = h("section", { class: "notes-panel", "aria-label": "Notes" }, listView, pageView);
   let page: NotePage | null = null;
+  let pins = pinsOf(loadPref<unknown>(PINS_KEY, []));
+  let shownKey: string | null = null; // the focus the list was last drawn for
+  let seq = 0;
+
+  const savePins = () => savePref(PINS_KEY, pins);
 
   async function refresh() {
     if (page) return;
-    const scope = opts.scope();
-    caption.textContent = scope ? `On ${scope.display}` : "Every note, newest first";
-    const params: Record<string, unknown> = { limit: 200 };
-    if (scope) params.ref = scope.ref;
-    const got = await msg.attempt(() => run<Note[]>("note.list", params));
-    if (!got) return;
-    clear(list, got.length === 0
-      ? h("li", { class: "side-empty" }, scope ? "No notes on these verses yet." : "No notes yet.")
-      : got.map((n) => card(n)));
+    const n = ++seq;
+    const focus = await opts.focus();
+    shownKey = focusKey(focus);
+    const q = search.value.trim();
+    const [pinned, groups] = await Promise.all([loadPinned(), q ? searchGroups(q) : relatedFor(focus)]);
+    if (n !== seq || page) return;
+    caption.textContent = q ? "Notes found" : captionFor(focus);
+    drawList(pinned, q ? groups : withoutPinned(groups, new Set(pins)), q ? "No note has those words." : emptyLine(focus));
   }
 
-  function card(n: Note): HTMLElement {
+  // focusChanged says whether the focused pane now shows something other than what the list was drawn for.
+  async function focusChanged(): Promise<boolean> {
+    return focusKey(await opts.focus()) !== shownKey;
+  }
+
+  async function loadPinned(): Promise<Note[]> {
+    if (!pins.length) return [];
+    const got = await Promise.all(pins.map((id) => run<Note>("note.get", { id }).catch((e: unknown) => (e instanceof RunError && e.info.code === "not_found" ? "gone" : null))));
+    // A deleted note's pin is dropped; one that could not be read now is kept for next time.
+    const gone = pins.filter((_, i) => got[i] === "gone");
+    if (gone.length) {
+      pins = pins.filter((id) => !gone.includes(id));
+      savePins();
+    }
+    return got.filter((x): x is Note => !!x && x !== "gone");
+  }
+
+  async function relatedFor(f: Focus | null): Promise<Group[]> {
+    if (!f) return [];
+    try {
+      switch (f.kind) {
+        case "passage":
+          return [{ why: "", notes: await run<Note[]>("note.list", { ref: f.ref, limit: 100 }) }];
+        case "book": {
+          const lists = [run<Note[]>("note.list", { item_id: f.itemId, limit: 100 })];
+          if (f.bibleBook && f.ref) lists.push(run<Note[]>("note.list", { ref: f.ref, limit: 100 }));
+          return [{ why: "", notes: newestFirst(dedupe((await Promise.all(lists)).flat())) }];
+        }
+        case "doc":
+          return relatedGroups(await run<{ links_to: Note[]; linked_from: Note[]; same_tags: Note[] }>("note.related", { id: f.id }));
+      }
+    } catch (e) {
+      msg.error(e);
+      return [];
+    }
+  }
+
+  async function searchGroups(q: string): Promise<Group[]> {
+    const found = await msg.attempt(() => run<Note[]>("note.search", { query: q, limit: 50 }));
+    return [{ why: "", notes: found ?? [] }];
+  }
+
+  function drawList(pinned: Note[], groups: Group[], empty: string) {
+    const out: Node[] = [];
+    if (pinned.length) {
+      out.push(h("section", { class: "side-group pinned", "aria-label": "Pinned notes" },
+        h("h4", { class: "side-group-title" }, "Pinned"),
+        h("ul", { class: "side-notes" }, pinned.map((n) => card(n, true)))));
+    }
+    const any = groups.some((g) => g.notes.length > 0);
+    for (const g of groups) {
+      if (!g.notes.length) continue;
+      out.push(h("section", { class: "side-group related", "aria-label": g.why || "Notes" },
+        g.why ? h("h4", { class: "side-group-title" }, g.why) : pinned.length ? h("h4", { class: "side-group-title" }, "Related") : null,
+        h("ul", { class: "side-notes" }, g.notes.map((n) => card(n, false)))));
+    }
+    if (!any) out.push(h("p", { class: "side-empty" }, empty));
+    clear(list, out);
+  }
+
+  function card(n: Note, pinned: boolean): HTMLElement {
     const place = placeOf(n);
     const line = firstLine(n.body.replace(/<\/?u>/g, ""), 140);
     const b = h("button", { type: "button", class: "side-note" },
@@ -70,8 +148,58 @@ export function notesPanel(opts: NotesOptions) {
       line ? h("span", { class: "side-note-line" }, line) : null,
       h("span", { class: "side-note-meta" }, [place, ...n.tags.map((t) => `#${t}`), `Changed ${formatTime(n.updated_at)}`].filter(Boolean).join(" · ")));
     b.addEventListener("click", () => open(n.id));
-    return h("li", {}, b);
+    const name = noteName(n);
+    const pin = h("button", { type: "button", class: "side-pin", "aria-pressed": String(pinned), "aria-label": `${pinned ? "Unpin" : "Pin"} ${name}`, title: pinned ? "Unpin" : "Pin to the top" }, icon("pin"));
+    pin.addEventListener("click", () => {
+      pins = togglePin(pins, n.id);
+      savePins();
+      void refresh();
+    });
+    const li = h("li", { class: "side-card", "data-note": n.id, "data-pinned": String(pinned), draggable: "true" }, b, pin);
+    li.addEventListener("dragstart", (e) => {
+      e.dataTransfer?.setData(NOTE_DRAG, JSON.stringify({ id: n.id, title: name }));
+      e.dataTransfer?.setData("text/plain", name);
+      if (e.dataTransfer) e.dataTransfer.effectAllowed = "copyMove";
+      dragging = pinned ? n.id : null;
+    });
+    li.addEventListener("dragend", () => { dragging = null; });
+    if (pinned) {
+      li.addEventListener("dragover", (e) => { if (dragging && dragging !== n.id) { e.preventDefault(); li.classList.add("drop-here"); } });
+      li.addEventListener("dragleave", () => li.classList.remove("drop-here"));
+      li.addEventListener("drop", (e) => {
+        li.classList.remove("drop-here");
+        if (!dragging || dragging === n.id) return;
+        e.preventDefault();
+        pins = movePin(pins, dragging, pins.indexOf(n.id));
+        dragging = null;
+        savePins();
+        void refresh();
+      });
+      // The keyboard's way to reorder: Alt+Up and Alt+Down on a pinned card.
+      b.addEventListener("keydown", (e) => {
+        if (!e.altKey || (e.key !== "ArrowUp" && e.key !== "ArrowDown")) return;
+        e.preventDefault();
+        pins = movePin(pins, n.id, pins.indexOf(n.id) + (e.key === "ArrowUp" ? -1 : 1));
+        savePins();
+        void refresh().then(() => el.querySelector<HTMLElement>(`li[data-note="${n.id}"] .side-note`)?.focus());
+      });
+    }
+    return li;
   }
+  let dragging: string | null = null;
+
+  let timer = 0;
+  search.addEventListener("input", () => {
+    window.clearTimeout(timer);
+    timer = window.setTimeout(() => void refresh(), 200);
+  });
+  search.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && search.value) {
+      e.stopPropagation();
+      search.value = "";
+      void refresh();
+    }
+  });
 
   // open shows a note (or a new one, on ref or a place in a book) in the compact page.
   function open(id?: string, ref?: string, place?: { itemId: string; title: string; locator: Record<string, unknown> }) {
@@ -120,8 +248,9 @@ export function notesPanel(opts: NotesOptions) {
   return {
     el,
     refresh,
-    // showList leaves any open note (saving it) and lists the notes on the passage being read.
-    showList: () => close(true),
+    focusChanged,
+    // showList leaves any open note (saving it) and lists the notes related to what is shown.
+    showList: () => { search.value = ""; return close(true); },
     create: (ref?: string) => open(undefined, ref),
     createOn: (place: { itemId: string; title: string; locator: Record<string, unknown> }) => open(undefined, undefined, place),
   };

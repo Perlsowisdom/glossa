@@ -16,14 +16,24 @@ export interface OpenDoc {
 const docs = new Set<OpenDoc>();
 let last: OpenDoc | null = null;
 
+// DOC_EVENT is sent on document when a note or sermon page appears, goes or is typed in, for the tools that follow what is open.
+export const DOC_EVENT = "glossa:doc-changed";
+const changed = () => { if (typeof document !== "undefined") document.dispatchEvent(new Event(DOC_EVENT)); };
+
 export function registerDoc(d: OpenDoc): () => void {
   docs.add(d);
-  const mark = () => (last = d);
+  const mark = () => {
+    const was = last;
+    last = d;
+    if (was !== d) changed();
+  };
   d.el.addEventListener("focusin", mark);
+  changed();
   return () => {
     docs.delete(d);
     d.el.removeEventListener("focusin", mark);
     if (last === d) last = null;
+    changed();
   };
 }
 
@@ -42,6 +52,12 @@ export async function reloadOpenDocs(refs: { kind: string; item_id: string }[]):
 }
 
 const shown = (d: OpenDoc) => d.el.isConnected && d.el.offsetParent !== null && !d.el.closest("#rightbar") && !!d.id();
+
+// shownDocs are the notes and sermons on screen now, the one last typed in first.
+export function shownDocs(): OpenDoc[] {
+  const on = [...docs].filter(shown);
+  return last && on.includes(last) ? [last, ...on.filter((d) => d !== last)] : on;
+}
 
 export function activeDoc(): OpenDoc | null {
   if (last && shown(last)) return last;

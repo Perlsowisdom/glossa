@@ -41,7 +41,7 @@ export async function highlightQuote(row: HighlightRow, range?: CharRange): Prom
 }
 
 // A list picker in a popover: a search box over a list of choices, arrows and Enter to choose.
-function pickerPopover<T>(anchor: HTMLElement, o: {
+export function pickerPopover<T>(anchor: HTMLElement, o: {
   title: string; placeholder: string; empty: string;
   load(query: string): Promise<T[]>;
   row(item: T): Node[];
@@ -139,7 +139,19 @@ export function highlightPicker(anchor: HTMLElement, insert: (md: string) => voi
   });
 }
 
-type LinkItem = { kind: "note" | "sermon"; id: string; title: string; when: number };
+export type LinkItem = { kind: "note" | "sermon"; id: string; title: string; when: number };
+
+// listNotesAndSermons is every note and sermon with its title, most recently changed first.
+export async function listNotesAndSermons(): Promise<LinkItem[]> {
+  const [notes, docs] = await Promise.all([
+    run<Note[]>("note.list", { limit: 500 }).catch(() => [] as Note[]),
+    run<SermonDoc[]>("document.list", {}).catch(() => [] as SermonDoc[]),
+  ]);
+  return [
+    ...notes.map((n): LinkItem => ({ kind: "note", id: n.id, title: n.title || "Untitled note", when: n.updated_at })),
+    ...docs.map((d): LinkItem => ({ kind: "sermon", id: d.id, title: d.title || "Untitled sermon", when: (d as unknown as { updated_at: number }).updated_at ?? 0 })),
+  ].sort((a, b) => b.when - a.when);
+}
 
 // noteLinkPicker lists notes and sermons by title, most recent first; choosing one inserts a chip.
 export function noteLinkPicker(anchor: HTMLElement, insert: (label: string, href: string) => void, except?: () => string | undefined): void {
@@ -148,16 +160,7 @@ export function noteLinkPicker(anchor: HTMLElement, insert: (label: string, href
     title: "Link to a note or sermon", placeholder: "Search by title", className: "note-pick",
     empty: "Nothing with that title.",
     async load(query) {
-      if (!all) {
-        const [notes, docs] = await Promise.all([
-          run<Note[]>("note.list", { limit: 500 }).catch(() => [] as Note[]),
-          run<SermonDoc[]>("document.list", {}).catch(() => [] as SermonDoc[]),
-        ]);
-        all = [
-          ...notes.map((n): LinkItem => ({ kind: "note", id: n.id, title: n.title || "Untitled note", when: n.updated_at })),
-          ...docs.map((d): LinkItem => ({ kind: "sermon", id: d.id, title: d.title || "Untitled sermon", when: (d as unknown as { updated_at: number }).updated_at ?? 0 })),
-        ].sort((a, b) => b.when - a.when);
-      }
+      all ??= await listNotesAndSermons();
       const skip = except?.();
       const words = query.toLowerCase().split(/\s+/).filter(Boolean);
       return all.filter((x) => x.id !== skip && words.every((w) => x.title.toLowerCase().includes(w))).slice(0, 60);
@@ -201,6 +204,8 @@ export async function dropToMarkdown(data: Record<string, string>, say: (why: st
     if ("reason" in got) { say(`Not quoted: ${got.reason}.`); return null; }
     return got.md;
   }
+  const dropped = json("application/x-glossa-note") as { id: string; title: string } | null;
+  if (dropped?.id) return `[${dropped.title.replace(/[\[\]]/g, "")}](#notes/note/${dropped.id})`; // a note dragged from the sidebar: a link to it
   const hl = json("application/x-glossa-highlight") as HighlightRow | null;
   if (hl?.id) {
     const got = await highlightQuote(hl);

@@ -18,6 +18,15 @@ func (a *App) PickFile(title string) (string, error) {
 	return wruntime.OpenFileDialog(a.ctx, wruntime.OpenDialogOptions{Title: title})
 }
 
+// PickDocument shows the open-file dialog for one file to attach to the AI chat: text, Markdown, PDF, DOCX or EPUB.
+// It only returns a path; assistant.attach reads the file and enforces the size limit.
+func (a *App) PickDocument(title string) (string, error) {
+	return wruntime.OpenFileDialog(a.ctx, wruntime.OpenDialogOptions{Title: title, Filters: []wruntime.FileFilter{
+		{DisplayName: "Text, Markdown, PDF, Word, EPUB", Pattern: "*.txt;*.md;*.markdown;*.pdf;*.docx;*.epub"},
+		{DisplayName: "All files", Pattern: "*.*"},
+	}})
+}
+
 // PickFiles shows the open-file dialog for several book files and returns the chosen paths.
 func (a *App) PickFiles(title string) ([]string, error) {
 	return wruntime.OpenMultipleFilesDialog(a.ctx, wruntime.OpenDialogOptions{Title: title, Filters: []wruntime.FileFilter{

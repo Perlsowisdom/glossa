@@ -18,6 +18,7 @@ interface Bound {
   Run(id: string, params: string): Promise<string>;
   PickFile?(title: string): Promise<string>;
   PickFiles?(title: string): Promise<string[] | null>;
+  PickDocument?(title: string): Promise<string>;
   PickFolder?(title: string): Promise<string>;
   SaveFile?(title: string, name: string, format: string): Promise<string>;
   OpenFile?(path: string): Promise<void>;
@@ -99,6 +100,14 @@ export async function paramEnum(id: string, param: string): Promise<string[]> {
 export async function pick(kind: "file" | "folder", title: string): Promise<string> {
   const app = bound();
   const fn = kind === "file" ? app?.PickFile : app?.PickFolder;
+  if (!app || !fn) throw new RunError({ code: "unavailable", message: "file dialogs need the desktop app" });
+  return (await fn.call(app, title)) ?? "";
+}
+
+// pickDocument opens a native dialog for one file to attach to the AI chat; it returns "" when cancelled.
+export async function pickDocument(title: string): Promise<string> {
+  const app = bound();
+  const fn = app?.PickDocument ?? app?.PickFile;
   if (!app || !fn) throw new RunError({ code: "unavailable", message: "file dialogs need the desktop app" });
   return (await fn.call(app, title)) ?? "";
 }

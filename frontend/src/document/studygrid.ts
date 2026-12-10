@@ -19,7 +19,7 @@ import {
 } from "./grid";
 import { DRAG_TYPE, dragging, setDragging } from "./drag";
 import { ClosedTab, closedBetween, remember, reopen } from "./closedtabs";
-import { setSelectedView } from "../gridhook";
+import { setSelectedTab, setSelectedView } from "../gridhook";
 import { mountDoc } from "./mount";
 import { DocHost, DocView, followsPassage, tabLabel } from "./view";
 import { paneMenu as paneMenuGroups } from "../docwords";
@@ -700,6 +700,12 @@ export function studyGrid(o: StudyGridOptions) {
 
   render();
   setSelectedView(selectedView);
+  setSelectedTab(() => {
+    if (el.offsetParent === null) return null; // the grid is not on screen (a note page or the Library is)
+    const p = findPane(g, g.selected)?.pane;
+    const tab = p && activeTab(p);
+    return p && tab ? { tab, ref: paneRef(g, p) } : null;
+  });
 
   return {
     el,

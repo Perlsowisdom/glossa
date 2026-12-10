@@ -65,38 +65,11 @@ type conversation struct {
 	entries  []Entry
 }
 
-// Context is what is open as the question is asked.
+// Context is what the interface tells the chat about the Reader. It holds no text and ties the chat to no note or passage:
+// only the Bible the Reader shows, so a passage the model reads with no Bible named comes from it. What the person wants the
+// model to see is attached (assistant.attach).
 type Context struct {
-	Ref       string `json:"ref,omitempty" desc:"The passage open in the Reader, e.g. \"Romans 8\""`
-	Bible     string `json:"bible,omitempty" desc:"The Bible it is open in (module ID)"`
-	NoteID    string `json:"note_id,omitempty" desc:"The note or sermon open now"`
-	NoteKind  string `json:"note_kind,omitempty" enum:"note,sermon" desc:"What the open note is: note or sermon"`
-	NoteTitle string `json:"note_title,omitempty" desc:"The title of the note the person has open, if any"`
-}
-
-func (c *Context) line() string {
-	if c == nil {
-		return ""
-	}
-	var parts []string
-	if c.Ref != "" {
-		p := "passage " + c.Ref
-		if c.Bible != "" {
-			p += " in " + c.Bible
-		}
-		parts = append(parts, p)
-	}
-	if c.NoteID != "" {
-		kind := c.NoteKind
-		if kind == "" {
-			kind = "note"
-		}
-		parts = append(parts, fmt.Sprintf("%s %q (id %s)", kind, c.NoteTitle, c.NoteID))
-	}
-	if len(parts) == 0 {
-		return ""
-	}
-	return "[Open in Glossa now: " + strings.Join(parts, "; ") + "]"
+	Bible string `json:"bible,omitempty" desc:"The Bible open in the Reader (module ID), used when a tool names none"`
 }
 
 // SystemPrompt tells the model what it is and how to answer.
@@ -115,7 +88,8 @@ const maxRounds = 8
 type ChatParams struct {
 	Conversation string   `json:"conversation_id,omitempty" desc:"Continue this chat; a new one when omitted"`
 	Message      string   `json:"message" required:"true" desc:"The question"`
-	Context      *Context `json:"context,omitempty" desc:"What the person has open, which the chat may be told about"`
+	Context      *Context `json:"context,omitempty" desc:"The Bible open in the Reader"`
+	Attachments  []string `json:"attachments,omitempty" desc:"The ids (assistant.attach) of what is attached now. Their text is sent with every request until they are left out"`
 }
 
 type ChatResult struct {
@@ -140,12 +114,8 @@ func (s *service) conv(id string) (*conversation, error) {
 	return c, nil
 }
 
-func userText(p ChatParams) string {
-	if l := p.Context.line(); l != "" {
-		return l + "\n\n" + p.Message
-	}
-	return p.Message
-}
+// systemText is the system message: the instructions, then what the person has attached.
+func systemText(list []*attached) string { return SystemPrompt + attachmentsBlock(list) }
 
 func (s *service) chat(ctx context.Context, env *command.Env, p ChatParams) (ChatResult, error) {
 	if strings.TrimSpace(p.Message) == "" {
@@ -165,6 +135,11 @@ func (s *service) chat(ctx context.Context, env *command.Env, p ChatParams) (Cha
 	if err != nil {
 		return ChatResult{}, err
 	}
+	atts, err := s.attachedFor(ctx, env, cur, p.Attachments)
+	if err != nil {
+		return ChatResult{}, err
+	}
+	system := systemText(atts)
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	pk := confirmKey(cur.preset.ID, cur.addr)
@@ -191,7 +166,7 @@ func (s *service) chat(ctx context.Context, env *command.Env, p ChatParams) (Cha
 	res := ChatResult{Conversation: c.id, Tools: []*Line{}}
 	emit(Event{Conversation: c.id, Type: "start"})
 	start := len(c.messages)
-	question := Message{Role: "user", Content: userText(p)}
+	question := Message{Role: "user", Content: p.Message}
 	c.messages = append(c.messages, question)
 	c.entries = append(c.entries, Entry{Role: "user", Text: p.Message})
 	var reply strings.Builder
@@ -231,7 +206,7 @@ func (s *service) chat(ctx context.Context, env *command.Env, p ChatParams) (Cha
 				emit(Event{Conversation: c.id, Type: "tool_done", Tool: line})
 			},
 		}
-		err := ag.Run(ctx, AgentRequest{Model: cur.model, Prompt: agentPrompt(history, question.Content)}, hooks)
+		err := ag.Run(ctx, AgentRequest{Model: cur.model, Prompt: agentPrompt(system, history, question.Content)}, hooks)
 		if err != nil {
 			if ctx.Err() != nil {
 				return stopped()
@@ -248,7 +223,7 @@ func (s *service) chat(ctx context.Context, env *command.Env, p ChatParams) (Cha
 		return res, nil
 	}
 	for round := 0; ; round++ {
-		req := Request{Model: cur.model, Messages: append([]Message{{Role: "system", Content: SystemPrompt}}, c.messages...), Tools: ToolDefs()}
+		req := Request{Model: cur.model, Messages: append([]Message{{Role: "system", Content: system}}, c.messages...), Tools: ToolDefs()}
 		if round == maxRounds {
 			req.Tools = nil // answer with what has been read
 		}
@@ -367,8 +342,9 @@ func (s *service) save(ctx context.Context, env *command.Env, p SaveParams) (jso
 }
 
 type PreviewParams struct {
-	Message string   `json:"message" required:"true" desc:"The first message of the chat"`
-	Context *Context `json:"context,omitempty" desc:"What the person has open, which the chat may be told about"`
+	Message     string   `json:"message" required:"true" desc:"The first message of the chat"`
+	Context     *Context `json:"context,omitempty" desc:"The Bible open in the Reader"`
+	Attachments []string `json:"attachments,omitempty" desc:"The ids (assistant.attach) of what is attached now"`
 }
 
 type Preview struct {
@@ -377,7 +353,8 @@ type Preview struct {
 	Model    string   `json:"model"`
 	Local    bool     `json:"local"`
 	CLI      bool     `json:"cli,omitempty" desc:"A command-line tool that signs in and connects to its provider itself"`
-	Question string   `json:"question" desc:"The question as sent, with what is open"`
+	Question string   `json:"question" desc:"The question as sent"`
+	Attached []string `json:"attached,omitempty" desc:"What is attached, one line each: the name and how much is sent"`
 	Tools    []string `json:"tools" desc:"The read-only tools the model may call"`
 	Body     string   `json:"body" desc:"The first request, exactly as sent, without the key"`
 }
@@ -387,12 +364,17 @@ func (s *service) preview(ctx context.Context, env *command.Env, p PreviewParams
 	if err != nil {
 		return Preview{}, err
 	}
-	q := userText(ChatParams{Message: p.Message, Context: p.Context})
-	req := Request{Model: cur.model, Messages: []Message{{Role: "system", Content: SystemPrompt}, {Role: "user", Content: q}}, Tools: ToolDefs()}
+	atts, err := s.attachedFor(ctx, env, cur, p.Attachments)
+	if err != nil {
+		return Preview{}, err
+	}
+	system := systemText(atts)
+	q := p.Message
+	req := Request{Model: cur.model, Messages: []Message{{Role: "system", Content: system}, {Role: "user", Content: q}}, Tools: ToolDefs()}
 	if a, ok := cur.p.(*CLIAgent); ok {
 		out := Preview{Provider: cur.preset.Label, Endpoint: fmt.Sprintf("Runs %s on this computer. It signs in and connects to its provider itself; Glossa does not see where.", a.Info.Path),
-			Model: cur.model, Question: q, CLI: true,
-			Body: "Command:\n" + a.Command(cur.model) + "\n\nSent to it:\n" + agentPrompt(nil, q)}
+			Model: cur.model, Question: q, CLI: true, Attached: attachedLines(atts),
+			Body: "Command:\n" + a.Command(cur.model) + "\n\nSent to it:\n" + agentPrompt(system, nil, q)}
 		for _, t := range Tools() {
 			out.Tools = append(out.Tools, t.Def.Name)
 		}
@@ -400,7 +382,7 @@ func (s *service) preview(ctx context.Context, env *command.Env, p PreviewParams
 	}
 	body, _ := json.MarshalIndent(Body(req, true), "", "  ")
 	out := Preview{Provider: cur.preset.Label, Endpoint: strings.TrimRight(cur.addr, "/") + "/chat/completions", Model: cur.model,
-		Local: cur.local, Question: q, Body: string(body)}
+		Local: cur.local, Question: q, Attached: attachedLines(atts), Body: string(body)}
 	for _, t := range Tools() {
 		out.Tools = append(out.Tools, t.Def.Name)
 	}

@@ -142,7 +142,24 @@ details.
 | --- | --- |
 | The Model page lists models, after a key is saved (`assistant.models`) | `GET <address>/models` |
 | You press Test connection (`assistant.test`) | `GET <address>/models`; when the server has no model list, one `POST <address>/chat/completions` with the message "Reply with the word OK." and nothing of yours |
-| You send a question (`assistant.chat`) | `POST <address>/chat/completions`, streamed, once per step of the reply. It holds the model name, Glossa's instructions to the model, the conversation so far (your questions with the passage and the note or sermon open when you asked: their reference, title and ID), the list of tools (the read-only ones, and the two that help write a plugin or theme), and each tool's result |
+| You send a question (`assistant.chat`) | `POST <address>/chat/completions`, streamed, once per step of the reply. It holds the model name, Glossa's instructions to the model, the conversation so far (your questions only: a chat is tied to no note or passage), what you have attached to the chat (see below), the list of tools (the read-only ones, and the two that help write a plugin or theme), and each tool's result |
+
+### What you attach to a chat (T71)
+
+A chat starts with nothing attached, and Glossa no longer sends the note or passage you happen to have open. What the model
+sees besides your question is what you add with the **+** button, shown as a chip above the box with its name and a ×.
+Removing a chip stops it being sent; **New chat** removes them all. Each chip's tooltip says how much will be sent.
+
+| You attach | What is sent, with every message until you remove it |
+| --- | --- |
+| A note or sermon | Its title and full text, up to 100,000 characters (longer is cut, and the chip says so) |
+| A Bible passage | The verses, through the licence gate: open texts in full, limited texts only up to their quoting limit |
+| A book, or one section of it | Its text from the start (or that section), up to 100,000 characters, through the licence gate: limited books only up to their quoting limit, and **a personal copy never to an online provider** |
+| **A file from this computer** | **The text of the file, as it is, to the provider you chose.** Text, Markdown, PDF, DOCX and EPUB files, up to 5 MB and 100,000 characters of text; a larger file is refused, not cut. A file is your own choice, so no licence rule applies to it: do not attach one you may not send to that provider |
+
+The text is read on this computer when you attach it and kept in memory until you quit. It leaves the computer only inside
+a request to the provider you chose (or, for Claude Code and Codex, to their provider), and the privacy panel before your
+first message lists what is attached.
 
 ### Claude Code and Codex (T36b)
 
