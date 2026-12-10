@@ -45,6 +45,7 @@ type Block struct {
 	Level int    // Heading: 1 to 3
 	Num   string // Verse: the verse number; Numbered: the item number
 	Check string // Bullet: "todo" or "done" for a check-list item, else ""
+	Head  int    // Bullet, Numbered: 2 or 3 when the item has a heading format ("1. ## Title"), as Level for a heading; else 0
 	Spans []Span
 	Table *Grid
 	Ink   *Ink

@@ -73,6 +73,11 @@ func htmlBlocks(b *strings.Builder, bs []Block, opt Options) {
 				if bl.Kind == Numbered {
 					n++
 				}
+				if h := bs[i].Head; h > 0 {
+					lv := min(max(h, 2), 3) + 1
+					fmt.Fprintf(b, `<li dir="auto" class="xd-lh"><h%d>%s%s</h%d></li>`, lv, checkMark(bs[i].Check, "☐ ", "☑ "), inlineHTML(bs[i].Spans), lv)
+					continue
+				}
 				fmt.Fprintf(b, `<li dir="auto">%s%s</li>`, checkMark(bs[i].Check, "☐ ", "☑ "), inlineHTML(bs[i].Spans))
 			}
 			i--
@@ -247,6 +252,7 @@ func CSS(o Options, title string) string {
 .xdoc table.xd-table th, .xdoc table.xd-table td { border: 1px solid #bbb; padding: .25em .45em; }
 .xdoc table.xd-table th { background: #f2f2f2; }
 .xdoc a { color: inherit; }
+.xdoc .xd-lh > h3, .xdoc .xd-lh > h4 { display: inline; margin: 0; }
 .xdoc .xd-hang { padding-left: 2em; text-indent: -2em; }
 .xdoc .xd-fn { font-size: .75em; line-height: 0; }
 .xdoc .xd-fn a { text-decoration: none; }
