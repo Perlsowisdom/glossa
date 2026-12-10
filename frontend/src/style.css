@@ -1419,6 +1419,11 @@ input.inline-chip[type=text] { height: 28px; border-radius: 999px; padding: 0 12
 .rich-text > *, .rich-text :is(h1, h2, h3, h4, h5, h6) { scroll-margin-top: calc(var(--rt-bar, 44px) + 18px); }
 .rich-text ul, .rich-text ol { margin: 0 0 12px; padding-left: 1.6em; }
 .rich-text li { margin: 2px 0; }
+/* A list item with a heading format (editor/listheading.ts) looks like that heading and keeps its number or bullet. */
+.rich-text li[data-hl] { font-family: var(--reading); font-weight: 600; color: var(--fg); letter-spacing: 0; margin: 8px 0 4px; font-size: 1rem; }
+.rich-text li[data-hl="1"] { font-size: 1.75rem; line-height: 1.25; }
+.rich-text li[data-hl="2"] { font-size: 1.38rem; line-height: 1.3; }
+.rich-text li[data-hl="3"] { font-size: 1.14rem; }
 .rich-text ul.rt-checklist { padding-left: 0; list-style: none; }
 .rich-text li.rt-checked, .rich-text li.rt-unchecked { position: relative; list-style: none; padding-left: 1.75em; outline: none; }
 .rich-text li.rt-checked::before, .rich-text li.rt-unchecked::before { content: ""; position: absolute; left: 0; top: .34em; width: 1.05em; height: 1.05em;
@@ -1444,11 +1449,11 @@ input.inline-chip[type=text] { height: 28px; border-radius: 999px; padding: 0 12
 .rich-text .rt-folded::after { content: " …"; color: var(--faint); font-weight: 400; }
 .rt-fold-gutter { position: absolute; top: 0; left: -28px; width: 24px; height: 0; }
 .rt-fold { position: absolute; left: 0; width: 22px; height: 22px; padding: 0; border: 0; border-radius: 6px; background: transparent;
-  color: var(--faint); opacity: 0; display: grid; place-items: center; cursor: pointer; transition: opacity .12s, transform .15s; }
+  color: var(--faint); opacity: 0; pointer-events: none; display: grid; place-items: center; cursor: pointer; transition: opacity .12s, transform .15s; }
 .rt-fold::before { content: ""; width: 0; height: 0; border-left: 4.5px solid transparent; border-right: 4.5px solid transparent;
   border-top: 6px solid currentColor; transition: transform .15s; }
 .rt-fold.closed::before { transform: rotate(-90deg); }
-.rt-fold.hover, .rt-fold.closed, .rt-fold:hover, .rt-fold:focus-visible, .rich-editor:focus-within .rt-fold.hover { opacity: 1; }
+.rt-fold.hover, .rt-fold.closed, .rt-fold:hover, .rt-fold:focus-visible, .rich-editor:focus-within .rt-fold.hover { opacity: 1; pointer-events: auto; }
 .rt-fold:hover { background: var(--ghost-hover); color: var(--fg); border: 0; }
 .rt-fold.closed { color: var(--accent); }
 .rich-compact .rt-fold-gutter { left: -20px; }
@@ -1456,15 +1461,18 @@ input.inline-chip[type=text] { height: 28px; border-radius: 999px; padding: 0 12
 /* The outline strip: a mark per heading at the right edge; hovering shows the names. */
 /* It starts below the toolbar and stays just under it when stuck, and its names open above the
    toolbar's layer, so the toolbar never covers them. */
-.rt-strip { position: absolute; top: calc(var(--rt-bar, 44px) + 14px); bottom: 0; right: -34px; width: 22px; z-index: 6; }
-.rt-strip-inner { position: sticky; top: calc(var(--rt-bar, 44px) + 18px); }
+/* The strip is only its marks: 28px from the text column, put at the middle of the editor in view by
+   structure.ts (its top is set there). It leaves when there is no room beside the text. */
+.rt-strip { position: absolute; top: calc(var(--rt-bar, 44px) + 14px); right: -50px; width: 22px; z-index: 6; }
+.rt-strip.away { display: none; }
+.rt-strip-inner { position: relative; }
 .rt-strip-marks { display: flex; flex-direction: column; align-items: flex-end; gap: 7px; padding: 6px 2px; }
 .rt-strip-mark { display: block; height: 3px; width: 14px; padding: 0; border: 0; border-radius: 2px; background: var(--line); cursor: pointer; }
 .rt-strip-mark.depth-1 { width: 10px; }
 .rt-strip-mark.depth-2 { width: 6px; }
 .rt-strip-mark.on { background: var(--accent); }
 .rt-strip-mark:hover { background: var(--muted); border: 0; }
-.rt-strip-names { position: absolute; top: -6px; right: -4px; display: none; flex-direction: column; min-width: 200px; max-width: 280px;
+.rt-strip-names { position: absolute; top: 50%; right: -4px; transform: translateY(-50%); display: none; flex-direction: column; min-width: 200px; max-width: 280px;
   max-height: 60vh; overflow: auto; padding: 6px; background: var(--pop-bg); border: 1px solid var(--pop-line);
   border-radius: 10px; box-shadow: var(--pop-shadow); }
 .rt-strip:hover .rt-strip-names, .rt-strip:focus-within .rt-strip-names { display: flex; }
@@ -1475,8 +1483,6 @@ input.inline-chip[type=text] { height: 28px; border-radius: 999px; padding: 0 12
 .rt-strip-name.depth-2 { padding-left: 30px; color: var(--muted); }
 .rt-strip-name.on { color: var(--accent); }
 .rt-strip-name:hover, .rt-strip-name:focus-visible { background: var(--ghost-hover); border: 0; }
-.grid-body .rt-strip { right: -16px; }
-@media (max-width: 700px) { .rt-strip { display: none; } }
 /* The heading-size menu. */
 .heading-menu { min-width: 230px; }
 .heading-menu button { justify-content: space-between; }

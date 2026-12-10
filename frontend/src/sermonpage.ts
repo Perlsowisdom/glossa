@@ -74,7 +74,7 @@ export function sermonPage(o: SermonPageOptions): SermonPage {
   let alive = true;
   let editingTheme = false;
 
-  const tbox = titleBox({ value: "", placeholder: "Untitled sermon", label: "Title", onInput: (v) => { title = v; changed(); }, onEnter: () => editor?.focus() });
+  const tbox = titleBox({ value: "", placeholder: "Untitled sermon", label: "Title", onInput: (v) => { title = v; changed(); }, onEnter: () => editor?.focus(), onTab: () => editor?.focus("start") });
   titleHost.append(tbox.el);
 
   function renderCrumbs() {

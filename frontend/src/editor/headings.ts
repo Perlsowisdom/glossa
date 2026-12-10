@@ -1,15 +1,20 @@
 
 import { $getNodeByKey, $getRoot, $isElementNode, $isParagraphNode, LexicalEditor } from "lexical";
 import { $createHeadingNode, $isHeadingNode } from "@lexical/rich-text";
+import { $isListItemNode, $isListNode } from "@lexical/list";
 import { topBlock } from "./common";
+import { $headingItems, $itemAtCaret, $itemLevel, $setItemLevel } from "./listheading";
 import { type HeadingInfo } from "./types";
 
 // The headings as an outline: reading them, moving a section, changing a level, revealing one.
 
+// headingsOf lists the headings in the order of the text: heading blocks, and list items with a heading format.
 export function headingsOf(editor: LexicalEditor): HeadingInfo[] {
-  return editor.getEditorState().read(() => $getRoot().getChildren().filter($isHeadingNode).map((n) => ({
-    key: n.getKey(), level: Number(n.getTag().slice(1)), text: n.getTextContent(),
-  })));
+  return editor.getEditorState().read(() => $getRoot().getChildren().flatMap((n): HeadingInfo[] => {
+    if ($isHeadingNode(n)) return [{ key: n.getKey(), level: Number(n.getTag().slice(1)), text: n.getTextContent() }];
+    if ($isListNode(n)) return $headingItems(n).map((x) => ({ key: x.node.getKey(), level: x.level, text: x.node.getTextContent(), inList: true }));
+    return [];
+  }));
 }
 
 export function shiftHeading(editor: LexicalEditor, key: string, by: number) {
@@ -20,6 +25,10 @@ export function shiftHeading(editor: LexicalEditor, key: string, by: number) {
 export function setHeadingLevel(editor: LexicalEditor, key: string, level: number) {
   editor.update(() => {
     const n = $getNodeByKey(key);
+    if ($isListItemNode(n) && $itemLevel(n)) {
+      $setItemLevel(n, level);
+      return;
+    }
     if (!n || !$isHeadingNode(n) || n.getTag() === `h${level}`) return;
     const next = $createHeadingNode(`h${level}` as "h2");
     next.append(...n.getChildren());
@@ -73,10 +82,24 @@ export function revealHeading(editor: LexicalEditor, key: string) {
   el.classList.add("rt-flash");
 }
 
+// caretHeading is the heading the caret is in or under: the last heading at or before the caret.
 export function caretHeading(editor: LexicalEditor): string | null {
   return editor.getEditorState().read(() => {
-    let b = topBlock();
-    while (b && !$isHeadingNode(b)) b = b.getPreviousSibling();
-    return b ? b.getKey() : null;
+    const top = topBlock();
+    if (!top) return null;
+    const item = $itemAtCaret();
+    let found: string | null = null;
+    for (const n of $getRoot().getChildren()) {
+      if ($isHeadingNode(n)) found = n.getKey();
+      else if ($isListNode(n)) {
+        for (const x of $headingItems(n)) {
+          // Items of the caret's own list count up to the caret's item.
+          if (n === top && item && !(x.node.getKey() === item.getKey() || x.node.isBefore(item))) break;
+          found = x.node.getKey();
+        }
+      }
+      if (n === top) break;
+    }
+    return found;
   });
 }

@@ -14,6 +14,7 @@ import { type EditorOptions, type InsertId } from "./types";
 import { fromBlocks, spanNodes } from "./convert";
 import { insertMarkdown } from "./insert";
 import { shiftHeading } from "./headings";
+import { $itemLevel, $selectedItems } from "./listheading";
 
 // Markdown as you type ----------------------------------------------------------------------------
 
@@ -114,13 +115,33 @@ export function editorKeys(editor: LexicalEditor, opts: EditorOptions, bar: KeyA
     if (!e.shiftKey && !e.altKey && (e.code === "BracketRight" || e.code === "BracketLeft")) {
       const key = editor.getEditorState().read(() => {
         const b = topBlock();
-        return b && $isHeadingNode(b) ? b.getKey() : null;
+        if (b && $isHeadingNode(b)) return b.getKey();
+        const li = $selectedItems()[0];
+        return li && $itemLevel(li) ? li.getKey() : null;
       });
       if (!key) return false;
       return run(() => shiftHeading(editor, key, e.code === "BracketRight" ? 1 : -1));
     }
     return false;
   };
+}
+
+// tabInList is Tab in a list item: it moves in a level under the item above (Shift+Tab moves out a level, and
+// when the item is not in a level, goes back to the toolbar as everywhere). The first item has nothing to go under; Tab keeps the caret there.
+export function tabInList(e: KeyboardEvent): boolean {
+  if (e.ctrlKey || e.altKey || e.metaKey) return false;
+  // A command runs inside an update, so the nodes are changed here and now.
+  const items = $selectedItems();
+  if (!items.length) return false;
+  if (e.shiftKey) {
+    const nested = items.filter((li) => li.getIndent() > 0);
+    if (!nested.length) return false;
+    nested.forEach((li) => li.setIndent(li.getIndent() - 1));
+  } else {
+    items.filter((li) => li.getPreviousSibling()).forEach((li) => li.setIndent(li.getIndent() + 1));
+  }
+  e.preventDefault();
+  return true;
 }
 
 // tabToChip turns a reference typed just before the caret (Rom 8:28) into a chip on Tab.

@@ -26,6 +26,8 @@ import { $isCiteNode, BibliographyNode, CiteNode } from "./citenodes";
 import { registerCites } from "./citechips";
 import { InkNode } from "./inknode";
 import { registerTables } from "./table";
+import { registerHeadingBold } from "./headingbold";
+import { registerListHeadings } from "./listheading";
 import { structure } from "./structure";
 import { topBlock } from "./common";
 import { type EditorOptions, type RichEditor } from "./types";
@@ -33,7 +35,7 @@ import { fromBlocks, toBlocks } from "./convert";
 import { toolbar } from "./toolbar";
 import { slashMenu } from "./slash";
 import { insertMarkdown, runInsert } from "./insert";
-import { $plainAtStart, DIVIDER, dropOurs, dropped, editorKeys, pasteMarkdown, tabToChip, UNDERLINE } from "./typing";
+import { $plainAtStart, DIVIDER, dropOurs, dropped, editorKeys, pasteMarkdown, tabInList, tabToChip, UNDERLINE } from "./typing";
 import { addHeading, caretHeading, headingsOf, moveSection, revealHeading, setHeadingLevel } from "./headings";
 
 export type { EditorOptions, HeadingInfo, InsertId, RichEditor } from "./types";
@@ -78,6 +80,8 @@ export function createEditor(host: HTMLElement, opts: EditorOptions = {}): RichE
       key: n.getKey(), level: $isHeadingNode(n) ? Number(n.getTag().slice(1)) : 0 }))),
     reveal: (key) => revealHeading(editor, key),
     caretBlock: () => editor.getEditorState().read(() => topBlock()?.getKey() ?? null),
+    caretHeading: () => caretHeading(editor),
+    toolbar: bar.el,
   });
 
   let source = opts.markdown ?? "";
@@ -97,6 +101,8 @@ export function createEditor(host: HTMLElement, opts: EditorOptions = {}): RichE
       $toggleLink(typeof url === "string" && url ? url : null);
       return true;
     }, COMMAND_PRIORITY_LOW),
+    registerHeadingBold(editor),
+    registerListHeadings(editor),
     registerHistory(editor, createEmptyHistoryState(), 300),
     registerMarkdownShortcuts(editor, [DIVIDER, HEADING, QUOTE, CHECK_LIST, UNORDERED_LIST, ORDERED_LIST,
       BOLD_ITALIC_STAR, BOLD_STAR, UNDERLINE, ITALIC_STAR, ITALIC_UNDERSCORE, INLINE_CODE, LINK]),
@@ -125,7 +131,7 @@ export function createEditor(host: HTMLElement, opts: EditorOptions = {}): RichE
       return false;
     }, COMMAND_PRIORITY_LOW),
     editor.registerCommand(KEY_DOWN_COMMAND, keys, COMMAND_PRIORITY_LOW),
-    editor.registerCommand(KEY_TAB_COMMAND, (e) => tabToChip(editor, opts, e), COMMAND_PRIORITY_LOW),
+    editor.registerCommand(KEY_TAB_COMMAND, (e) => tabToChip(editor, opts, e) || tabInList(e), COMMAND_PRIORITY_LOW),
     registerTables(editor, content, (e) => tabToChip(editor, opts, e)),
     editor.registerCommand(DRAGOVER_COMMAND, (e) => {
       if (!dropOurs(opts, e)) return false;
@@ -230,7 +236,10 @@ export function createEditor(host: HTMLElement, opts: EditorOptions = {}): RichE
       dirty = false;
       load(md);
     },
-    focus: () => editor.focus(),
+    focus(at) {
+      if (at === "start") editor.update(() => $getRoot().selectStart(), { discrete: true });
+      editor.focus();
+    },
     insertMarkdown: (md) => insertMarkdown(editor, md),
     headings: () => headingsOf(editor),
     headingElement: (key) => editor.getElementByKey(key),

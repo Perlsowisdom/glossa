@@ -64,10 +64,11 @@ export interface TitleOptions {
   label: string;
   onInput(v: string): void;
   onEnter(): void;
+  onTab?(): void; // Tab goes on to the text (Enter by default)
   compact?: boolean;
 }
 
-// titleBox is a large title typed straight into: one line, no box. Enter moves on to the text.
+// titleBox is a large title typed straight into: one line, no box. Enter or Tab moves on to the text.
 export function titleBox(o: TitleOptions) {
   const el = proseField(h("div", { class: `page-title${o.compact ? " compact" : ""}`, contenteditable: "plaintext-only", role: "textbox",
     "aria-label": o.label, "data-placeholder": o.placeholder }));
@@ -84,6 +85,9 @@ export function titleBox(o: TitleOptions) {
     if (e.key === "Enter") {
       e.preventDefault();
       o.onEnter();
+    } else if (e.key === "Tab" && !e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey) {
+      e.preventDefault();
+      (o.onTab ?? o.onEnter)();
     }
   });
   const value = () => (el.textContent ?? "").replace(/\s+/g, " ").trim();

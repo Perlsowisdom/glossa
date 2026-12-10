@@ -77,7 +77,7 @@ export function notePage(o: NotePageOptions): NotePage {
   let adding = false;
 
   const tbox = titleBox({ value: "", placeholder: "Untitled", label: "Title", compact,
-    onInput: (v) => { title = v; changed(); }, onEnter: () => editor?.focus() });
+    onInput: (v) => { title = v; changed(); }, onEnter: () => editor?.focus(), onTab: () => editor?.focus("start") });
   titleHost.append(tbox.el);
 
   // With a way back (My work, the sidebar), the crumbs are that link and the folder; elsewhere
