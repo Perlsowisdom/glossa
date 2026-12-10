@@ -28,8 +28,9 @@ export type Block =
   | { type: "paragraph"; spans: Span[] }
   | { type: "heading"; level: number; spans: Span[] }
   | { type: "quote"; spans: Span[] }
-  // A check list ("- [ ] " and "- [x] ") has checked, one flag per item.
-  | { type: "list"; ordered: boolean; items: Span[][]; checked?: boolean[] }
+  // A check list ("- [ ] " and "- [x] ") has checked, one flag per item. levels: an item's heading
+  // level (a heading right after the marker, "1. ## Title"), 0 for a plain item; left out when no item has one.
+  | { type: "list"; ordered: boolean; items: Span[][]; checked?: boolean[]; levels?: number[] }
   | { type: "divider" }
   | { type: "bibliography" }
   | { type: "ink"; ink: InkDoc }
@@ -110,18 +111,25 @@ function parseBlock(src: string): Block {
   const table = parseTable(lines);
   if (table) return table;
   if (lines.every((l) => /^- \[[ x]\] \S/.test(l))) {
-    return { type: "list", ordered: false, items: lines.map((l) => parseInline(l.slice(6))), checked: lines.map((l) => l[3] === "x") };
+    return listBlock(false, lines.map((l) => l.slice(6)), lines.map((l) => l[3] === "x"));
   }
   if (lines.every((l) => /^- \S/.test(l))) {
-    return { type: "list", ordered: false, items: lines.map((l) => parseInline(l.slice(2))) };
+    return listBlock(false, lines.map((l) => l.slice(2)));
   }
   if (lines.every((l, i) => l.startsWith(`${i + 1}. `) && /\S/.test(l.slice(`${i + 1}. `.length)))) {
-    return { type: "list", ordered: true, items: lines.map((l, i) => parseInline(l.slice(`${i + 1}. `.length))) };
+    return listBlock(true, lines.map((l, i) => l.slice(`${i + 1}. `.length)));
   }
   if (lines.every((l) => /^> \S/.test(l))) {
     return { type: "quote", spans: joinLines(lines.map((l) => parseInline(l.slice(2)))) };
   }
   return { type: "paragraph", spans: joinLines(lines.map((l) => parseInline(l))) };
+}
+
+// listBlock reads the items' text; an item that is a heading ("## Title") keeps its level.
+function listBlock(ordered: boolean, texts: string[], checked?: boolean[]): Block {
+  const levels = texts.map((t) => /^(#{1,6}) \S/.exec(t)?.[1].length ?? 0);
+  const items = texts.map((t, i) => parseInline(levels[i] ? t.slice(levels[i] + 1) : t));
+  return { type: "list", ordered, items, ...(checked ? { checked } : {}), ...(levels.some(Boolean) ? { levels } : {}) };
 }
 
 // Tables are GitHub-style: a first row, a separator row ("| --- |"), then the other rows; a "|" in a
@@ -279,8 +287,13 @@ function writeBlock(b: Block): string {
     case "quote":
       return writeInline(b.spans).split("\n").map((l) => `> ${l}`).join("\n");
     case "list":
-      if (b.checked) return b.items.map((it, i) => `- [${b.checked![i] ? "x" : " "}] ${writeInline(it)}`).join("\n");
-      return b.items.map((it, i) => `${b.ordered ? `${i + 1}. ` : "- "}${writeInline(it)}`).join("\n");
+      return b.items.map((it, i) => {
+        // An empty item is written without its heading marks, which would read back as text.
+        const head = it.length && b.levels?.[i] ? `${"#".repeat(b.levels[i])} ` : "";
+        const text = head + writeInline(it);
+        if (b.checked) return `- [${b.checked[i] ? "x" : " "}] ${text}`;
+        return `${b.ordered ? `${i + 1}. ` : "- "}${text}`;
+      }).join("\n");
     case "bibliography":
       return BIBLIOGRAPHY_MARKER;
     case "divider":

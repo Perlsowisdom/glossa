@@ -60,14 +60,16 @@ func parseBlock(src string) []Block {
 			if l[3] == 'x' {
 				check = "done"
 			}
-			out = append(out, Block{Kind: Bullet, Check: check, Spans: parseInline(l[6:], Span{})})
+			head, text := itemHeading(l[6:])
+			out = append(out, Block{Kind: Bullet, Check: check, Head: head, Spans: parseInline(text, Span{})})
 		}
 		return out
 	}
 	if all(lines, func(i int, l string) bool { return bulletRe.MatchString(l) }) {
 		var out []Block
 		for _, l := range lines {
-			out = append(out, Block{Kind: Bullet, Spans: parseInline(l[2:], Span{})})
+			head, text := itemHeading(l[2:])
+			out = append(out, Block{Kind: Bullet, Head: head, Spans: parseInline(text, Span{})})
 		}
 		return out
 	}
@@ -78,7 +80,8 @@ func parseBlock(src string) []Block {
 		var out []Block
 		for i, l := range lines {
 			n := strconv.Itoa(i + 1)
-			out = append(out, Block{Kind: Numbered, Num: n, Spans: parseInline(l[len(n)+2:], Span{})})
+			head, text := itemHeading(l[len(n)+2:])
+			out = append(out, Block{Kind: Numbered, Num: n, Head: head, Spans: parseInline(text, Span{})})
 		}
 		return out
 	}
@@ -97,6 +100,23 @@ func parseBlock(src string) []Block {
 		spans = append(spans, parseInline(l, Span{})...)
 	}
 	return []Block{{Kind: kind, Spans: spans}}
+}
+
+// itemHeading splits a list item's text that is a heading ("## Title") into its level (as for a heading
+// block) and the words; a plain item gives 0 and the text unchanged.
+func itemHeading(s string) (int, string) {
+	if m := headingRe.FindStringSubmatch(s); m != nil {
+		return min(len(m[1])+1, 3), m[2]
+	}
+	return 0, s
+}
+
+// itemHead is the heading marks written before a list item's words, "" for a plain item.
+func itemHead(b Block) string {
+	if b.Head == 0 || len(b.Spans) == 0 {
+		return ""
+	}
+	return strings.Repeat("#", b.Head+1) + " "
 }
 
 func all(lines []string, ok func(int, string) bool) bool {
@@ -330,10 +350,10 @@ func mdBlocks(bs []Block, opt Options) []string {
 			}
 			out = append(out, strings.Join(lines, "\n"))
 		case Bullet:
-			list = append(list, "- "+checkMark(b.Check, "[ ] ", "[x] ")+oneLine(writeInline(b.Spans)))
+			list = append(list, "- "+checkMark(b.Check, "[ ] ", "[x] ")+itemHead(b)+oneLine(writeInline(b.Spans)))
 		case Numbered:
 			n++
-			list = append(list, fmt.Sprintf("%d. %s", n, oneLine(writeInline(b.Spans))))
+			list = append(list, fmt.Sprintf("%d. %s%s", n, itemHead(b), oneLine(writeInline(b.Spans))))
 		case Verse:
 			t := oneLine(writeInline(b.Spans))
 			if opt.verseNumbers() && b.Num != "" {

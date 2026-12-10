@@ -60,7 +60,7 @@ export function notePage(o: NotePageOptions): NotePage {
   const chips = h("div", { class: "page-chips", role: "group", "aria-label": "Details" });
   const edHost = h("div", { class: "page-text", "aria-busy": "true" });
   const tbox = titleBox({ value: "", placeholder: "Untitled", label: "Title", compact,
-    onInput: (v) => { title = v; changed(); }, onEnter: () => editor?.focus() });
+    onInput: (v) => { title = v; changed(); }, onEnter: () => editor?.focus(), onTab: () => editor?.focus("start") });
   const el = h("article", { class: `doc-page note-page${compact ? " compact" : ""}`, "aria-label": "Note" },
     pageHead({ crumbs: [crumbs], title: tbox.el, status: status.el, menu: (b) => menu(b), menuLabel: "Note actions" }),
     msg.el, chips, edHost, drawer.el);

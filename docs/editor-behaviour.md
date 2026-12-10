@@ -51,8 +51,21 @@ The others come from the user's requests.
 - The toolbar's heading button opens a choice of **Large, Medium and Small**, with Ctrl+Alt+1/2/3.
   The user asked for a way to choose the heading size.
 - Headings can be **folded**: an arrow beside each heading hides its section *(Any)*.
-- A slim **outline strip** at the right edge shows a mark for each heading. Hovering shows the names,
-  and clicking jumps to one *(Any)*.
+- A slim **outline strip** (the table of contents) beside the text shows a mark for each heading.
+  Hovering shows the names, and clicking jumps to one *(Any)*. It appears only with two or more headings,
+  sits at the vertical middle of the editor in view (it stays there while scrolling), keeps a gap of 28 px
+  from the text column, and reacts only when the pointer is over its marks. In a window too narrow to leave
+  room beside the text, it is not shown (T69).
+- A **list item can take a heading format** (the heading button or Ctrl+Alt+1/2/3 with the caret in a
+  list item; Normal text takes it off). It keeps its number or bullet, shows in the table of contents,
+  and is saved as a heading after the marker: `1. ## Title`. Enter makes the next item the same; Markdown,
+  HTML, Word and PDF exports show it as a heading (T69).
+- **Bold in a heading:** a heading is bold by its style, so the Bold button shows as on there and pressing
+  it (or Ctrl+B) leaves the heading alone. Across a heading and plain text it changes only the plain text.
+  Headings keep no bold marks of their own (T69).
+- **Tab:** from the title, Tab puts the caret at the start of the text. The toolbar is one Tab stop (the
+  arrow keys move along it), so Tab from it reaches the text and Shift+Tab goes back. In a list, Tab moves an
+  item in a level and Shift+Tab out (Shift+Tab on an item not in a level goes back to the toolbar) (T69).
 - Nothing hides behind the sticky toolbar: a heading you jump to stops just below it, and the
   strip and every popover open above it, also in a short window.
 - The strip is the only outline view, in notes and sermons alike. Sermons have no separate outline

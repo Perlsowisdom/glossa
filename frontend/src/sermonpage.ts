@@ -58,7 +58,7 @@ export function sermonPage(o: SermonPageOptions): SermonPage {
   const propsHost = h("div", { class: "props-host" }, fold, props);
   let folded = false;
   const edHost = h("div", { class: "page-text", "aria-busy": "true" });
-  const tbox = titleBox({ value: "", placeholder: "Untitled sermon", label: "Title", onInput: (v) => { title = v; changed(); }, onEnter: () => editor?.focus() });
+  const tbox = titleBox({ value: "", placeholder: "Untitled sermon", label: "Title", onInput: (v) => { title = v; changed(); }, onEnter: () => editor?.focus(), onTab: () => editor?.focus("start") });
   const page = h("article", { class: "doc-page sermon-page", "aria-label": "Sermon" },
     pageHead({ crumbs: [crumbs], title: tbox.el, status: status.el, extra: [printBtn], menu: (b) => menu(b), menuLabel: "Sermon actions" }),
     msg.el, propsHost, edHost);

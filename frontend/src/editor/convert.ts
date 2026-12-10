@@ -8,6 +8,7 @@ import { $createHeadingNode, $createQuoteNode, $isHeadingNode, $isQuoteNode } fr
 import { $createTableCellNode, $createTableNode, $createTableRowNode, $isTableCellNode, $isTableNode, $isTableRowNode, TableCellHeaderStates, TableNode } from "@lexical/table";
 import { Block, Span } from "./markdown";
 import { $createDividerNode, $createRefChipNode, $createVerseQuoteNode, $isDividerNode, $isRefChipNode, $isVerseQuoteNode, chipKind } from "./nodes";
+import { $itemLevel, $setItemLevel } from "./listheading";
 import { $createInkNode, $isInkNode } from "./inknode";
 import { $createBibliographyNode, $createCiteNode, $isBibliographyNode, $isCiteNode } from "./citenodes";
 
@@ -68,7 +69,11 @@ export function fromBlocks(blocks: Block[]): LexicalNode[] {
         return $createQuoteNode().append(...spanNodes(b.spans));
       case "list": {
         const list = $createListNode(b.checked ? "check" : b.ordered ? "number" : "bullet");
-        b.items.forEach((it, i) => list.append($createListItemNode(b.checked ? b.checked[i] : undefined).append(...spanNodes(it))));
+        b.items.forEach((it, i) => {
+          const item = $createListItemNode(b.checked ? b.checked[i] : undefined).append(...spanNodes(it));
+          if (b.levels?.[i]) $setItemLevel(item, b.levels[i]);
+          list.append(item);
+        });
         return list;
       }
       case "bibliography":
@@ -125,8 +130,10 @@ export function toBlocks(nodes: LexicalNode[]): Block[] {
     if ($isTableNode(n)) return tableBlock(n);
     if ($isListNode(n)) {
       const items = n.getChildren();
+      const levels = items.map($itemLevel);
       return { type: "list", ordered: n.getListType() === "number",
         items: items.map((li) => ($isElementNode(li) ? inline(li) : [{ text: li.getTextContent() }])),
+        ...(levels.some(Boolean) ? { levels } : {}),
         ...(n.getListType() === "check" ? { checked: items.map((li) => $isListItemNode(li) && !!li.getChecked()) } : {}) };
     }
     if ($isElementNode(n)) return { type: "paragraph", spans: inline(n) };

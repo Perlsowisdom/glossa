@@ -8,6 +8,7 @@ export interface HeadingInfo {
   key: string;
   level: number; // 1 to 6, as in Markdown
   text: string;
+  inList?: boolean; // a list item with a heading format, not a heading block
 }
 
 export interface EditorOptions {
@@ -43,7 +44,7 @@ export interface EditorOptions {
 export interface RichEditor {
   getMarkdown(): string;
   setMarkdown(markdown: string): void;
-  focus(): void;
+  focus(at?: "start"): void; // the caret goes to the start of the text; by default to where it was, or the end
   destroy(): void;
   lexical: LexicalEditor;
   toolbar: HTMLElement;

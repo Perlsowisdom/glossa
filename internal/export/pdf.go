@@ -514,7 +514,14 @@ func (l *layout) blocks(bs []Block) {
 				n++
 				mark = fmt.Sprintf("%d.", n)
 			}
-			l.listItem(mark, l.spans(b.Spans, 1, 0, false))
+			sp, scale := b.Spans, 1.0
+			if b.Head > 0 {
+				sp, scale = boldSpans(sp), 1.1
+				if b.Head >= 3 {
+					scale = 1
+				}
+			}
+			l.listItem(mark, l.spans(sp, scale, 0, false))
 		case Verse:
 			var sp []tspan
 			for ; i < len(bs) && bs[i].Kind == Verse; i++ {
@@ -543,6 +550,16 @@ func (l *layout) blocks(bs []Block) {
 			l.para(l.spans(b.Spans, 1, 0, false), 0, after, nil)
 		}
 	}
+}
+
+// boldSpans is spans all in bold, for a list item with a heading format.
+func boldSpans(sp []Span) []Span {
+	out := make([]Span, len(sp))
+	for i, s := range sp {
+		s.Bold = true
+		out[i] = s
+	}
+	return out
 }
 
 func (l *layout) listItem(mark string, sp []tspan) {

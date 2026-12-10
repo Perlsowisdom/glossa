@@ -250,6 +250,14 @@ func docxBody(d Doc, links *relList) string {
 
 func twips(mm float64) int { return int(mm/25.4*1440 + 0.5) }
 
+// itemStyle is a list item's paragraph style: a list paragraph, or its heading style (Word's navigation lists it).
+func itemStyle(b Block) string {
+	if b.Head > 0 {
+		return fmt.Sprintf("Heading%d", min(max(b.Head, 2), 3))
+	}
+	return "ListItem"
+}
+
 func docxBlocks(b *strings.Builder, bs []Block, opt Options, links *relList) {
 	n := 0
 	for i := 0; i < len(bs); i++ {
@@ -268,10 +276,10 @@ func docxBlocks(b *strings.Builder, bs []Block, opt Options, links *relList) {
 			if bl.Check != "" {
 				mark = checkMark(bl.Check, "☐ ", "☑ ")
 			}
-			b.WriteString(para("ListItem", rtl, run(mark, runStyle{})+runs(bl.Spans, links)))
+			b.WriteString(para(itemStyle(bl), rtl, run(mark, runStyle{})+runs(bl.Spans, links)))
 		case Numbered:
 			n++
-			b.WriteString(para("ListItem", rtl, run(fmt.Sprintf("%d. ", n), runStyle{})+runs(bl.Spans, links)))
+			b.WriteString(para(itemStyle(bl), rtl, run(fmt.Sprintf("%d. ", n), runStyle{})+runs(bl.Spans, links)))
 		case Notice:
 			b.WriteString(para("Notice", false, runs(bl.Spans, links)))
 		case Verse:

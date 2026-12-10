@@ -12,6 +12,8 @@ import { insertTable, inTable, tableMenu, tablePicker } from "./table";
 import { MOD, topBlock } from "./common";
 import { type EditorOptions, type InsertId } from "./types";
 import { insertDivider, insertsOf } from "./insert";
+import { $boldShown } from "./headingbold";
+import { $itemLevel, $selectedItems, $setItemLevel } from "./listheading";
 
 // Toolbar ------------------------------------------------------------------------------------------
 
@@ -33,10 +35,7 @@ export function toolbar(doc: Document, editor: LexicalEditor, opts: EditorOption
     return $isRangeSelection(s) ? s : null;
   };
   const isFormat = (f: "bold" | "italic" | "underline" | "code") => () => !!sel()?.hasFormat(f);
-  const isHeading = () => {
-    const b = topBlock();
-    return !!b && $isHeadingNode(b);
-  };
+  const isHeading = () => headingLevel() > 0;
   const isList = (type: string) => () => {
     const b = topBlock();
     return !!b && $isListNode(b) && b.getListType() === type;
@@ -56,15 +55,24 @@ export function toolbar(doc: Document, editor: LexicalEditor, opts: EditorOption
     editor.update(() => {
       const s = sel();
       if (!s) return;
+      // In a list the item takes the heading and stays in its list.
+      const items = $selectedItems();
+      if (items.length) {
+        const off = !level || items.every((li) => $itemLevel(li) === level);
+        items.forEach((li) => $setItemLevel(li, off ? 0 : level));
+        return;
+      }
       const b = topBlock();
       const same = !level || (b && $isHeadingNode(b) && b.getTag() === `h${level}`);
       $setBlocksType(s, () => (same ? $createParagraphNode() : $createHeadingNode(`h${level}` as "h1")));
     });
   }
-  const headingLevel = () => {
+  function headingLevel(): number {
+    const li = $selectedItems()[0];
+    if (li) return $itemLevel(li);
     const b = topBlock();
     return b && $isHeadingNode(b) ? Number(b.getTag().slice(1)) : 0;
-  };
+  }
 
   // The heading button offers the three sizes and plain text.
   function askHeading(anchor: HTMLElement) {
@@ -103,7 +111,7 @@ export function toolbar(doc: Document, editor: LexicalEditor, opts: EditorOption
 
   // The buttons, in groups: text formats, block kinds, then what is put in.
   const tools: (Tool | "|")[] = [
-    { id: "bold", label: "Bold", keys: `${MOD}B`, glyph: "B", cls: "t-bold", run: () => editor.dispatchCommand(FORMAT_TEXT_COMMAND, "bold"), active: isFormat("bold") },
+    { id: "bold", label: "Bold", keys: `${MOD}B`, glyph: "B", cls: "t-bold", run: () => editor.dispatchCommand(FORMAT_TEXT_COMMAND, "bold"), active: () => $boldShown() },
     { id: "italic", label: "Italic", keys: `${MOD}I`, glyph: "I", cls: "t-italic", run: () => editor.dispatchCommand(FORMAT_TEXT_COMMAND, "italic"), active: isFormat("italic") },
     { id: "underline", label: "Underline", keys: `${MOD}U`, glyph: "U", cls: "t-underline", run: () => editor.dispatchCommand(FORMAT_TEXT_COMMAND, "underline"), active: isFormat("underline") },
     { id: "code", label: "Code", keys: `${MOD}E`, icon: "code", run: () => editor.dispatchCommand(FORMAT_TEXT_COMMAND, "code"), active: isFormat("code") },

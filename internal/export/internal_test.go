@@ -328,3 +328,27 @@ func TestInkOutlineMatchesScreen(t *testing.T) {
 		}
 	}
 }
+
+// A list item can take a heading format ("1. ## Title"): it keeps its number, and every format shows it as a heading.
+func TestListItemsWithHeadingFormat(t *testing.T) {
+	bs := parseNote("1. ## First\n2. second\n3. ## Third *kept*\n\n- ## Bullet")
+	if len(bs) != 4 || bs[0].Head != 3 || bs[1].Head != 0 || bs[2].Head != 3 || bs[3].Head != 3 {
+		t.Fatalf("blocks %+v", bs)
+	}
+	if spansText(bs[0].Spans) != "First" || !bs[2].Spans[1].Italic {
+		t.Errorf("heading marks must not stay in the words: %+v", bs[0].Spans)
+	}
+	d := Doc{Pieces: []Piece{{Blocks: bs}}}
+	if out := string(Markdown(d)); !strings.Contains(out, "1. #### First\n2. second\n3. #### Third *kept*\n\n- #### Bullet") {
+		t.Errorf("markdown %q", out)
+	}
+	if h := HTML(d); !strings.Contains(h, `<li dir="auto" class="xd-lh"><h4>First</h4></li>`) || !strings.Contains(h, `<li dir="auto">second</li>`) {
+		t.Errorf("html %s", h)
+	}
+	if got := itemStyle(bs[0]); got != "Heading3" {
+		t.Errorf("Word style %q", got)
+	}
+	if got := itemStyle(bs[1]); got != "ListItem" {
+		t.Errorf("Word style %q", got)
+	}
+}

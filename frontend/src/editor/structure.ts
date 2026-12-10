@@ -1,16 +1,20 @@
 // The text's headings as structure: an arrow beside each heading folds its section away, and a
-// slim strip at the right edge has a mark per heading (their names on hover, a click goes there).
+// slim strip beside the text (the table of contents) has a mark per heading (their names on hover,
+// a click goes there). The strip is there only with two or more headings, sits at the vertical middle
+// of the editor area wherever the page is scrolled, keeps a clear gap from the text, and only the
+// marks themselves react to the pointer. With no room beside the text (a narrow window) it is not shown.
 // Both are drawn outside the editable text, over it, so Lexical's own DOM is never changed beyond
 // a class on hidden blocks. Folding is for display only: the text and its Markdown are untouched,
 // and which sections are folded is remembered per document on this device (localStorage).
 
 import type { LexicalEditor } from "lexical";
-import { carryFolds, foldedRange, foldId } from "./structurewords";
+import { carryFolds, foldedRange, foldId, stripFits, stripTop } from "./structurewords";
 
 export interface StructureHeading {
   key: string;
   level: number;
   text: string;
+  inList?: boolean; // a list item with a heading format: it is in the strip, but has no fold arrow
 }
 
 export interface StructureOptions {
@@ -22,6 +26,8 @@ export interface StructureOptions {
   blockKeys(): { key: string; level: number }[]; // every top-level block, 0 for a non-heading
   reveal(key: string): void;
   caretBlock(): string | null; // the top-level block holding the caret
+  caretHeading(): string | null; // the heading the caret is in or under
+  toolbar?: HTMLElement; // the editor's toolbar, which sticks to the top while scrolling
 }
 
 const STORE = "glossa.folds.";
@@ -117,7 +123,7 @@ export function structure(o: StructureOptions) {
     const kids: HTMLElement[] = [];
     for (const hd of hs) {
       const el = o.editor.getElementByKey(hd.key);
-      if (!el || hiddenKeys.has(hd.key)) continue;
+      if (!el || hd.inList || hiddenKeys.has(hd.key)) continue;
       const id = idOf.get(hd.key)!;
       const on = folded.has(id);
       const b = doc.createElement("button");
@@ -139,8 +145,12 @@ export function structure(o: StructureOptions) {
   function drawStrip(hs: StructureHeading[], idOf: Map<string, string>) {
     if (!o.strip) return;
     const sig = JSON.stringify(hs.map((x) => [x.key, x.level, x.text, folded.has(idOf.get(x.key)!)]));
-    strip.hidden = hs.length === 0;
-    if (sig === last) return mark();
+    strip.hidden = hs.length < 2;
+    if (sig === last) {
+      mark();
+      place();
+      return;
+    }
     last = sig;
     const min = Math.min(...hs.map((x) => x.level));
     const mk = (hd: StructureHeading, kind: "mark" | "name") => {
@@ -159,6 +169,52 @@ export function structure(o: StructureOptions) {
     marks.replaceChildren(...hs.map((hd) => mk(hd, "mark")));
     names.replaceChildren(...hs.map((hd) => mk(hd, "name")));
     mark();
+    place();
+  }
+
+  // The nearest ancestor that scrolls the page.
+  let scroller: HTMLElement | null = null;
+  const findScroller = (): HTMLElement | null => {
+    if (scroller?.isConnected && scroller.contains(o.host)) return scroller;
+    scroller?.removeEventListener("scroll", onScroll);
+    scroller = null;
+    placer.disconnect();
+    // Whatever above the text changes size moves the text in the page, and the strip with it.
+    for (let e = o.host.parentElement; e; e = e.parentElement) {
+      placer.observe(e);
+      const oy = getComputedStyle(e).overflowY;
+      if (oy === "auto" || oy === "scroll") {
+        scroller = e;
+        e.addEventListener("scroll", onScroll, { passive: true });
+        break;
+      }
+    }
+    return scroller;
+  };
+  let queued = 0;
+  function onScroll() {
+    if (queued) return;
+    queued = requestAnimationFrame(() => {
+      queued = 0;
+      place();
+    });
+  }
+
+  // place puts the strip at the middle of the part of the editor in view (below the toolbar), or
+  // takes it away when there is no room beside the text for it and its gap.
+  function place() {
+    if (!o.strip || strip.hidden || !o.host.isConnected) return;
+    const sc = findScroller();
+    const host = o.host.getBoundingClientRect();
+    const view = sc ? sc.getBoundingClientRect() : { top: 0, bottom: innerHeight, right: innerWidth };
+    const bar = o.toolbar?.getBoundingClientRect();
+    const room = view.right - (sc ? sc.offsetWidth - sc.clientWidth : 0) - host.right;
+    const fits = stripFits(room);
+    strip.classList.toggle("away", !fits);
+    if (!fits) return;
+    const top = Math.max(view.top, bar ? bar.bottom : host.top);
+    const bottom = Math.min(view.bottom, host.bottom);
+    strip.style.top = `${stripTop(top - host.top, bottom - host.top, strip.offsetHeight, host.height)}px`;
   }
 
   // go shows a heading, unfolding whatever hides it, and puts the caret there.
@@ -186,15 +242,7 @@ export function structure(o: StructureOptions) {
 
   // mark shows which heading the caret is under.
   function mark() {
-    const at = o.caretBlock();
-    const hs = o.headings();
-    const blocks = o.blockKeys();
-    let here: string | null = null;
-    for (const b of at ? blocks : []) {
-      if (b.level > 0) here = b.key;
-      if (b.key === at) break;
-    }
-    if (!hs.length) here = null;
+    const here = o.caretHeading();
     for (const b of strip.querySelectorAll<HTMLElement>("[data-key]")) b.classList.toggle("on", b.dataset.key === here);
   }
 
@@ -234,8 +282,11 @@ export function structure(o: StructureOptions) {
   };
   o.content.addEventListener("mousemove", onMove);
   o.host.addEventListener("mouseleave", onLeave);
+  const placer = new ResizeObserver(() => place());
   const resize = new ResizeObserver(() => apply());
   resize.observe(o.content);
+  const onWindow = () => place();
+  window.addEventListener("resize", onWindow);
 
   return {
     apply,
@@ -252,6 +303,10 @@ export function structure(o: StructureOptions) {
     },
     destroy() {
       resize.disconnect();
+      placer.disconnect();
+      scroller?.removeEventListener("scroll", onScroll);
+      window.removeEventListener("resize", onWindow);
+      cancelAnimationFrame(queued);
       o.content.removeEventListener("mousemove", onMove);
       o.host.removeEventListener("mouseleave", onLeave);
       gutter.remove();

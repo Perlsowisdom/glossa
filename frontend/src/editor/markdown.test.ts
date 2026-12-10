@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseMarkdown, parsePasted, splitBlocks, joinBlocks, toMarkdown } from "./markdown";
+import { type Block, parseMarkdown, parsePasted, splitBlocks, joinBlocks, toMarkdown } from "./markdown";
 
 const round = (md: string) => toMarkdown(parseMarkdown(md));
 
@@ -120,5 +120,24 @@ describe("citations and the bibliography", () => {
     const c = (p as { spans: { cite?: { suffix?: string; prefix?: string; label?: string } }[] }).spans[0].cite!;
     expect(c).toMatchObject({ prefix: "see also", label: "verse", suffix: `for [more], and ${back} more` });
     expect(round(s)).toBe(s);
+  });
+});
+
+describe("list items with a heading format", () => {
+  const md = "1. ## First point\n2. plain item\n3. ### A **bold** word\n\n- ## Bullet heading\n- [x] # Done heading";
+  it("keep their heading level and round-trip exactly", () => {
+    const [num, bullets] = parseMarkdown(md) as Extract<Block, { type: "list" }>[];
+    expect(num.levels).toEqual([2, 0, 3]);
+    expect(num.items[0]).toEqual([{ text: "First point" }]);
+    expect(bullets.type).toBe("list");
+    expect(round(md)).toBe(md);
+  });
+  it("leave lists without a heading item as they were (no levels)", () => {
+    const [l] = parseMarkdown("- a\n- b") as Extract<Block, { type: "list" }>[];
+    expect(l.levels).toBeUndefined();
+  });
+  it("write an empty heading item without marks, which would read back as text", () => {
+    const out = toMarkdown([{ type: "list", ordered: false, items: [[{ text: "x" }], []], levels: [2, 2] }]);
+    expect(out).toBe("- ## x\n- ");
   });
 });
