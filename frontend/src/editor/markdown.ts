@@ -12,6 +12,7 @@
 
 import { BIBLIOGRAPHY_MARKER, citeMarkdown, parseCite, type CiteData } from "./citeformat";
 import { InkDoc, parseInk, serializeInk } from "./ink";
+import { parsePictureLine, writePictureLine } from "./pictures";
 
 export interface Span {
   text: string;
@@ -34,6 +35,8 @@ export type Block =
   | { type: "divider" }
   | { type: "bibliography" }
   | { type: "ink"; ink: InkDoc }
+  // A picture kept in the library (pictures.ts): id is the SHA-256 of its bytes, width in pixels (0: its own size).
+  | { type: "picture"; id: string; caption: string; width: number }
   // lines are the quotation's lines without their "> " (a bare ">" is ""); the last is the credit.
   | { type: "versequote"; lines: string[] }
   // A table: rows of cells of spans. header: the first row is a header row. widths: each column's
@@ -102,6 +105,8 @@ function parseBlock(src: string): Block {
     if (m) return { type: "heading", level: m[1].length, spans: parseInline(m[2]) };
     if (src === "---") return { type: "divider" };
     if (src === BIBLIOGRAPHY_MARKER) return { type: "bibliography" };
+    const pic = parsePictureLine(src);
+    if (pic) return { type: "picture", ...pic };
   }
   if (lines.length > 1 && lines.every((l) => l === ">" || l.startsWith("> ")) && /^> — \S/.test(lines[lines.length - 1])) {
     return { type: "versequote", lines: lines.map((l) => l.slice(2)) };
@@ -300,6 +305,8 @@ function writeBlock(b: Block): string {
       return "---";
     case "ink":
       return serializeInk(b.ink);
+    case "picture":
+      return writePictureLine(b);
     case "versequote":
       return b.lines.map((l) => (l ? `> ${l}` : ">")).join("\n");
     case "table":

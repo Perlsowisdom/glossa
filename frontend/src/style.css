@@ -2060,3 +2060,21 @@ button.link.danger-link { color: var(--bad); }
 .hl-exchange .row { display: flex; gap: var(--space-3, 0.75rem); flex-wrap: wrap; }
 .hl-unplaced h3 { font-size: 0.9rem; margin: var(--space-3, 0.75rem) 0 var(--space-1, 0.25rem); }
 .hl-note { display: block; color: var(--text-muted, inherit); font-size: 0.85em; }
+
+/* Pictures in notes and sermons (editor/picturenode.ts, ADR 0021) */
+.picture-block { position: relative; margin: 12px 0 14px; max-width: 100%; width: fit-content; min-width: 200px; }
+.picture-frame { position: relative; display: block; max-width: 100%; min-width: 60px; line-height: 0; border-radius: 8px; outline: 1px solid var(--line); background: var(--quote-bg); }
+.picture-img { display: block; width: 100%; height: auto; border-radius: 8px; }
+.picture-wait { display: flex; align-items: center; justify-content: center; min-height: 120px; padding: 18px; line-height: 1.4; color: var(--muted); font-size: .9rem; text-align: center;
+  background: repeating-linear-gradient(135deg, transparent 0 10px, var(--hover) 10px 20px); border-radius: 8px; }
+.picture-grip { position: absolute; right: -5px; bottom: -5px; width: 16px; height: 16px; border-radius: 4px; background: var(--accent); border: 2px solid var(--bg); cursor: nwse-resize; opacity: 0; touch-action: none; }
+.picture-frame:hover .picture-grip, .picture-grip:focus-visible, .picture-grip:active { opacity: 1; }
+.picture-remove { position: absolute; top: 6px; right: 6px; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 6px; line-height: 1; font-size: 1rem;
+  background: var(--pop-bg); color: var(--muted); box-shadow: var(--shadow-sm); cursor: pointer; opacity: 0; }
+.picture-frame:hover .picture-remove, .picture-remove:focus-visible { opacity: 1; }
+.picture-remove:hover { color: var(--fg); }
+.picture-block .picture-caption { display: block; width: 100%; box-sizing: border-box; margin: 4px 0 0; padding: 3px 4px; border: 0; border-bottom: 1px solid transparent; border-radius: 0;
+  background: transparent; box-shadow: none; font: inherit; font-size: .88rem; font-weight: 400; color: var(--muted); text-align: center; }
+.picture-block .picture-caption:hover, .picture-block .picture-caption:focus { border-bottom-color: var(--line); outline: 0; box-shadow: none; color: var(--fg); }
+.picture-caption:placeholder-shown:not(:focus) { opacity: 0; }
+.picture-block:hover .picture-caption:placeholder-shown { opacity: 1; }

@@ -18,6 +18,7 @@ interface Bound {
   Run(id: string, params: string): Promise<string>;
   PickFile?(title: string): Promise<string>;
   PickFiles?(title: string): Promise<string[] | null>;
+  PickPicture?(title: string): Promise<string>;
   PickDocument?(title: string): Promise<string>;
   PickFolder?(title: string): Promise<string>;
   SaveFile?(title: string, name: string, format: string): Promise<string>;

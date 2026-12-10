@@ -5,7 +5,7 @@
 import { citationHint, zoteroUsable } from "../connectionstate";
 
 export type SlashId =
-  | "bibliography" | "bullets" | "checks" | "citation" | "code" | "divider" | "h1" | "h2" | "h3" | "highlight" | "ink" | "link" | "notelink" | "numbers" | "quote"
+  | "bibliography" | "bullets" | "checks" | "citation" | "code" | "divider" | "h1" | "h2" | "h3" | "highlight" | "ink" | "link" | "notelink" | "numbers" | "picture" | "quote"
   | "table" | "verseref" | "versequote";
 
 export interface SlashItem {
@@ -34,6 +34,7 @@ const ITEMS: SlashItem[] = [
   { id: "link", label: "Link", hint: "A link to a web address", icon: "↗", also: ["url", "web", "address"] },
   { id: "notelink", label: "Link to a note or sermon", hint: "A chip that opens it", icon: "¶", also: ["note", "sermon"] },
   { id: "numbers", label: "Numbered list", hint: "A list with numbers", icon: "1.", also: ["ordered", "list"] },
+  { id: "picture", label: "Picture", hint: "An image from your computer, kept in your library", icon: "▣", also: ["image", "photo", "diagram", "figure", "illustration"] },
   { id: "quote", label: "Quote", hint: "Someone else's words", icon: "”", also: ["blockquote"] },
   { id: "table", label: "Table", hint: "Rows and columns: /table3x2 makes 3 rows by 2 columns", icon: "▦", also: ["grid", "rows", "columns"] },
   { id: "verseref", label: "Verse reference", hint: "A chip that opens the passage", icon: "✦", also: ["reference", "ref", "chip"] },

@@ -1,6 +1,7 @@
 package sync
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -113,6 +114,21 @@ func (e *Engine) putBlob(ctx context.Context, sha, path string, advance func(int
 		return false, err
 	}
 	defer f.Close()
+	return e.putBlobFrom(ctx, sha, f, size, advance)
+}
+
+// putBlobData is putBlob for bytes already in memory (a picture, at most 10 MB).
+func (e *Engine) putBlobData(ctx context.Context, sha string, data []byte, advance func(int64)) (bool, error) {
+	if ok, err := e.blobExists(ctx, sha); err != nil || ok {
+		return false, err
+	}
+	if sum(data) != sha {
+		return false, errChanged
+	}
+	return e.putBlobFrom(ctx, sha, bytes.NewReader(data), int64(len(data)), advance)
+}
+
+func (e *Engine) putBlobFrom(ctx context.Context, sha string, f io.Reader, size int64, advance func(int64)) (bool, error) {
 	chunk := e.blobChunk()
 	man := blobManifest{Format: formatVersion, SHA256: sha, Size: size, ChunkSize: chunk}
 	buf := make([]byte, chunk)
@@ -210,6 +226,46 @@ func (e *Engine) getBlob(ctx context.Context, sha, dir string, advance func(int6
 		os.Remove(tmp.Name())
 		return "", err
 	}
+	if err := e.readBlob(ctx, sha, man, tmp, advance); err != nil {
+		return fail(err)
+	}
+	if err := tmp.Sync(); err != nil {
+		return fail(wrapDisk(err))
+	}
+	if err := tmp.Close(); err != nil {
+		os.Remove(tmp.Name())
+		return "", wrapDisk(err)
+	}
+	return tmp.Name(), nil
+}
+
+// getBlobData downloads a blob of at most limit bytes into memory (a picture), checked as getBlob checks a file.
+func (e *Engine) getBlobData(ctx context.Context, sha string, limit int64, advance func(int64)) ([]byte, error) {
+	raw, err := e.t.Read(ctx, blobManifestName(sha))
+	if errors.Is(err, ErrNotExist) {
+		return nil, fmt.Errorf("%w: blob %s", ErrMissingFile, sha[:12])
+	}
+	if err != nil {
+		return nil, err
+	}
+	plain, err := open(e.key, raw, kindBlobManifest, sha, 0)
+	if err != nil {
+		return nil, fmt.Errorf("%w: blob %s", err, sha[:12])
+	}
+	var man blobManifest
+	if err := json.Unmarshal(plain, &man); err != nil || !man.valid(sha) || man.Size > limit {
+		return nil, fmt.Errorf("%w: blob %s", ErrCorrupt, sha[:12])
+	}
+	var buf bytes.Buffer
+	if err := e.readBlob(ctx, sha, man, &buf, advance); err != nil {
+		return nil, err
+	}
+	return buf.Bytes(), nil
+}
+
+// readBlob reads and checks every chunk of a blob into w.
+func (e *Engine) readBlob(ctx context.Context, sha string, man blobManifest, w io.Writer, advance func(int64)) error {
+	fail := func(err error) error { return err }
 	h := sha256.New()
 	var total int64
 	for i, want := range man.Chunks {
@@ -227,7 +283,7 @@ func (e *Engine) getBlob(ctx context.Context, sha, dir string, advance func(int6
 		if err != nil || len(p) > man.ChunkSize || sum(p) != want {
 			return fail(fmt.Errorf("%w: blob %s, part %d", ErrCorrupt, sha[:12], i+1))
 		}
-		if _, err := tmp.Write(p); err != nil {
+		if _, err := w.Write(p); err != nil {
 			return fail(wrapDisk(err))
 		}
 		h.Write(p)
@@ -237,14 +293,7 @@ func (e *Engine) getBlob(ctx context.Context, sha, dir string, advance func(int6
 	if total != man.Size || hex.EncodeToString(h.Sum(nil)) != sha {
 		return fail(fmt.Errorf("%w: blob %s", ErrCorrupt, sha[:12]))
 	}
-	if err := tmp.Sync(); err != nil {
-		return fail(wrapDisk(err))
-	}
-	if err := tmp.Close(); err != nil {
-		os.Remove(tmp.Name())
-		return "", wrapDisk(err)
-	}
-	return tmp.Name(), nil
+	return nil
 }
 
 // removeBlob deletes a blob: the manifest first, so it stops existing at once, then its chunks.

@@ -11,7 +11,7 @@ import { insertInk } from "./inknode";
 import { insertTable, inTable, tableMenu, tablePicker } from "./table";
 import { MOD, topBlock } from "./common";
 import { type EditorOptions, type InsertId } from "./types";
-import { insertDivider, insertsOf } from "./insert";
+import { choosePicture, insertDivider, insertsOf } from "./insert";
 import { $boldShown } from "./headingbold";
 import { $itemLevel, $selectedItems, $setItemLevel } from "./listheading";
 
@@ -125,6 +125,7 @@ export function toolbar(doc: Document, editor: LexicalEditor, opts: EditorOption
     { id: "quote", label: "Quote", keys: `${MOD}Shift+9`, icon: "quote", run: () => toggleQuote(), active: isQuote },
     { id: "divider", label: "Divider", icon: "divider", run: () => insertDivider(editor) },
     { id: "ink", label: "Handwriting", icon: "pen", run: () => insertInk(editor, topBlock) },
+    ...(opts.pictures ? [{ id: "picture", label: "Picture…", icon: "image", run: () => void choosePicture(editor, opts) } as Tool] : []),
     { id: "link", label: "Link", keys: `${MOD}K`, icon: "link", menu: true, run: (a) => askLink(a), active: () => { const u = linkUrl(); return !!u && !u.startsWith("#"); } },
     { id: "table", label: "Table", icon: "table", menu: true, run: (a) => askTable(a) },
     ...(insertsOf(opts).length ? [{ id: "insert", label: "Insert a verse, a highlight, a link to a note or a citation", icon: "book-plus", cls: "t-insert", menu: true, run: (a: HTMLElement) => askInsert(a) } as Tool] : []),

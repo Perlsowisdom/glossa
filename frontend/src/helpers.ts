@@ -154,7 +154,7 @@ export function pageLabel(offset: number, count: number, total: number): string 
 // summarise shortens a value from the change history for display.
 export function summarise(v: unknown, max = 80): string {
   if (v === null || v === undefined) return "—";
-  const s = typeof v === "string" ? v : JSON.stringify(v);
+  const s = typeof v === "string" ? pictureWords(v) : JSON.stringify(v);
   return s.length > max ? s.slice(0, max - 1) + "…" : s;
 }
 
@@ -210,4 +210,33 @@ export function highlightFor<T extends { verse_start?: number; verse_end?: numbe
     if (x.verse_start !== undefined && x.verse_end !== undefined && x.verse_start <= base && base <= x.verse_end) return x;
   }
   return undefined;
+}
+
+// Pictures in a note's text (ADR 0021) are one line each, ![caption](picture:<id>?w=<width>).
+const PICTURE_LINE = /^!\[((?:[^\]\\\n]|\\.)*)\]\(picture:([0-9a-f]{64})(?:\?w=\d{1,4})?\)$/gm;
+
+// pictureWords shows each picture line as [picture: caption], as the assistant and other programs are told it.
+export function pictureWords(md: string): string {
+  return md.replace(PICTURE_LINE, (_m, cap: string) => {
+    const c = cap.replace(/\\(.)/g, "$1");
+    return c ? `[picture: ${c}]` : "[picture]";
+  });
+}
+
+// pictureChange says what a change to a note's text did to its pictures: "added a picture", "removed 2 pictures", or "" when it
+// changed none (moving or resizing one is not adding or removing it).
+export function pictureChange(before: unknown, after: unknown): string {
+  const count = (v: unknown) => {
+    const m = new Map<string, number>();
+    if (typeof v === "string") for (const x of v.matchAll(PICTURE_LINE)) m.set(x[2], (m.get(x[2]) ?? 0) + 1);
+    return m;
+  };
+  const b = count(before);
+  const a = count(after);
+  let added = 0;
+  let removed = 0;
+  for (const [id, n] of a) added += Math.max(0, n - (b.get(id) ?? 0));
+  for (const [id, n] of b) removed += Math.max(0, n - (a.get(id) ?? 0));
+  const part = (n: number, verb: string) => (n ? `${verb} ${n === 1 ? "a picture" : `${n} pictures`}` : "");
+  return [part(added, "added"), part(removed, "removed")].filter(Boolean).join(" and ");
 }

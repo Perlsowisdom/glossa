@@ -82,15 +82,18 @@ type BlobFailure struct {
 
 // BlobResult is what the book and module part of a sync did.
 type BlobResult struct {
-	Uploaded   int           `json:"uploaded" desc:"Files this device added to the folder"`
-	Downloaded int           `json:"downloaded" desc:"Files copied from the folder to this device"`
-	Linked     int           `json:"linked" desc:"Files that were already on this device, so nothing was downloaded"`
-	Removed    int           `json:"removed" desc:"Files taken off this device because they were deleted on another"`
-	Collected  int           `json:"collected" desc:"Files removed from the folder because no device uses them any more"`
-	OnDemand   int           `json:"on_demand" desc:"Books left in the folder until they are opened"`
-	Waiting    int           `json:"waiting" desc:"Files other devices have listed that have not reached the folder yet"`
-	Skipped    int           `json:"skipped" desc:"Files not sent because their licence does not allow a stored copy"`
-	Failed     []BlobFailure `json:"failed,omitempty"`
+	Uploaded         int           `json:"uploaded" desc:"Files this device added to the folder"`
+	Downloaded       int           `json:"downloaded" desc:"Files copied from the folder to this device"`
+	Linked           int           `json:"linked" desc:"Files that were already on this device, so nothing was downloaded"`
+	Removed          int           `json:"removed" desc:"Files taken off this device because they were deleted on another"`
+	Collected        int           `json:"collected" desc:"Files removed from the folder because no device uses them any more"`
+	OnDemand         int           `json:"on_demand" desc:"Books left in the folder until they are opened"`
+	Waiting          int           `json:"waiting" desc:"Files other devices have listed that have not reached the folder yet"`
+	Skipped          int           `json:"skipped" desc:"Files not sent because their licence does not allow a stored copy"`
+	PicturesSent     int           `json:"pictures_sent" desc:"Pictures in notes and sermons this device added to the folder"`
+	PicturesReceived int           `json:"pictures_received" desc:"Pictures copied from the folder to this device"`
+	PicturesWaiting  int           `json:"pictures_waiting" desc:"Pictures a note names that have not reached the folder yet; the note shows a placeholder meanwhile"`
+	Failed           []BlobFailure `json:"failed,omitempty"`
 }
 
 // FileStats says how many books and modules are shared and how many are on this device.

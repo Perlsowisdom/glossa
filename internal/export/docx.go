@@ -18,7 +18,7 @@ func DOCX(d Doc) ([]byte, error) {
 	links := &relList{footnotes: len(d.Notes) > 0}
 	body := docxBody(d, links)
 	parts := []struct{ name, data string }{
-		{"[Content_Types].xml", contentTypesFor(len(d.Notes) > 0)},
+		{"[Content_Types].xml", withImageTypes(contentTypesFor(len(d.Notes) > 0), links)},
 		{"_rels/.rels", rootRels},
 		{"docProps/core.xml", coreXML(d.Title)},
 		{"docProps/app.xml", appXML},
@@ -39,6 +39,15 @@ func DOCX(d Doc) ([]byte, error) {
 			return nil, err
 		}
 		if _, err := w.Write([]byte(p.data)); err != nil {
+			return nil, err
+		}
+	}
+	for _, im := range links.images {
+		w, err := z.CreateHeader(&zip.FileHeader{Name: "word/media/" + im.rid + "." + im.ext, Method: zip.Store, Modified: time.Now()})
+		if err != nil {
+			return nil, err
+		}
+		if _, err := w.Write(im.data); err != nil {
 			return nil, err
 		}
 	}
@@ -124,6 +133,7 @@ func footerXML(o Options) string {
 type relList struct {
 	links     []string
 	footnotes bool
+	images    []docxImage
 }
 
 func (l *relList) add(url string) string {
@@ -140,6 +150,9 @@ func (l *relList) xml() string {
 	b.WriteString(`<Relationship Id="rIdF" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/footer" Target="footer1.xml"/>`)
 	if l.footnotes {
 		b.WriteString(`<Relationship Id="rIdN" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/footnotes" Target="footnotes.xml"/>`)
+	}
+	for _, im := range l.images {
+		fmt.Fprintf(&b, `<Relationship Id="%s" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/%s.%s"/>`, im.rid, im.rid, im.ext)
 	}
 	for i, u := range l.links {
 		fmt.Fprintf(&b, `<Relationship Id="rIdL%d" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink" Target="%s" TargetMode="External"/>`, i+1, xesc(u))
@@ -300,6 +313,8 @@ func docxBlocks(b *strings.Builder, bs []Block, opt Options, links *relList) {
 			docxTable(b, bl.Table, opt, links)
 		case Handwriting:
 			// Word has no place for strokes yet; they stay in the Markdown and HTML copies.
+		case PictureBlock:
+			docxPicture(b, bl.Pic, opt, links)
 		case Rule:
 			b.WriteString(`<w:p><w:pPr><w:pBdr><w:bottom w:val="single" w:sz="6" w:space="1" w:color="999999"/></w:pBdr></w:pPr></w:p>`)
 		case Bibliography:
@@ -409,4 +424,18 @@ func isRTL(s string) bool {
 
 func rtlRune(r rune) bool {
 	return r >= 0x0590 && r <= 0x08FF || r >= 0xFB1D && r <= 0xFDFF || r >= 0xFE70 && r <= 0xFEFF
+}
+
+// withImageTypes declares the picture types the document uses.
+func withImageTypes(ct string, links *relList) string {
+	seen := map[string]bool{}
+	var add strings.Builder
+	for _, im := range links.images {
+		if !seen[im.ext] {
+			seen[im.ext] = true
+			mime := "image/" + im.ext
+			add.WriteString(fmt.Sprintf(`<Default Extension="%s" ContentType="%s"/>`, im.ext, mime))
+		}
+	}
+	return strings.Replace(ct, "<Override ", add.String()+"<Override ", 1)
 }

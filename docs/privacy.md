@@ -393,7 +393,7 @@ contacts it.
 | --- | --- |
 | `key.json`: the encryption settings and a random salt (never your password) | Anyone with the folder; it holds nothing about your data |
 | Per-device change files and snapshots: your notes, highlights, lists, plans, folders, tags, sermons and settings | Only people who know your sync password. They are encrypted on your computer (XChaCha20-Poly1305, key from your password with Argon2id) before they are written |
-| `blobs/`: your books and installed Bibles, commentaries and dictionaries (so each device has them), in pieces | Only people who know your sync password. Each piece is compressed and encrypted on your computer before it is written. Each file keeps its licence, and a book whose licence does not allow a stored copy is not sent |
+| `blobs/`: your books and installed Bibles, commentaries and dictionaries (so each device has them), and the pictures in your notes, in pieces | Only people who know your sync password. Each piece is compressed and encrypted on your computer before it is written. Each file keeps its licence, and a book whose licence does not allow a stored copy is not sent |
 
 Your sync service can see that the files exist, their names, sizes and times (for books, only the hash, the number of pieces and their sizes, not the titles), and which of your devices wrote
 them (device IDs and file numbers are not encrypted). It cannot read them, and Glossa refuses any file that has
@@ -537,3 +537,11 @@ is sent anywhere by this feature.
 Each app asks first. A window shows the app's name and what it wants, and you allow or deny it. Allowed apps are listed
 in Settings → Advanced → Other apps, with what each may do, and Remove stops an app's access at once. Glossa keeps only
 a hash of each app's token. How apps use the API is in `docs/local-api.md`.
+
+## Pictures in notes and sermons (T72, ADR 0021)
+
+Pictures you put in a note or sermon stay in your library, on your computer. They travel only through your encrypted sync
+(the `blobs/` folder above, in pieces, encrypted before they are written) and into the exports and backups you make. They
+are never sent to an AI provider: the assistant, the MCP server, the local API and plugins are told only
+`[picture: your caption]`. An SVG is cleaned of scripts and links to other places before it is kept, and the location data
+(Exif) of a JPEG or PNG is removed. A picture can be up to 10 MB.

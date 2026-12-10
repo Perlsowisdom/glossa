@@ -11,6 +11,7 @@ import (
 
 	"github.com/Perlsowisdom/glossa/internal/command"
 	"github.com/Perlsowisdom/glossa/internal/licence"
+	"github.com/Perlsowisdom/glossa/internal/picture"
 )
 
 // Runner runs a registered command with params and decodes its result into out.
@@ -30,7 +31,8 @@ func RegistryRunner(reg *command.Registry, env *command.Env) Runner {
 		if out == nil {
 			return nil
 		}
-		b, err := json.Marshal(res)
+		// A picture is a placeholder to a model: it is never sent (ADR 0021).
+		b, err := json.Marshal(picture.Redact(res))
 		if err != nil {
 			return err
 		}

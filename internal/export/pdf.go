@@ -104,6 +104,7 @@ type pdfPage struct {
 	runs    []glyphRun
 	rules   []rule
 	strokes []pdfStroke
+	images  []pdfPlaced
 }
 
 type layout struct {
@@ -119,6 +120,9 @@ type layout struct {
 	used    map[*ttfFont]map[uint16][]rune
 	order   []*ttfFont
 	missing map[rune]bool
+	imgs    []*pdfImage
+	// missingPics: a picture (an SVG or a WebP) was left as its caption
+	missingPics bool
 }
 
 func newLayout(d Doc, fs *fontSet) *layout {
@@ -130,8 +134,12 @@ func newLayout(d Doc, fs *fontSet) *layout {
 }
 
 func (l *layout) warnings() []string {
+	var out []string
+	if l.missingPics {
+		out = append(out, "A picture that is an SVG or a WebP cannot be drawn in a PDF, so its caption is shown in brackets. The HTML and Markdown exports show it.")
+	}
 	if len(l.missing) == 0 {
-		return nil
+		return out
 	}
 	var rs []string
 	for r := range l.missing {
@@ -141,8 +149,8 @@ func (l *layout) warnings() []string {
 	if len(rs) > 12 {
 		rs = append(rs[:12], "…")
 	}
-	return []string{fmt.Sprintf("%d different characters (%s) have no letter shape in the fonts on this computer and show as boxes in the PDF. Print and choose Save as PDF to keep them.",
-		len(l.missing), strings.Join(rs, " "))}
+	return append(out, fmt.Sprintf("%d different characters (%s) have no letter shape in the fonts on this computer and show as boxes in the PDF. Print and choose Save as PDF to keep them.",
+		len(l.missing), strings.Join(rs, " ")))
 }
 
 func (l *layout) width() float64 { return l.pw - l.ml - l.mr }
@@ -539,6 +547,8 @@ func (l *layout) blocks(bs []Block) {
 			l.table(b.Table)
 		case Handwriting:
 			l.ink(b.Ink)
+		case PictureBlock:
+			l.picture(b.Pic)
 		case Bibliography:
 			// replaced by the entries when the citations are rendered
 		case Rule:
@@ -725,7 +735,26 @@ func (l *layout) write() []byte {
 	for i, f := range l.order {
 		fmt.Fprintf(&resources, " /F%d %d 0 R", i+1, fontObj[f])
 	}
-	resources.WriteString(" >> >>")
+	resources.WriteString(" >>")
+	imgName := map[*pdfImage]string{}
+	if len(l.imgs) > 0 {
+		resources.WriteString(" /XObject <<")
+		for i, im := range l.imgs {
+			obj := next
+			next++
+			sm := 0
+			if im.alpha != nil {
+				sm = next
+				next++
+				w.alphaImage(sm, im)
+			}
+			w.image(obj, im, sm)
+			imgName[im] = fmt.Sprintf("/Im%d", i+1)
+			fmt.Fprintf(&resources, " /Im%d %d 0 R", i+1, obj)
+		}
+		resources.WriteString(" >>")
+	}
+	resources.WriteString(" >>")
 	fontName := map[*ttfFont]string{}
 	for i, f := range l.order {
 		fontName[f] = fmt.Sprintf("/F%d", i+1)
@@ -738,7 +767,7 @@ func (l *layout) write() []byte {
 		kids = append(kids, fmt.Sprintf("%d 0 R", page))
 		w.obj(page, fmt.Sprintf("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 %.2f %.2f] /Resources %s /Contents %d 0 R >>",
 			l.pw, l.ph, resources.String(), content))
-		w.stream(content, "", pageContent(p, fontName), true)
+		w.stream(content, "", pageContent(p, fontName, imgName), true)
 	}
 	w.obj(1, "<< /Type /Catalog /Pages 2 0 R >>")
 	w.obj(2, fmt.Sprintf("<< /Type /Pages /Kids [%s] /Count %d >>", strings.Join(kids, " "), len(l.pages)))
@@ -752,8 +781,11 @@ func (l *layout) write() []byte {
 	return w.buf.Bytes()
 }
 
-func pageContent(p *pdfPage, names map[*ttfFont]string) []byte {
+func pageContent(p *pdfPage, names map[*ttfFont]string, imgs map[*pdfImage]string) []byte {
 	var b bytes.Buffer
+	for _, im := range p.images {
+		fmt.Fprintf(&b, "q %.2f 0 0 %.2f %.2f %.2f cm %s Do Q\n", im.w, im.h, im.x, im.y, imgs[im.img])
+	}
 	for _, r := range p.rules {
 		fmt.Fprintf(&b, "%.3f %.3f %.3f RG %.2f w %.2f %.2f m %.2f %.2f l S\n", r.rgb[0], r.rgb[1], r.rgb[2], r.width, r.x1, r.y1, r.x2, r.y2)
 	}

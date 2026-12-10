@@ -3,6 +3,7 @@
 
 import type { Klass, LexicalEditor, LexicalNode } from "lexical";
 import type { CiteHost } from "./citenodes";
+import type { PictureHost } from "./pictures";
 
 export interface HeadingInfo {
   key: string;
@@ -28,6 +29,10 @@ export interface EditorOptions {
   onNoteLink?(anchor: HTMLElement, insert: (label: string, href: string) => void): void;
   // Citations: pick a source, the short form of each, the bibliography. Without it the Citation and Bibliography inserts are not offered.
   cites?: CiteHost;
+  // Pictures: keep and show them. Without it the Picture insert is not offered and pasted or dropped images are left alone.
+  pictures?: PictureHost;
+  // Said when a picture cannot be kept (too large, not a picture).
+  say?(why: string): void;
   // parseRef checks a typed reference (Rom 8:28 then Tab becomes a chip).
   parseRef?(text: string): Promise<{ display: string; osis: string } | null>;
   // A verse, a highlight or a Related card dropped on the text: the Markdown to put there.

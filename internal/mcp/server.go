@@ -14,6 +14,7 @@ import (
 	"sync"
 
 	"github.com/Perlsowisdom/glossa/internal/command"
+	"github.com/Perlsowisdom/glossa/internal/picture"
 )
 
 // Supported protocol versions, newest first. The server echoes the client's version when it is
@@ -323,7 +324,8 @@ func (s *Server) runCommand(ctx context.Context, raw json.RawMessage) (any, *rpc
 			return toolResult("unavailable: the licence check of "+a.ID+"'s text failed, so nothing is sent: "+err.Error(), nil, true), nil
 		}
 	}
-	b, err := json.Marshal(res)
+	// Other apps are told a picture is there, never given it (ADR 0021).
+	b, err := json.Marshal(picture.Redact(res))
 	if err != nil {
 		return nil, &rpcError{codeInternal, err.Error()}
 	}

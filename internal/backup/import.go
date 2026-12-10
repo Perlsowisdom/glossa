@@ -14,6 +14,7 @@ import (
 	"strings"
 
 	"github.com/Perlsowisdom/glossa/internal/command"
+	"github.com/Perlsowisdom/glossa/internal/picture"
 	"github.com/Perlsowisdom/glossa/internal/store"
 )
 
@@ -51,6 +52,9 @@ func importData(ctx context.Context, env *command.Env, p ImportParams) (ImportRe
 	// Read everything before writing, so a bad file stops the import before any change.
 	objs, err := imp.load(groups)
 	if err != nil {
+		return ImportResult{}, err
+	}
+	if err := importPictures(ctx, env, fsys); err != nil {
 		return ImportResult{}, err
 	}
 	err = env.Store.Write(ctx, "import.data", func(tx *store.Tx) error {
@@ -387,4 +391,26 @@ func sameValue(a, b any) bool {
 	ja, _ := json.Marshal(a)
 	jb, _ := json.Marshal(b)
 	return bytes.Equal(ja, jb)
+}
+
+// importPictures keeps the pictures of an export (pictures/<id>.<ext>) before its notes arrive, so no note is without its
+// picture. A picture goes through the same checks as one added in the app, and a file that fails them stops the import.
+func importPictures(ctx context.Context, env *command.Env, fsys fs.FS) error {
+	entries, err := fs.ReadDir(fsys, "pictures")
+	if err != nil {
+		return nil
+	}
+	for _, e := range entries {
+		if e.IsDir() {
+			continue
+		}
+		data, err := readFile(fsys, "pictures/"+e.Name())
+		if err != nil {
+			return err
+		}
+		if _, err := picture.Add(ctx, env.Store, data); err != nil {
+			return fmt.Errorf("pictures/%s: %w", e.Name(), err)
+		}
+	}
+	return nil
 }

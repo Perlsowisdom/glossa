@@ -5,6 +5,7 @@
 
 import { Module, Note, Ref, run } from "./api";
 import { installedBibles } from "./bibles";
+import { pictureHost } from "./picturehost";
 import { clear, h } from "./dom";
 import { openInStudy, studyPassage } from "./document/open";
 import type { EditorOptions } from "./editor";
@@ -232,9 +233,11 @@ export async function dropToMarkdown(data: Record<string, string>, say: (why: st
 
 // editorInserts is what a writing page hands its editor for the Insert control.
 export function editorInserts(o: { say(why: string): void; passage(): string; self?(): string | undefined; quote(anchor: HTMLElement): void }):
-  Pick<EditorOptions, "onHighlight" | "onNoteLink" | "parseRef" | "onDrop" | "onOpenLink" | "onVerseQuote" | "cites"> {
+  Pick<EditorOptions, "onHighlight" | "onNoteLink" | "parseRef" | "onDrop" | "onOpenLink" | "onVerseQuote" | "cites" | "pictures" | "say"> {
   return {
     onVerseQuote: o.quote,
+    pictures: pictureHost(),
+    say: o.say,
     cites: citeHost({ docId: () => o.self?.() }),
     onHighlight: (anchor, insert) => highlightPicker(anchor, insert),
     onNoteLink: (anchor, insert) => noteLinkPicker(anchor, insert, o.self),

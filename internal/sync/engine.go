@@ -550,12 +550,18 @@ func (e *Engine) Sync(ctx context.Context) (Result, error) {
 	if err := e.uploadAll(ctx, &res.Blobs); err != nil {
 		return res, err
 	}
+	if err := e.sendPictures(ctx, &res.Blobs); err != nil {
+		return res, err
+	}
 	pushed, files, purge, err := e.push(ctx)
 	res.Pushed, res.Files = pushed, files
 	if err != nil {
 		return res, err
 	}
 	if err := e.receiveFiles(ctx, &res.Blobs); err != nil {
+		return res, err
+	}
+	if err := e.receivePictures(ctx, &res.Blobs); err != nil {
 		return res, err
 	}
 	if purge || pulled.sum.Purged > 0 || e.ownFileCount(ctx) > e.CompactAfter {
@@ -565,6 +571,9 @@ func (e *Engine) Sync(ctx context.Context) (Result, error) {
 		res.Compacted = true
 	}
 	if err := e.collectBlobs(ctx, &res.Blobs); err != nil {
+		return res, err
+	}
+	if err := e.collectPictures(ctx, &res.Blobs); err != nil {
 		return res, err
 	}
 	res.At = e.Now().UnixMilli()

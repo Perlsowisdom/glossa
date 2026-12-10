@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { alignColumns, neighbourChapters, parseError, highlightFor, selectionRuns } from "./helpers";
+import { alignColumns, neighbourChapters, parseError, highlightFor, selectionRuns, pictureChange, pictureWords, summarise } from "./helpers";
 
 describe("parseError", () => {
   it("reads code: message strings", () => {
@@ -45,4 +45,18 @@ it("highlightFor takes the newest highlight over a verse", () => {
   expect(highlightFor(list, 13)?.id).toBe("b");
   expect(highlightFor(list, 18)?.id).toBe("a");
   expect(highlightFor(list, 30)).toBeUndefined();
+});
+
+describe("pictures in a note's history", () => {
+  const a = "a".repeat(64);
+  const b = "b".repeat(64);
+  it("say what was added or removed, and show the placeholder", () => {
+    expect(pictureChange("Hi", `Hi\n\n![Map](picture:${a})`)).toBe("added a picture");
+    expect(pictureChange(`![Map](picture:${a})\n\n![](picture:${b})`, "x")).toBe("removed 2 pictures");
+    expect(pictureChange(`![Map](picture:${a})`, `![Map](picture:${b})`)).toBe("added a picture and removed a picture");
+    expect(pictureChange(`![Map](picture:${a})`, `![Bigger map](picture:${a}?w=300)`)).toBe("");
+    expect(pictureChange(null, "text")).toBe("");
+    expect(pictureWords(`Intro\n![The map](picture:${a}?w=200)\n![](picture:${b})`)).toBe("Intro\n[picture: The map]\n[picture]");
+    expect(summarise(`![The map](picture:${a})`)).toBe("[picture: The map]");
+  });
 });

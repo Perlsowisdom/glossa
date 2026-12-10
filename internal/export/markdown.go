@@ -9,6 +9,7 @@ import (
 
 	"github.com/Perlsowisdom/glossa/internal/backup"
 	"github.com/Perlsowisdom/glossa/internal/cite"
+	"github.com/Perlsowisdom/glossa/internal/picture"
 )
 
 // Notes are stored as the editor's Markdown (frontend/src/editor/markdown.ts). parseNote reads it
@@ -46,6 +47,9 @@ func parseBlock(src string) []Block {
 		if src == cite.BibliographyMarker {
 			return []Block{{Kind: Bibliography}}
 		}
+	}
+	if r, ok := picture.ParseLine(src); ok {
+		return []Block{{Kind: PictureBlock, Pic: &Pic{ID: r.ID, Caption: r.Caption, Width: r.Width}}}
 	}
 	if ink := parseInk(lines); ink != nil {
 		return []Block{{Kind: Handwriting, Ink: ink}}
@@ -300,7 +304,7 @@ func Markdown(d Doc) []byte {
 		if p.Subtitle != "" {
 			blocks = append(blocks, "*"+oneLine(p.Subtitle)+"*")
 		}
-		blocks = append(blocks, mdBlocks(p.Blocks, d.Opt)...)
+		blocks = append(blocks, mdBlocks(d, p.Blocks)...)
 		if !d.creditsAtEnd() {
 			for _, c := range p.Credits {
 				blocks = append(blocks, "*"+oneLine(c)+"*")
@@ -319,7 +323,8 @@ func Markdown(d Doc) []byte {
 	return []byte(backup.EncodeBody(backup.RenderBlocks(blocks)))
 }
 
-func mdBlocks(bs []Block, opt Options) []string {
+func mdBlocks(d Doc, bs []Block) []string {
+	opt := d.Opt
 	var out []string
 	var list []string
 	flush := func() {
@@ -370,6 +375,8 @@ func mdBlocks(bs []Block, opt Options) []string {
 			out = append(out, cite.BibliographyMarker)
 		case Handwriting:
 			out = append(out, b.Ink.Raw)
+		case PictureBlock:
+			out = append(out, markdownPicture(d, b.Pic))
 		}
 	}
 	flush()
