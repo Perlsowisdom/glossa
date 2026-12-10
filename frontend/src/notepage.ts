@@ -14,7 +14,7 @@ import type { RichEditor } from "./editor";
 import { icon } from "./icons";
 import { deleteNote, historyDrawer, noteName } from "./notes";
 import { openExport } from "./printexport";
-import { folderName, loadFolders, moveMenu, workChanged } from "./work";
+import { folderName, loadFolders, moveMenu, onWorkChanged, workChanged } from "./work";
 import { editedText } from "./workwords";
 import { editorInserts } from "./insertpop";
 import { citeStyleMenu } from "./citepicker";
@@ -59,10 +59,11 @@ export function notePage(o: NotePageOptions): NotePage {
   const crumbs = h("span", { class: "crumb-path" });
   const chips = h("div", { class: "page-chips", role: "group", "aria-label": "Details" });
   const edHost = h("div", { class: "page-text", "aria-busy": "true" });
-  const titleHost = h("div", {});
+  const tbox = titleBox({ value: "", placeholder: "Untitled", label: "Title", compact,
+    onInput: (v) => { title = v; changed(); }, onEnter: () => editor?.focus() });
   const el = h("article", { class: `doc-page note-page${compact ? " compact" : ""}`, "aria-label": "Note" },
-    pageHead({ crumbs: [crumbs], status: status.el, menu: (b) => menu(b), menuLabel: "Note actions" }),
-    msg.el, titleHost, chips, edHost, drawer.el);
+    pageHead({ crumbs: [crumbs], title: tbox.el, status: status.el, menu: (b) => menu(b), menuLabel: "Note actions" }),
+    msg.el, chips, edHost, drawer.el);
 
   let note: Note | null = null;
   let title = "";
@@ -76,9 +77,6 @@ export function notePage(o: NotePageOptions): NotePage {
   let alive = true;
   let adding = false;
 
-  const tbox = titleBox({ value: "", placeholder: "Untitled", label: "Title", compact,
-    onInput: (v) => { title = v; changed(); }, onEnter: () => editor?.focus() });
-  titleHost.append(tbox.el);
 
   // With a way back (My work, the sidebar), the crumbs are that link and the folder; elsewhere
   // they say where the note is filed.
@@ -276,6 +274,24 @@ export function notePage(o: NotePageOptions): NotePage {
     saving = null;
   }
 
+  // Another place filed this note, or took it out of its folder (or renamed the folder): the crumbs, the folder chip and
+  // the folder the move menu starts from follow, so no open page keeps showing a folder the note has left.
+  let shownFolder = "";
+  async function followFolder() {
+    if (!note || !alive) return;
+    await loadFolders().catch(() => []);
+    const n = await run<Note>("note.get", { id: note.id }).catch(() => null);
+    if (!n || !alive || !note) return;
+    note.folder_id = n.folder_id;
+    folder = n.folder_id ?? "";
+    const now = `${folder}|${folderName(folder)}`;
+    if (now === shownFolder) return;
+    shownFolder = now;
+    renderCrumbs();
+    renderChips();
+  }
+  const stopWork = onWorkChanged(() => void followFolder());
+
   async function reload() {
     if (!note) return;
     const n = await msg.attempt(() => run<Note>("note.get", { id: note!.id }));
@@ -291,8 +307,8 @@ export function notePage(o: NotePageOptions): NotePage {
     tags = [...n.tags];
     ref = n.ref ?? null;
     folder = n.folder_id ?? "";
-    tbox.el.textContent = n.title;
-    tbox.el.toggleAttribute("data-empty", !n.title);
+    shownFolder = `${folder}|${folderName(folder)}`;
+    tbox.set(n.title);
     status.set("saved", n.updated_at);
     renderCrumbs();
     renderChips();
@@ -354,6 +370,7 @@ export function notePage(o: NotePageOptions): NotePage {
       });
       alive = false;
       unregister();
+      stopWork();
       window.removeEventListener("beforeunload", onUnload);
     },
   };

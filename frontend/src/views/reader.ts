@@ -11,9 +11,9 @@ import { setOpener } from "../document/open";
 import { openGridPresets, setGridPresets } from "../gridhook";
 import { icon } from "../icons";
 import { todayCard } from "../plancard";
-import { togglePopover } from "../popover";
+import { popoverOpen, togglePopover } from "../popover";
 import { bookZoom, currentLayout, setBookZoom, setLayout } from "../booklayout";
-import { ReaderMode, ReadingPrefs, SPACINGS, TEXT_SIZES, gridButtonPlace, stepSize } from "../shellwords";
+import { ReaderMode, ReadingPrefs, SPACINGS, TEXT_SIZES, focusing, gridButtonPlace, readButton, stepSize } from "../shellwords";
 import { navigate, onPrefs, prefs, setPrefs, state } from "../state";
 import { openReport } from "./report";
 import { sidebar } from "./sidebar";
@@ -42,13 +42,36 @@ export function readerView() {
   const modes: ReaderMode[] = ["read", "study"];
   const modeBtns = modes.map((m) => {
     const b = h("button", { type: "button", "aria-pressed": "false" }, m === "read" ? "Read" : "Study");
-    b.addEventListener("click", () => setMode(m));
+    // Focus is the first button, so pressing it again while it is on leaves Focus.
+    b.addEventListener("click", () => setMode(m === "read" && isFocus() ? "study" : m));
     return b;
   });
   const modeSwitch = h("div", { class: "segmented", role: "group", "aria-label": "Mode" }, modeBtns);
   function setMode(m: ReaderMode) {
     if (prefs.reading.mode !== m) setPrefs({ reading: { ...prefs.reading, mode: m } });
   }
+  // For a note or a sermon the first button is Focus: only that page shows (no rail, sidebar or other panes) and it stays editable.
+  // The shell hides what is around the page while this is on (style.css); Esc or the same button leaves.
+  const isFocus = () => focusing(prefs.reading.mode, grid.selectedKind());
+  function syncMode() {
+    const rb = readButton(grid.selectedKind());
+    modeBtns[0].textContent = rb.label;
+    modeBtns[0].title = rb.title;
+    if (isFocus()) modeBtns[0].setAttribute("aria-keyshortcuts", "Escape");
+    else modeBtns[0].removeAttribute("aria-keyshortcuts");
+    modeBtns[1].title = "Study: panes and tabs side by side";
+    const on = isFocus();
+    el.toggleAttribute("data-focus", on);
+    document.querySelector(".shell")?.toggleAttribute("data-focus", on && !el.hidden);
+    aaBtn.hidden = (prefs.reading.mode !== "read" || on) && !showsBook();
+  }
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape" || e.defaultPrevented || e.ctrlKey || e.altKey || e.metaKey || e.shiftKey || !isFocus() || el.hidden) return;
+    if (popoverOpen() || document.querySelector("dialog[open]")) return;
+    e.preventDefault();
+    setMode("study");
+    grid.focus();
+  });
 
   // Search in what is open: the selected pane's Bibles or book ------------------------------------
   const findInput = h("input", { type: "search", "aria-label": "Search in what is open", placeholder: "Search in what is open", autocomplete: "off" });
@@ -119,7 +142,7 @@ export function readerView() {
     el.dataset.mode = r.mode;
     queueMicrotask(fit);
     modeBtns.forEach((b, i) => b.setAttribute("aria-pressed", String(modes[i] === r.mode)));
-    aaBtn.hidden = r.mode !== "read" && !showsBook();
+    syncMode();
     gridBtn.hidden = gridButtonPlace(r.mode, prefs.rail) !== "toolbar";
     el.style.setProperty("--text-size", `${r.size / 100}`);
     el.dataset.font = r.font;
@@ -134,7 +157,7 @@ export function readerView() {
   }
   // In Study mode the Aa button is there while the selected pane shows a book (Pages / Scroll, PDF zoom).
   const showsBook = () => grid.selectedView()?.markScope?.()?.kind === "item";
-  const syncAa = () => { aaBtn.hidden = prefs.reading.mode !== "read" && !showsBook(); };
+  const syncAa = () => syncMode();
   document.addEventListener("glossa:pane-changed", syncAa);
   // A book's pane says what it holds once the book has opened.
   document.addEventListener("glossa:book-section", syncAa);
@@ -165,6 +188,7 @@ export function readerView() {
   applyPrefs();
 
   async function show() {
+    syncMode();
     void today.refresh();
   }
 

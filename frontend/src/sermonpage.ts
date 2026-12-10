@@ -19,7 +19,7 @@ import { openExport } from "./printexport";
 import { registerDoc } from "./activedoc";
 import { DocKind, KIND_NAME, migrateOutline, pointsOf, untitled } from "./sermonwords";
 import type { SermonDoc } from "./views/sermons";
-import { folderName, loadFolders, moveMenu, workChanged } from "./work";
+import { folderName, loadFolders, moveMenu, onWorkChanged, workChanged } from "./work";
 import { deleteSermon } from "./views/notes";
 import { editorInserts } from "./insertpop";
 import { citeStyleMenu } from "./citepicker";
@@ -53,15 +53,15 @@ export function sermonPage(o: SermonPageOptions): SermonPage {
   const crumbs = h("span", { class: "crumb-path" });
   const printBtn = button("Print or save…", () => { if (d) openExport({ title: d.title || untitled(d.kind), sources: [{ kind: "document", id: d.id }] }); },
     { class: "ghost-btn text", title: "Print, or save as PDF, Word, a web page or Markdown" });
-  const titleHost = h("div", {});
   const props = h("dl", { class: "page-props", id: `props-${Math.random().toString(36).slice(2, 8)}` });
   const fold = h("button", { type: "button", class: "props-fold", "aria-controls": props.id, "aria-expanded": "true" });
   const propsHost = h("div", { class: "props-host" }, fold, props);
   let folded = false;
   const edHost = h("div", { class: "page-text", "aria-busy": "true" });
+  const tbox = titleBox({ value: "", placeholder: "Untitled sermon", label: "Title", onInput: (v) => { title = v; changed(); }, onEnter: () => editor?.focus() });
   const page = h("article", { class: "doc-page sermon-page", "aria-label": "Sermon" },
-    pageHead({ crumbs: [crumbs], status: status.el, extra: [printBtn], menu: (b) => menu(b), menuLabel: "Sermon actions" }),
-    msg.el, titleHost, propsHost, edHost);
+    pageHead({ crumbs: [crumbs], title: tbox.el, status: status.el, extra: [printBtn], menu: (b) => menu(b), menuLabel: "Sermon actions" }),
+    msg.el, propsHost, edHost);
   const el = h("div", { class: "sermon-layout" }, page);
 
   let d: SermonDoc | null = null;
@@ -74,8 +74,6 @@ export function sermonPage(o: SermonPageOptions): SermonPage {
   let alive = true;
   let editingTheme = false;
 
-  const tbox = titleBox({ value: "", placeholder: "Untitled sermon", label: "Title", onInput: (v) => { title = v; changed(); }, onEnter: () => editor?.focus() });
-  titleHost.append(tbox.el);
 
   function renderCrumbs() {
     const sep = () => h("span", { class: "crumb-sep", "aria-hidden": "true" }, "›");
@@ -214,14 +212,28 @@ export function sermonPage(o: SermonPageOptions): SermonPage {
     title = got.title === untitled(got.kind) && !got.body ? "" : got.title;
     passages = (got.passages?.length ? got.passages : got.passage ? [got.passage] : [])
       .map((r) => ({ display: r.display, osis: r.osis, start: r.start, end: r.end }));
-    tbox.el.textContent = title;
-    tbox.el.toggleAttribute("data-empty", !title);
+    tbox.set(title);
     status.set("saved", got.updated_at);
     renderProps();
     editor?.setMarkdown(got.body);
   }
 
   // The menu --------------------------------------------------------------------------------------
+
+  // Another place filed this sermon, or took it out of its folder (or renamed the folder): the crumbs follow.
+  let shownFolder = "";
+  async function followFolder() {
+    if (!d || !alive) return;
+    await loadFolders().catch(() => []);
+    const got = await run<SermonDoc>("document.get", { id: d.id }).catch(() => null);
+    if (!got || !alive || !d) return;
+    d.folder_id = got.folder_id;
+    const now = `${d.folder_id ?? ""}|${folderName(d.folder_id)}`;
+    if (now === shownFolder) return;
+    shownFolder = now;
+    renderCrumbs();
+  }
+  const stopWork = onWorkChanged(() => void followFolder());
 
   async function moveTo(b: HTMLElement) {
     if (!d) return;
@@ -271,13 +283,13 @@ export function sermonPage(o: SermonPageOptions): SermonPage {
     const got = await msg.attempt(() => run<SermonDoc>("document.get", { id: o.id }));
     if (!got || !alive) return;
     d = got;
+    shownFolder = `${got.folder_id ?? ""}|${folderName(got.folder_id)}`;
     void conn.refresh(got.id);
     try { folded = !o.fresh && localStorage.getItem(FOLD_KEY) === "1"; } catch { folded = false; }
     title = got.title === untitled(got.kind) && o.fresh ? "" : got.title;
     passages = (got.passages?.length ? got.passages : got.passage ? [got.passage] : [])
       .map((r) => ({ display: r.display, osis: r.osis, start: r.start, end: r.end }));
-    tbox.el.textContent = title;
-    tbox.el.toggleAttribute("data-empty", !title);
+    tbox.set(title);
     tbox.el.dataset.placeholder = untitled(got.kind);
     status.set("saved", got.updated_at);
     renderCrumbs();
@@ -328,6 +340,7 @@ export function sermonPage(o: SermonPageOptions): SermonPage {
     destroy() {
       alive = false;
       unregister();
+      stopWork();
       window.removeEventListener("beforeunload", onUnload);
       void save().finally(() => {
         editor?.destroy();

@@ -34,6 +34,7 @@ export function saveIndicator() {
 
 export interface HeadOptions {
   crumbs: Child[]; // with their own separators
+  title?: HTMLElement; // the page's title (titleBox), on this line after the crumbs
   status: HTMLElement;
   extra?: Child[];
   menu(anchor: HTMLElement): void;
@@ -46,7 +47,8 @@ export function pageHead(o: HeadOptions): HTMLElement {
   const crumbs = o.crumbs.map((c) => (typeof c === "string" ? h("span", { class: "crumb" }, c) : c));
   return h("div", { class: "page-head" },
     h("nav", { class: "crumbs", "aria-label": "Where it is filed" }, crumbs),
-    h("span", { class: "spacer" }), o.extra ?? null, o.status, more);
+    o.title ? [h("span", { class: "crumb-sep", "aria-hidden": "true" }, "›"), o.title] : h("span", { class: "spacer" }),
+    o.extra ?? null, o.status, more);
 }
 
 // menu draws a plain menu of actions in a popover; "-" is a line between groups.
@@ -67,12 +69,17 @@ export interface TitleOptions {
   compact?: boolean;
 }
 
-// titleBox is a large title typed straight into: one line, no box. Enter moves on to the text.
+// titleBox is the title typed straight into, in bold on the page's top line after where the page is filed: one line, no box.
+// Enter moves on to the text.
 export function titleBox(o: TitleOptions) {
   const el = proseField(h("div", { class: `page-title${o.compact ? " compact" : ""}`, contenteditable: "plaintext-only", role: "textbox",
     "aria-label": o.label, "data-placeholder": o.placeholder }));
   el.textContent = o.value;
-  const sync = () => el.toggleAttribute("data-empty", !el.textContent);
+  // The line cuts a long title short; the whole of it shows on hover, and in full while it is edited (style.css).
+  const sync = () => {
+    el.toggleAttribute("data-empty", !el.textContent);
+    el.title = (el.textContent ?? "").trim();
+  };
   sync();
   el.addEventListener("input", () => {
     // Pasted line breaks become spaces: a title is one line.
@@ -87,7 +94,12 @@ export function titleBox(o: TitleOptions) {
     }
   });
   const value = () => (el.textContent ?? "").replace(/\s+/g, " ").trim();
-  return { el, value, focus: () => {
+  // set shows a title that was not typed (a note read from the library, a change that came by sync).
+  const set = (v: string) => {
+    el.textContent = v;
+    sync();
+  };
+  return { el, value, set, focus: () => {
     el.focus();
     const r = document.createRange();
     r.selectNodeContents(el);

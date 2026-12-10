@@ -106,8 +106,9 @@ function show(target: string, focus = false) {
   if (!makers[id]) [id, sub] = ["reader", ""];
   // An address inside a view (#sermons/<id>, #settings/model) is kept for the view to open.
   if (sub && !location.hash.startsWith(`#${id}/${sub}`)) history.replaceState(null, "", `#${id}/${sub}`);
-  // Choosing Sermons itself (not an address change) while one is open means its list.
-  else if (!sub && id === "sermons" && focus && location.hash !== "#sermons") history.replaceState(null, "", "#sermons");
+  // Choosing Sermons or All notes itself (not an address change) while one item or folder is open means the whole list:
+  // the address of the folder, tag or sermon is dropped, or the view would read it again and stay where it was.
+  else if (!sub && (id === "sermons" || id === "notes") && focus && location.hash !== `#${id}`) history.replaceState(null, "", `#${id}`);
   else if (!sub && location.hash !== `#${id}` && !location.hash.startsWith(`#${id}/`)) history.replaceState(null, "", `#${id}`);
   closePopover();
   closeMarking();
@@ -120,6 +121,8 @@ function show(target: string, focus = false) {
   last[place.id] = (id === "notes" || id === "sermons") && sub ? `${id}/${sub}` : id;
   savePref(LAST_KEY, last);
   for (const [vid, x] of views) x.el.hidden = vid !== id;
+  // Focus (reader.ts) hides the rail and sidebar only while the Reader is shown.
+  if (id !== "reader") document.querySelector(".shell")?.removeAttribute("data-focus");
   const nav = placeNav(place.id);
   for (const [p, n] of placeNavs) n.el.hidden = p !== place.id;
   // My work keeps its column of folders, tags and writing beside every one of its views.
