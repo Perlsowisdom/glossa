@@ -256,6 +256,17 @@ open was dropped, duplicates were merged, and the dates of the original notes ar
   Decide whether that is enough.
 
 
+### BookFusion plugin (T68a, T68b, 9 December 2026)
+
+- Real use needs two things from BookFusion: a client id for Glossa (the plugin uses `glossa` until they confirm one) and the host
+  their book files download from (the plugin allows only www.bookfusion.com and refuses other download hosts in words).
+- Sign-in asks the person to tick "I typed the code" and press Check, because plugins have no timers. A host timer (or a polling
+  helper) would let Glossa notice the sign-in on its own.
+- Assumed from the API note, to check against BookFusion's docs: the reading-time record shape, highlight paging and POST/PATCH body
+  shape, PDF corners as page fractions, highlight `updated_at`, the signed-in name, the `formats` strings and OAuth error names.
+- The reading beat sender and the follow-on-move code in `frontend/src/document/bookreading.ts` have no component or e2e test; a
+  read shorter than one beat gap (about 15 s) is not recorded; a followed move lands on the paragraph, not the exact word.
+
 ## Fixed
 
 - Asked for by the user, 1 December 2026, all merged: T58 spellcheck in the app (`961b321`), T59 choose the book from
