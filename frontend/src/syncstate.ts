@@ -127,6 +127,8 @@ export async function startSync(): Promise<void> {
     changed();
   });
   onEvent("sync:done", () => {
+    // pictures that arrived show in the notes that were waiting for them
+    window.dispatchEvent(new Event("glossa:synced"));
     void refreshSync();
   });
   const s = await refreshSync();

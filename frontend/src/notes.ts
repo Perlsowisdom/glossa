@@ -5,7 +5,7 @@
 import { Change, Message, Note, RunError, run } from "./api";
 import { button, clear, h } from "./dom";
 import { binned } from "./deletenotice";
-import { formatTime, summarise } from "./helpers";
+import { formatTime, pictureChange, summarise } from "./helpers";
 import { appOfChange } from "./localapiwords";
 import { icon } from "./icons";
 import { NotePage, notePage } from "./notepage";
@@ -294,6 +294,9 @@ export function historyDrawer(msg: Message, changed: () => void) {
           h("div", { class: "row between" },
             h("strong", {}, describeChange(g), appOfChange(c.command) ? ` by ${appOfChange(c.command)}` : ""),
             h("span", { class: "hint" }, formatTime(c.created_at))),
+          g.some((x) => x.field === "body_md" && pictureChange(x.before, x.after))
+            ? h("p", { class: "small history-picture" }, "Picture: " + g.filter((x) => x.field === "body_md").map((x) => pictureChange(x.before, x.after)).filter(Boolean).join("; "))
+            : null,
           c.op === "update" && c.field !== "anchor_id" ? h("p", { class: "small" }, h("del", {}, summarise(c.before)), " → ", h("ins", {}, summarise(c.after))) : null,
           i < groups.length - 1 && c.op !== "delete"
             ? button("Restore this version", async () => {

@@ -18,6 +18,15 @@ func (a *App) PickFile(title string) (string, error) {
 	return wruntime.OpenFileDialog(a.ctx, wruntime.OpenDialogOptions{Title: title})
 }
 
+// PickPicture shows the open-file dialog for a picture to put in a note or sermon. It only returns a path; picture.add reads
+// the file, checks it and enforces the size limit.
+func (a *App) PickPicture(title string) (string, error) {
+	return wruntime.OpenFileDialog(a.ctx, wruntime.OpenDialogOptions{Title: title, Filters: []wruntime.FileFilter{
+		{DisplayName: "Pictures (PNG, JPEG, GIF, WebP, SVG)", Pattern: "*.png;*.jpg;*.jpeg;*.gif;*.webp;*.svg"},
+		{DisplayName: "All files", Pattern: "*.*"},
+	}})
+}
+
 // PickDocument shows the open-file dialog for one file to attach to the AI chat: text, Markdown, PDF, DOCX or EPUB.
 // It only returns a path; assistant.attach reads the file and enforces the size limit.
 func (a *App) PickDocument(title string) (string, error) {

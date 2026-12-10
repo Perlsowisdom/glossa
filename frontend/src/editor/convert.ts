@@ -10,6 +10,7 @@ import { Block, Span } from "./markdown";
 import { $createDividerNode, $createRefChipNode, $createVerseQuoteNode, $isDividerNode, $isRefChipNode, $isVerseQuoteNode, chipKind } from "./nodes";
 import { $itemLevel, $setItemLevel } from "./listheading";
 import { $createInkNode, $isInkNode } from "./inknode";
+import { $createPictureNode, $isPictureNode } from "./picturenode";
 import { $createBibliographyNode, $createCiteNode, $isBibliographyNode, $isCiteNode } from "./citenodes";
 
 // Lexical <-> blocks -----------------------------------------------------------------------------
@@ -82,6 +83,8 @@ export function fromBlocks(blocks: Block[]): LexicalNode[] {
         return $createDividerNode();
       case "ink":
         return $createInkNode(b.ink);
+      case "picture":
+        return $createPictureNode(b.id, b.caption, b.width);
       case "versequote":
         return $createVerseQuoteNode(b.lines);
       case "table": {
@@ -126,6 +129,7 @@ export function toBlocks(nodes: LexicalNode[]): Block[] {
     if ($isDividerNode(n)) return { type: "divider" };
     if ($isBibliographyNode(n)) return { type: "bibliography" };
     if ($isInkNode(n)) return { type: "ink", ink: n.getInk() };
+    if ($isPictureNode(n)) return { type: "picture", id: n.getId(), caption: n.getCaption(), width: n.getWidth() };
     if ($isVerseQuoteNode(n)) return { type: "versequote", lines: n.getLines() };
     if ($isTableNode(n)) return tableBlock(n);
     if ($isListNode(n)) {

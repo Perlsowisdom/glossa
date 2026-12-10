@@ -10,6 +10,7 @@ import type { CiteData } from "./citeformat";
 import { MOD, topBlock } from "./common";
 import { type EditorOptions, type InsertId } from "./types";
 import { fromBlocks } from "./convert";
+import { insertPicture } from "./picturenode";
 
 // The things the Insert control and the slash menu put in, each when the host can do it.
 export const INSERTS: { id: InsertId; label: string; hint: string; glyph: string; keys?: string }[] = [
@@ -24,7 +25,7 @@ export const INSERTS: { id: InsertId; label: string; hint: string; glyph: string
 export function insertsOf(opts: EditorOptions) {
   const can: Record<InsertId, boolean> = {
     verseref: !!opts.onVerseRef, versequote: !!opts.onVerseQuote, highlight: !!opts.onHighlight, notelink: !!opts.onNoteLink,
-    citation: !!opts.cites, bibliography: !!opts.cites,
+    citation: !!opts.cites, bibliography: !!opts.cites
   };
   return INSERTS.filter((it) => can[it.id]);
 }
@@ -160,4 +161,27 @@ export function insertBibliography(editor: LexicalEditor) {
     }
   });
   editor.focus();
+}
+
+// choosePicture opens the file picker, keeps the file in the library and puts it in the text.
+export async function choosePicture(editor: LexicalEditor, opts: EditorOptions): Promise<void> {
+  if (!opts.pictures) return;
+  try {
+    const id = await opts.pictures.pick();
+    if (id) insertPicture(editor, id);
+  } catch (e) {
+    opts.say?.(e instanceof Error ? e.message : String(e));
+  }
+}
+
+// addPictures keeps pasted or dragged picture files and puts each in the text.
+export async function addPictures(editor: LexicalEditor, opts: EditorOptions, files: File[]): Promise<void> {
+  if (!opts.pictures) return;
+  for (const f of files) {
+    try {
+      insertPicture(editor, await opts.pictures.add(f));
+    } catch (e) {
+      opts.say?.(e instanceof Error ? e.message : String(e));
+    }
+  }
 }

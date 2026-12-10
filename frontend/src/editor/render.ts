@@ -5,6 +5,7 @@ import { h } from "../dom";
 import { Block, Span, parseMarkdown } from "./markdown";
 import { inkView } from "./inknode";
 import { verseQuoteEl } from "./versequote";
+import { placeholder } from "./pictures";
 import { citeStandIn, knownCiteLabel } from "./citenodes";
 
 export function renderMarkdown(md: string): HTMLElement {
@@ -29,6 +30,9 @@ function block(b: Block): Node {
       return h("hr", { class: "md-hr" });
     case "ink":
       return inkView(b.ink);
+    case "picture":
+      // A read-only view (saved reports, the chat) is told a picture is there, as the assistant is.
+      return h("p", { class: "md-picture" }, placeholder(b.caption));
     case "versequote":
       return verseQuoteEl(b.lines);
     case "table":

@@ -11,7 +11,7 @@
 // `onVerseQuote` and `onVerseRef`. For sermons it also reads the headings as an outline, moves a
 // heading's section and changes a heading's level.
 
-import { $createParagraphNode, $getNodeByKey, $getRoot, $isElementNode, $isParagraphNode, COMMAND_PRIORITY_HIGH, COMMAND_PRIORITY_LOW, createEditor as createLexical, DRAGOVER_COMMAND, DROP_COMMAND, KEY_BACKSPACE_COMMAND, KEY_DOWN_COMMAND, KEY_TAB_COMMAND, PASTE_COMMAND, SELECTION_CHANGE_COMMAND } from "lexical";
+import { $createParagraphNode, $createRangeSelection, $getNodeByKey, $getRoot, $isElementNode, $isParagraphNode, COMMAND_PRIORITY_HIGH, COMMAND_PRIORITY_LOW, createEditor as createLexical, DRAGOVER_COMMAND, DROP_COMMAND, KEY_BACKSPACE_COMMAND, KEY_DOWN_COMMAND, KEY_TAB_COMMAND, PASTE_COMMAND, SELECTION_CHANGE_COMMAND, $setSelection } from "lexical";
 import { proseField } from "../spellcheck";
 import { createEmptyHistoryState, registerHistory } from "@lexical/history";
 import { externalURL, followsLink } from "./linkclick";
@@ -25,6 +25,7 @@ import { DividerNode, RefChipNode, VerseQuoteNode } from "./nodes";
 import { $isCiteNode, BibliographyNode, CiteNode } from "./citenodes";
 import { registerCites } from "./citechips";
 import { InkNode } from "./inknode";
+import { PictureNode, pictureFiles, setPictureHost } from "./picturenode";
 import { registerTables } from "./table";
 import { registerHeadingBold } from "./headingbold";
 import { registerListHeadings } from "./listheading";
@@ -34,7 +35,7 @@ import { type EditorOptions, type RichEditor } from "./types";
 import { fromBlocks, toBlocks } from "./convert";
 import { toolbar } from "./toolbar";
 import { slashMenu } from "./slash";
-import { insertMarkdown, runInsert } from "./insert";
+import { addPictures, insertMarkdown, runInsert } from "./insert";
 import { $plainAtStart, DIVIDER, dropOurs, dropped, editorKeys, pasteMarkdown, tabInList, tabToChip, UNDERLINE } from "./typing";
 import { addHeading, caretHeading, headingsOf, moveSection, revealHeading, setHeadingLevel } from "./headings";
 
@@ -44,7 +45,7 @@ export { fromBlocks, toBlocks } from "./convert";
 export function createEditor(host: HTMLElement, opts: EditorOptions = {}): RichEditor {
   const editor = createLexical({
     namespace: "glossa-notes",
-    nodes: [HeadingNode, QuoteNode, ListNode, ListItemNode, LinkNode, DividerNode, InkNode, VerseQuoteNode, RefChipNode, CiteNode, BibliographyNode, TableNode, TableRowNode, TableCellNode,
+    nodes: [HeadingNode, QuoteNode, ListNode, ListItemNode, LinkNode, DividerNode, InkNode, PictureNode, VerseQuoteNode, RefChipNode, CiteNode, BibliographyNode, TableNode, TableRowNode, TableCellNode,
       ...(opts.nodes ?? [])],
     theme: {
       text: { underline: "rt-u", bold: "rt-b", italic: "rt-i", code: "rt-code" }, link: "rt-link",
@@ -55,6 +56,7 @@ export function createEditor(host: HTMLElement, opts: EditorOptions = {}): RichE
       throw e;
     },
   });
+  setPictureHost(editor, opts.pictures);
   const doc = host.ownerDocument;
   const variant = opts.variant ?? "page";
   const content = doc.createElement("div");
@@ -111,6 +113,14 @@ export function createEditor(host: HTMLElement, opts: EditorOptions = {}): RichE
       e?.preventDefault();
       return true;
     }, COMMAND_PRIORITY_HIGH),
+    // A pasted picture is kept in the library and put in as a picture block.
+    editor.registerCommand(PASTE_COMMAND, (e) => {
+      const files = opts.pictures && "clipboardData" in e ? pictureFiles(e.clipboardData?.files) : [];
+      if (!files.length) return false;
+      e.preventDefault();
+      void addPictures(editor, opts, files);
+      return true;
+    }, COMMAND_PRIORITY_HIGH),
     editor.registerCommand(PASTE_COMMAND, (e) => pasteMarkdown(e), COMMAND_PRIORITY_HIGH),
     editor.registerUpdateListener(({ dirtyElements, dirtyLeaves, tags }) => {
       syncEmpty();
@@ -134,9 +144,30 @@ export function createEditor(host: HTMLElement, opts: EditorOptions = {}): RichE
     editor.registerCommand(KEY_TAB_COMMAND, (e) => tabToChip(editor, opts, e) || tabInList(e), COMMAND_PRIORITY_LOW),
     registerTables(editor, content, (e) => tabToChip(editor, opts, e)),
     editor.registerCommand(DRAGOVER_COMMAND, (e) => {
+      if (opts.pictures && [...(e.dataTransfer?.types ?? [])].includes("Files")) {
+        e.preventDefault();
+        if (e.dataTransfer) e.dataTransfer.dropEffect = "copy";
+        return true;
+      }
       if (!dropOurs(opts, e)) return false;
       e.preventDefault();
       if (e.dataTransfer) e.dataTransfer.dropEffect = "copy";
+      return true;
+    }, COMMAND_PRIORITY_HIGH),
+    // A dragged picture file is kept and put in where it was dropped.
+    editor.registerCommand(DROP_COMMAND, (e) => {
+      const files = opts.pictures ? pictureFiles(e.dataTransfer?.files) : [];
+      if (!files.length) return false;
+      e.preventDefault();
+      const range = doc.caretRangeFromPoint?.(e.clientX, e.clientY);
+      if (range) {
+        editor.update(() => {
+          const r = $createRangeSelection();
+          r.applyDOMRange(range);
+          $setSelection(r);
+        }, { discrete: true });
+      }
+      void addPictures(editor, opts, files);
       return true;
     }, COMMAND_PRIORITY_HIGH),
     editor.registerCommand(DROP_COMMAND, (e) => dropped(editor, opts, doc, e), COMMAND_PRIORITY_HIGH),

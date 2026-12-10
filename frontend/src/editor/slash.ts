@@ -8,7 +8,7 @@ import { filterSlash, SLASH_ITEMS, SlashId, slashQuery, tableSize } from "./slas
 import { insertTable } from "./table";
 import { topBlock } from "./common";
 import { type EditorOptions, type InsertId } from "./types";
-import { insertBibliography, insertDivider, INSERTS, insertsOf } from "./insert";
+import { choosePicture, insertBibliography, insertDivider, INSERTS, insertsOf } from "./insert";
 
 // Slash menu ---------------------------------------------------------------------------------------
 
@@ -29,7 +29,7 @@ export function slashMenu(doc: Document, editor: LexicalEditor, content: HTMLEle
   let dismissed: string | null = null;
 
   const can = new Set<string>(insertsOf(opts).map((it) => it.id));
-  const shown = () => items.filter((it) => !INSERTS.some((x) => x.id === it.id) || can.has(it.id));
+  const shown = () => items.filter((it) => (!INSERTS.some((x) => x.id === it.id) || can.has(it.id)) && (it.id !== "picture" || !!opts.pictures));
 
   function check() {
     const found = editor.getEditorState().read(() => {
@@ -194,6 +194,9 @@ export function slashMenu(doc: Document, editor: LexicalEditor, content: HTMLEle
       case "ink":
         insertInk(editor, topBlock);
         break;
+      case "picture":
+        void choosePicture(editor, opts);
+        return;
       case "bibliography":
         insertBibliography(editor);
         break;
