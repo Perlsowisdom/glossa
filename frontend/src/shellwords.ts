@@ -2,7 +2,7 @@
 // the per-device preferences for the rail, the right sidebar and reading, and their defaults. No DOM
 // here, so it is unit-tested (shellwords.test.ts); main.ts, shell/*.ts and the views use it.
 
-export type PlaceId = "search" | "library" | "reader" | "work" | "settings";
+export type PlaceId = "search" | "library" | "reader" | "study" | "work" | "settings";
 export type Width = "condensed" | "expanded";
 export type ReaderMode = "read" | "study";
 export type ToolId = "chat" | "related" | "notes" | "highlights" | "word" | "compare";
@@ -20,7 +20,10 @@ export interface Place {
 export const PLACES: Place[] = [
   { id: "search", label: "Search", views: [{ id: "search", label: "Search" }], tabs: false },
   { id: "library", label: "Library", views: [{ id: "library", label: "Your library" }, { id: "bibles", label: "Get Bibles" }, { id: "fromlogos", label: "From Logos" }], tabs: true },
+  // Reader and Study are two places on the rail over one reading area: Reader shows the selected pane's book or Bible alone,
+  // Study shows the whole grid (panes, tabs). Which one is showing is ReadingPrefs.mode, kept between runs.
   { id: "reader", label: "Reader", views: [{ id: "reader", label: "Reader" }], tabs: false },
+  { id: "study", label: "Study", views: [{ id: "study", label: "Study" }], tabs: false },
   // My work shows its own column of folders, tags and writing (views/work.ts) instead of tabs.
   {
     id: "work", label: "My work", tabs: false,
@@ -30,13 +33,36 @@ export const PLACES: Place[] = [
   { id: "settings", label: "Settings", views: [{ id: "settings", label: "Settings" }, { id: "commands", label: "Commands" }], tabs: false },
 ];
 
-// RAIL_PLACES are the places shown on the rail and in the phone dock; Alt+1 to Alt+4 reach them.
-export const RAIL_PLACES: PlaceId[] = ["search", "library", "reader", "work"];
-// Places the user may hide from the rail. The Reader always stays.
+// RAIL_PLACES are the places shown on the rail and in the phone dock; Alt+1 to Alt+5 reach them.
+export const RAIL_PLACES: PlaceId[] = ["search", "library", "reader", "study", "work"];
+// Places the user may hide from the rail. The Reader and Study always stay.
 export const HIDEABLE: PlaceId[] = ["search", "library", "work"];
 
 export function placeOf(view: string): Place {
   return PLACES.find((p) => p.views.some((v) => v.id === view)) ?? PLACES[2];
+}
+
+// The Reader and Study are one mounted reading area (views/reader.ts), so Study's panes and tabs and the Reader's book and
+// position are both still there after switching.
+export const READING_VIEWS = ["reader", "study"];
+
+// readingRoute says which of the two a route means. "study" is Study; "reader" is the reading area as the person last left it,
+// so every link and action that only says "go to the reading area" (a passage, a book, a search result) lands in the view they
+// used last. The Reader icon, #reader typed into the address and an action that names a mode set the mode first, so for them
+// "reader" is Reader.
+export function readingRoute(id: string, mode: ReaderMode): string {
+  if (id === "study") return "study";
+  return id === "reader" && mode === "study" ? "study" : id;
+}
+
+// modeOfRoute is the mode a resolved route stands for, or null for any other view.
+export function modeOfRoute(id: string): ReaderMode | null {
+  return id === "study" ? "study" : id === "reader" ? "read" : null;
+}
+
+// viewKey is the mounted view a route shows: Study and Reader share one.
+export function viewKey(id: string): string {
+  return id === "study" ? "reader" : id;
 }
 
 export function isView(view: string): boolean {
@@ -48,7 +74,7 @@ export function viewLabel(view: string): string {
   return "Reader";
 }
 
-// placeForKey maps Alt+1 to Alt+4 to a rail place; anything else gives null.
+// placeForKey maps Alt+1 to Alt+5 to a rail place; anything else gives null.
 export function placeForKey(key: string): PlaceId | null {
   const n = Number(key);
   return Number.isInteger(n) && n >= 1 && n <= RAIL_PLACES.length ? RAIL_PLACES[n - 1] : null;
@@ -95,13 +121,6 @@ export function isWriting(kind: string | undefined): boolean {
 // focusing says whether the Reader is in Focus: Read mode on a note or a sermon.
 export function focusing(mode: ReaderMode, kind: string | undefined): boolean {
   return mode === "read" && isWriting(kind);
-}
-
-// The first button of the Read | Study switch, for what the selected tab is.
-export function readButton(kind: string | undefined): { label: string; title: string } {
-  return isWriting(kind)
-    ? { label: "Focus", title: "Focus: show only this page, to write without distractions. Esc leaves." }
-    : { label: "Read", title: "Read: show the selected pane alone" };
 }
 
 // Where the grid presets button goes in Study mode: on the rail (the default), or in the Reader's

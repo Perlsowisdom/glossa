@@ -1,4 +1,4 @@
-// Reader: a slim top bar (Read | Study, search in what is open, reading settings, grid presets, a ⋯
+// Reader: a slim top bar (search in what is open, reading settings, grid presets, a ⋯
 // menu), today's reading as one line, then the study grid
 // (document/studygrid.ts). Study mode shows the whole grid; Read mode shows the selected pane's
 // document alone, full width, and switching keeps your place because the same view stays mounted.
@@ -13,7 +13,7 @@ import { icon } from "../icons";
 import { todayCard } from "../plancard";
 import { popoverOpen, togglePopover } from "../popover";
 import { bookZoom, currentLayout, setBookZoom, setLayout } from "../booklayout";
-import { ReaderMode, ReadingPrefs, SPACINGS, TEXT_SIZES, focusing, gridButtonPlace, readButton, stepSize } from "../shellwords";
+import { ReadingPrefs, SPACINGS, TEXT_SIZES, focusing, gridButtonPlace, stepSize } from "../shellwords";
 import { navigate, onPrefs, prefs, setPrefs, state } from "../state";
 import { openReport } from "./report";
 import { sidebar } from "./sidebar";
@@ -38,29 +38,19 @@ export function readerView() {
   setGridPresets((anchor) => grid.presets(anchor));
   setOpener((spec) => grid.open(spec));
 
-  // Read | Study ---------------------------------------------------------------------------------
-  const modes: ReaderMode[] = ["read", "study"];
-  const modeBtns = modes.map((m) => {
-    const b = h("button", { type: "button", "aria-pressed": "false" }, m === "read" ? "Read" : "Study");
-    // Focus is the first button, so pressing it again while it is on leaves Focus.
-    b.addEventListener("click", () => setMode(m === "read" && isFocus() ? "study" : m));
-    return b;
-  });
-  const modeSwitch = h("div", { class: "segmented", role: "group", "aria-label": "Mode" }, modeBtns);
-  function setMode(m: ReaderMode) {
-    if (prefs.reading.mode !== m) setPrefs({ reading: { ...prefs.reading, mode: m } });
-  }
-  // For a note or a sermon the first button is Focus: only that page shows (no rail, sidebar or other panes) and it stays editable.
-  // The shell hides what is around the page while this is on (style.css); Esc or the same button leaves.
+  // Reader and Study are separate places on the left rail (shell/rail.ts); this view is the one reading area under both, so
+  // the Reader's book and position and Study's panes and tabs are both still here after switching. The mode is set by the rail.
+  // For a note or a sermon the Reader is Focus: only that page shows (no rail, sidebar or other panes) and it stays editable.
+  // The shell hides what is around the page while this is on (style.css); Esc leaves, to Study.
   const isFocus = () => focusing(prefs.reading.mode, grid.selectedKind());
+  const leaveFocus = h("button", { type: "button", class: "leave-focus", hidden: true, title: "Leave Focus and go to Study (Esc)", "aria-keyshortcuts": "Escape" }, "Leave Focus");
+  leaveFocus.addEventListener("click", () => {
+    navigate("study");
+    grid.focus();
+  });
   function syncMode() {
-    const rb = readButton(grid.selectedKind());
-    modeBtns[0].textContent = rb.label;
-    modeBtns[0].title = rb.title;
-    if (isFocus()) modeBtns[0].setAttribute("aria-keyshortcuts", "Escape");
-    else modeBtns[0].removeAttribute("aria-keyshortcuts");
-    modeBtns[1].title = "Study: panes and tabs side by side";
     const on = isFocus();
+    leaveFocus.hidden = !on;
     el.toggleAttribute("data-focus", on);
     document.querySelector(".shell")?.toggleAttribute("data-focus", on && !el.hidden);
     aaBtn.hidden = (prefs.reading.mode !== "read" || on) && !showsBook();
@@ -69,7 +59,7 @@ export function readerView() {
     if (e.key !== "Escape" || e.defaultPrevented || e.ctrlKey || e.altKey || e.metaKey || e.shiftKey || !isFocus() || el.hidden) return;
     if (popoverOpen() || document.querySelector("dialog[open]")) return;
     e.preventDefault();
-    setMode("study");
+    navigate("study");
     grid.focus();
   });
 
@@ -129,7 +119,7 @@ export function readerView() {
   }
 
   const bar = h("div", { class: "topbar", role: "group", "aria-label": "Reader" },
-    modeSwitch, findBtn, findForm, aaBtn, controls, gridBtn, h("span", { class: "spacer" }), moreBtn);
+    leaveFocus, findBtn, findForm, aaBtn, controls, gridBtn, h("span", { class: "spacer" }), moreBtn);
 
   const el = h("div", { class: "view reader" },
     h("h1", { class: "sr-only" }, "Reader"),
@@ -141,7 +131,6 @@ export function readerView() {
     const r = prefs.reading;
     el.dataset.mode = r.mode;
     queueMicrotask(fit);
-    modeBtns.forEach((b, i) => b.setAttribute("aria-pressed", String(modes[i] === r.mode)));
     syncMode();
     gridBtn.hidden = gridButtonPlace(r.mode, prefs.rail) !== "toolbar";
     el.style.setProperty("--text-size", `${r.size / 100}`);

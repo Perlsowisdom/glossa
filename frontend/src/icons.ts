@@ -5,6 +5,7 @@ const PATHS: Record<string, string> = {
   search: '<circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/>',
   library: '<path d="M4 4h4v16H4zM10 4h4v16h-4z"/><path d="M15.2 5.4l3.6-1 3 15.2-3.6 1z"/>',
   reader: '<path d="M3 5.5C5.5 4.5 9 4.5 12 6.5c3-2 6.5-2 9-1V19c-2.5-1-6-1-9 1-3-2-6.5-2-9-1z"/><path d="M12 6.5V20"/>',
+  study: '<rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M12 4.5v15M12 12h8.5"/>',
   work: '<path d="M4 4h10l4 4v12H4z"/><path d="M14 4v4h4"/><path d="M7.5 12.5h7M7.5 16h5"/>',
   grid: '<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 12h16M12 4v16"/>',
   sliders: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',

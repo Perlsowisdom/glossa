@@ -28,7 +28,7 @@ brief (T34, widened to the whole interface).
 
 ## Reader
 
-- **Read and Study** switch in the reader toolbar.
+- **Reader** and **Study** are two icons on the left rail (Alt+3 and Alt+4), over one reading area that keeps each view's place.
 - A magnifier next to the switch searches within what is open.
 - Read mode reads any library book, not only Bibles. For a note or sermon the same control is **Focus**: only the page shows
   (no rail, sidebar or other panes), it stays editable, and Esc or the control leaves it.

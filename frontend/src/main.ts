@@ -16,8 +16,8 @@ import { closeMarking } from "./marking";
 import { keepNativeMenuForWriting } from "./spellcheck";
 import { rail } from "./shell/rail";
 import { rightRail } from "./shell/rightrail";
-import { PLACES, PlaceId, isView, placeForKey, placeOf, viewLabel } from "./shellwords";
-import { applyTheme, loadPref, onPrefs, prefs, savePref, setNavigator } from "./state";
+import { PLACES, PlaceId, ReaderMode, isView, modeOfRoute, placeForKey, placeOf, readingRoute, viewKey, viewLabel } from "./shellwords";
+import { applyTheme, loadPref, onPrefs, prefs, savePref, setNavigator, setPrefs } from "./state";
 import { binView } from "./views/bin";
 import { biblesView } from "./views/bibles";
 import { fromLogosView } from "./views/fromlogos";
@@ -103,7 +103,12 @@ function show(target: string, focus = false) {
   let [id, ...rest] = target.split("/");
   let sub = rest.join("/");
   if (id === "commands") [id, sub] = ["settings", "commands"];
-  if (!makers[id]) [id, sub] = ["reader", ""];
+  if (!makers[viewKey(id)]) [id, sub] = ["reader", ""];
+  // Reader and Study are two places over one reading area. A route that only says "reader" goes to the one used last; "study"
+  // and the Reader and Study icons name theirs, and showing one keeps it as the mode for the next time (and the next start).
+  id = readingRoute(id, prefs.reading.mode);
+  const mode = modeOfRoute(id);
+  if (mode) setReadingMode(mode);
   // An address inside a view (#sermons/<id>, #settings/model) is kept for the view to open.
   if (sub && !location.hash.startsWith(`#${id}/${sub}`)) history.replaceState(null, "", `#${id}/${sub}`);
   // Choosing Sermons or All notes itself (not an address change) while one item or folder is open means the whole list:
@@ -114,13 +119,14 @@ function show(target: string, focus = false) {
   closeMarking();
 
   const place = placeOf(id);
-  const v = view(id);
+  const key = viewKey(id);
+  const v = view(key);
   const again = current === id;
   current = id;
   // My work comes back to the folder or tag it showed.
   last[place.id] = (id === "notes" || id === "sermons") && sub ? `${id}/${sub}` : id;
   savePref(LAST_KEY, last);
-  for (const [vid, x] of views) x.el.hidden = vid !== id;
+  for (const [vid, x] of views) x.el.hidden = vid !== key;
   // Focus (reader.ts) hides the rail and sidebar only while the Reader is shown.
   if (id !== "reader") document.querySelector(".shell")?.removeAttribute("data-focus");
   const nav = placeNav(place.id);
@@ -148,7 +154,13 @@ function show(target: string, focus = false) {
   if (focus) (v.focus ? v.focus() : main.focus());
 }
 
+function setReadingMode(m: ReaderMode) {
+  if (prefs.reading.mode !== m) setPrefs({ reading: { ...prefs.reading, mode: m } });
+}
+
 function goPlace(p: PlaceId, focus = true) {
+  // The Reader icon means the Reader even when the last view was Study.
+  if (p === "reader") setReadingMode("read");
   const place = PLACES.find((x) => x.id === p)!;
   const want = last[p];
   show(want && place.views.some((v) => v.id === want.split("/")[0]) ? want : place.views[0].id, focus);
@@ -200,7 +212,7 @@ function boot(tries = 10) {
     if (ctrl && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "p") {
       const taken = e.defaultPrevented; // a pane that can print has already printed
       e.preventDefault();
-      if (!taken) views.get(current)?.print?.();
+      if (!taken) views.get(viewKey(current))?.print?.();
       return;
     }
     if (e.key === "F6" && !ctrl && !e.altKey) {
@@ -224,6 +236,7 @@ function boot(tries = 10) {
   });
   // Links in reports and saved notes are app addresses such as #passage/Rom.8.28 (views/report.ts).
   window.addEventListener("hashchange", () => {
+    if (location.hash.slice(1).split("/")[0] === "reader") setReadingMode("read"); // a link to #reader names the Reader
     if (!follow(location.hash)) show(location.hash.slice(1));
   });
   // Files and folders dropped on the window are added to the library.

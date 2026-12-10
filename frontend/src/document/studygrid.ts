@@ -151,9 +151,33 @@ export function studyGrid(o: StudyGridOptions) {
     parent.replaceChildren(...kids);
   }
 
+  // Taking a pane out of the page and putting it back (Reader to Study and back) resets how far its book is scrolled. So the
+  // scroll of everything inside is noted when leaving a view and put back on returning to it: each view keeps its place.
+  const scrolled = new WeakMap<Element, { read?: number; study?: number }>();
+  let drawn: "read" | "study" | null = null;
+  function noteScroll(m: "read" | "study") {
+    for (const e of el.querySelectorAll<HTMLElement>("*")) {
+      if (e.scrollTop > 0 || scrolled.has(e)) scrolled.set(e, { ...scrolled.get(e), [m]: e.scrollTop });
+    }
+  }
+  function restoreScroll(m: "read" | "study") {
+    const put = () => {
+      for (const e of el.querySelectorAll<HTMLElement>("*")) {
+        const top = scrolled.get(e)?.[m];
+        if (top !== undefined && e.scrollTop !== top) e.scrollTop = top;
+      }
+    };
+    put();
+    requestAnimationFrame(put);
+  }
+
   function draw() {
     const read = o.mode() === "read";
-    el.dataset.mode = read ? "read" : "study";
+    const now = read ? "read" : "study";
+    const switching = drawn !== null && drawn !== now;
+    if (switching) noteScroll(drawn!);
+    drawn = now;
+    el.dataset.mode = now;
     const sel = findPane(g, g.selected)?.pane ?? panes(g)[0];
     if (!sel) {
       for (const [id, m] of mounted) { m.view.destroy(); mounted.delete(id); }
@@ -209,6 +233,7 @@ export function studyGrid(o: StudyGridOptions) {
     }
     syncControls();
     syncPassage();
+    if (switching) restoreScroll(now);
     document.dispatchEvent(new Event("glossa:pane-changed"));
   }
 
@@ -720,7 +745,7 @@ export function studyGrid(o: StudyGridOptions) {
       togglePopover(anchor, presetPicker, { label: "Grid presets", side: anchor.closest(".rail") ? "right" : "below" });
     },
     selectedView,
-    // The kind of the selected pane's current tab (note, sermon, bible…), for the Read | Study switch.
+    // The kind of the selected pane's current tab (note, sermon, bible…), for Focus.
     selectedKind: (): string | undefined => {
       const p = findPane(g, g.selected)?.pane;
       return p ? activeTab(p)?.kind : undefined;
