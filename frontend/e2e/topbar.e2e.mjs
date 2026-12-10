@@ -25,8 +25,7 @@ async function twoPanes(t) {
   await page.evaluate(() => { localStorage.removeItem("glossa.grid"); location.hash = "#reader"; });
   await page.reload();
   await page.waitForSelector(".grid-pane", { timeout: 15000 });
-  const study = page.locator(".topbar button", { hasText: /^Study$/ }).first();
-  if ((await study.getAttribute("aria-pressed")) !== "true") await study.click();
+  await t.showMode("Study");
   await openFromLibrary(t, EPUB_TITLE, "Open in Study");
   await page.locator(".grid-pane:visible .book-text p").first().waitFor({ timeout: 15000 });
   await page.locator(".rail-grid:visible, .topbar [aria-label='Grid presets']:visible").first().click();

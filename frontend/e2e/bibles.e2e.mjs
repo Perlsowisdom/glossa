@@ -10,8 +10,7 @@ export default [
       const { page } = t;
       await t.reset();
       await page.evaluate(() => { location.hash = "#passage/John.3"; });
-      const study = page.locator(".topbar button", { hasText: /^Study$/ }).first();
-      if ((await study.getAttribute("aria-pressed")) !== "true") await study.click();
+      await t.showMode("Study");
       const ver = page.locator(".grid-tab.on .grid-tab-ver:visible").first();
       await ver.waitFor({ timeout: 15000 });
       await ver.click();

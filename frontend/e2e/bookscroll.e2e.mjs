@@ -56,8 +56,7 @@ async function closeTabs(t) {
     await tab.dispatchEvent("auxclick", { button: 1 });
     await page.waitForTimeout(100);
   }
-  const study = page.locator("button", { hasText: /^Study$/ }).first();
-  if (await study.count()) await study.click().catch(() => {});
+  await t.showMode("Study").catch(() => {});
   await t.app.resize(1480, 950).catch(() => {});
 }
 

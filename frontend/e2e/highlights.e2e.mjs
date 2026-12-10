@@ -20,8 +20,7 @@ export async function readRom12(t, ...verses) {
     for (const h of await app.run("highlight.list", { ref: `Rom 12:${n}` })) await app.run("highlight.delete", { id: h.id });
   }
   await page.evaluate(() => { location.hash = "#passage/Rom.12"; });
-  const read = page.locator(".shell button, header button", { hasText: /^Read$/ }).first();
-  if (await read.getAttribute("aria-pressed") !== "true") await read.click();
+  await t.showMode("Reader");
   await page.waitForFunction(() => [...document.querySelectorAll(".doc-bible .vt[data-tb]")].some((e) => e.offsetParent && e.dataset.tb === "45012012"), null, { timeout: 15000 });
   // Repaint after the clean-up, as the app does after any change to highlights.
   await page.evaluate(() => document.dispatchEvent(new Event("glossa:marks-changed")));

@@ -62,8 +62,7 @@ export async function closeBooks(t) {
     await tab.dispatchEvent("auxclick", { button: 1 });
     await page.waitForTimeout(100);
   }
-  const study = page.locator("button", { hasText: /^Study$/ }).first();
-  if (await study.count()) await study.click().catch(() => {});
+  await t.showMode("Study").catch(() => {});
   await page.waitForTimeout(200);
 }
 
@@ -105,7 +104,7 @@ async function dragOver(t, el) {
 async function chooseLayout(t, which) {
   const { page } = t;
   await page.evaluate(() => { location.hash = "#reader"; });
-  if (!(await page.locator(".aa-btn:visible").count())) await page.locator(".topbar button", { hasText: /^Read$/ }).first().click();
+  if (!(await page.locator(".aa-btn:visible").count())) await t.showMode("Reader");
   await page.locator(".aa-btn:visible").first().click();
   await page.getByRole("radiogroup", { name: "Books" }).locator("label", { hasText: which }).click();
   await page.keyboard.press("Escape");

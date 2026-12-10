@@ -1,4 +1,5 @@
 // docs/editor-behaviour.md, "Inserting Bible text, references and highlights", in the real app.
+import { showMode } from "./helpers.mjs";
 
 async function insertMenu(t, label) {
   await t.page.click(`${t.root} [data-tool=insert]`);
@@ -20,7 +21,7 @@ const chips = (t) => t.editor().locator(".ref-chip");
 // readMode shows the Reader in Read mode (an earlier check may have left the Study grid on a note).
 async function readMode(page, hash) {
   await page.evaluate((h) => { location.hash = h; }, hash);
-  await page.locator(".shell button, header button", { hasText: /^Read$/ }).first().click();
+  await showMode(page, "Reader");
   await page.waitForSelector(".verse .vnum", { timeout: 10000 });
 }
 
@@ -64,7 +65,7 @@ export default [
       await t.page.evaluate((id) => { location.hash = `#notes/note/${id}`; }, n.id);
       await t.current(".note-page");
       await t.page.locator("[data-e2e=current] .rich-text .ref-chip").click();
-      await t.page.waitForFunction(() => location.hash.startsWith("#reader") && !!document.querySelector(".study-grid, .grid-body"), null, { timeout: 8000 });
+      await t.page.waitForFunction(() => /^#(reader|study)/.test(location.hash) && !!document.querySelector(".study-grid, .grid-body"), null, { timeout: 8000 });
       await t.page.waitForTimeout(800);
       const places = await t.page.locator("input").evaluateAll((els) => els.filter((e) => e.offsetParent).map((e) => e.value));
       t.assert.ok(places.some((v) => /Romans 8/.test(v)), `the Study grid shows Romans 8 (place boxes: ${places})`);
