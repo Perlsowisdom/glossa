@@ -8,6 +8,7 @@ import { installedBibles } from "../bibles";
 import type { Book } from "../helpers";
 import type { Tab, TabSpec } from "./grid";
 import type { MarkScope } from "../highlightspanel";
+import type { SpeechSource } from "../readaloud";
 
 export interface DocHost {
   tab(): Tab;
@@ -39,6 +40,7 @@ export interface DocView {
   tools?: HTMLElement; // extra controls in the pane's bar
   menu?: DocMenu;
   refChanged?(ref: string): void;
+  speech?: SpeechSource; // Read aloud: what this document offers to be read (readaloud.ts)
   markScope?(): MarkScope | null; // where its highlights are, for the sidebar's Highlights tool
   focus?(): void;
   destroy(): void;

@@ -20,6 +20,7 @@ import { editorInserts } from "./insertpop";
 import { citeStyleMenu } from "./citepicker";
 import { connectionMenu, watchMenu } from "./connectionentries";
 import { registerDoc } from "./activedoc";
+import { SpeechSource, SpeechUnit, blockUnits, speaking, stopIf, toggleReading } from "./readaloud";
 
 const SAVE_AFTER = 900;
 
@@ -49,6 +50,7 @@ export interface NotePage {
   destroy(): void;
   note(): Note | null;
   print(): void; // Print or save for this note
+  speech: SpeechSource; // Read aloud (readaloud.ts)
 }
 
 export function notePage(o: NotePageOptions): NotePage {
@@ -180,6 +182,20 @@ export function notePage(o: NotePageOptions): NotePage {
     });
   }
 
+  // Read aloud: the title, then each paragraph, heading and list item, in order.
+  const speech: SpeechSource = {
+    el,
+    label: "this note",
+    nothing: () => "Write something first: there is nothing in this note to read aloud.",
+    units() {
+      const out: SpeechUnit[] = [];
+      const t = tbox.value().trim();
+      if (t) out.push({ el: tbox.el, kind: "heading", text: t });
+      const root = edHost.querySelector("[contenteditable]") ?? edHost;
+      return [...out, ...blockUnits(root)];
+    },
+  };
+
   function buildMenu(b: HTMLElement) {
     const n = note;
     actionsMenu(b, "Note actions", [
@@ -188,6 +204,7 @@ export function notePage(o: NotePageOptions): NotePage {
       ["Turn into…", () => setTimeout(() => turnMenu(b), 0)],
       ["Citation style…", () => setTimeout(() => { if (n) void citeStyleMenu(b, n.id, () => editor?.refreshCites(true), (w) => msg.info(w)); else msg.info("Write something first."); }, 0)],
       ...conn.entries(n?.id ?? null, msg, save),
+      [speaking(speech) ? "Stop reading aloud" : "Read aloud", () => (speaking(speech) ? stopIf(speech) : void toggleReading(speech))],
       ["Print or export…", print],
       ["History", () => { if (n) void drawer.open(n); else msg.info("A new note has no history yet."); }],
       "-",
@@ -361,6 +378,7 @@ export function notePage(o: NotePageOptions): NotePage {
     el,
     note: () => note,
     print,
+    speech,
     focus: () => (note?.title || !tbox.value() ? (note ? editor?.focus() : tbox.focus()) : editor?.focus()),
     flush: save,
     destroy() {
@@ -369,6 +387,7 @@ export function notePage(o: NotePageOptions): NotePage {
         editor = null;
       });
       alive = false;
+      stopIf(speech);
       unregister();
       stopWork();
       window.removeEventListener("beforeunload", onUnload);

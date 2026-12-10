@@ -545,3 +545,7 @@ Pictures you put in a note or sermon stay in your library, on your computer. The
 are never sent to an AI provider: the assistant, the MCP server, the local API and plugins are told only
 `[picture: your caption]`. An SVG is cleaned of scripts and links to other places before it is kept, and the location data
 (Exif) of a JPEG or PNG is removed. A picture can be up to 10 MB.
+
+## Read aloud (T74)
+
+Speech is made on this computer by its own voices: nothing is sent anywhere or downloaded, and online voices are never used, so the licence gate does not apply.
