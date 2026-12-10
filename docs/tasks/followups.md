@@ -267,6 +267,17 @@ open was dropped, duplicates were merged, and the dates of the original notes ar
 - The reading beat sender and the follow-on-move code in `frontend/src/document/bookreading.ts` have no component or e2e test; a
   read shorter than one beat gap (about 15 s) is not recorded; a followed move lands on the paragraph, not the exact word.
 
+### User bug list (T69 to T71, 10 December 2026)
+
+- The `assistantdraft` e2e check fails on "nothing is installed before the person presses Install draft", on main before T71 too.
+  Find out whether the app or the check is wrong.
+- Typing `## ` at the start of a list item doesn't make it a heading; the heading menu or Ctrl+Alt+1/2/3 is needed. The sermon
+  outline doesn't count list headings.
+- Ctrl+T opens the + menu, as the + button does; a true empty "New tab" page would need a new tab kind.
+- There is no "Ask the assistant about this" button; `sidebar().askAbout(spec)` is ready for one.
+- Attached chat text is re-sent with every message while its chip is on (so removing it stops it); the chip shows the size.
+- In the notes sidebar, a search result can repeat a pinned note. "Linked to a book" means notes anchored in that book only.
+
 ## Fixed
 
 - Asked for by the user, 1 December 2026, all merged: T58 spellcheck in the app (`961b321`), T59 choose the book from
