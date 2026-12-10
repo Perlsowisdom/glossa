@@ -5,8 +5,10 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"log/slog"
 
 	"github.com/Perlsowisdom/glossa/internal/command"
+	"github.com/Perlsowisdom/glossa/internal/picture"
 	"github.com/Perlsowisdom/glossa/internal/store"
 )
 
@@ -326,7 +328,20 @@ func folderLive(tx *store.Tx, id string) bool {
 // Purged counts what a bin.purge removed for good.
 type Purged = Restored
 
+// binPurge deletes for good, then removes the pictures nothing uses any more (ADR 0021): one that another note or a note in the bin
+// still uses stays.
 func binPurge(ctx context.Context, env *command.Env, p BinParams) (Purged, error) {
+	out, err := purgeRows(ctx, env, p)
+	if err != nil {
+		return out, err
+	}
+	if _, err := picture.Collect(ctx, env.Store); err != nil {
+		slog.Warn("removing unused pictures failed", "error", err)
+	}
+	return out, nil
+}
+
+func purgeRows(ctx context.Context, env *command.Env, p BinParams) (Purged, error) {
 	if err := needStore(env); err != nil {
 		return Purged{}, err
 	}

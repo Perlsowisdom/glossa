@@ -26,6 +26,7 @@ import (
 	"github.com/Perlsowisdom/glossa/internal/lists"
 	"github.com/Perlsowisdom/glossa/internal/localapi"
 	"github.com/Perlsowisdom/glossa/internal/logosimport"
+	"github.com/Perlsowisdom/glossa/internal/picture"
 	"github.com/Perlsowisdom/glossa/internal/plan"
 	"github.com/Perlsowisdom/glossa/internal/plugin"
 	"github.com/Perlsowisdom/glossa/internal/problems"
@@ -70,6 +71,7 @@ func RegistryFull(dataDir string, s secrets.Store) (*command.Registry, *plugin.M
 	report.Register(r)
 	document.Register(r)
 	folder.Register(r)
+	picture.Register(r)
 	ccel.Register(r, filepath.Join(dataDir, "ccel"))
 	gutenberg.Register(r, filepath.Join(dataDir, "gutenberg"))
 	logosimport.Register(r)

@@ -110,6 +110,8 @@ func htmlBlocks(b *strings.Builder, bs []Block, opt Options) {
 			b.WriteString(`<hr>`)
 		case Handwriting:
 			fmt.Fprintf(b, `<div class="xd-par xd-ink">%s</div>`, bl.Ink.svg())
+		case PictureBlock:
+			b.WriteString(htmlPicture(bl.Pic))
 		case Bibliography:
 			// replaced by the entries when the citations are rendered
 		default:
@@ -248,6 +250,9 @@ func CSS(o Options, title string) string {
 .xdoc table.xd-par th.xd-n, .xdoc table.xd-par td.xd-n { width: 2.2em; padding-left: 0; }
 .xdoc .xd-ink { margin: .4em 0 .8em; break-inside: avoid; }
 .xdoc .xd-ink svg { display: block; width: 100%%; height: auto; }
+.xdoc .xd-pic { margin: .4em 0 .8em; text-align: center; break-inside: avoid; }
+.xdoc .xd-pic img { max-width: 100%%; height: auto; }
+.xdoc .xd-pic figcaption { font-size: .85em; font-style: italic; color: #444; }
 .xdoc table.xd-par tr { break-inside: avoid; }
 .xdoc table.xd-table th, .xdoc table.xd-table td { border: 1px solid #bbb; padding: .25em .45em; }
 .xdoc table.xd-table th { background: #f2f2f2; }

@@ -102,6 +102,7 @@ func (s *service) build(ctx context.Context, env *command.Env, sources []Source,
 		}
 		drafts = append(drafts, ds...)
 	}
+	bd.loadPictures(drafts)
 	out := &built{action: act, owners: bd.order, taken: map[*owner]int{}, warnings: bd.warn, cuts: []string{}}
 	for _, d := range drafts {
 		p, info := out.apply(d)

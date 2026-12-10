@@ -16,7 +16,7 @@ import (
 
 // Tables that hold this device's own sync bookkeeping or identity. They are never logged or synced.
 func localOnlyTable(name string) bool {
-	return name == "changes" || name == "devices" || name == "reading_sessions" || strings.HasPrefix(name, "sync_")
+	return name == "changes" || name == "devices" || name == "reading_sessions" || name == "picture_data" || strings.HasPrefix(name, "sync_")
 }
 
 // perDeviceTable is a table whose rows describe one device: paths on its disks. Writes to it are

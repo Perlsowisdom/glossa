@@ -14,6 +14,7 @@ import (
 
 	"github.com/Perlsowisdom/glossa/internal/command"
 	"github.com/Perlsowisdom/glossa/internal/command/core"
+	"github.com/Perlsowisdom/glossa/internal/picture"
 	"github.com/Perlsowisdom/glossa/internal/store"
 )
 
@@ -186,6 +187,7 @@ func writeExport(ctx context.Context, s *store.Store, out sink, groups map[strin
 	}
 	counts := map[string]int{}
 	items := map[string]bool{}
+	pics := map[string]bool{}
 	var used []objType
 	for _, t := range objTypes {
 		if !groups[t.group] {
@@ -197,7 +199,7 @@ func writeExport(ctx context.Context, s *store.Store, out sink, groups map[strin
 		}
 		used = append(used, t)
 		for _, row := range rows {
-			if err := writeObject(out, t, row, anchors, items); err != nil {
+			if err := writeObject(out, t, row, anchors, items, pics); err != nil {
 				return nil, err
 			}
 			counts[t.name]++
@@ -209,6 +211,9 @@ func writeExport(ctx context.Context, s *store.Store, out sink, groups map[strin
 		}
 		used = append(used, itemType)
 	}
+	if err := writePictures(ctx, s, out, pics, counts); err != nil {
+		return nil, err
+	}
 	if err := writeJSON(out, "types.json", typesJSON(used)); err != nil {
 		return nil, err
 	}
@@ -219,6 +224,27 @@ func writeExport(ctx context.Context, s *store.Store, out sink, groups map[strin
 		}
 	}
 	return counts, writeManifest(ctx, s, out, sn, counts, history, changes)
+}
+
+// writePictures writes the pictures the exported notes and sermons use, as pictures/<id>.<ext>, so a note's text and its
+// pictures travel together. A picture this device does not have yet (it is still on its way) is skipped.
+func writePictures(ctx context.Context, s *store.Store, out sink, pics map[string]bool, counts map[string]int) error {
+	ids := make([]string, 0, len(pics))
+	for id := range pics {
+		ids = append(ids, id)
+	}
+	sort.Strings(ids)
+	for _, id := range ids {
+		info, data, ok, err := picture.Bytes(ctx, s, id)
+		if err != nil || !ok {
+			continue
+		}
+		if err := out.write("pictures/"+id+"."+picture.ExtFor(info.Mime), data); err != nil {
+			return err
+		}
+		counts["picture"]++
+	}
+	return nil
 }
 
 func loadAnchors(ctx context.Context, sn *snapshot) (map[string]store.Row, error) {
@@ -233,7 +259,7 @@ func loadAnchors(ctx context.Context, sn *snapshot) (map[string]store.Row, error
 	return m, nil
 }
 
-func writeObject(out sink, t objType, row store.Row, anchors map[string]store.Row, items map[string]bool) error {
+func writeObject(out sink, t objType, row store.Row, anchors map[string]store.Row, items, pics map[string]bool) error {
 	id := objectID(t, row)
 	props := map[string]any{"id": id, "type": t.name}
 	body := ""
@@ -241,6 +267,9 @@ func writeObject(out sink, t objType, row store.Row, anchors map[string]store.Ro
 	for _, f := range t.fields {
 		if f.kind == fBody {
 			body, hasBody = fmt.Sprint(row[f.col]), true
+			for _, id := range picture.IDs(body) {
+				pics[id] = true
+			}
 			continue
 		}
 		v, err := encodeValue(f, row[f.col])
@@ -308,7 +337,7 @@ func writeItems(ctx context.Context, sn *snapshot, out sink, want map[string]boo
 		if !want[r["id"].(string)] {
 			continue
 		}
-		if err := writeObject(out, itemType, r, nil, nil); err != nil {
+		if err := writeObject(out, itemType, r, nil, nil, map[string]bool{}); err != nil {
 			return err
 		}
 		counts["item"]++

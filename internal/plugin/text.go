@@ -12,6 +12,7 @@ import (
 	"github.com/dop251/goja"
 
 	"github.com/Perlsowisdom/glossa/internal/command"
+	"github.com/Perlsowisdom/glossa/internal/picture"
 )
 
 // glossa.text (the text.read permission, T67a): a plugin reads a Bible passage or part of a library book. The text is the result of
@@ -72,7 +73,7 @@ func (t registryText) run(ctx context.Context, id string, params map[string]any)
 	if err != nil {
 		return nil, plainFail(err)
 	}
-	back, err := json.Marshal(gated)
+	back, err := json.Marshal(picture.Redact(gated))
 	if err != nil {
 		return nil, err
 	}

@@ -17,6 +17,7 @@ import (
 	"github.com/Perlsowisdom/glossa/internal/command"
 	"github.com/Perlsowisdom/glossa/internal/command/core"
 	"github.com/Perlsowisdom/glossa/internal/integrations/secrets"
+	"github.com/Perlsowisdom/glossa/internal/picture"
 	"github.com/Perlsowisdom/glossa/internal/store"
 )
 
@@ -264,7 +265,7 @@ func (r registryItems) Run(ctx context.Context, id string, params any) (json.Raw
 		}
 		return nil, err
 	}
-	return json.Marshal(res)
+	return json.Marshal(picture.Redact(res))
 }
 
 func (m *Manager) services(e entry, env *command.Env) *Services {

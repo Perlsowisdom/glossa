@@ -191,6 +191,19 @@ func (s *service) make(ctx context.Context, env *command.Env, p MakeParams) (Mak
 	}
 	var data []byte
 	warnings := []string{}
+	var path string
+	if p.Print {
+		path, err = s.printTarget(b.doc.Title)
+	} else if p.Format == "pdf" || p.Format == "docx" || p.Format == "html" || p.Format == "md" {
+		path, err = s.target(p.Path, b.doc.Title, p.Format, p.Replace)
+	}
+	if err != nil {
+		return MakeResult{}, err
+	}
+	if p.Format == "md" {
+		// The pictures go in a folder beside the file, named after it.
+		b.doc.PicDir = strings.TrimSuffix(filepath.Base(path), filepath.Ext(path)) + " pictures"
+	}
 	switch p.Format {
 	case "pdf":
 		data, warnings, err = PDF(b.doc)
@@ -206,17 +219,14 @@ func (s *service) make(ctx context.Context, env *command.Env, p MakeParams) (Mak
 	if err != nil {
 		return MakeResult{}, err
 	}
-	var path string
-	if p.Print {
-		path, err = s.printTarget(b.doc.Title)
-	} else {
-		path, err = s.target(p.Path, b.doc.Title, p.Format, p.Replace)
-	}
-	if err != nil {
-		return MakeResult{}, err
-	}
 	if err := writeFile(path, data); err != nil {
 		return MakeResult{}, err
+	}
+	if p.Format == "md" {
+		if err := writePictureFiles(filepath.Join(filepath.Dir(path), b.doc.PicDir), PictureFiles(b.doc)); err != nil {
+			os.Remove(path)
+			return MakeResult{}, err
+		}
 	}
 	if err := b.record(ctx, env, "export.make", s.today()); err != nil {
 		os.Remove(path)
@@ -330,4 +340,14 @@ func (b *built) record(ctx context.Context, env *command.Env, cmd, day string) e
 		}
 		return nil
 	})
+}
+
+// writePictureFiles puts a Markdown export's pictures in their folder (made only when there are any).
+func writePictureFiles(dir string, files []PictureFile) error {
+	for _, f := range files {
+		if err := writeFile(filepath.Join(dir, f.Name), f.Data); err != nil {
+			return err
+		}
+	}
+	return nil
 }

@@ -37,6 +37,7 @@ const (
 	Rule         // a divider line
 	Handwriting  // a page of ink strokes (Block.Ink)
 	Bibliography // where the document's bibliography goes, until it is rendered
+	PictureBlock // a picture from the library (Block.Pic)
 )
 
 // Block is one paragraph-like unit.
@@ -49,6 +50,7 @@ type Block struct {
 	Spans []Span
 	Table *Grid
 	Ink   *Ink
+	Pic   *Pic
 	Hang  bool // a hanging indent (a bibliography entry)
 }
 
@@ -81,6 +83,8 @@ type Doc struct {
 	Pieces []Piece
 	Opt    Options
 	Notes  []Note // the footnotes of a note-style citation, in order
+	// PicDir is the folder a Markdown export links its pictures from, beside the file ("pictures" when empty).
+	PicDir string
 }
 
 func plain(s string) []Span {
