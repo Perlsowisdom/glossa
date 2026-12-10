@@ -18,6 +18,7 @@ import {
   selectPane, selectTab, setLinked, setRef, shape, updateTab,
 } from "./grid";
 import { DRAG_TYPE, dragging, setDragging } from "./drag";
+import { ClosedTab, closedBetween, remember, reopen } from "./closedtabs";
 import { setSelectedView } from "../gridhook";
 import { mountDoc } from "./mount";
 import { DocHost, DocView, followsPassage, tabLabel } from "./view";
@@ -72,6 +73,7 @@ export function studyGrid(o: StudyGridOptions) {
   const splitEls = new Map<string, HTMLElement>(); // a split's element is kept, so redraws do not reset panes' scroll
   const mounted = new Map<string, Mounted>();
   let syncing = false;
+  let closed: ClosedTab[] = []; // the last tabs closed, newest last (closedtabs.ts)
   let rendering = false;
   let again = false;
 
@@ -79,6 +81,8 @@ export function studyGrid(o: StudyGridOptions) {
   // mounts) is drawn straight after.
   function setGrid(n: Grid | null) {
     if (!n || n === g) return;
+    // Every way a tab goes away (its ×, Delete, a middle click, closing the pane) passes here, so Ctrl+Shift+T knows them all.
+    closed = remember(closed, closedBetween(g, n));
     g = n;
     savePref(GRID_KEY, g);
     render();
@@ -381,7 +385,7 @@ export function studyGrid(o: StudyGridOptions) {
 
   function paneUI(paneId: string): PaneUI {
     const tabs = h("div", { class: "grid-tabs", role: "tablist", "aria-label": "Tabs" });
-    const plus = h("button", { type: "button", class: "icon-btn grid-plus", "aria-label": "New tab", title: "New tab", "aria-haspopup": "menu", "aria-expanded": "false" }, icon("plus"));
+    const plus = h("button", { type: "button", class: "icon-btn grid-plus", "aria-label": "New tab", title: "New tab (Ctrl+T)", "aria-haspopup": "menu", "aria-expanded": "false", "aria-keyshortcuts": "Control+T" }, icon("plus"));
     plus.addEventListener("click", () => togglePopover(plus, () => newTabMenu(paneId), { label: "New tab", side: "below", menu: true }));
     const place = h("div", { class: "grid-place" });
     const tools = h("div", { class: "grid-tools" });
@@ -675,6 +679,25 @@ export function studyGrid(o: StudyGridOptions) {
     });
   }
 
+  // Ctrl+T is the + button's menu for the selected pane, Ctrl+Shift+T brings back the last closed tab. They work in Study,
+  // where the tabs are; Read mode draws no tabs.
+  document.addEventListener("keydown", (e) => {
+    if (!(e.ctrlKey || e.metaKey) || e.altKey || e.key.toLowerCase() !== "t" || o.mode() !== "study" || el.offsetParent === null) return;
+    e.preventDefault();
+    if (e.repeat) return;
+    if (e.shiftKey) {
+      const back = reopen(g, closed);
+      if (!back) return;
+      closed = back.list;
+      setGrid(back.grid);
+      focusSelected();
+    } else {
+      const plus = uis.get(g.selected)?.el.querySelector<HTMLButtonElement>(".grid-plus");
+      if (plus) plus.click();
+      else setGrid(openTab(g, o.defaultTab())); // nothing is open: the grid's own first tab
+    }
+  });
+
   render();
   setSelectedView(selectedView);
 
@@ -691,6 +714,11 @@ export function studyGrid(o: StudyGridOptions) {
       togglePopover(anchor, presetPicker, { label: "Grid presets", side: anchor.closest(".rail") ? "right" : "below" });
     },
     selectedView,
+    // The kind of the selected pane's current tab (note, sermon, bible…), for the Read | Study switch.
+    selectedKind: (): string | undefined => {
+      const p = findPane(g, g.selected)?.pane;
+      return p ? activeTab(p)?.kind : undefined;
+    },
     focus: focusSelected,
     empty: () => panes(g).length === 0,
   };

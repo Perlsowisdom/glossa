@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { normalizeRail, normalizeTools, stepSize } from "./shellwords";
+import { focusing, normalizeRail, normalizeTools, stepSize } from "./shellwords";
 
 describe("rail preferences", () => {
   it("keeps valid values and drops the rest", () => {
@@ -27,3 +27,12 @@ describe("reading preferences", () => {
   });
 });
 
+
+describe("Focus", () => {
+  it("is Read mode on a note or sermon only; books and Bibles keep Read, and Study mode never focuses", () => {
+    expect(focusing("read", "note")).toBe(true);
+    expect(focusing("read", "sermon")).toBe(true);
+    for (const kind of ["bible", "book", "commentary", "list", "library", "work", undefined]) expect(focusing("read", kind)).toBe(false);
+    expect(focusing("study", "note")).toBe(false);
+  });
+});

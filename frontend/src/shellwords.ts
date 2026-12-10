@@ -86,6 +86,24 @@ export function toggleHidden(p: RailPrefs, id: PlaceId, hide: boolean): RailPref
   return { ...p, hidden: HIDEABLE.filter((x) => hidden.includes(x)) };
 }
 
+// Read mode is for books and Bibles. For something you write, a note or a sermon, the same control is Focus: only that
+// page shows, and it can still be edited.
+export function isWriting(kind: string | undefined): boolean {
+  return kind === "note" || kind === "sermon";
+}
+
+// focusing says whether the Reader is in Focus: Read mode on a note or a sermon.
+export function focusing(mode: ReaderMode, kind: string | undefined): boolean {
+  return mode === "read" && isWriting(kind);
+}
+
+// The first button of the Read | Study switch, for what the selected tab is.
+export function readButton(kind: string | undefined): { label: string; title: string } {
+  return isWriting(kind)
+    ? { label: "Focus", title: "Focus: show only this page, to write without distractions. Esc leaves." }
+    : { label: "Read", title: "Read: show the selected pane alone" };
+}
+
 // Where the grid presets button goes in Study mode: on the rail (the default), or in the Reader's
 // top bar when the setting is off. Read mode has no grid.
 export function gridButtonPlace(mode: ReaderMode, p: RailPrefs): "rail" | "toolbar" | null {

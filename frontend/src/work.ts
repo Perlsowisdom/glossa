@@ -5,7 +5,7 @@
 import { Message, run } from "./api";
 import { button, h } from "./dom";
 import { icon } from "./icons";
-import { openPopover } from "./popover";
+import { closePopover, openPopover } from "./popover";
 import { DRAG_TYPE } from "./document/drag";
 import type { TabSpec } from "./document/grid";
 import { FolderRow, folderPath, moveTargets } from "./workwords";
@@ -43,8 +43,10 @@ export function workChanged(): void {
   document.dispatchEvent(new Event(CHANGED));
 }
 
-export function onWorkChanged(fn: () => void): void {
+// onWorkChanged runs fn each time work changes; the function it returns stops listening (a page that closes must).
+export function onWorkChanged(fn: () => void): () => void {
   document.addEventListener(CHANGED, fn);
+  return () => document.removeEventListener(CHANGED, fn);
 }
 
 // moveItem files a note or sermon in a folder ("" for none) and says so.
@@ -65,7 +67,7 @@ export function moveMenu(anchor: HTMLElement, msg: Message, item: WorkItem): voi
   const targets = moveTargets(folderRows);
   const body = h("div", { class: "menu-list move-menu" },
     h("p", { class: "pop-title" }, "Move to folder"),
-    targets.length === 1 ? h("p", { class: "hint move-none" }, "No folders yet. Make one with + beside Folders.") : null,
+    targets.length === 1 ? h("p", { class: "hint move-none" }, "No folders yet. Make one below.") : null,
     targets.map((t) => {
       const here = (item.folder_id ?? "") === t.id;
       return button(t.label, () => void moveItem(msg, item, t.id), {
@@ -75,7 +77,35 @@ export function moveMenu(anchor: HTMLElement, msg: Message, item: WorkItem): voi
   for (const [i, b] of [...body.querySelectorAll("button")].entries()) {
     b.prepend(icon(targets[i].id ? "folder" : "notes"));
   }
+  // A folder can be made here, so a note or sermon that needs a new one does not send the writer elsewhere first.
+  const fresh = button("New folder…", () => setTimeout(() => newFolderForm(anchor, msg, item), 0), { class: "move-new" });
+  fresh.prepend(icon("plus"));
+  body.append(h("hr", { class: "menu-sep" }), fresh);
   openPopover(anchor, body, { label: `Move ${item.title} to a folder`, menu: true, className: "move-pop" });
+}
+
+// newFolderForm asks for a name, makes the folder at the top level and files the item in it.
+function newFolderForm(anchor: HTMLElement, msg: Message, item: WorkItem): void {
+  const input = h("input", { type: "text", class: "new-folder-name", placeholder: "Folder name", "aria-label": "Name of the new folder", maxlength: "120", autocomplete: "off" });
+  const ok = h("button", { type: "submit", class: "primary" }, "Make and move");
+  const form = h("form", { class: "pop-body new-folder" },
+    h("p", { class: "pop-title" }, `New folder for ${item.title}`), input, h("div", { class: "row" }, ok));
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const name = input.value.trim();
+    if (!name) { input.focus(); return; }
+    ok.disabled = true;
+    const f = await msg.attempt(() => run<{ id: string }>("folder.create", { name }));
+    ok.disabled = false;
+    if (!f) return;
+    await loadFolders();
+    closePopover(true);
+    // The folder is there whether or not the move works, so every list shows it.
+    workChanged();
+    await moveItem(msg, item, f.id);
+  });
+  openPopover(anchor, form, { label: "New folder", className: "move-pop" });
+  input.focus();
 }
 
 // Dragging ------------------------------------------------------------------------------------------
