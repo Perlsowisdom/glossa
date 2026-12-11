@@ -193,6 +193,7 @@ export interface Module {
   books: string[];
   licence: Licence;
   source: string;
+  interlinear?: string; // "ready" for a STEPBible text with transliteration and lemma, "old" for one installed before them
 }
 
 export interface Ref {

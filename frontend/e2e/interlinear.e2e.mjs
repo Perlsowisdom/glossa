@@ -1,0 +1,357 @@
+// T75b (F3): the interlinear display. Runs in the real app on the scratch library. The Hebrew and Greek modules are small
+// test modules built from word lines in the STEPBible format that internal/bible/step_fixture_test.go writes (no download,
+// no real data): TAHOT with Genesis 1 and a generated Psalm 119, TAGNT with John 1 and a generated John 6, and a copy of
+// the Greek text as the importer made it before the interlinear change. The reinstall button is checked against a stub of
+// bible.get, so nothing is fetched.
+
+import { execFileSync } from "node:child_process";
+import { mkdirSync } from "node:fs";
+import { join } from "node:path";
+import { repo } from "./app.mjs";
+
+const PANE_MENU = "[aria-label='Pane menu']";
+const scheme = async (t, which) => { await t.app.page.emulateMedia({ colorScheme: which }); await t.app.page.waitForTimeout(300); };
+const norm = (s) => s.replace(/\s+/g, " ").trim();
+
+// writeModules builds the three test modules into the app's modules folder (the library copy this run owns).
+function writeModules(t) {
+  const dir = join(t.app.library, "modules");
+  mkdirSync(dir, { recursive: true });
+  execFileSync("go", ["test", "./internal/bible", "-run", "TestWriteSTEPFixture", "-count=1"], {
+    cwd: repo, stdio: "inherit", env: { ...process.env, GLOSSA_STEP_FIXTURE_DIR: dir },
+  });
+}
+
+// open starts from a clean page with this Bible chosen and the passage open in the mode asked for.
+async function open(t, module, hash, mode = "Study") {
+  const { app } = t;
+  await t.reset();
+  await app.page.evaluate(([m, h]) => { localStorage.setItem("glossa.modules", JSON.stringify([m])); localStorage.removeItem("glossa.grid"); location.hash = h; }, [module, hash]);
+  await app.page.reload();
+  await app.page.waitForSelector(".grid-pane", { timeout: 15000 });
+  await t.showMode(mode);
+  await app.page.locator(".doc-bible .verse .vt:visible").first().waitFor({ timeout: 15000 });
+  await t.settled();
+}
+
+const paneMenuItem = async (page, name) => {
+  await page.locator(`${PANE_MENU}:visible`).first().click();
+  return page.locator(".popover .menu-item", { hasText: name }).first();
+};
+
+async function turnOn(t) {
+  const { page } = t.app;
+  const item = await paneMenuItem(page, "Interlinear");
+  await item.click();
+  await page.locator(".doc-bible .il-verse:visible").first().waitFor({ timeout: 10000 });
+  await t.settled();
+}
+
+// stacks reads the first verse's stacks, in the order of the page, with where each is.
+const firstVerse = (page) => page.evaluate(() => {
+  const v = [...document.querySelectorAll(".doc-bible .il-verse")].find((e) => e.offsetParent);
+  const gen = (el, cls) => getComputedStyle(el.querySelector(cls), "::before").content.replace(/^"|"$/g, "");
+  return {
+    dir: v.getAttribute("dir"), lang: v.getAttribute("lang"),
+    stacks: [...v.querySelectorAll(".il-stack")].map((s) => ({
+      orig: s.querySelector(".il-orig").textContent, left: s.getBoundingClientRect().left, top: Math.round(s.getBoundingClientRect().top),
+      translit: gen(s, ".il-translit"), gloss: gen(s, ".il-gloss"), strongs: gen(s, ".il-strongs"), morph: gen(s, ".il-morph"), lemma: gen(s, ".il-lemma"),
+      shown: Object.fromEntries(["translit", "gloss", "strongs", "morph", "lemma"].map((k) => [k, getComputedStyle(s.querySelector(`.il-${k}`)).display !== "none"])),
+      lineDir: getComputedStyle(s.querySelector(".il-gloss")).direction,
+    })),
+  };
+});
+
+export default [
+  {
+    row: "T75b: Interlinear is on the pane menu of a TAHOT or TAGNT tab; turning it on draws word stacks and is remembered in the tab",
+    shot: "t75-01-on.png",
+    async run(t) {
+      const { page } = t.app;
+      writeModules(t);
+      const mods = await t.app.run("bible.modules");
+      const by = Object.fromEntries(mods.map((m) => [m.id, m.interlinear ?? ""]));
+      t.assert.deepEqual([by.tahot, by.tagnt, by.stepold], ["ready", "ready", "old"], JSON.stringify(by));
+      t.assert.equal(by.engnet ?? by.netfree ?? "", "", "an ordinary Bible has no interlinear");
+
+      // A Bible without the original: the menu item is there and says what it needs.
+      await open(t, mods.find((m) => !m.interlinear)?.id ?? "netfree", "#passage/Gen.1");
+      let item = await paneMenuItem(page, "Interlinear");
+      t.assert.equal(await item.isDisabled(), true);
+      t.assert.match(await item.textContent(), /needs one TAHOT or TAGNT/);
+      await page.keyboard.press("Escape");
+
+      await open(t, "tahot", "#passage/Gen.1");
+      t.assert.equal(await page.locator(".doc-bible .il-verse").count(), 0, "off until asked for");
+      await turnOn(t);
+      t.assert.equal(await page.locator(".doc-bible:visible .il-verse").count(), 3, "Genesis 1 of the fixture has three verses");
+      t.assert.equal(await page.locator(".il-bar:visible").count(), 1);
+      item = await paneMenuItem(page, "Turn off interlinear");
+      t.assert.equal(await item.isDisabled(), false);
+      await page.keyboard.press("Escape");
+      await t.shot();
+    },
+  },
+  {
+    row: "T75b: Hebrew runs right to left (first word at the right, verse number at the right, lines inside a stack left to right); Greek runs left to right",
+    shot: "t75-02-direction.png",
+    async run(t) {
+      const { page } = t.app;
+      await open(t, "tahot", "#passage/Gen.1");
+      await turnOn(t);
+      const heb = await firstVerse(page);
+      t.assert.equal(heb.dir, "rtl");
+      t.assert.equal(heb.lang, "he");
+      t.assert.deepEqual(heb.stacks.slice(0, 4).map((s) => s.orig), ["בְּרֵאשִׁ֖ית", "בָּרָ֣א", "אֱלֹהִ֑ים", "אֵ֥ת"], "stacks are in the order of the original");
+      const lefts = heb.stacks.slice(0, 4).map((s) => s.left);
+      t.assert.ok(lefts.every((x, i) => i === 0 || x < lefts[i - 1]), `each next word is further left: ${lefts}`);
+      t.assert.equal(heb.stacks[0].lineDir, "ltr", "the English line inside a Hebrew stack is left to right");
+      t.assert.equal(heb.stacks[0].gloss, "in/ beginning", "the split between prefix and word shows in the English");
+      t.assert.equal(heb.stacks[0].translit, "be./re.Shit");
+      const num = await page.evaluate(() => { const v = [...document.querySelectorAll(".doc-bible .il-verse")].find((e) => e.offsetParent); return v.querySelector(".vnum").getBoundingClientRect().left; });
+      t.assert.ok(num > lefts[0], "the verse number is at the right, before the first word");
+      // a wrapped verse starts again at the right
+      await t.app.resize(560, 900);
+      await t.settled();
+      const w = await firstVerse(page);
+      const rows = [...new Set(w.stacks.map((s) => s.top))];
+      t.assert.ok(rows.length >= 2, `the verse wraps at a narrow width (${rows.length} rows)`);
+      const firstOfRows = rows.map((r) => Math.max(...w.stacks.filter((s) => s.top === r).map((s) => s.left)));
+      t.assert.ok(Math.max(...firstOfRows) - Math.min(...firstOfRows) < 80, `every row starts at the right: ${firstOfRows}`);
+      await t.app.resize(1480, 950);
+      await t.settled();
+
+      await open(t, "tagnt", "#passage/John.1");
+      await turnOn(t);
+      const grc = await firstVerse(page);
+      t.assert.equal(grc.dir, "ltr");
+      t.assert.deepEqual(grc.stacks.slice(0, 3).map((s) => s.orig), ["Ἐν", "ἀρχῇ", "ἦν"]);
+      const gl = grc.stacks.slice(0, 3).map((s) => s.left);
+      t.assert.ok(gl.every((x, i) => i === 0 || x > gl[i - 1]), `each next word is further right: ${gl}`);
+      t.assert.equal(grc.stacks[1].gloss, "[the] beginning", "supplied words are shown as the source has them");
+      t.assert.equal(grc.stacks[1].translit, "archē");
+      await t.shot();
+    },
+  },
+  {
+    row: "T75b: the line options (transliteration, English, Strong's, grammar, lemma) switch lines on and off, and are remembered and shared by Reader and Study",
+    shot: "t75-03-lines.png",
+    async run(t) {
+      const { page } = t.app;
+      await open(t, "tahot", "#passage/Gen.1", "Study");
+      await turnOn(t);
+      let s = (await firstVerse(page)).stacks[0];
+      t.assert.deepEqual(s.shown, { translit: true, gloss: true, strongs: false, morph: false, lemma: false }, "Study starts with the main lines");
+      const box = (k) => page.locator(`.il-bar:visible input[data-line=${k}]`);
+      for (const k of ["strongs", "morph", "lemma"]) await box(k).check();
+      s = (await firstVerse(page)).stacks[0];
+      t.assert.deepEqual([s.strongs, s.morph, s.lemma], ["H9003/H7225", "HR/Ncfsa", "רֵאשִׁית"], "Strong's of each part, grammar code, lemma");
+      await box("gloss").uncheck();
+      s = (await firstVerse(page)).stacks[0];
+      t.assert.deepEqual(s.shown, { translit: true, gloss: false, strongs: true, morph: true, lemma: true });
+      await box("gloss").check();
+
+      // Chosen once, the same in the Reader (whose own default is original plus English).
+      await t.showMode("Reader");
+      await page.locator(".doc-bible .il-verse:visible").first().waitFor({ timeout: 10000 });
+      await t.settled();
+      s = (await firstVerse(page)).stacks[0];
+      t.assert.deepEqual(s.shown, { translit: true, gloss: true, strongs: true, morph: true, lemma: true }, "the Reader uses the lines chosen in Study");
+      // and kept on this device
+      await page.reload();
+      await page.locator(".doc-bible .il-verse:visible").first().waitFor({ timeout: 15000 });
+      s = (await firstVerse(page)).stacks[0];
+      t.assert.equal(s.shown.lemma, true);
+      await t.shot();
+    },
+  },
+  {
+    row: "T75b: Reader default is original plus English; Study default is all the main lines (screenshots, light and dark)",
+    shot: "t75-reader-hebrew-light.png",
+    async run(t) {
+      const { page } = t.app;
+      await open(t, "tahot", "#passage/Gen.1", "Reader");
+      await turnOn(t);
+      const s = (await firstVerse(page)).stacks[0];
+      t.assert.deepEqual(s.shown, { translit: false, gloss: true, strongs: false, morph: false, lemma: false }, "the Reader shows the original and the English");
+      await scheme(t, "light");
+      await t.shot("t75-reader-hebrew-light.png");
+      await scheme(t, "dark");
+      await t.shot("t75-reader-hebrew-dark.png");
+      await scheme(t, "light");
+      await open(t, "tagnt", "#passage/John.1", "Reader");
+      await turnOn(t);
+      await t.shot("t75-reader-greek-light.png");
+      await scheme(t, "dark");
+      await t.shot("t75-reader-greek-dark.png");
+      await scheme(t, "light");
+
+      // Study with all the lines
+      for (const [mod, hash, name] of [["tahot", "#passage/Gen.1", "genesis1"], ["tagnt", "#passage/John.1", "john1"]]) {
+        await open(t, mod, hash, "Study");
+        await turnOn(t);
+        for (const k of ["strongs", "morph", "lemma"]) await page.locator(`.il-bar:visible input[data-line=${k}]`).check();
+        await scheme(t, "light");
+        await t.app.shot(`t75-study-${name}-light.png`);
+        await scheme(t, "dark");
+        await t.app.shot(`t75-study-${name}-dark.png`);
+        await scheme(t, "light");
+      }
+    },
+  },
+  {
+    row: "T75b: copying selected stacks copies the original words only, and a click on a stack opens the word study for its Strong's number",
+    shot: "t75-05-word.png",
+    async run(t) {
+      const { page } = t.app;
+      await open(t, "tagnt", "#passage/John.1");
+      await turnOn(t);
+      const copied = await page.evaluate(() => {
+        const vt = [...document.querySelectorAll(".doc-bible .il-verse .vt")].find((e) => e.offsetParent);
+        const r = document.createRange();
+        r.selectNodeContents(vt);
+        const sel = getSelection();
+        sel.removeAllRanges();
+        sel.addRange(r);
+        const out = sel.toString();
+        sel.removeAllRanges();
+        return out;
+      });
+      t.assert.equal(norm(copied), "Ἐν ἀρχῇ ἦν ὁ Λόγος θεὸν", "the selection holds the original words");
+      t.assert.equal(await page.evaluate(() => [...document.querySelectorAll(".doc-bible .il-verse .vt")].find((e) => e.offsetParent).textContent.replace(/\s+/g, " ").trim()), "Ἐν ἀρχῇ ἦν ὁ Λόγος θεὸν");
+
+      const stack = page.locator(".doc-bible .il-verse:visible .il-stack").nth(4);
+      t.assert.match(await stack.getAttribute("title"), /Word · Logos · G3056 · N-NSM/, "hover says what the stack holds");
+      await stack.click();
+      await page.locator("#rightbar .word-facts, .sidebar .word-facts").first().waitFor({ timeout: 10000 });
+      t.assert.match(await page.locator(".word-facts").first().textContent(), /G3056/);
+      await t.shot();
+    },
+  },
+  {
+    row: "T75b: an old-format STEPBible module offers 'Reinstall to get interlinear lines' (no download here: bible.get is stubbed) and still shows its words",
+    shot: "t75-06-old.png",
+    async run(t) {
+      const { page } = t.app;
+      await open(t, "stepold", "#passage/John.1");
+      await turnOn(t);
+      const v = await firstVerse(page);
+      t.assert.deepEqual(v.stacks.slice(0, 2).map((s) => s.orig), ["Ἐν", "ἀρχῇ"], "an old module still shows its words");
+      t.assert.equal(v.stacks[1].translit, "", "but not the transliteration");
+      t.assert.equal(v.stacks[1].gloss, "[the] beginning");
+      t.assert.equal(await page.locator(".il-bar:visible input[data-line=translit]").isDisabled(), true);
+      t.assert.equal(await page.locator(".il-bar:visible input[data-line=lemma]").isDisabled(), true);
+      const btn = page.locator(".il-bar:visible .il-reinstall");
+      t.assert.equal(await btn.textContent(), "Reinstall to get interlinear lines");
+      await page.evaluate(() => {
+        const app = window.go.main.App;
+        const orig = app.Run.bind(app);
+        window.__bibleGet = [];
+        app.Run = (id, p) => {
+          if (id !== "bible.get") return orig(id, p);
+          window.__bibleGet.push(JSON.parse(p));
+          return Promise.reject(JSON.stringify({ code: "unavailable", message: "no network in this test" }));
+        };
+      });
+      await t.shot();
+      await btn.click();
+      await page.waitForFunction(() => window.__bibleGet.length === 1);
+      t.assert.deepEqual(await page.evaluate(() => window.__bibleGet[0]), { source: "stepbible", item: "TAGNT", id: "stepold", replace: true, accept_licence: true });
+      await page.locator(".doc-bible:visible .msg.error").waitFor({ timeout: 5000 });
+      t.assert.equal(await page.locator(".il-bar:visible .il-reinstall").isDisabled(), false, "a failed reinstall can be tried again");
+      // the new module has no prompt
+      await open(t, "tagnt", "#passage/John.1");
+      await turnOn(t);
+      t.assert.equal(await page.locator(".il-bar:visible .il-reinstall").count(), 0);
+    },
+  },
+  {
+    row: "T75b: Read aloud in interlinear mode reads the English line, in English",
+    shot: "t75-07-aloud.png",
+    async run(t) {
+      const { page } = t.app;
+      await open(t, "tahot", "#passage/Gen.1", "Reader");
+      await page.evaluate(() => {
+        const log = { spoken: [], current: null };
+        window.__speech = log;
+        window.SpeechSynthesisUtterance = class { constructor(text) { this.text = text; this.rate = 1; this.voice = null; this.lang = ""; this.pitch = 1; } };
+        const voices = [{ name: "Test Voice One", lang: "en-US", voiceURI: "Test Voice One", localService: true, default: true }];
+        Object.defineProperty(window, "speechSynthesis", { configurable: true, writable: true, value: {
+          getVoices: () => voices, get speaking() { return !!log.current; },
+          speak(u) { log.current = u; log.spoken.push({ text: u.text, lang: u.lang }); },
+          cancel() { log.current = null; }, pause() {}, resume() {}, addEventListener() {}, removeEventListener() {},
+        } });
+      });
+      await turnOn(t);
+      await page.locator(".reader-controls .speak-bar [data-speak=play]:visible").first().click();
+      // the chapter heading is read first; the voice finishes it, then the first verse is read
+      await page.waitForFunction(() => window.__speech.spoken.length >= 1, null, { timeout: 8000 });
+      await page.evaluate(() => { const u = window.__speech.current; window.__speech.current = null; u.onend?.({}); });
+      await page.waitForFunction(() => window.__speech.spoken.some((s) => /beginning/.test(s.text)), null, { timeout: 8000 });
+      const sp = await page.evaluate(() => window.__speech.spoken);
+      const verse1 = sp.find((s) => /beginning/.test(s.text));
+      t.assert.equal(norm(verse1.text), "in beginning he created God the heavens and the earth");
+      t.assert.ok(/^en/i.test(verse1.lang) || verse1.lang === "", `spoken in English, not Hebrew: "${verse1.lang}"`);
+      await page.locator(".reader-controls .speak-bar [data-speak=stop]:visible").first().click().catch(() => {});
+      await t.shot();
+    },
+  },
+  {
+    row: "T75b: Psalm 119 (176 verses) renders as stacks quickly and scrolls smoothly",
+    shot: "t75-08-psalm119.png",
+    async run(t) {
+      const { page } = t.app;
+      await open(t, "tahot", "#passage/Gen.1", "Study");
+      await turnOn(t);
+      const ms = await page.evaluate(() => new Promise((done) => {
+        const t0 = performance.now();
+        location.hash = "#passage/Ps.119";
+        const tick = () => {
+          const n = [...document.querySelectorAll(".doc-bible .il-verse")].filter((e) => e.offsetParent).length;
+          if (n === 176) done(performance.now() - t0); else requestAnimationFrame(tick);
+        };
+        tick();
+      }));
+      const stacks = await page.locator(".doc-bible:visible .il-stack").count();
+      console.log(`      Psalm 119: ${stacks} stacks, 176 verses, ${Math.round(ms)} ms from the passage change to the last verse on screen`);
+      t.assert.ok(ms < 3000, `rendered in ${Math.round(ms)} ms`);
+      await t.settled();
+      const frames = await page.evaluate(() => new Promise((done) => {
+        const sc = [...document.querySelectorAll("*")].filter((e) => e.offsetParent && e.scrollHeight > e.clientHeight + 200 && /auto|scroll/.test(getComputedStyle(e).overflowY)).sort((a, b) => b.scrollHeight - a.scrollHeight)[0];
+        if (!sc) return done(null);
+        const gaps = [];
+        let last = performance.now(), n = 0;
+        const step = () => {
+          const now = performance.now();
+          gaps.push(now - last);
+          last = now;
+          sc.scrollTop += sc.scrollHeight / 120;
+          if (++n < 120) requestAnimationFrame(step); else done({ max: Math.round(Math.max(...gaps)), mean: Math.round(gaps.reduce((a, b) => a + b, 0) / gaps.length * 10) / 10, height: sc.scrollHeight });
+        };
+        requestAnimationFrame(step);
+      }));
+      console.log(`      Scrolling Psalm 119 (${frames?.height}px): mean frame ${frames?.mean} ms, longest ${frames?.max} ms`);
+      t.assert.ok(frames && frames.max < 250, JSON.stringify(frames));
+      await t.shot();
+    },
+  },
+  {
+    row: "T75b: the mode is remembered by the tab across a restart of the app",
+    shot: "t75-09-restart.png",
+    async run(t) {
+      await open(t, "tahot", "#passage/Gen.1");
+      await turnOn(t);
+      await t.app.restart();
+      const { page } = t.app;
+      await page.waitForSelector(".shell", { timeout: 30000 });
+      await page.locator(".doc-bible .il-verse:visible").first().waitFor({ timeout: 20000 });
+      t.assert.equal((await firstVerse(page)).dir, "rtl");
+      // and it can be turned off again
+      const item = await paneMenuItem(page, "Turn off interlinear");
+      await item.click();
+      await page.waitForFunction(() => ![...document.querySelectorAll(".doc-bible .il-verse")].some((e) => e.offsetParent));
+      t.assert.equal(await page.locator(".il-bar:visible").count(), 0);
+      await t.shot();
+    },
+  },
+];

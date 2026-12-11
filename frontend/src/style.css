@@ -2092,3 +2092,31 @@ button.link.danger-link { color: var(--bad); }
 .speech-notice p { margin: 0; }
 .voice-select { max-width: 100%; min-width: 14rem; }
 .speech-test { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+
+/* Interlinear (document/interlinear.ts, docs/adr/0022): a Bible tab drawn as stacks of the original word with lines under it.
+   The lines under the original are generated from data-text, so the verse's text is only the original words (what is
+   selected, copied, highlighted and counted). A verse has dir="rtl" for Hebrew: the stacks start at the right and wrap
+   leftward, and every line inside a stack stays left to right. */
+.bible-text.il { max-width: none; }
+.il-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin: 0 0 10px; padding: 6px 10px; font-family: system-ui, sans-serif;
+  font-size: .85rem; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; }
+.il-bar[hidden] { display: none; }
+.il-title { font-weight: 600; }
+.il-opts { display: flex; flex-wrap: wrap; gap: 4px 12px; }
+.il-opt { display: inline-flex; align-items: center; gap: 4px; cursor: pointer; }
+.il-opt:has(input:disabled) { opacity: .55; cursor: default; }
+.il-old { flex: 1 1 100%; margin: 0; color: var(--muted); }
+.il-verse { margin: 0 0 .5em; }
+.il-verse > .vt { display: inline; }
+.il-stack { display: inline-flex; flex-direction: column; align-items: center; vertical-align: top; margin: 0 .3em .55em; padding: 2px 4px; border-radius: 6px;
+  text-align: center; cursor: pointer; line-height: 1.35; max-width: 9.5em; }
+.il-stack:hover { background: color-mix(in srgb, var(--fill) 14%, transparent); }
+.il-stack:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; background: color-mix(in srgb, var(--fill) 14%, transparent); }
+.il-orig { font-size: 1.35em; line-height: 1.5; }
+.il-line { display: block; min-height: 1.35em; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; font-size: .78em; overflow-wrap: anywhere; }
+.il-line::before { content: attr(data-text); }
+.il-translit { font-style: italic; color: var(--muted); }
+.il-gloss { color: var(--fg); }
+.il-strongs, .il-morph { font-size: .68em; color: var(--muted); font-variant-numeric: tabular-nums; }
+.il-lemma { color: var(--muted); font-family: var(--reading); font-size: .95em; }
+.il-no-translit .il-translit, .il-no-gloss .il-gloss, .il-no-strongs .il-strongs, .il-no-morph .il-morph, .il-no-lemma .il-lemma { display: none; }

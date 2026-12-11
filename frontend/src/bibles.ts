@@ -31,7 +31,7 @@ function fetchList(): Promise<Module[]> {
 }
 
 function sameIds(a: Module[], b: Module[]): boolean {
-  return a.length === b.length && a.every((m, i) => m.id === b[i].id && m.abbreviation === b[i].abbreviation);
+  return a.length === b.length && a.every((m, i) => m.id === b[i].id && m.abbreviation === b[i].abbreviation && m.interlinear === b[i].interlinear);
 }
 
 // installedBibles returns the installed Bibles. A non-empty list is reused; an empty one is asked

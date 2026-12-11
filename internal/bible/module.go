@@ -87,6 +87,23 @@ type Meta struct {
 	Books         []string        `json:"books" desc:"OSIS IDs of the books present"`
 	VerseCount    int             `json:"verse_count" desc:"Verses, or for a dictionary or lexicon its entries"`
 	CreatedAt     int64           `json:"created_at"`
+	// Interlinear is worked out when a module is opened, never stored: "ready" for a STEPBible TAHOT or TAGNT
+	// module with transliteration and lemma on its words, "old" for one installed before that (reinstall it to
+	// get them), and empty for any other module.
+	Interlinear string `json:"interlinear,omitempty" desc:"ready, or old for a STEPBible text installed before interlinear lines; empty otherwise"`
+}
+
+// interlinearState says whether a module can show interlinear lines (see StepVersion).
+func interlinearState(m Meta) string {
+	switch {
+	case m.Kind != KindBible:
+		return ""
+	case m.Version == StepVersion:
+		return "ready"
+	case strings.Contains(strings.ToLower(m.Source), "stepbible"):
+		return "old"
+	}
+	return ""
 }
 
 // Mapping is one row of a full versification table: this module's verse is the system's verse.
@@ -237,6 +254,7 @@ func (m *Module) load() error {
 		return err
 	}
 	m.Books = strings.Fields(books)
+	m.Interlinear = interlinearState(m.Meta)
 	if err := json.Unmarshal([]byte(lic), &m.Licence); err != nil {
 		return err
 	}

@@ -25,3 +25,4 @@ Each decision is final until a later record replaces it.
 | [0019](0019-local-api.md) | A local API on the running app for other apps on this computer: off until turned on, 127.0.0.1 only, each app approved once with open/read/write levels, licence gate, no secrets | Accepted |
 | [0020](0020-assistant-attachments.md) | The AI chat is tied to nothing; the + button attaches notes, passages, books and files, through the licence gate | Proposed |
 | [0021](0021-pictures-in-notes.md) | Pictures in notes and sermons are kept once in the library (by SHA-256), cleaned, limited to 10 MB, synced as encrypted blobs and never sent to AI providers | Proposed |
+| [0022](0022-interlinear-display.md) | Interlinear display: a mode of a tagged Bible tab (word stacks in original order, Hebrew right to left) built on TAHOT and TAGNT, with new `<w>` attributes and a module version to tell old installs | Proposed |

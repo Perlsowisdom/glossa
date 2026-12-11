@@ -27,9 +27,17 @@ const (
 	StepGreek  StepText = "tagnt"
 )
 
+// StepVersion is the Version a TAHOT or TAGNT module is installed with. Version 1 (the Version left empty)
+// kept only s, m and g on each word; "step-2" also keeps the transliteration (t), the lemma (l) and, for a
+// Hebrew word with prefixes or suffixes, the word split at its "/" (u) and the Strong's number of each part (p).
+// A module installed before that is "old": it still reads, but has no such lines (Meta.Interlinear).
+const StepVersion = "step-2"
+
 // InstallSTEP makes one Bible module from STEPBible tagged-text files (TAHOT and/or TAGNT), read
-// in order. Each word becomes a <w> element with its Strong's number, morphology and gloss.
+// in order. Each word becomes a <w> element with its Strong's number, morphology and gloss, and the
+// transliteration, lemma and word parts the interlinear display (docs/adr/0022) draws.
 func (l *Library) InstallSTEP(ctx context.Context, o InstallOptions, files []io.Reader) (Meta, []string, error) {
+	o.Version = StepVersion
 	b := newBuilder()
 	for _, f := range files {
 		if err := readSTEPText(ctx, f, b); err != nil {
@@ -70,14 +78,16 @@ func readSTEPText(ctx context.Context, r io.Reader, b *builder) error {
 			b.startVerse(id, id)
 			cur, glue = id, true
 		}
-		word, strong, morph, gloss := stepFields(f, greek)
+		w := stepFields(f, greek)
+		word, strong := w.word, w.strong
 		if word == "" {
 			continue
 		}
 		if !glue {
 			b.addText(" ")
 		}
-		b.openSpan("w", attr("s", strong)+attr("m", morph)+attr("g", gloss), false, false)
+		b.openSpan("w", attr("s", strong)+attr("m", w.morph)+attr("g", w.gloss)+
+			attr("t", w.translit)+attr("l", w.lemma)+attr("u", w.parts)+attr("p", w.partStrongs), false, false)
 		b.addText(word)
 		b.closeSpan("w")
 		if strong != "" {
@@ -90,9 +100,20 @@ func readSTEPText(ctx context.Context, r io.Reader, b *builder) error {
 
 var braced = regexp.MustCompile(`\{([HG][0-9]+[A-Za-z]?)\}`)
 
+// stepLemma finds the lexical form in a TAHOT expanded tag: "H9003=ב=in/{H7225G=רֵאשִׁית=: beginning»first}".
+var stepLemma = regexp.MustCompile(`\{[HG][0-9]+[A-Za-z]?=([^=}]+)=`)
+
+// stepWordFields are what one word line gives. parts is the word split at its prefixes and suffixes with "/"
+// (only when it has some), and partStrongs the Strong's number of each part, also "/" joined.
+type stepWordFields struct {
+	word, strong, morph, gloss string
+	translit, lemma            string
+	parts, partStrongs         string
+}
+
 // stepFields picks the word, its main Strong's number (without the extended letter), its
-// morphology code and its English gloss from a word line.
-func stepFields(f []string, greek bool) (word, strong, morph, gloss string) {
+// morphology code, its English gloss, its transliteration and its lemma from a word line.
+func stepFields(f []string, greek bool) stepWordFields {
 	get := func(i int) string {
 		if i < len(f) {
 			return strings.TrimSpace(f[i])
@@ -100,21 +121,37 @@ func stepFields(f []string, greek bool) (word, strong, morph, gloss string) {
 		return ""
 	}
 	if greek {
-		word, _, _ = strings.Cut(get(1), " (")
-		gloss = get(2)
+		word, rest, _ := strings.Cut(get(1), " (")
+		translit := strings.TrimSuffix(strings.TrimSpace(rest), ")")
 		code := get(3)
 		num, mo, _ := strings.Cut(code, "=")
 		if i := strings.LastIndex(strings.ReplaceAll(num, "«", "|"), "|"); i >= 0 {
 			num = strings.ReplaceAll(num, "«", "|")[i+1:]
 		}
-		return word, baseStrong(normStrong(num)), mo, gloss
+		lemma, _, _ := strings.Cut(get(4), "=")
+		return stepWordFields{word: word, strong: baseStrong(normStrong(num)), morph: mo, gloss: get(2),
+			translit: translit, lemma: strings.TrimSpace(lemma)}
 	}
-	word = strings.NewReplacer("/", "", `\`, "").Replace(get(1))
-	gloss = get(3)
+	w := stepWordFields{word: strings.NewReplacer("/", "", `\`, "").Replace(get(1)), gloss: get(3), morph: get(5), translit: get(2)}
 	if m := braced.FindStringSubmatch(get(4)); m != nil {
-		strong = baseStrong(normStrong(m[1]))
+		w.strong = baseStrong(normStrong(m[1]))
 	}
-	return word, strong, get(5), gloss
+	if m := stepLemma.FindStringSubmatch(get(11)); m != nil {
+		w.lemma = strings.TrimSpace(m[1])
+	}
+	if raw := strings.ReplaceAll(get(1), `\`, ""); strings.Contains(raw, "/") {
+		w.parts = raw
+		var nums []string
+		for _, p := range strings.Split(get(4), "/") {
+			n := strings.Trim(strings.TrimSpace(p), "{}")
+			if n != "" {
+				n = baseStrong(normStrong(n))
+			}
+			nums = append(nums, n)
+		}
+		w.partStrongs = strings.Join(nums, "/")
+	}
+	return w
 }
 
 var stepLexLine = regexp.MustCompile(`^([HG][0-9]{4}[A-Za-z]?)\t`)

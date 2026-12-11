@@ -93,7 +93,7 @@ func TestSTEPTaggedText(t *testing.T) {
 	if len(p.Verses) != 1 || p.Verses[0].Text != "οὕτως γὰρ ἠγάπησεν ὁ θεὸς" {
 		t.Fatalf("John 3:16 = %+v", p.Verses)
 	}
-	if m := p.Verses[0].Markup; !strings.Contains(m, `<w s="G25" m="V-AAI-3S" g="loved">ἠγάπησεν</w>`) || !strings.Contains(m, `s="G2316"`) {
+	if m := p.Verses[0].Markup; !strings.Contains(m, `<w s="G25" m="V-AAI-3S" g="loved" t="ēgapēsen" l="ἀγαπάω">ἠγάπησεν</w>`) || !strings.Contains(m, `s="G2316"`) {
 		t.Errorf("markup %s", m)
 	}
 	e.must("bible.read", map[string]any{"module": "tagnt", "ref": "Gen 1:1", "markup": true}, &p)
