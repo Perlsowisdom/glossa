@@ -515,6 +515,7 @@ export function studyGrid(o: StudyGridOptions) {
       contents: !!menu.contents && folded(ui?.contents),
       ink: menu.ink ? { writing: menu.ink.writing(), shown: menu.ink.shown() } : undefined,
       layout: menu.layout?.current(),
+      interlinear: menu.interlinear ? (({ on, why }) => ({ on, why }))(menu.interlinear()) : undefined,
     });
     const run: Record<string, () => void> = {
       search: later(() => menu.search?.(anchor)),
@@ -527,6 +528,7 @@ export function studyGrid(o: StudyGridOptions) {
       contents: later(() => menu.contents?.(anchor)),
       "layout-scroll": () => menu.layout?.set("scroll"),
       "layout-pages": () => menu.layout?.set("pages"),
+      interlinear: () => menu.interlinear?.().toggle(),
       "ink-write": () => menu.ink?.toggleWriting(),
       "ink-show": () => menu.ink?.toggleShown(),
       "split-right": () => { const sp = spec(); if (sp) setGrid(insertTab(g, sp, paneId, "right")); },

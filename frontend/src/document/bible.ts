@@ -5,7 +5,7 @@
 // "Show tagged words" is on.
 
 import { Highlight, Message, Module, Ref, run } from "../api";
-import { onBibles } from "../bibles";
+import { biblesChanged, onBibles } from "../bibles";
 import { bibleBooks as bibleTypedBooks, bookRows, openAt } from "../biblebooks";
 import { button, clear, h } from "../dom";
 import {
@@ -18,7 +18,7 @@ import { renderMarkup } from "../markup";
 import { chapterOsis, chapterToggle } from "../chapterwords";
 import { closePopover, togglePopover } from "../popover";
 import { openExport } from "../printexport";
-import { lookUpCard } from "../lookup";
+import { lookUpCard, wordInfo } from "../lookup";
 import { attachMarking } from "../marking";
 import { hlClasses, replaced, styleOf } from "../markingwords";
 import { onPrefs, prefs, setModules, state } from "../state";
@@ -26,6 +26,8 @@ import { searchFor } from "../views/search";
 import { sidebar } from "../views/sidebar";
 import { attachContextMenu, selectedIn } from "./contextmenu";
 import { chapterGrid, contentsPopover } from "./contentspop";
+import { LINES_EVENT, chosenLines, keepLines, runNodes, showLines } from "./interlinear";
+import { LINE_KEYS, LINE_LABELS, LineKey, lineAvailable, linesFor, reinstallParams, scriptLang, spokenGloss, whyNot, withLine } from "../interlinearwords";
 import { DocHost, DocView, bibleBooks, bibleModules } from "./view";
 import { SpeechSource, SpeechUnit, speaking, speechRedrawn, stopIf, textOfElement } from "../readaloud";
 import { NodeLike, QuotePart, VerseRange, cpLength, nodeAt, paintFor, partsOf, pointOf, tidyRange, verseTextOf } from "../verserange";
@@ -65,7 +67,9 @@ export function bibleDoc(host: DocHost): DocView {
     const bs = await bibleTypedBooks();
     clear(bookBox, bs.length ? bookRows(bs, (b) => { closePopover(); void openAt(b, host.ref(), msg); }) : null);
   };
-  const el = h("div", { class: "doc doc-bible" }, msg.el, text);
+  // Interlinear: the lines to show, and the prompt to reinstall an old STEPBible text (see ilBar below).
+  const ilBar = h("div", { class: "il-bar", role: "group", "aria-label": "Interlinear lines", hidden: true });
+  const el = h("div", { class: "doc doc-bible" }, msg.el, ilBar, text);
 
   const words = { onRef: (osis: string) => void go(osis) };
   let modules: Module[] = [];
@@ -133,6 +137,7 @@ export function bibleDoc(host: DocHost): DocView {
     if (host.tab().title !== title) host.update({ title });
     if (ids.length === 0) {
       shown = [];
+      drawBar();
       clear(text, h("p", { class: "empty" }, modules.length
         ? "Choose a Bible to read this passage: click the Bible name on this tab."
         : "No Bibles are installed yet. Get one in Library → Get Bibles."));
@@ -219,18 +224,25 @@ export function bibleDoc(host: DocHost): DocView {
   // With "Show tagged words" on, a click on a tagged word looks it up too.
   text.addEventListener("click", (e) => {
     const w = (e.target as Element).closest(".w");
-    if (!w || !prefs.reading.taggedWords || !document.getSelection()?.isCollapsed) return;
+    if (!w || !document.getSelection()?.isCollapsed) return;
+    // A stack of the interlinear opens the word study; it needs no setting.
+    if (w.classList.contains("il-stack")) return openStack(w);
+    if (!prefs.reading.taggedWords) return;
     lookUp(w.textContent ?? "", w, w.getBoundingClientRect());
   });
+  function openStack(w: Element) {
+    const info = wordInfo(w, w.textContent ?? "");
+    if (info) side.showWord(info);
+  }
 
   // With "Show tagged words" on, the words can be reached from the keyboard: Tab enters them, the arrow keys
   // (Home and End too) move between them, and Enter or Space looks the word up. One word is in the Tab order.
   const taggedWords = () => [...text.querySelectorAll<HTMLElement>(".w")];
   function reachWords() {
-    const on = prefs.reading.taggedWords;
     const all = taggedWords();
     const keep = all.find((w) => w.tabIndex === 0) ?? all[0];
     for (const w of all) {
+      const on = prefs.reading.taggedWords || w.classList.contains("il-stack");
       if (on) { w.setAttribute("role", "button"); w.tabIndex = w === keep ? 0 : -1; }
       else { w.removeAttribute("role"); w.removeAttribute("tabindex"); }
     }
@@ -238,15 +250,21 @@ export function bibleDoc(host: DocHost): DocView {
   onPrefs(() => { if (alive) reachWords(); });
   text.addEventListener("keydown", (e) => {
     const w = (e.target as Element).closest<HTMLElement>(".w");
-    if (!w || !prefs.reading.taggedWords || e.ctrlKey || e.altKey || e.metaKey) return;
+    const stack = !!w?.classList.contains("il-stack");
+    if (!w || !(prefs.reading.taggedWords || stack) || e.ctrlKey || e.altKey || e.metaKey) return;
     if (e.key === "Enter" || e.key === " ") {
       e.preventDefault();
-      lookUp(w.textContent ?? "", w, w.getBoundingClientRect());
+      if (stack) openStack(w);
+      else lookUp(w.textContent ?? "", w, w.getBoundingClientRect());
       return;
     }
     const all = taggedWords();
     const i = all.indexOf(w);
-    const to = e.key === "ArrowRight" || e.key === "ArrowDown" ? all[i + 1] : e.key === "ArrowLeft" || e.key === "ArrowUp" ? all[i - 1]
+    // In a right-to-left verse the next word is to the left.
+    const flip = !!w.closest("[dir=rtl]");
+    const fwd = flip ? "ArrowLeft" : "ArrowRight";
+    const back = flip ? "ArrowRight" : "ArrowLeft";
+    const to = e.key === fwd || e.key === "ArrowDown" ? all[i + 1] : e.key === back || e.key === "ArrowUp" ? all[i - 1]
       : e.key === "Home" ? all[0] : e.key === "End" ? all[all.length - 1] : undefined;
     if (!to) return;
     e.preventDefault();
@@ -273,22 +291,109 @@ export function bibleDoc(host: DocHost): DocView {
     return h("span", { class: "verse", "data-verse": v.id, "data-base": base }, num, " ", verseText(base, module, content(v)), " ");
   }
 
+  // interlinearVerseEl is a verse as word stacks: the verse's run takes the direction of the original (dir), so
+  // Hebrew stacks start at the right and wrap leftward, while the lines inside a stack stay left to right.
+  function interlinearVerseEl(v: Verse, module: string, lang: string) {
+    const n = verseParts(v.id).verse;
+    const end = v.end && v.end !== v.id ? `–${verseParts(v.end).verse}` : "";
+    const base = v.base_id || v.id;
+    const num = h("button", { type: "button", class: "vnum", "aria-label": `verse ${n}${end}`, "aria-pressed": "false",
+      title: "Select this verse to highlight it, note it or add it to a list" }, `${n}${end}`);
+    num.addEventListener("click", () => pick(base));
+    num.draggable = true;
+    num.addEventListener("dragstart", (e) => {
+      if (!e.dataTransfer) return;
+      e.dataTransfer.setData("application/x-glossa-verse", JSON.stringify({ ref: v.ref, module }));
+      e.dataTransfer.setData("text/plain", v.ref);
+      e.dataTransfer.effectAllowed = "copy";
+    });
+    const words = runNodes(v.markup ?? "", lang);
+    return h("div", { class: "verse il-verse", "data-verse": v.id, "data-base": base, dir: words.dir, lang: scriptLang(lang) || null },
+      num, " ", verseText(base, module, words.nodes), " ");
+  }
+
+  // The lines shown now: the person's choice, or the default of this pane's mode (Reader or Study).
+  const currentLines = () => linesFor(chosenLines(), host.mode());
+  const ilModules = () => chosen().map((id) => modules.find((m) => m.id === id)).filter((m): m is Module => !!m);
+  const ilWhyNot = () => whyNot(ilModules());
+  const ilActive = () => host.tab().interlinear === true && ilWhyNot() === "";
+
+  // drawBar fills the interlinear bar: a switch for each line, and for a STEPBible text installed before the
+  // transliteration and lemma were kept, the offer to install it again.
+  let reinstalling = false;
+  function drawBar() {
+    const m = ilModules()[0];
+    ilBar.hidden = !ilActive();
+    if (ilBar.hidden || !m) return void clear(ilBar);
+    const lines = currentLines();
+    const set = (k: LineKey, on: boolean) => keepLines(withLine(currentLines(), k, on));
+    const opts = LINE_KEYS.map((k) => {
+      const input = h("input", { type: "checkbox", checked: lines[k] && lineAvailable(k, m.interlinear), disabled: !lineAvailable(k, m.interlinear), "data-line": k });
+      input.addEventListener("change", () => set(k, input.checked));
+      return h("label", { class: "il-opt" }, input, " ", LINE_LABELS[k]);
+    });
+    const re = reinstallParams(m);
+    clear(ilBar,
+      h("span", { class: "il-title" }, "Interlinear"),
+      h("span", { class: "il-opts" }, opts),
+      button("Turn off", () => setInterlinear(false), { class: "il-off" }),
+      re ? h("p", { class: "il-old", role: "status" },
+        "This copy of the text was installed before transliteration and lemma were kept, so those lines are empty. ",
+        button(reinstalling ? "Reinstalling…" : "Reinstall to get interlinear lines", () => void reinstall(m.id), { class: "il-reinstall", disabled: reinstalling }),
+        " It downloads the text again from STEPBible.") : null);
+  }
+
+  async function reinstall(id: string) {
+    const m = modules.find((x) => x.id === id);
+    const params = m && reinstallParams(m);
+    if (!params || reinstalling) return;
+    reinstalling = true;
+    drawBar();
+    const r = await msg.attempt(() => run("bible.get", params));
+    reinstalling = false;
+    if (r !== undefined) {
+      msg.ok(`Installed ${m!.name} again, with the interlinear lines.`);
+      modules = await biblesChanged();
+      void read(host.ref());
+    }
+    drawBar();
+  }
+
+  function setInterlinear(on: boolean) {
+    host.update({ interlinear: on || undefined });
+    drawBar();
+    void read(host.ref());
+  }
+
+  function applyLines() {
+    showLines(text, currentLines());
+    if (alive) drawBar();
+  }
+  const onLines = () => { if (alive) applyLines(); };
+  document.addEventListener(LINES_EVENT, onLines);
+  onPrefs(onLines); // the Reader and Study panes differ in their default lines; a change of mode shows as a change of prefs
+
   function renderSingle(c: Column) {
     const last = { chapter: -1 };
     shown = c.verses.map((v) => v.base_id || v.id);
     const m = modules.find((x) => x.id === c.module);
+    const il = ilActive();
+    text.classList.toggle("il", il);
     clear(text,
       h("header", {}, h("h2", { class: "module-name" }, m?.name || c.module)),
       c.verses.length === 0 ? h("p", { class: "empty" }, "This Bible has no text for this passage.") : null,
-      c.verses.map((v) => [heading(v, last), verseEl(v, c.module)]),
+      c.verses.map((v) => [heading(v, last), il ? interlinearVerseEl(v, c.module, m?.language ?? "") : verseEl(v, c.module)]),
       chapterButton(),
       c.attribution ? h("footer", { class: "attribution" }, c.attribution) : null);
+    applyLines();
     paint();
     paintMarks();
     drawn();
   }
 
   function renderParallel(columns: Column[]) {
+    text.classList.remove("il");
+    drawBar();
     const rows = alignColumns(columns);
     shown = rows.map((r) => r.base);
     const names = columns.map((c) => modules.find((x) => x.id === c.module)?.abbreviation || c.module);
@@ -316,10 +421,13 @@ export function bibleDoc(host: DocHost): DocView {
     waiting = waiting.filter((done) => !done());
     speechRedrawn(speech);
   }
+  // glossOf is the English line of an interlinear verse, as it is to be spoken.
+  const glossOf = (vt: Element) => [...vt.querySelectorAll<HTMLElement>(".il-stack")].map((s) => spokenGloss(s.dataset.gloss ?? "")).filter(Boolean).join(" ");
   const speech: SpeechSource = {
     el,
     label: "this chapter",
-    lang: () => modules.find((m) => m.id === chosen()[0])?.language ?? "",
+    // In interlinear mode the English line is read, in English; the original words are not.
+    lang: () => (ilActive() ? "en" : modules.find((m) => m.id === chosen()[0])?.language ?? ""),
     units() {
       const out: SpeechUnit[] = [];
       for (const e of text.querySelectorAll<HTMLElement>("h3.chapter, .verse, tr[data-base]")) {
@@ -329,7 +437,7 @@ export function bibleDoc(host: DocHost): DocView {
           continue;
         }
         const vt = e.querySelector(".vt");
-        const t = vt ? textOfElement(vt) : "";
+        const t = vt ? (e.classList.contains("il-verse") ? glossOf(vt) : textOfElement(vt)) : "";
         if (t) out.push({ el: e, key: Number(e.dataset.base), kind: "verse", text: t });
       }
       return out;
@@ -745,6 +853,8 @@ export function bibleDoc(host: DocHost): DocView {
         recent: history.map((r) => ({ label: r, go: () => void go(r) })),
       });
     },
+    // Interlinear: a mode of this tab, for a Bible whose words carry the original (the STEPBible Hebrew and Greek texts).
+    interlinear: () => ({ on: host.tab().interlinear === true && ilWhyNot() === "", why: ilWhyNot(), toggle: () => setInterlinear(host.tab().interlinear !== true) }),
     link: () => (parsed ? `#passage/${parsed.osis}` : null),
     print() {
       const ids = chosen();
@@ -758,6 +868,7 @@ export function bibleDoc(host: DocHost): DocView {
     if (!alive) return;
     modules = list;
     renderPicker();
+    drawBar();
     void read(host.ref());
   });
 
