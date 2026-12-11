@@ -285,6 +285,17 @@ open was dropped, duplicates were merged, and the dates of the original notes ar
 - `TestDeviceIsListedAsSoonAsItHasJoined` (plugin transport) timed out once under a full parallel `go test ./...` on a busy
   machine; it passed alone and in a whole-package run. Watch for it in CI.
 
+### Read aloud and interlinear (T74, T75b, 11 December 2026)
+
+- Interlinear: spot-check the Hebrew lemma parsing (TAHOT expanded tags) and the per-part English split against the real
+  TAHOT/TAGNT files; only hand-written fixture lines were tested. Measure the real installed module size after reinstall.
+- Interlinear works with one Bible shown; side by side it is off. No morphology expansion on hover (raw codes), no
+  pointing options, no Aa-popover entry for the lines.
+- The "Reinstall to get interlinear lines" button downloads at once (its hint says so); no separate confirm.
+- Reverse interlinear (English on top) is the next interlinear step; unfoldingWord data needs a ShareAlike decision.
+- Read aloud: sermons are not covered (notes are); books use the app's language for "Automatic" voice (no book language).
+  Linux WebKitGTK is untested; it shows a message when there is no speech engine.
+
 ## Fixed
 
 - Asked for by the user, 1 December 2026, all merged: T58 spellcheck in the app (`961b321`), T59 choose the book from
