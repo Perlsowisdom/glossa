@@ -1,0 +1,75 @@
+# 0022: Interlinear display is a mode of a tagged Bible tab, built on STEPBible's TAHOT and TAGNT
+
+Status: Proposed (the user's request, bug list of 9 December 2026, item F3; research in `docs/sources/interlinear.md`, approved on
+11 December 2026; built in T75b). Builds on ADR 0003 (permissive licences) and ADR 0007 (clean room).
+
+## Context
+
+The user wants to read the Hebrew and Greek with the English under each word. Glossa already installs STEPBible's TAHOT
+(Hebrew Old Testament) and TAGNT (Greek New Testament) as one-click downloads, and keeps on each word its Strong's number,
+morphology and English gloss. The importer dropped the transliteration, the lemma, and the split of a Hebrew word into its
+prefixes and suffixes, and the reader had no right-to-left handling.
+
+## Decision
+
+**Data.** TAHOT and TAGNT only, as they are offered today: downloaded by the user from STEPBible's GitHub, never bundled (their
+headers ask that copies not be posted elsewhere), with the attribution line the item already carries. No other source is used.
+Data under a ShareAlike licence (unfoldingWord) is not used; if it is ever wanted, that is a decision for the owner and a new ADR.
+
+**New attributes on a module's `<w>` words.** Written by `InstallSTEP`, in the style of `s`, `m` and `g`. They are never written
+when empty.
+
+| Attribute | Holds | Example |
+| --- | --- | --- |
+| `t` | transliteration, as the source gives it | `be./re.Shit`, `archē` |
+| `l` | lemma or dictionary form (TAHOT: from the expanded tags; TAGNT: the dictionary form) | `רֵאשִׁית`, `ἀρχή` |
+| `u` | a Hebrew word with prefixes or suffixes, split at each part with `/` (only then) | `בְּ/רֵאשִׁית` |
+| `p` | the Strong's number of each part, `/` joined, extended letter dropped (only with `u`) | `H9003/H7225` |
+
+`s` stays the main number, so searching, the Word tool and old readers are unchanged. The text of the word (`<w>…</w>`) is still
+the original with the `/` taken out, so verse text, search and highlights are unchanged. `g` already keeps the source's own split
+(`in/ beginning`) and supplied words (`[the]`, `<obj.>`); it is shown as it is.
+
+**Telling an old install.** The module file format (`PRAGMA user_version`) is not changed: that would refuse every installed
+module. The STEP importer sets the module's `version` to `step-2` (`bible.StepVersion`); a module installed before has none. When a
+module is opened, `Meta.Interlinear` (not stored; in the JSON of `bible.modules`) is `ready` for `step-2`, `old` for any other Bible
+whose source is STEPBible, and empty otherwise. An old module keeps working exactly as before. Where interlinear is opened on one,
+the bar says the transliteration and lemma lines are empty and offers **Reinstall to get interlinear lines**, which runs the
+existing `bible.get` for the same item and module ID with `replace` (a download of the STEPBible files, as the first install was).
+No command is added or changed.
+
+**The view.** Interlinear is a way of drawing a tab's Bible, not a module kind: no new storage, sync or command.
+- It is turned on from the pane's ⋯ menu ("Interlinear"), in Study and in the Reader, only while one Bible whose words carry the
+  original is shown (`Meta.Interlinear` set). The choice is the tab's (`interlinear` in the saved grid), so it is kept across a
+  restart and is separate for each tab.
+- A word is a stack, in the order of the original: the original script, then the lines the person has chosen: transliteration,
+  English gloss, Strong's number (each part's, for a split word), grammar code (raw, as there is no morphology parser yet) and lemma.
+- Lines: Reader default is original and English; a Study pane's default is the main lines (original, transliteration, English).
+  Once a person changes a line, the choice is kept on this device (`glossa.interlinear.lines`) and both modes use it.
+- The lines under the original are drawn from `data-text` with CSS, so the verse's text is the original words alone: selecting,
+  copying (through the licence check), highlighting and the character counts of highlights work as in the ordinary Bible text.
+- **Right to left.** Each verse's run of stacks has `dir="rtl"` when the module's language is Hebrew or Aramaic (`he`, `hbo`, `arc`;
+  with no language, when every word is tagged with a Hebrew number), so the first word and the verse number are at the right and the
+  run wraps leftward; the transliteration, English, number and grammar lines stay left to right and only the original and the
+  lemma take the direction of the script. Greek is left to right. Arrow keys move among stacks in reading order, so Left is
+  forward in Hebrew.
+- A click, or Enter, on a stack opens the Word tool for its Strong's number (no setting needed). Hover and a screen reader get
+  the original, English, transliteration, numbers, grammar and lemma, and for a split word its parts. Glossa has no hover quick
+  look-up today, so hover is a plain tooltip.
+- **Read aloud (T74)** reads the English line, in English, a verse at a time (the simpler choice: the original needs a Hebrew or
+  Greek voice most computers lack). Supplied words are read, markers for an untranslated word (`<obj.>`) are not.
+
+**Size.** The new attributes add about 60 bytes a word to Hebrew and 35 to Greek in the module file (measured on test lines, not on the
+real downloads, which were not fetched): TAHOT about 28 MB to 47 MB and TAGNT about 10 MB to 14 MB by estimate. The download is
+unchanged.
+
+**Not decided here.** A reverse interlinear (English spine, original beneath) needs an alignment and is a later task. Morphology
+expansions (STEP's TEHMC/TEGMC) and pointing options are later too.
+
+## Consequences
+
+- Existing TAHOT and TAGNT installs keep working and show the original, English, Strong's and grammar; they are offered a
+  reinstall for the transliteration and lemma lines.
+- A module installed by the importer has a `step-2` version, which `bible.updates` may compare with a catalogue version; the
+  STEPBible items have none, so nothing changes there.
+- The module list's JSON gains an optional `interlinear` field; the Local API and MCP see it and nothing else changes.

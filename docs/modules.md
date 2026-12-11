@@ -84,7 +84,7 @@ closed at the end of one row and opened again at the start of the next.
 | `<h>…</h>` | Section heading before or in the verse. `k="psalm"` marks a psalm title | no |
 | `<p/>` | A paragraph or poetry line starts here | — |
 | `<j>…</j>` | Words of Christ | yes |
-| `<w s="H7225 H853" m="…">…</w>` | Tagged word: Strong's numbers (`s`) and morphology code as given in the source (`m`) and, when the source gives one, an English gloss (`g`) | yes |
+| `<w s="H7225 H853" m="…">…</w>` | Tagged word: Strong's numbers (`s`) and morphology code as given in the source (`m`) and, when the source gives one, an English gloss (`g`). STEPBible texts (version `step-2`) also carry `t` (transliteration), `l` (lemma or dictionary form) and, for a Hebrew word with prefixes or suffixes, `u` (the word split at each part with `/`) and `p` (each part's Strong's number, `/` joined; `g` is split at the same places). See ADR 0022 | yes |
 | `<add>…</add>` | Words added by the translators | yes |
 | `<f>…</f>` | Footnote | no |
 | `<x>…</x>` | Cross-reference note | no |
@@ -251,8 +251,8 @@ item's `rights` quotes the source's own licence words.
 
 | Item | Source files | Installed as |
 | --- | --- | --- |
-| STEPBible TAHOT | `TAHOT Gen-Deu`, `Jos-Est`, `Job-Sng`, `Isa-Mal` from `Translators Amalgamated OT+NT/` at `https://raw.githubusercontent.com/STEPBible/STEPBible-Data/master/` | Hebrew Bible in English numbering (psalm titles as verse 0); each word a `<w>` with its Strong's number (extended letter dropped), morphology and gloss |
-| STEPBible TAGNT | `TAGNT Mat-Jhn`, `Act-Rev` from the same folder | Greek New Testament: the words whose edition letters include `N` (Nestle-Aland based text) |
+| STEPBible TAHOT | `TAHOT Gen-Deu`, `Jos-Est`, `Job-Sng`, `Isa-Mal` from `Translators Amalgamated OT+NT/` at `https://raw.githubusercontent.com/STEPBible/STEPBible-Data/master/` | Hebrew Bible in English numbering (psalm titles as verse 0); each word a `<w>` with its Strong's number (extended letter dropped), morphology, gloss, transliteration, lemma and, for a word with prefixes or suffixes, its parts. Installed with `version` `step-2`; a copy installed before that has no version and no `t`, `l`, `u` or `p` (the interface offers to reinstall it) |
+| STEPBible TAGNT | `TAGNT Mat-Jhn`, `Act-Rev` from the same folder | Greek New Testament: the words whose edition letters include `N` (Nestle-Aland based text), with the transliteration and lemma on each word |
 | STEPBible TBESG | `Lexicons/TBESG …` | Lexicon: lemma, transliteration, part of speech, gloss and the Abbott-Smith definition |
 | STEPBible TBESH | `Lexicons/TBESH …` | Lexicon of glosses only. The file's definitions are the Abridged BDB of Online Bible, whose notice asks for permission before use, so they are not installed |
 | OpenBible.info cross-references | `https://a.openbible.info/data/cross-references.zip` | Cross-reference set: references with at least one vote, the 25 best for each verse |
