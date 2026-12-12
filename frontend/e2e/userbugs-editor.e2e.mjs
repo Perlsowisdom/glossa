@@ -182,6 +182,21 @@ export default [
       await t.press("Control+Alt+0");
       t.assert.equal(await t.editor().locator("ol > li[data-hl]").count(), 1, "Normal text takes the heading off an item");
       await t.press("Control+Alt+2");
+
+      // T79: typing "## " at the start of a new numbered item makes it a heading; Backspace there makes it plain again.
+      await t.editor().locator("ol > li").nth(2).click();
+      await t.press("End");
+      await t.press("Enter");
+      await t.type("## Fourth point");
+      t.assert.deepEqual(await t.editor().locator("ol > li").evaluateAll((l) => l.map((e) => e.dataset.hl ?? "")), ["2", "2", "", "2"], "## makes the new item a medium heading");
+      t.assert.equal(await t.editor().locator("ol > li").nth(3).innerText(), "Fourth point", "the typed marks are gone");
+      t.assert.equal(await t.editor().locator("ol").count(), 1, "the item stays in its numbered list");
+      t.assert.deepEqual(await page.locator(`${t.root} .rt-strip-name`).allTextContents(), ["First point", "Second point", "Fourth point"], "the table of contents lists it");
+      await t.press("Home");
+      await t.press("Backspace");
+      t.assert.deepEqual(await t.editor().locator("ol > li").evaluateAll((l) => l.map((e) => e.dataset.hl ?? "")), ["2", "2", "", ""], "Backspace at the start makes a heading item plain");
+      t.assert.equal(await t.editor().locator("ol > li").count(), 4, "and keeps it in the list");
+      await t.press("Control+Alt+2");
       await t.editor().locator("p").first().click();
       await both(t, "heading-list");
     },

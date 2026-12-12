@@ -14,7 +14,7 @@ import { type EditorOptions, type InsertId } from "./types";
 import { fromBlocks, spanNodes } from "./convert";
 import { insertMarkdown } from "./insert";
 import { shiftHeading } from "./headings";
-import { $itemLevel, $selectedItems } from "./listheading";
+import { $itemLevel, $selectedItems, $setItemLevel } from "./listheading";
 
 // Markdown as you type ----------------------------------------------------------------------------
 
@@ -50,6 +50,11 @@ export function $plainAtStart(): boolean {
   const first = block.getFirstDescendant();
   if (node !== block && node !== first) return false;
   if (li && $isListItemNode(li)) {
+    // A heading item becomes a plain item first, and keeps its place in the list.
+    if ($itemLevel(li)) {
+      $setItemLevel(li, 0);
+      return true;
+    }
     // A nested item moves out a level first, as Lexical does.
     return li.collapseAtStart(s);
   }

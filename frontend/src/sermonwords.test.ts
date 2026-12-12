@@ -9,7 +9,7 @@ describe("sermon words", () => {
 });
 
 import { parseMarkdown } from "./editor/markdown";
-import { migrateOutline, moveSection, outlineOf } from "./sermonwords";
+import { migrateOutline, moveSection, outlineOf, pointsOf } from "./sermonwords";
 
 describe("the outline is the headings", () => {
   const md = [
@@ -43,5 +43,22 @@ describe("the outline is the headings", () => {
     const points = [{ h: "What we know", ref: "Rom 8:28" }, { h: "A new point", ref: "Rom 8:31", level: 2 as const }, { h: "", ref: "Rom 8:38" }];
     expect(migrateOutline(points, blocks)).toBe("### A new point\n\n[Rom 8:31](#passage/Rom%208%3A31)\n\n## Rom 8:38");
     expect(migrateOutline([], blocks)).toBe("");
+  });
+});
+
+describe("list headings are in the outline", () => {
+  const md = "## Intro\n\n1. ## First point\n2. See [Romans 8:28](#passage/Rom.8.28).\n3. ### A small one\n4. Plain\n\n## Last";
+  it("counts a list item heading as a point, with its own verses", () => {
+    const blocks = parseMarkdown(md);
+    expect(outlineOf(blocks)).toEqual([
+      { index: 0, h: "Intro", level: 1, refs: [] },
+      { index: 1, h: "First point", level: 1, refs: [{ label: "Romans 8:28", ref: "Rom.8.28" }] },
+      { index: 1, h: "A small one", level: 2, refs: [] },
+      { index: 2, h: "Last", level: 1, refs: [] },
+    ]);
+    expect(pointsOf(blocks).map((p) => p.h)).toEqual(["Intro", "First point", "A small one", "Last"]);
+  });
+  it("does not migrate an older point that is already a list heading", () => {
+    expect(migrateOutline([{ h: "First point" }], parseMarkdown(md))).toBe("");
   });
 });

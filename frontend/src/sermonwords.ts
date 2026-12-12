@@ -113,7 +113,11 @@ export function passageLinks(b: Block): { label: string; ref: string }[] {
   return out;
 }
 
-// outlineOf lists the headings of a text as an outline.
+function addRefs(p: OutlinePoint | undefined, refs: { label: string; ref: string }[]): void {
+  if (p) for (const r of refs) if (!p.refs.some((x) => x.ref === r.ref)) p.refs.push(r);
+}
+
+// outlineOf lists the headings of a text as an outline: heading blocks and list items that are headings.
 export function outlineOf(blocks: Block[]): OutlinePoint[] {
   const out: OutlinePoint[] = [];
   blocks.forEach((b, i) => {
@@ -121,8 +125,17 @@ export function outlineOf(blocks: Block[]): OutlinePoint[] {
       out.push({ index: i, h: headingText(b.spans), level: b.level <= 2 ? 1 : 2, refs: [] });
       return;
     }
-    const cur = out[out.length - 1];
-    if (cur) for (const r of passageLinks(b)) if (!cur.refs.some((x) => x.ref === r.ref)) cur.refs.push(r);
+    // A list item with a heading format ("1. ## Title") is a point too; the other items belong to the point above.
+    if (b.type === "list" && b.levels?.some(Boolean)) {
+      b.items.forEach((item, k) => {
+        const refs = passageLinks({ ...b, items: [item] });
+        const level = b.levels![k];
+        if (level && item.length) out.push({ index: i, h: headingText(item), level: level <= 2 ? 1 : 2, refs });
+        else addRefs(out[out.length - 1], refs);
+      });
+      return;
+    }
+    addRefs(out[out.length - 1], passageLinks(b));
   });
   return out;
 }
