@@ -95,7 +95,7 @@ export default [
     },
   },
   {
-    row: "T70 S1 and S2: Ctrl+Shift+T brings back the last closed tab to its pane and place, Ctrl+T opens the + menu",
+    row: "T70 S1 and S2: Ctrl+Shift+T brings back the last closed tab to its pane and place, Ctrl+T opens the New tab page",
     shot: "t70-tabs.png",
     async run(t) {
       const { page, app } = t;
@@ -120,13 +120,13 @@ export default [
       // nothing left to reopen: nothing happens
       await page.keyboard.press("Control+Shift+T");
       t.assert.deepEqual(await tabNames(page), before);
-      // Ctrl+T is the + button
+      // Ctrl+T opens a New tab page (T77) in the pane, listing what the + menu offers
       await page.keyboard.press("Control+T");
-      const menu = page.locator(".popover[aria-label='New tab']");
-      await menu.waitFor({ timeout: 5000 });
-      t.assert.deepEqual(await menu.locator("button").allTextContents(), ["Bible", "Book from your library…", "Library browser", "My work browser", "New note"]);
-      await menu.locator("button", { hasText: "New note" }).click();
-      await page.waitForFunction((n) => document.querySelectorAll(".grid-pane .grid-tab-btn").length === n + 1, before.length, { timeout: 5000 });
+      await page.locator(".grid-pane:visible .doc-newtab").waitFor({ timeout: 5000 });
+      t.assert.deepEqual(await page.locator(".doc-newtab:visible .newtab-link").allTextContents(), ["Bible", "Book from your library…", "Library browser", "My work browser", "New note"]);
+      await page.locator(".doc-newtab:visible .newtab-link", { hasText: "New note" }).click();
+      await page.locator(".grid-pane:visible .doc-note").waitFor({ timeout: 5000 });
+      t.assert.equal((await tabNames(page)).length, before.length + 1, "the page became the note, in the same tab");
       for (const id of ids) await app.run("note.delete", { id });
     },
   },

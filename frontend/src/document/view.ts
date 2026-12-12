@@ -18,6 +18,7 @@ export interface DocHost {
   open(spec: TabSpec): void; // open another tab in this pane
   replace(spec: TabSpec): void; // show something else in this tab, as a note that became a sermon
   mode(): "read" | "study";
+  close(): void; // close this tab
 }
 
 // The pane's bar offers whichever of these a view has: ☰ Contents (a place to go, with the recent
@@ -71,6 +72,7 @@ export function tabLabel(t: Tab): string {
     case "list": return "List";
     case "library": return "Library";
     case "work": return "My work";
+    case "new": return "New tab";
   }
 }
 

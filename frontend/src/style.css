@@ -2120,3 +2120,15 @@ button.link.danger-link { color: var(--bad); }
 .il-strongs, .il-morph { font-size: .68em; color: var(--muted); font-variant-numeric: tabular-nums; }
 .il-lemma { color: var(--muted); font-family: var(--reading); font-size: .95em; }
 .il-no-translit .il-translit, .il-no-gloss .il-gloss, .il-no-strongs .il-strongs, .il-no-morph .il-morph, .il-no-lemma .il-lemma { display: none; }
+
+/* The New tab page (document/newtab.ts) and the + menu's items, which share one list (newtabwords.ts). */
+.menu-list button.newtab-menu-item { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; }
+.newtab-menu-item .icon, .newtab-link .icon { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.doc-newtab { overflow: auto; }
+.newtab-page { max-width: 30rem; margin: 0 auto; padding: 12vh 24px 40px; }
+.newtab-page h1 { font-size: 1.35rem; font-weight: 600; margin: 0 0 18px; }
+.newtab-group h2 { font-size: .7rem; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--faint); margin: 0 0 6px; }
+.newtab-list { display: flex; flex-direction: column; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.newtab-link { display: flex; align-items: center; gap: 12px; width: 100%; padding: 9px 12px; border: 0; border-radius: 8px; background: none; color: var(--fg); font: inherit; text-align: left; cursor: pointer; }
+.newtab-link:hover { background: var(--hover); }
+.newtab-link:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; background: var(--hover); }

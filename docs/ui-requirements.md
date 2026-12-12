@@ -32,7 +32,7 @@ brief (T34, widened to the whole interface).
 - A magnifier next to the switch searches within what is open.
 - Read mode reads any library book, not only Bibles. For a note or sermon the same control is **Focus**: only the page shows
   (no rail, sidebar or other panes), it stays editable, and Esc or the control leaves it.
-- In Study, **Ctrl+T** is the + button (the new tab menu) and **Ctrl+Shift+T** reopens the last closed tab (the last 20 are kept) in the pane it was closed from.
+- **Ctrl+T** opens a New tab page in the selected pane (in the Reader it goes to Study first). The page lists what the + menu offers, from the same list (`document/newtabwords.ts`); choosing one turns that tab into it. Esc or Ctrl+W closes it. In Study,  **Ctrl+Shift+T** reopens the last closed tab (the last 20 are kept) in the pane it was closed from.
 - **Study mode** shows up to a **3×3 grid** of resources together:
   - each cell is resized freely by dragging its dividers;
   - each cell's tab can change its resource from within the tab, from a menu bar, or by dragging from

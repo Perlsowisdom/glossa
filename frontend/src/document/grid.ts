@@ -12,8 +12,8 @@ export const PRESET_ROWS = 3;
 // MIN_SIZE is the smallest share of its split a child may be resized to.
 export const MIN_SIZE = 0.12;
 
-export type TabKind = "bible" | "commentary" | "book" | "note" | "sermon" | "list" | "library" | "work";
-export const TAB_KINDS: TabKind[] = ["bible", "commentary", "book", "note", "sermon", "list", "library", "work"];
+export type TabKind = "bible" | "commentary" | "book" | "note" | "sermon" | "list" | "library" | "work" | "new";
+export const TAB_KINDS: TabKind[] = ["bible", "commentary", "book", "note", "sermon", "list", "library", "work", "new"];
 
 export interface Tab {
   id: string;

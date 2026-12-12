@@ -21,6 +21,7 @@ import { DRAG_TYPE, dragging, setDragging } from "./drag";
 import { ClosedTab, closedBetween, remember, reopen } from "./closedtabs";
 import { setSelectedTab, setSelectedView } from "../gridhook";
 import { mountDoc } from "./mount";
+import { newTabItems } from "./newtabwords";
 import { DocHost, DocView, followsPassage, tabLabel } from "./view";
 import { paneMenu as paneMenuGroups } from "../docwords";
 import { speechControls, watchSelected } from "../readaloud";
@@ -141,6 +142,7 @@ export function studyGrid(o: StudyGridOptions) {
         const f = findTab(g, tabId);
         setGrid(openTab(g, spec, f?.pane.id));
       },
+      close: () => { setGrid(closeTab(g, tabId)); focusSelected(); },
       mode: o.mode,
     };
   }
@@ -482,13 +484,9 @@ export function studyGrid(o: StudyGridOptions) {
   // Menus ----------------------------------------------------------------------------------------------
 
   function newTabMenu(paneId: string): HTMLElement {
-    const add = (spec: TabSpec) => () => setGrid(openTab(g, spec, paneId));
-    return h("div", { class: "menu-list" },
-      button("Bible", add({ kind: "bible" })),
-      button("Book from your library…", add({ kind: "book" })),
-      button("Library browser", add({ kind: "library" })),
-      button("My work browser", add({ kind: "work" })),
-      button("New note", add({ kind: "note" })));
+    // The same list the New tab page shows (newtabwords.ts).
+    return h("div", { class: "menu-list" }, newTabItems().map((it) =>
+      h("button", { type: "button", class: "newtab-menu-item", onclick: () => setGrid(openTab(g, it.spec, paneId)) }, icon(it.icon), h("span", {}, it.label))));
   }
 
   function viewOf(paneId: string): DocView | undefined {
@@ -711,12 +709,13 @@ export function studyGrid(o: StudyGridOptions) {
     });
   }
 
-  // Ctrl+T is the + button's menu for the selected pane, Ctrl+Shift+T brings back the last closed tab. They work in Study,
-  // where the tabs are; Read mode draws no tabs.
+  // Ctrl+T opens a New tab page in the selected pane, Ctrl+Shift+T brings back the last closed tab. The tabs are in Study; the
+  // Reader draws none, so there they go to Study first.
   document.addEventListener("keydown", (e) => {
-    if (!(e.ctrlKey || e.metaKey) || e.altKey || e.key.toLowerCase() !== "t" || o.mode() !== "study" || el.offsetParent === null) return;
+    if (!(e.ctrlKey || e.metaKey) || e.altKey || e.key.toLowerCase() !== "t" || el.offsetParent === null) return;
     e.preventDefault();
     if (e.repeat) return;
+    if (o.mode() !== "study") navigate("study");
     if (e.shiftKey) {
       const back = reopen(g, closed);
       if (!back) return;
@@ -724,9 +723,8 @@ export function studyGrid(o: StudyGridOptions) {
       setGrid(back.grid);
       focusSelected();
     } else {
-      const plus = uis.get(g.selected)?.el.querySelector<HTMLButtonElement>(".grid-plus");
-      if (plus) plus.click();
-      else setGrid(openTab(g, o.defaultTab())); // nothing is open: the grid's own first tab
+      setGrid(openTab(g, { kind: "new" })); // the New tab page, in the selected pane (the first pane when nothing is open)
+      focusSelected();
     }
   });
 
