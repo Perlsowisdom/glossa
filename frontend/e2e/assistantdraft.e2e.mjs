@@ -10,6 +10,7 @@ import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { repo } from "./app.mjs";
+import { removeAllPlugins } from "./helpers.mjs";
 
 const EXAMPLE = join(repo, "internal", "assistant", "authoring", "example-tool");
 const files = ["plugin.json", "main.js"].map((path) => ({ path, content: readFileSync(join(EXAMPLE, path), "utf8") }));
@@ -88,9 +89,7 @@ export default [
       await startFake();
       try {
         // Start with no plugin installed. A removal that fails is reported here, by name, not later as a wrong count.
-        for (const p of (await app.run("plugin.list")).installed) {
-          await app.run("plugin.remove", { id: p.id, keep_links: false }).catch((e) => { throw new Error(`could not remove ${p.id} before the check: ${e.message}`); });
-        }
+        await removeAllPlugins(app);
         const before = await installedIds(app);
         t.assert.deepEqual(before, [], "the check starts with nothing installed");
         // The rule: the draft is not installed, enabled or runnable, and nothing else changed, until Install is approved.

@@ -9,6 +9,7 @@ import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { repo } from "./app.mjs";
 import { pairAny, putAnyInState } from "./anyplugin.mjs";
+import { removeAllPlugins } from "./helpers.mjs";
 
 const FIXTURE = join(repo, "internal", "plugin", "testdata", "fixture-connection");
 const ID = "fixture-connection";
@@ -27,11 +28,15 @@ const linkCount = (app) => {
 
 // cleanup leaves no plugin, link or key behind. The key of an earlier run may still be in the test keychain, so
 // the fixture is installed once to clear it.
+// The three reset calls that may fail are best-effort: each may legitimately find nothing to reset (T82).
+// Removal and the list are not: a failure there is reported by removeAllPlugins.
 async function cleanup(app) {
+  // Best-effort: the fixture may already be installed, or its folder may be gone; installing it clears a key left by an earlier run.
   await app.run("plugin.install", { path: FIXTURE, approved: true }).catch(() => {});
+  // Best-effort: there may be no key in the test keychain to clear.
   await app.run("plugin.clear_secret", { id: ID }).catch(() => {});
-  const list = await app.run("plugin.list").catch(() => ({ installed: [] }));
-  for (const p of list.installed) await app.run("plugin.remove", { id: p.id, keep_links: false }).catch(() => {});
+  await removeAllPlugins(app);
+  // Best-effort: the setting may not exist yet, so there is nothing to put back.
   await app.run("connect.sync.set_on_open", { id: ID, on: true }).catch(() => {});
 }
 

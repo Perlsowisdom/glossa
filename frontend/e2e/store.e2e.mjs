@@ -4,6 +4,8 @@
 // turned off. T63a: it also searches and opens a details view. T64a: it is its own Settings page, and words typed in the Plugins search that match nothing carry over to its search. Screenshots at 1536 x 816
 // (t54a-browse-1536x816.png, t63a-details-1536x816.png) and 800 px wide (t63a-browse-800px.png, t63a-details-800px.png).
 
+import { removeAllPlugins } from "./helpers.mjs";
+
 const ID = "word-count";
 
 async function shot1536(t, name) {
@@ -33,7 +35,7 @@ export default [
     async run(t) {
       const { app, page } = t;
       await t.reset();
-      for (const p of (await app.run("plugin.list")).installed) await app.run("plugin.remove", { id: p.id, keep_links: false }).catch(() => {});
+      await removeAllPlugins(app);
       app.store.reset();
       try {
         await page.evaluate(() => { location.hash = "#settings/plugins"; });

@@ -273,8 +273,7 @@ open was dropped, duplicates were merged, and the dates of the original notes ar
   section moved past a list holding headings treats the whole list as one block. Fixing it needs list items split out of their list.
 - The sermon outline of the Go side (`document.update` points) is fed by `pointsOf`; no e2e check opens a sermon with list headings.
 - T78: the `assistantdraft` failure could not be reproduced (passes alone, in a full run and shuffled); the app installs
-  nothing before Install draft by code and Go tests. The check now fails loudly if a plugin removal fails. The same
-  swallow-then-count pattern is in `plugins.e2e.mjs` (34, 98), `store.e2e.mjs` (36, 78), `plugincommands.e2e.mjs` (56).
+  nothing before Install draft by code and Go tests. The check now fails loudly if a plugin removal fails.
 - A full e2e run (12 December) failed `Problems: Help → Report a problem…` and, order-dependently, `Readwise plugin: …`.
 - Ctrl+T opens the + menu, as the + button does; a true empty "New tab" page would need a new tab kind.
 - There is no "Ask the assistant about this" button; `sidebar().askAbout(spec)` is ready for one.
@@ -302,6 +301,10 @@ open was dropped, duplicates were merged, and the dates of the original notes ar
 - Read aloud for sermons has no unit for the "Details" block (passage, date, theme) above the text; it is not read.
 
 ## Fixed
+
+### T82 (12 December 2026)
+
+- The T78 swallow-then-count pattern is gone from `plugins.e2e.mjs`, `store.e2e.mjs` and `plugincommands.e2e.mjs`: they remove leftover plugins with `removeAllPlugins` (`helpers.mjs`), which fails loudly and asserts the list is empty. The best-effort resets in `plugins.e2e.mjs` `cleanup()` keep their `.catch`, each with a reason.
 
 ### T81 (12 December 2026)
 

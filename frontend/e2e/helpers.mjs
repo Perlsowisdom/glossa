@@ -13,6 +13,16 @@ export async function showMode(page, which) {
   await page.waitForFunction((n) => [...document.querySelectorAll(".rail a.rail-item[aria-current=page]")].some((e) => e.textContent.trim() === n), name, { timeout: 8000 });
 }
 
+// removeAllPlugins removes every installed plugin before a check counts them. A removal that fails throws, naming the
+// plugin, and the list must be empty afterwards; a plugin.list error is not swallowed. (T82)
+export async function removeAllPlugins(app) {
+  for (const p of (await app.run("plugin.list")).installed) {
+    await app.run("plugin.remove", { id: p.id, keep_links: false }).catch((e) => { throw new Error(`could not remove ${p.id} before the check: ${e.message}`); });
+  }
+  const left = (await app.run("plugin.list")).installed.map((p) => p.id);
+  assert.deepEqual(left, [], `plugins still installed before the check: ${left.join(", ")}`);
+}
+
 export function helpers(app, shotName) {
   const { page } = app;
   const t = {
