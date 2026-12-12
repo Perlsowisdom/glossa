@@ -269,12 +269,13 @@ open was dropped, duplicates were merged, and the dates of the original notes ar
 
 ### User bug list (T69 to T71, 10 December 2026)
 
+- `moveSection` (dragging a heading in the strip) only looks at top-level heading blocks: a list-item heading can't be dragged, and a
+  section moved past a list holding headings treats the whole list as one block. Fixing it needs list items split out of their list.
+- The sermon outline of the Go side (`document.update` points) is fed by `pointsOf`; no e2e check opens a sermon with list headings.
 - T78: the `assistantdraft` failure could not be reproduced (passes alone, in a full run and shuffled); the app installs
   nothing before Install draft by code and Go tests. The check now fails loudly if a plugin removal fails. The same
   swallow-then-count pattern is in `plugins.e2e.mjs` (34, 98), `store.e2e.mjs` (36, 78), `plugincommands.e2e.mjs` (56).
 - A full e2e run (12 December) failed `Problems: Help → Report a problem…` and, order-dependently, `Readwise plugin: …`.
-- Typing `## ` at the start of a list item doesn't make it a heading; the heading menu or Ctrl+Alt+1/2/3 is needed. The sermon
-  outline doesn't count list headings.
 - Ctrl+T opens the + menu, as the + button does; a true empty "New tab" page would need a new tab kind.
 - There is no "Ask the assistant about this" button; `sidebar().askAbout(spec)` is ready for one.
 - Attached chat text is re-sent with every message while its chip is on (so removing it stops it); the chip shows the size.
@@ -300,6 +301,9 @@ open was dropped, duplicates were merged, and the dates of the original notes ar
 
 ## Fixed
 
+### T79 (12 December 2026)
+
+- Typing `# `, `## ` or `### ` at the start of a list item makes it a heading item (`registerListHeadingShortcut`); Backspace at its start makes it plain again before leaving the list. The sermon outline (`outlineOf`, so the saved points and the older-outline migration) now counts list-item headings; the strip and table of contents already did.
 - Asked for by the user, 1 December 2026, all merged: T58 spellcheck in the app (`961b321`), T59 choose the book from
   the Bible tab (`896d3a8`), T60 continuous scrolling when reading books (`e63350d`), T61 updates in the ? menu
   (`3e54b91`).

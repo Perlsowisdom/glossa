@@ -28,7 +28,7 @@ import { InkNode } from "./inknode";
 import { PictureNode, pictureFiles, setPictureHost } from "./picturenode";
 import { registerTables } from "./table";
 import { registerHeadingBold } from "./headingbold";
-import { registerListHeadings } from "./listheading";
+import { registerListHeadings, registerListHeadingShortcut } from "./listheading";
 import { structure } from "./structure";
 import { topBlock } from "./common";
 import { type EditorOptions, type RichEditor } from "./types";
@@ -105,6 +105,7 @@ export function createEditor(host: HTMLElement, opts: EditorOptions = {}): RichE
     }, COMMAND_PRIORITY_LOW),
     registerHeadingBold(editor),
     registerListHeadings(editor),
+    registerListHeadingShortcut(editor),
     registerHistory(editor, createEmptyHistoryState(), 300),
     registerMarkdownShortcuts(editor, [DIVIDER, HEADING, QUOTE, CHECK_LIST, UNORDERED_LIST, ORDERED_LIST,
       BOLD_ITALIC_STAR, BOLD_STAR, UNDERLINE, ITALIC_STAR, ITALIC_UNDERSCORE, INLINE_CODE, LINK]),
