@@ -433,6 +433,56 @@ export default [
     },
   },
   {
+    row: "T81: a sermon is read from its page's … menu, title first, then the text; the outline strip is not read",
+    shot: "t81-sermon-light.png",
+    async run(t) {
+      const { page } = t;
+      await fresh(t, "#reader");
+      await scheme(t, "light");
+      await t.openSermon("## Point one\n\nFirst paragraph of the sermon.\n\n- a list item\n\n## Point two\n\nLast paragraph.", "Hear me");
+      await installStub(page);
+      const strip = page.locator("[data-e2e=current] .rt-strip");
+      t.assert.ok(await strip.count() >= 1, "the sermon has its outline strip, which must not be read");
+      await page.locator("[data-e2e=current] .page-more").click();
+      await page.locator(".popover button", { hasText: /^Read aloud$/ }).click();
+      await waitCount(page, 1);
+      let sp = await spoken(page);
+      t.assert.equal(norm(sp[0].text), "Hear me", "the title is read first");
+      await finish(page);
+      await waitCount(page, 2);
+      sp = await spoken(page);
+      t.assert.equal(norm(sp[1].text), "Point one", "then the first block of the text");
+      t.assert.deepEqual(await nowReading(page), ["Point one"], "the unit being read is marked");
+      await page.waitForFunction(() => document.querySelector(".reading-now") && document.querySelector("[data-e2e=current] .rich-text .reading-now"), null, { timeout: 5000 });
+      await t.shot();
+      // read to the end: each block once, in order, nothing from the strip, details or toolbar
+      for (let i = 2; i < 6; i++) {
+        await finish(page);
+        await waitCount(page, i + 1);
+      }
+      await finish(page);
+      await page.waitForTimeout(700);
+      const all = (await spoken(page)).map((x) => norm(x.text));
+      t.assert.deepEqual(all, ["Hear me", "Point one", "First paragraph of the sermon.", "a list item", "Point two", "Last paragraph."], `read in order, once each: ${all.join(" | ")}`);
+      // stop from the menu while reading
+      await page.evaluate(() => { window.__speech.spoken.length = 0; });
+      await page.locator("[data-e2e=current] .page-more").click();
+      await page.locator(".popover button", { hasText: /^Read aloud$/ }).click();
+      await waitCount(page, 1);
+      await page.locator("[data-e2e=current] .page-more").click();
+      await page.locator(".popover button", { hasText: /^Stop reading aloud$/ }).click();
+      await page.waitForFunction(() => !document.querySelector(".reading-now"), null, { timeout: 5000 });
+      // reading stops when the sermon is closed
+      await page.locator("[data-e2e=current] .page-more").click();
+      await page.locator(".popover button", { hasText: /^Read aloud$/ }).click();
+      await page.waitForFunction(() => document.querySelector(".reading-now"), null, { timeout: 5000 });
+      await page.evaluate(() => { location.hash = "#reader"; });
+      await page.waitForFunction(() => !document.querySelector(".reading-now"), null, { timeout: 5000 });
+      t.assert.ok(await page.evaluate(() => window.__speech.cancels > 0 && !window.__speech.current), "the voice was stopped");
+      await page.emulateMedia({ colorScheme: null });
+    },
+  },
+  {
     row: "T74: Settings → Appearance → Reading has the voice (system voices by language, none online), the speed and Test voice; they are kept on this device",
     shot: "t74-settings-light.png",
     async run(t) {

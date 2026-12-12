@@ -24,6 +24,7 @@ import { deleteSermon } from "./views/notes";
 import { editorInserts } from "./insertpop";
 import { citeStyleMenu } from "./citepicker";
 import { connectionMenu, watchMenu } from "./connectionentries";
+import { SpeechSource, SpeechUnit, blockUnits, speaking, stopIf, toggleReading } from "./readaloud";
 
 const SAVE_AFTER = 1000;
 
@@ -43,6 +44,7 @@ export interface SermonPage {
   destroy(): void;
   doc(): SermonDoc | null;
   print(): void; // Print or save for this sermon
+  speech: SpeechSource; // Read aloud (readaloud.ts)
 }
 
 const FOLD_KEY = "glossa.sermon.props.folded";
@@ -255,12 +257,29 @@ export function sermonPage(o: SermonPageOptions): SermonPage {
     });
   }
 
+  // Read aloud: the title, then each paragraph, heading and list item of the text, in order. The details
+  // above the text and the outline strip are not part of the text and are not read; sermons have no kind of
+  // block that is not spoken.
+  const speech: SpeechSource = {
+    el,
+    label: "this sermon",
+    nothing: () => "Write something first: there is nothing in this sermon to read aloud.",
+    units() {
+      const out: SpeechUnit[] = [];
+      const t = tbox.value().trim();
+      if (t) out.push({ el: tbox.el, kind: "heading", text: t });
+      const root = edHost.querySelector("[contenteditable]") ?? edHost;
+      return [...out, ...blockUnits(root)];
+    },
+  };
+
   function buildMenu(b: HTMLElement) {
     actionsMenu(b, "Sermon actions", [
       ...(o.more ?? []),
       ["Move to folder…", () => void moveTo(b)],
       ["Citation style…", () => setTimeout(() => { if (d) void citeStyleMenu(b, d.id, () => editor?.refreshCites(true), (w) => msg.info(w)); }, 0)],
       ...conn.entries(d?.id ?? null, msg, save),
+      [speaking(speech) ? "Stop reading aloud" : "Read aloud", () => (speaking(speech) ? stopIf(speech) : void toggleReading(speech))],
       ["Print or export…", () => printBtn.click()],
       "-",
       ["Delete", () => void remove(), "danger"],
@@ -335,10 +354,12 @@ export function sermonPage(o: SermonPageOptions): SermonPage {
     el,
     doc: () => d,
     print: () => printBtn.click(),
+    speech,
     focus: () => (title ? editor?.focus() : tbox.focus()),
     flush: save,
     destroy() {
       alive = false;
+      stopIf(speech);
       unregister();
       stopWork();
       window.removeEventListener("beforeunload", onUnload);
