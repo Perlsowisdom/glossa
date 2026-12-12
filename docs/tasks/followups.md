@@ -269,8 +269,10 @@ open was dropped, duplicates were merged, and the dates of the original notes ar
 
 ### User bug list (T69 to T71, 10 December 2026)
 
-- The `assistantdraft` e2e check fails on "nothing is installed before the person presses Install draft", on main before T71 too.
-  Find out whether the app or the check is wrong.
+- T78: the `assistantdraft` failure could not be reproduced (passes alone, in a full run and shuffled); the app installs
+  nothing before Install draft by code and Go tests. The check now fails loudly if a plugin removal fails. The same
+  swallow-then-count pattern is in `plugins.e2e.mjs` (34, 98), `store.e2e.mjs` (36, 78), `plugincommands.e2e.mjs` (56).
+- A full e2e run (12 December) failed `Problems: Help → Report a problem…` and, order-dependently, `Readwise plugin: …`.
 - Typing `## ` at the start of a list item doesn't make it a heading; the heading menu or Ctrl+Alt+1/2/3 is needed. The sermon
   outline doesn't count list headings.
 - Ctrl+T opens the + menu, as the + button does; a true empty "New tab" page would need a new tab kind.
