@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
+	"os"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -21,6 +22,57 @@ const password = "correct horse battery"
 
 var baseTime = time.Now().UnixMilli()
 
+var (
+	templateOnce gosync.Once
+	templateDB   []byte
+	templateErr  error
+)
+
+// migratedLibrary is an empty library.db with every migration applied and no device identity yet, made once and
+// copied for each simulated device: running the migrations again for each of the hundreds of devices in this
+// package's tests was a fifth of its time. store.Open gives each copy its own device ID, as it does for a new file.
+func migratedLibrary() ([]byte, error) {
+	templateOnce.Do(func() {
+		dir, err := os.MkdirTemp("", "glossa-sync-template-")
+		if err != nil {
+			templateErr = err
+			return
+		}
+		defer os.RemoveAll(dir)
+		path := filepath.Join(dir, "library.db")
+		st, err := store.Open(path)
+		if err != nil {
+			templateErr = err
+			return
+		}
+		if err := st.Close(); err != nil { // closing folds the write-ahead log into the file
+			templateErr = err
+			return
+		}
+		db, err := sql.Open("sqlite", path+"?_pragma=journal_mode(DELETE)")
+		if err != nil {
+			templateErr = err
+			return
+		}
+		for _, q := range []string{
+			`DELETE FROM settings WHERE key = 'device_id'`,
+			`DELETE FROM devices`,
+		} {
+			if _, err := db.Exec(q); err != nil {
+				db.Close()
+				templateErr = err
+				return
+			}
+		}
+		if err := db.Close(); err != nil {
+			templateErr = err
+			return
+		}
+		templateDB, templateErr = os.ReadFile(path)
+	})
+	return templateDB, templateErr
+}
+
 // dev is one simulated device: its own library and its own wall clock, no shared state with the
 // others except the folder.
 type dev struct {
@@ -34,7 +86,11 @@ type dev struct {
 
 func newDev(t *testing.T, name string) *dev {
 	t.Helper()
-	st, err := store.Open(filepath.Join(t.TempDir(), "library.db"))
+	path := filepath.Join(t.TempDir(), "library.db")
+	if raw, err := migratedLibrary(); err == nil {
+		_ = os.WriteFile(path, raw, 0o644) // on any failure store.Open simply migrates from nothing
+	}
+	st, err := store.Open(path)
 	if err != nil {
 		t.Fatal(err)
 	}

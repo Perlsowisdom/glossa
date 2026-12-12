@@ -284,8 +284,9 @@ open was dropped, duplicates were merged, and the dates of the original notes ar
 
 - Word and PDF export show an SVG or WebP picture as `[picture: caption]`; drawing them needs a decoder Glossa doesn't have.
 - A device waiting for a picture looks again every 4 seconds and after each sync; there is no "fetch it now" button.
-- `TestDeviceIsListedAsSoonAsItHasJoined` (plugin transport) timed out once under a full parallel `go test ./...` on a busy
-  machine; it passed alone and in a whole-package run. Watch for it in CI.
+- The folder-sync plugin re-checks the whole folder path (`safefolder.Open`, `EvalSymlinks`) on every list, read and write;
+  on Windows that was about 20% of the plugin-transport sync tests' time. Caching it would loosen the link check, so it needs a decision.
+- `go test ./internal/plugin` failed `TestTheShippedBundleIsTheBuildOfItsSource` in the T80 worktree (not looked into).
 
 ### Read aloud and interlinear (T74, T75b, 11 December 2026)
 
@@ -300,6 +301,11 @@ open was dropped, duplicates were merged, and the dates of the original notes ar
 
 ## Fixed
 
+- Slow sync test (T80, 12 December 2026): `TestDeviceIsListedAsSoonAsItHasJoined` takes 0.1-0.2 s alone, with no sleep,
+  lock or deadlock; the package spends its time in Windows file calls (opening files, `FindFirstFile`, SQLite fsync), so a
+  busy machine with a virus scanner stretches it. Each simulated device now copies one migrated `library.db` instead of
+  running every migration (`migratedLibrary` in `internal/sync/helpers_test.go`); the package went from about 63 s to about 50 s.
+  Not reproduced under `-race -cpu 1` plus a parallel `go test ./...` (3 s). A related follow-up is under Pictures.
 - Asked for by the user, 1 December 2026, all merged: T58 spellcheck in the app (`961b321`), T59 choose the book from
   the Bible tab (`896d3a8`), T60 continuous scrolling when reading books (`e63350d`), T61 updates in the ? menu
   (`3e54b91`).
