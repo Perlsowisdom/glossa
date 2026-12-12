@@ -297,10 +297,15 @@ open was dropped, duplicates were merged, and the dates of the original notes ar
   pointing options, no Aa-popover entry for the lines.
 - The "Reinstall to get interlinear lines" button downloads at once (its hint says so); no separate confirm.
 - Reverse interlinear (English on top) is the next interlinear step; unfoldingWord data needs a ShareAlike decision.
-- Read aloud: sermons are not covered (notes are); books use the app's language for "Automatic" voice (no book language).
+- Read aloud: books use the app's language for "Automatic" voice (no book language).
   Linux WebKitGTK is untested; it shows a message when there is no speech engine.
+- Read aloud for sermons has no unit for the "Details" block (passage, date, theme) above the text; it is not read.
 
 ## Fixed
+
+### T81 (12 December 2026)
+
+- Read aloud for sermons: the sermon page offers a `SpeechSource` (title, then each paragraph, heading and list item, via `blockUnits`) with "Read aloud" / "Stop reading aloud" in its actions menu, and a Study pane shows the speaker button and Alt+R shortcuts for it; the outline strip, details and toolbar are not read, and reading stops when the sermon closes. Sermons have no block kind that is not spoken. Check in `readaloud.e2e.mjs`, screenshot `t81-sermon-light.png`.
 
 ### T79 (12 December 2026)
 
