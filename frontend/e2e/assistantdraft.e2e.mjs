@@ -17,6 +17,7 @@ const ID = "word-count";
 const fake = { server: null, url: "", reqs: [] };
 
 const pause = (ms) => new Promise((r) => setTimeout(r, ms));
+const installedIds = async (app) => (await app.run("plugin.list")).installed.map((p) => p.id).sort();
 const stagedFolders = () => readdirSync(tmpdir()).filter((n) => n.startsWith("glossa-draft-"));
 
 // reply: a tool call first (the check), then the plugin as a fenced block that uses the tool's result.
@@ -86,7 +87,17 @@ export default [
       await t.reset();
       await startFake();
       try {
-        for (const p of (await app.run("plugin.list")).installed) await app.run("plugin.remove", { id: p.id, keep_links: false }).catch(() => {});
+        // Start with no plugin installed. A removal that fails is reported here, by name, not later as a wrong count.
+        for (const p of (await app.run("plugin.list")).installed) {
+          await app.run("plugin.remove", { id: p.id, keep_links: false }).catch((e) => { throw new Error(`could not remove ${p.id} before the check: ${e.message}`); });
+        }
+        const before = await installedIds(app);
+        t.assert.deepEqual(before, [], "the check starts with nothing installed");
+        // The rule: the draft is not installed, enabled or runnable, and nothing else changed, until Install is approved.
+        const notInstalled = async (why) => {
+          t.assert.deepEqual(await installedIds(app), before, why);
+          t.assert.ok(!(await app.run("plugin.list")).installed.some((p) => p.id === ID || p.enabled), `${why}: the draft or a plugin that is on was found`);
+        };
         await app.run("assistant.config.set", { provider: "local", base_url: fake.url, model: "fake-tools", confirm: true });
         if (!(await page.locator("#rightbar").isVisible().catch(() => false))) await page.keyboard.press("Control+Period");
         await page.locator("#rightbar [role=tab]", { hasText: "AI chat" }).click();
@@ -106,7 +117,7 @@ export default [
           t.assert.ok(text.toLowerCase().includes(want.toLowerCase()), `missing "${want}" in ${text}`);
         }
         t.assert.ok(await page.locator("#rightbar .tool-line").first().innerText().then((s) => s.includes("Checked Word count: no problems")), "the check shows as a tool line");
-        t.assert.equal((await app.run("plugin.list")).installed.length, 0, "nothing is installed before the person presses Install draft");
+        await notInstalled("nothing is installed before the person presses Install draft");
         await shot1536(t, "t53a-draft-card-1536x816.png");
 
         // Install draft is Install from file: the install screen says Not reviewed and what it asks for.
@@ -115,12 +126,12 @@ export default [
         await dlg.waitFor();
         const screen = await dlg.innerText();
         t.assert.ok(screen.includes("Install Word count?") && screen.includes("Not reviewed") && screen.includes("Read your notes, sermons, documents and book highlights"), screen);
-        t.assert.equal((await app.run("plugin.list")).installed.length, 0, "still nothing installed on the install screen");
+        await notInstalled("still nothing installed on the install screen");
         await shot1536(t, "t53a-draft-install-1536x816.png");
 
         // Cancelling installs nothing and leaves no staged folder; approving installs it turned off.
         await dlg.getByRole("button", { name: "Cancel" }).click();
-        t.assert.equal((await app.run("plugin.list")).installed.length, 0);
+        await notInstalled("cancelling installed something");
         await card.getByRole("button", { name: "Install draft" }).click();
         await dlg.waitFor();
         await dlg.getByRole("button", { name: "Install", exact: true }).click();
