@@ -255,7 +255,7 @@ function helpContent(hooks: RailHooks): HTMLElement {
     ["Alt+↑ on a Bible tab", "Choose the book and chapter"],
     ["Ctrl+.", "Show or hide the right sidebar"],
     ["Alt+N", "New note"],
-    ["Ctrl+T", "New tab in the selected pane (Study)"],
+    ["Ctrl+T", "New tab page in the selected pane (the Reader goes to Study first)"],
     ["Ctrl+Shift+T", "Reopen the last closed tab (Study)"],
     ["Esc", "Leave Focus on a note or sermon"],
     ["Ctrl+,", "Settings"],
