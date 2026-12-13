@@ -424,3 +424,10 @@ open was dropped, duplicates were merged, and the dates of the original notes ar
   in `frontend/src/editor/citeformat.ts` accept only `lib`, `bible`, `zotero` and `manual`. Other reference managers can't
   offer sources until the list opens, and the three places change together. [4 Dec]
 - Group libraries are not browsed by the Zotero plugin (the Go connection never did either). [4 Dec]
+
+### SBL and UBS data (T84a)
+
+- The TAGNT import drops about 1,000 words that STEPBible lists in NA27 or NA28, because `internal/bible/step.go` keeps a word only when its Word Type has a capital `N` and these have `no`, `ko` and similar (for example Mat 3:6 "River"). Decide the rule with the "SBL edition" option, which reads the same `editions` column. [12 Dec]
+- The TAGNT attribution in `internal/bible/repos/datasets.go` lacks the link to `STEPBible.github.io/STEPBible-Data` that the file header asks for, and the stored rights quote predates the header's "send it to AI servers" wording. [12 Dec]
+- `docs/sources/licensed-bible-data.md` 2.8 still calls the SBLGNT licence unconfirmed; Faithlife's GitHub repository has been CC BY 4.0 since January 2023 (see `docs/sources/sbl-ubs-via-stepbible-sword.md` 2.2). [12 Dec]
+- UBS Dictionary of the Greek NT (Louw-Nida domains, CC BY-SA 4.0, ubsicap/ubs-open-license) is usable as a download only after the owner decides on ShareAlike data and a new ADR is written. [12 Dec]
