@@ -6,6 +6,7 @@
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { removeAllPlugins } from "./helpers.mjs";
 
 const ID = "cmd-demo";
 
@@ -53,7 +54,7 @@ export default [
     async run(t) {
       const { app, page } = t;
       await t.reset();
-      for (const p of (await app.run("plugin.list").catch(() => ({ installed: [] }))).installed) await app.run("plugin.remove", { id: p.id, keep_links: false }).catch(() => {});
+      await removeAllPlugins(app);
       const dir = makePlugin();
       await go(t, "#settings/plugins");
       await page.evaluate((x) => { window.go.main.App.PickFolder = async () => x; }, dir);

@@ -269,12 +269,13 @@ open was dropped, duplicates were merged, and the dates of the original notes ar
 
 ### User bug list (T69 to T71, 10 December 2026)
 
+- `plugincommands.e2e.mjs` failed once at "still listed after turning it off" when run after the Obsidian check in `node e2e/run.mjs plugins` (passes alone and in a second combined run): the Commands page can show a plugin command just after the plugin is turned off. Order-dependent; not looked into.
+
 - `moveSection` (dragging a heading in the strip) only looks at top-level heading blocks: a list-item heading can't be dragged, and a
   section moved past a list holding headings treats the whole list as one block. Fixing it needs list items split out of their list.
 - The sermon outline of the Go side (`document.update` points) is fed by `pointsOf`; no e2e check opens a sermon with list headings.
 - T78: the `assistantdraft` failure could not be reproduced (passes alone, in a full run and shuffled); the app installs
-  nothing before Install draft by code and Go tests. The check now fails loudly if a plugin removal fails. The same
-  swallow-then-count pattern is in `plugins.e2e.mjs` (34, 98), `store.e2e.mjs` (36, 78), `plugincommands.e2e.mjs` (56).
+  nothing before Install draft by code and Go tests. The check now fails loudly if a plugin removal fails.
 - A full e2e run (12 December) failed `Problems: Help → Report a problem…` and, order-dependently, `Readwise plugin: …`.
 - Ctrl+T opens the + menu, as the + button does; a true empty "New tab" page would need a new tab kind.
 - There is no "Ask the assistant about this" button; `sidebar().askAbout(spec)` is ready for one.
@@ -287,7 +288,7 @@ open was dropped, duplicates were merged, and the dates of the original notes ar
 - A device waiting for a picture looks again every 4 seconds and after each sync; there is no "fetch it now" button.
 - The folder-sync plugin re-checks the whole folder path (`safefolder.Open`, `EvalSymlinks`) on every list, read and write;
   on Windows that was about 20% of the plugin-transport sync tests' time. Caching it would loosen the link check, so it needs a decision.
-- `go test ./internal/plugin` failed `TestTheShippedBundleIsTheBuildOfItsSource` in the T80 worktree (which had no `frontend/node_modules`) during a parallel `go test ./...`; it passes on main. Watch for it.
+- `TestTheShippedBundleIsTheBuildOfItsSource` fails in a worktree where `npm ci` has not been run in `plugins/` ("run npm ci in plugins/ first"); not a bug. Worktree briefs should say to run it before `go test ./...`.
 
 ### Read aloud and interlinear (T74, T75b, 11 December 2026)
 
@@ -302,6 +303,12 @@ open was dropped, duplicates were merged, and the dates of the original notes ar
 - Read aloud for sermons has no unit for the "Details" block (passage, date, theme) above the text; it is not read.
 
 ## Fixed
+
+### T82 (12 December 2026)
+
+- Removing a plugin on Windows failed with "being used by another process" when something had one of its files open for a moment (the interface re-reading the list, a virus scanner on freshly written built-ins); the stricter T82 cleanup showed it. `removeDir` (`internal/plugin/removedir.go`) now retries the delete for up to 5 s while Windows says a file is in use; Go tests hold a file open to prove it.
+
+- The T78 swallow-then-count pattern is gone from `plugins.e2e.mjs`, `store.e2e.mjs` and `plugincommands.e2e.mjs`: they remove leftover plugins with `removeAllPlugins` (`helpers.mjs`), which fails loudly and asserts the list is empty. The best-effort resets in `plugins.e2e.mjs` `cleanup()` keep their `.catch`, each with a reason.
 
 ### T81 (12 December 2026)
 

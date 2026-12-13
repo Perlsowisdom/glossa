@@ -217,7 +217,7 @@ func (m *Manager) finish(ctx context.Context, env *command.Env, dir string, from
 		state.BuiltIn = cur.State.BuiltIn || builtIn
 		state.AskedPort = cur.State.AskedPort
 		m.stop(id)
-		if err := os.RemoveAll(m.pluginDir(id)); err != nil {
+		if err := removeDir(m.pluginDir(id)); err != nil {
 			return Info{}, err
 		}
 	}
@@ -383,7 +383,7 @@ func (m *Manager) remove(ctx context.Context, env *command.Env, p RemoveParams) 
 	if err := m.secrets.Delete(SecretName(p.ID)); err != nil {
 		return out, command.Errorf("failed", "could not update the system keychain: %v", err)
 	}
-	if err := os.RemoveAll(e.Dir); err != nil {
+	if err := removeDir(e.Dir); err != nil {
 		return out, err
 	}
 	m.syncCommands(p.ID)
