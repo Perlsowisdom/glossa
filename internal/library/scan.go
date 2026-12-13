@@ -14,6 +14,7 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/Perlsowisdom/glossa/internal/cloudfolder"
 	"github.com/Perlsowisdom/glossa/internal/command"
 	"github.com/Perlsowisdom/glossa/internal/store"
 )
@@ -244,7 +245,13 @@ func read(batch []*job) {
 	wg.Wait()
 }
 
+// placeholderCheck is cloudfolder.Check; a test swaps it, because a real placeholder needs a cloud app.
+var placeholderCheck = cloudfolder.Check
+
 func hashFile(p string) (string, error) {
+	if err := placeholderCheck(p); err != nil { // only in the cloud: say so rather than start a download
+		return "", err
+	}
 	f, err := os.Open(p)
 	if err != nil {
 		return "", err

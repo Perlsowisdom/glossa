@@ -5,7 +5,8 @@
 // Everything calls sync.* commands; the core does the syncing (see ADR 0013).
 
 import { ask } from "../ask";
-import { Message, pick, run } from "../api";
+import { Message, checkCloud, pick, run } from "../api";
+import { CLOUD_GUIDE, CLOUD_GUIDE_NOTE, cloudLine } from "../cloudwords";
 import { segmented, settingRow, toggleSwitch } from "../controls";
 import { badge, button, clear, field, h } from "../dom";
 import { refreshSync, onSync, plain, showProblem as failed, syncNow } from "../syncstate";
@@ -54,10 +55,14 @@ export function syncSection(): { el: HTMLElement; show: () => void; focus: () =>
   function setup(s: SyncStatus, keep?: { folder: string; name: string }) {
     const msg = new Message();
     const folder = h("input", { type: "text", spellcheck: "false", autocomplete: "off", placeholder: "For example D:\\OneDrive\\Glossa", id: "sync-folder", value: keep?.folder ?? "" }) as HTMLInputElement;
+    const cloudTip = h("small", { class: "hint cloud-tip", role: "status", "data-cloud-tip": "" });
+    const showCloud = async () => { cloudTip.textContent = cloudLine(await checkCloud(folder.value.trim())); };
+    folder.addEventListener("change", () => void showCloud());
     const choose = button("Choose…", async () => {
       const dir = await msg.attempt(() => pick("folder", "Choose the folder your sync service already copies"));
-      if (dir) folder.value = dir;
+      if (dir) { folder.value = dir; void showCloud(); }
     });
+    if (folder.value) void showCloud();
     const pw = h("input", { type: "password", autocomplete: "new-password", spellcheck: "false" }) as HTMLInputElement;
     const again = h("input", { type: "password", autocomplete: "new-password", spellcheck: "false" }) as HTMLInputElement;
     const againField = field("Type the password again", again, "This folder is new, so this password will protect it. Type it once more to be sure.");
@@ -89,6 +94,11 @@ export function syncSection(): { el: HTMLElement; show: () => void; focus: () =>
         h("div", { class: "field" },
           h("label", { for: "sync-folder" }, "Sync folder"),
           h("div", { class: "row" }, folder, choose),
+          cloudTip,
+          h("details", { class: "cloud-guide" },
+            h("summary", {}, "Using Google Drive, iCloud, OneDrive or Dropbox"),
+            h("ul", {}, CLOUD_GUIDE.map((g) => h("li", {}, h("strong", {}, g.name + ": "), g.steps))),
+            h("small", { class: "hint" }, CLOUD_GUIDE_NOTE)),
           h("small", { class: "hint" }, "A folder that OneDrive, Dropbox, Google Drive, iCloud or Syncthing already copies between your devices. Glossa makes a \"Glossa Sync\" folder inside it and sends nothing over the internet itself.")),
         field("Password", pw, "At least 10 characters. Everything in the folder is encrypted with it, so the sync service never sees your notes or books."),
         strength,

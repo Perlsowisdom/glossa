@@ -11,6 +11,7 @@ import (
 	"github.com/Perlsowisdom/glossa/internal/bible/repos"
 	"github.com/Perlsowisdom/glossa/internal/ccel"
 	"github.com/Perlsowisdom/glossa/internal/cite"
+	"github.com/Perlsowisdom/glossa/internal/cloudfolder"
 	"github.com/Perlsowisdom/glossa/internal/command"
 	"github.com/Perlsowisdom/glossa/internal/command/core"
 	"github.com/Perlsowisdom/glossa/internal/connect"
@@ -56,6 +57,7 @@ func RegistryFull(dataDir string, s secrets.Store) (*command.Registry, *plugin.M
 	r := command.NewRegistry()
 	core.Register(r)
 	library.Register(r)
+	cloudfolder.Register(r)
 	bibles := bible.NewLibrary(filepath.Join(dataDir, "modules"))
 	r.OnClose(bibles.Close)
 	bible.RegisterLibrary(r, bibles)
