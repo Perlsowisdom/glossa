@@ -1,6 +1,6 @@
 # 0022: Interlinear display is a mode of a tagged Bible tab, built on STEPBible's TAHOT and TAGNT
 
-Status: Proposed (the user's request, bug list of 9 December 2026, item F3; research in `docs/sources/interlinear.md`, approved on
+Status: Accepted (accepted by the user on 12 December 2026; the user's request, bug list of 9 December 2026, item F3; research in `docs/sources/interlinear.md`, approved on
 11 December 2026; built in T75b). Builds on ADR 0003 (permissive licences) and ADR 0007 (clean room).
 
 ## Context

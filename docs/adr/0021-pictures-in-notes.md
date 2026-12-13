@@ -1,6 +1,6 @@
 # 0021: Pictures in notes and sermons are kept once in the library and synced as encrypted blobs
 
-Status: Proposed (the user's request, bug list of 9 December 2026, item E8; built in T72). Builds on ADR 0004, 0005, 0010, 0013 and 0015.
+Status: Accepted (accepted by the user on 12 December 2026; the user's request, bug list of 9 December 2026, item E8; built in T72). Builds on ADR 0004, 0005, 0010, 0013 and 0015.
 
 ## Context
 

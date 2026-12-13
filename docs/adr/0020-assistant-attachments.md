@@ -1,6 +1,6 @@
 # 0020: The AI chat is tied to nothing; the + button attaches what the model may see
 
-Status: Proposed (the user's request, bug list of 9 December 2026, items A1, B1 and B2; built in T71). Amends ADR 0011.
+Status: Accepted (accepted by the user on 12 December 2026; the user's request, bug list of 9 December 2026, items A1, B1 and B2; built in T71). Amends ADR 0011.
 
 ## Context
 
