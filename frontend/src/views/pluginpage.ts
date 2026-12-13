@@ -2,7 +2,8 @@
 // buttons, status lines) drawn from what the plugin declared, plus what it asks for in plain words, Update when the store
 // list the person opened shows a newer version, and Remove. A plugin that is off still has its page, with a line saying so.
 
-import { Message, pick, run } from "../api";
+import { Message, checkCloud, pick, run } from "../api";
+import { cloudLine } from "../cloudwords";
 import { runPluginHandler } from "../connectionentries";
 import { settingRow, switchInput, toggleSwitch } from "../controls";
 import { badge, button, clear, h } from "../dom";
@@ -237,10 +238,18 @@ function fieldRow(id: string, f: CardField, note: Message, redraw: () => void): 
     }
     case "folder": {
       const shown = typeof f.value === "string" && f.value ? f.value : "No folder chosen";
-      return settingRow(f.label, hint ? `${hint} ${shown}` : shown, button(f.set ? "Change…" : "Choose a folder…", async () => {
+      const row = settingRow(f.label, hint ? `${hint} ${shown}` : shown, button(f.set ? "Change…" : "Choose a folder…", async () => {
         const p = await pick("folder", f.label).catch(() => "");
         if (p) await save(p);
       }, { "data-field": f.id }));
+      // A folder inside Google Drive, iCloud Drive, OneDrive or Dropbox gets that service's one-line tip.
+      if (typeof f.value === "string" && f.value) {
+        void checkCloud(f.value).then((c) => {
+          const line = cloudLine(c);
+          if (line) row.querySelector(".setting-text")?.append(h("small", { class: "hint cloud-tip", role: "status", "data-cloud-tip": "" }, line));
+        });
+      }
+      return row;
     }
     case "loopback": {
       const input = h("input", { type: "text", autocomplete: "off", spellcheck: "false", value: typeof f.value === "string" ? f.value : "", placeholder: "127.0.0.1:31310", "aria-label": f.label, "data-field": f.id }) as HTMLInputElement;

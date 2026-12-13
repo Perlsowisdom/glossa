@@ -3,6 +3,7 @@
 
 import { CommandError, Schema, errorText, parseError } from "./helpers";
 import { h } from "./dom";
+import type { CloudCheck } from "./cloudwords";
 import type { QuotePart, VerseRange } from "./verserange";
 
 export interface CommandInfo {
@@ -103,6 +104,13 @@ export async function pick(kind: "file" | "folder", title: string): Promise<stri
   const fn = kind === "file" ? app?.PickFile : app?.PickFolder;
   if (!app || !fn) throw new RunError({ code: "unavailable", message: "file dialogs need the desktop app" });
   return (await fn.call(app, title)) ?? "";
+}
+
+// checkCloud asks whether a folder is inside Google Drive, iCloud Drive, OneDrive or Dropbox, and whether some of its files
+// are only in the cloud. It reads names and attributes only. A failed check is no answer, never an error for the person.
+export async function checkCloud(path: string): Promise<CloudCheck | null> {
+  if (!path.trim()) return null;
+  try { return await run<CloudCheck>("cloud.check", { path }); } catch { return null; }
 }
 
 // pickDocument opens a native dialog for one file to attach to the AI chat; it returns "" when cancelled.

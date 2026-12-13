@@ -4,12 +4,14 @@ import (
 	"context"
 	"errors"
 	"io/fs"
+	"path/filepath"
 	"strconv"
 	"sync"
 	"syscall"
 
 	"github.com/dop251/goja"
 
+	"github.com/Perlsowisdom/glossa/internal/cloudfolder"
 	"github.com/Perlsowisdom/glossa/internal/safefolder"
 )
 
@@ -30,6 +32,7 @@ const (
 	CodeExists        = "exists"
 	CodeFolderMissing = "folder_missing"
 	CodeDiskFull      = "disk_full"
+	CodeOnlineOnly    = "online_only" // a file the cloud app has not downloaded yet
 )
 
 // codedError is an error a plugin can tell apart by its code.
@@ -151,6 +154,22 @@ func (r *Runtime) syncRoot(ctx context.Context) (*safefolder.Root, error) {
 	return root, nil
 }
 
+// placeholderCheck is cloudfolder.Check; a test swaps it, because a real placeholder needs a cloud app.
+var placeholderCheck = cloudfolder.Check
+
+// onlineOnlyFile refuses a file the person's cloud app has not downloaded, with the plain words for what to do. It looks
+// at the file's attributes or name only, so it never starts a download.
+func onlineOnlyFile(root *safefolder.Root, name string) error {
+	clean, err := safefolder.CleanRel(name)
+	if err != nil || clean == "" {
+		return nil // the read itself says what is wrong with the name
+	}
+	if cerr := placeholderCheck(filepath.Join(root.Dir(), filepath.FromSlash(clean))); cerr != nil {
+		return &codedError{code: CodeOnlineOnly, msg: cerr.Error(), err: cerr}
+	}
+	return nil
+}
+
 // syncError gives a file error the code a sync plugin and Glossa's sync act on.
 func syncError(err error) error {
 	var errno syscall.Errno
@@ -203,6 +222,9 @@ func (r *Runtime) installSyncFolder(g *goja.Object) {
 		return r.async(func(ctx context.Context) (any, error) {
 			root, err := r.syncRoot(ctx)
 			if err != nil {
+				return nil, err
+			}
+			if err := onlineOnlyFile(root, name); err != nil {
 				return nil, err
 			}
 			b, err := root.Read(name, maxHeldFile)

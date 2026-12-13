@@ -431,3 +431,10 @@ open was dropped, duplicates were merged, and the dates of the original notes ar
 - The TAGNT attribution in `internal/bible/repos/datasets.go` lacks the link to `STEPBible.github.io/STEPBible-Data` that the file header asks for, and the stored rights quote predates the header's "send it to AI servers" wording. [12 Dec]
 - `docs/sources/licensed-bible-data.md` 2.8 still calls the SBLGNT licence unconfirmed; Faithlife's GitHub repository has been CC BY 4.0 since January 2023 (see `docs/sources/sbl-ubs-via-stepbible-sword.md` 2.2). [12 Dec]
 - UBS Dictionary of the Greek NT (Louw-Nida domains, CC BY-SA 4.0, ubsicap/ubs-open-license) is usable as a download only after the owner decides on ShareAlike data and a new ADR is written. [12 Dec]
+
+### Cloud folders (T85b, 12 December 2026)
+
+- Done: `docs/sync.md` is the guide for Google Drive, iCloud, OneDrive and Dropbox; Settings → Sync shows it and a one-line tip for the chosen folder (also on the plugin's folder setting and after adding a library folder). `internal/cloudfolder` recognises cloud folders (`cloud.check`) and online-only files (Windows attributes, macOS `.icloud` names); sync reads and library scans and copies refuse such a file in plain words instead of starting a download. A library folder in a cloud folder already worked through `library.add` and `library.add_folder`. Not checked against real Google Drive, iCloud, OneDrive or Dropbox installs: the tips and the paths come from the research notes and general knowledge.
+- Google Drive for desktop's "Mirror files" and Dropbox's "Make available offline" wording, and the Windows virtual-drive layout (`My Drive` only), are from general knowledge; a localised Google Drive (a folder not called `My Drive`) is not recognised.
+- Adding single book files from a cloud folder (`library.add` copies them) does not check for online-only files first; Windows would download them while copying.
+- On macOS, a library scan does not list `.name.icloud` stand-ins as books to download; they are only counted by `cloud.check` when a folder is chosen.

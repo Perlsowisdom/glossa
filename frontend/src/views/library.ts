@@ -5,11 +5,12 @@
 // and the licence folded away. Every action is a library.* or facet.* command.
 
 import { ask } from "../ask";
-import { AddResult, CollectionNode, Facet, Folder, Item, ItemSummary, Message, Vocabulary, pick, pickFiles, run } from "../api";
+import { AddResult, CollectionNode, Facet, Folder, Item, ItemSummary, Message, Vocabulary, checkCloud, pick, pickFiles, run } from "../api";
 import { chip, segmented } from "../controls";
 import { badge, button, clear, field, h } from "../dom";
 import { changedFields, formatTime } from "../helpers";
 import { icon } from "../icons";
+import { cloudLines } from "../cloudwords";
 import { collectionsSidebar } from "../collections";
 import { facetChooser, traditionsPanel } from "../facets";
 import { countText, facetValue, reasonText } from "../facetwords";
@@ -86,9 +87,12 @@ export function libraryView() {
   // add adds files and folders; a dropped mix goes through here too.
   async function add(paths: string[]) {
     addMsg.info(paths.length === 1 ? "Adding books… a large folder can take a while." : `Adding ${paths.length} items…`);
-    const r = await addMsg.attempt(() => run<AddResult>("library.add", { paths }));
+    const [r, cloud] = await Promise.all([
+      addMsg.attempt(() => run<AddResult>("library.add", { paths })),
+      Promise.all(paths.map(checkCloud)).then(cloudLines),
+    ]);
     if (!r) return;
-    clear(addMsg.el, r.summary,
+    clear(addMsg.el, r.summary, cloud ? h("small", { class: "hint cloud-tip", "data-cloud-tip": "" }, " ", cloud) : null,
       r.added ? [" ", button("Review", () => items.review(r.since), { class: "link" })] : null,
       r.errors.length ? h("details", {}, h("summary", {}, "Why some files were not added"),
         h("ul", {}, r.errors.map((e) => h("li", {}, h("code", {}, e.rel_path), ` ${e.error}`)))) : null);

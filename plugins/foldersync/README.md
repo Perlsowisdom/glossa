@@ -11,6 +11,13 @@ and deletes those files by name. Everything that protects your library stays in 
 change records, the merge rules and the bin rules. The plugin never sees your notes, your password or a key, and Glossa refuses
 to give it permissions that would let it.
 
+## Using a cloud service
+
+Google Drive for desktop, iCloud (Windows and Mac), OneDrive and Dropbox all give you a folder on your computer, so each works
+as the chosen folder with no sign-in in Glossa. Keep that folder on this computer ("Always keep on this device") so none of its
+files are only in the cloud. Glossa recognises these folders, shows a one-line tip, and says so if a file is only in the cloud.
+The steps for each service are in `docs/sync.md`.
+
 ## What it never does
 
 It never uses the network, never writes outside the `Glossa Sync` folder, and never follows a link (a shortcut or junction) out of

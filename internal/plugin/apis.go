@@ -16,6 +16,7 @@ import (
 
 	"github.com/dop251/goja"
 
+	"github.com/Perlsowisdom/glossa/internal/cloudfolder"
 	"github.com/Perlsowisdom/glossa/internal/connect/syncutil"
 	"github.com/Perlsowisdom/glossa/internal/integrations/secrets"
 	"github.com/Perlsowisdom/glossa/internal/safefolder"
@@ -632,7 +633,7 @@ func (r *Runtime) openFolder(ctx context.Context) (*safefolder.Root, error) {
 // folderInfo is glossa.folder.info: which folder is chosen, and whether it can be used. It never throws for a folder
 // that is not chosen, is gone or cannot be written to: it says so in "problem", in words for the person.
 func (r *Runtime) folderInfo(ctx context.Context) (any, error) {
-	out := map[string]any{"chosen": false, "path": "", "name": "", "id": "", "problem": ""}
+	out := map[string]any{"chosen": false, "path": "", "name": "", "id": "", "problem": "", "cloud": "", "cloudTip": ""}
 	if r.svc.Folder == nil {
 		return out, nil
 	}
@@ -648,6 +649,9 @@ func (r *Runtime) folderInfo(ctx context.Context) (any, error) {
 		abs = p
 	}
 	out["chosen"], out["path"], out["name"], out["id"] = true, abs, filepath.Base(abs), safefolder.ID(abs)
+	if pl, ok := cloudfolder.Detect(abs); ok { // which cloud service holds it, and what to set there
+		out["cloud"], out["cloudTip"] = pl.Name, pl.Tip
+	}
 	root, err := safefolder.Open(abs)
 	if err == nil {
 		out["path"] = root.Dir()

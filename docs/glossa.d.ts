@@ -499,6 +499,10 @@ interface FolderInfo {
   id: string;
   /** Empty when the folder can be used. Otherwise a sentence for the person: the folder is gone, or Glossa may not write in it. */
   problem: string;
+  /** The cloud service the folder is inside ("Google Drive", "iCloud Drive", "OneDrive" or "Dropbox"), or empty. */
+  cloud: string;
+  /** One line for the person about keeping that service's files on this computer, or empty. */
+  cloudTip: string;
 }
 
 interface GlossaFolder {
