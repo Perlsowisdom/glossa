@@ -1,7 +1,8 @@
 // Package safefolder is the one place that says whether a path is inside a folder the person chose. The
 // Obsidian connection and the plugin host's folder permission both go through it. A path is refused when it
 // leaves the folder: "..", an absolute path, a drive or stream name, and any folder on the way that is a link
-// (a symbolic link, or on Windows a junction) pointing outside it. Write never deletes or renames a file; syncops.go
+// (a symbolic link, or on Windows a junction) pointing outside it. Opener keeps an opened folder between calls and
+// opens it again as soon as the folder at the path is no longer the same ordinary folder. Write never deletes or renames a file; syncops.go
 // has the few extra calls a sync plugin gets with the folder:sync permission.
 package safefolder
 
@@ -116,13 +117,32 @@ func Within(root, p string) bool {
 // Resolve is the absolute path of rel in the folder. No folder on the way may be a link, and the nearest part
 // that exists must really be inside the folder. The last part may be a link: callers look at it themselves.
 func (r *Root) Resolve(rel string) (string, error) {
-	rel, err := CleanRel(rel)
+	full, _, err := r.resolve(rel)
+	return full, err
+}
+
+// resolve is Resolve, and also says whether every folder on the way to the target (down to its parent) was found, and
+// was an ordinary folder.
+//
+// Why a walk of that kind may skip the EvalSymlinks probe: the folder (r.dir) is already fully resolved by Open, so it is
+// a real path. The walk then looked at each part below it with os.Lstat, which does not follow a link, and refused any
+// part that is a symbolic link or, on Windows, a junction or other reparse point Go reports as irregular (IsLink). When
+// every part down to the parent exists and is an ordinary folder, no part is a link, so the parent's real path is r.dir
+// plus those same names: EvalSymlinks would return what we already have and could not find the parent outside the
+// folder. The probe only matters when something on the way is missing (the nearest part that exists is then probed) or
+// is not an ordinary folder, so it is kept in exactly those cases. Spelling differences that EvalSymlinks also
+// normalises on Windows (case, 8.3 short names) never take a path out of the folder, and Within compares the names we
+// built ourselves from r.dir. The walk, like the probe, is a check at one moment: a part swapped for a link right after
+// it is not caught by either.
+func (r *Root) resolve(rel string) (full string, plain bool, err error) {
+	rel, err = CleanRel(rel)
 	if err != nil {
-		return "", err
+		return "", false, err
 	}
-	full := filepath.Join(r.dir, filepath.FromSlash(rel))
+	full = filepath.Join(r.dir, filepath.FromSlash(rel))
 	parts := strings.Split(rel, "/")
 	cur := r.dir
+	plain = true
 	for i, p := range parts {
 		if p == "" {
 			continue
@@ -130,26 +150,37 @@ func (r *Root) Resolve(rel string) (string, error) {
 		cur = filepath.Join(cur, p)
 		st, err := os.Lstat(cur)
 		if errors.Is(err, fs.ErrNotExist) {
+			if i < len(parts)-1 {
+				plain = false // a folder on the way is missing
+			}
 			break
 		}
 		if err != nil {
-			return "", err
+			return "", false, err
 		}
-		if IsLink(st) && i < len(parts)-1 {
-			return "", ErrLink
+		if i < len(parts)-1 {
+			if IsLink(st) {
+				return "", false, ErrLink
+			}
+			if !st.IsDir() {
+				plain = false // something on the way is not a folder
+			}
 		}
+	}
+	if plain {
+		return full, true, nil
 	}
 	probe := filepath.Dir(full)
 	for Within(r.dir, probe) {
 		real, err := filepath.EvalSymlinks(probe)
 		if err == nil {
 			if !Within(r.dir, real) {
-				return "", ErrOutside
+				return "", false, ErrOutside
 			}
 			break
 		}
 		if !errors.Is(err, fs.ErrNotExist) {
-			return "", err
+			return "", false, err
 		}
 		next := filepath.Dir(probe)
 		if next == probe {
@@ -157,14 +188,14 @@ func (r *Root) Resolve(rel string) (string, error) {
 		}
 		probe = next
 	}
-	return full, nil
+	return full, false, nil
 }
 
 // Write puts a file in the folder, making the folders it needs. It writes to a temporary file in the same
 // folder and renames it over the target, so a file is never left half written, and it refuses to write over
 // a link or anything that is not an ordinary file.
 func (r *Root) Write(rel string, data []byte) error {
-	full, err := r.Resolve(rel)
+	full, existed, err := r.resolve(rel)
 	if err != nil {
 		return err
 	}
@@ -172,14 +203,8 @@ func (r *Root) Write(rel string, data []byte) error {
 		return ErrNotFile
 	}
 	dir := filepath.Dir(full)
-	if err := os.MkdirAll(dir, 0o755); err != nil {
+	if err := r.makeDirs(dir, rel, existed); err != nil {
 		return err
-	}
-	if _, err := r.Resolve(rel); err != nil { // the folders exist now: check them again
-		return err
-	}
-	if real, err := filepath.EvalSymlinks(dir); err != nil || !Within(r.dir, real) {
-		return ErrOutside
 	}
 	tmp, err := os.CreateTemp(dir, ".glossa-*.tmp")
 	if err != nil {
@@ -195,6 +220,25 @@ func (r *Root) Write(rel string, data []byte) error {
 	if err := os.Rename(name, full); err != nil {
 		os.Remove(name)
 		return err
+	}
+	return nil
+}
+
+// makeDirs makes the folders a file needs and then checks them again, so a folder swapped for a link while they were
+// being made is caught. When every folder on the way already existed as an ordinary folder (existed), nothing was made and
+// the walk in resolve is the whole check; when some were made here, the real path of the folder is checked too.
+func (r *Root) makeDirs(dir, rel string, existed bool) error {
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return err
+	}
+	if _, _, err := r.resolve(rel); err != nil { // the folders exist now: check them again
+		return err
+	}
+	if existed {
+		return nil
+	}
+	if real, err := filepath.EvalSymlinks(dir); err != nil || !Within(r.dir, real) {
+		return ErrOutside
 	}
 	return nil
 }

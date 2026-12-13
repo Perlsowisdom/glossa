@@ -286,8 +286,6 @@ open was dropped, duplicates were merged, and the dates of the original notes ar
 
 - Word and PDF export show an SVG or WebP picture as `[picture: caption]`; drawing them needs a decoder Glossa doesn't have.
 - A device waiting for a picture looks again every 4 seconds and after each sync; there is no "fetch it now" button.
-- The folder-sync plugin re-checks the whole folder path (`safefolder.Open`, `EvalSymlinks`) on every list, read and write;
-  on Windows that was about 20% of the plugin-transport sync tests' time. Caching it would loosen the link check, so it needs a decision.
 - `TestTheShippedBundleIsTheBuildOfItsSource` fails in a worktree where `npm ci` has not been run in `plugins/` ("run npm ci in plugins/ first"); not a bug. Worktree briefs should say to run it before `go test ./...`.
 
 ### Read aloud and interlinear (T74, T75b, 11 December 2026)
@@ -303,6 +301,10 @@ open was dropped, duplicates were merged, and the dates of the original notes ar
 - Read aloud for sermons has no unit for the "Details" block (passage, date, theme) above the text; it is not read.
 
 ## Fixed
+
+### T83 (12 December 2026)
+
+- The folder-sync plugin no longer re-checks the whole folder path on every call. `safefolder.Opener` (kept on the plugin's runtime) keeps the opened `Root` and re-opens it unless `os.Lstat` shows the chosen path and the real folder are still ordinary folders (not links or junctions) and `os.SameFile` says they are the same folders; a swap for a link or another folder, a rename or a removal is noticed on the next call. `Resolve` skips its `EvalSymlinks` probe only when every folder down to the target's parent exists and is an ordinary folder; `Write` and `Create` re-check after `MkdirAll` with the same walk and keep the real-path check only when they made folders. Benchmark `BenchmarkSyncFolderAPI` (a list, 50 reads, 50 writes through the plugin): about 1.29 s before, 0.24 s after. The `internal/sync` plugin pass is dominated by other work and the machine was noisy (before 112 s, after 155 s on a busy machine; folder pass 28 s and 33 s), so it is no usable measure of this change.
 
 ### T82 (12 December 2026)
 

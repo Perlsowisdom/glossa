@@ -11,6 +11,8 @@ import (
 	"time"
 
 	"github.com/dop251/goja"
+
+	"github.com/Perlsowisdom/glossa/internal/safefolder"
 )
 
 // Limits keep a plugin from taking over Glossa. A plugin that goes over one is stopped.
@@ -75,7 +77,8 @@ type Runtime struct {
 	drain    goja.Callable
 	then     goja.Callable
 	netc     *netClient
-	held     held // data held for a sync plugin's calls (apis_syncfolder.go)
+	held     held              // data held for a sync plugin's calls (apis_syncfolder.go)
+	folder   safefolder.Opener // the chosen folder, kept between calls (T83)
 
 	mu    sync.Mutex
 	names map[string]bool // the handlers the plugin registered
