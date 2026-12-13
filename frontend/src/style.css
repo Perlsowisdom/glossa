@@ -2132,3 +2132,4 @@ button.link.danger-link { color: var(--bad); }
 .newtab-link { display: flex; align-items: center; gap: 12px; width: 100%; padding: 9px 12px; border: 0; border-radius: 8px; background: none; color: var(--fg); font: inherit; text-align: left; cursor: pointer; }
 .newtab-link:hover { background: var(--hover); }
 .newtab-link:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; background: var(--hover); }
+.il-editions { flex: 1 1 100%; }

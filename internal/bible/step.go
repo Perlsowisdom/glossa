@@ -31,7 +31,14 @@ const (
 // kept only s, m and g on each word; "step-2" also keeps the transliteration (t), the lemma (l) and, for a
 // Hebrew word with prefixes or suffixes, the word split at its "/" (u) and the Strong's number of each part (p).
 // A module installed before that is "old": it still reads, but has no such lines (Meta.Interlinear).
-const StepVersion = "step-2"
+// "step-3" decides which Greek words to keep from the Editions column (NA27 or NA28), and records the SBL
+// edition: a word the SBL edition lacks has e="N", and a word only the SBL edition has is written as a <y>
+// element, in the markup only (never in the verse's text), so the Nestle-Aland reading is unchanged for
+// everything that does not ask for the SBL one (Meta.Editions).
+const StepVersion = "step-3"
+
+// stepVersionLines is the last version before step-3: it has the interlinear lines but not the SBL edition.
+const stepVersionLines = "step-2"
 
 // InstallSTEP makes one Bible module from STEPBible tagged-text files (TAHOT and/or TAGNT), read
 // in order. Each word becomes a <w> element with its Strong's number, morphology and gloss, and the
@@ -71,8 +78,12 @@ func readSTEPText(ctx context.Context, r io.Reader, b *builder) error {
 			continue
 		}
 		greek := id.Book() >= 40
-		if greek && !strings.Contains(m[4], "N") {
-			continue // not in the Nestle-Aland based text
+		na, sblOnly, flag := true, false, ""
+		if greek {
+			na, sblOnly, flag = stepEdition(f, m[4])
+			if !na && !sblOnly {
+				continue // in neither the Nestle-Aland text nor the SBL edition
+			}
 		}
 		if id != cur {
 			b.startVerse(id, id)
@@ -83,11 +94,20 @@ func readSTEPText(ctx context.Context, r io.Reader, b *builder) error {
 		if word == "" {
 			continue
 		}
+		attrs := attr("s", strong) + attr("m", w.morph) + attr("g", w.gloss) +
+			attr("t", w.translit) + attr("l", w.lemma) + attr("u", w.parts) + attr("p", w.partStrongs)
+		if sblOnly {
+			// Only the SBL edition has this word: it is in the markup, not in the text.
+			b.openSpan("y", attrs, true, false)
+			b.addText(" " + word)
+			b.closeSpan("y")
+			glue = false
+			continue
+		}
 		if !glue {
 			b.addText(" ")
 		}
-		b.openSpan("w", attr("s", strong)+attr("m", w.morph)+attr("g", w.gloss)+
-			attr("t", w.translit)+attr("l", w.lemma)+attr("u", w.parts)+attr("p", w.partStrongs), false, false)
+		b.openSpan("w", attrs+attr("e", flag), false, false)
 		b.addText(word)
 		b.closeSpan("w")
 		if strong != "" {
@@ -96,6 +116,31 @@ func readSTEPText(ctx context.Context, r io.Reader, b *builder) error {
 		glue = strings.HasSuffix(word, "־")
 	}
 	return sc.Err()
+}
+
+// stepEdition says which Greek reading a TAGNT word line belongs to, from its Editions column (the sixth): na when
+// NA27 or NA28 has the word, sblOnly when the SBL edition has it and neither NA does, and flag "N" when a Nestle-Aland
+// word is not in the SBL edition. A displaced word ("SBL»1") is in the edition. Without the column (a line cut
+// short, or an empty one) the Word Type decides, as it did before step-3: a capital N is a Nestle-Aland word.
+func stepEdition(f []string, wordType string) (na, sblOnly bool, flag string) {
+	if len(f) < 6 || strings.TrimSpace(f[5]) == "" {
+		return strings.Contains(wordType, "N"), false, ""
+	}
+	var sbl bool
+	for _, e := range strings.Split(f[5], "+") {
+		e, _, _ = strings.Cut(e, "»")
+		e, _, _ = strings.Cut(e, "«")
+		switch strings.TrimSpace(e) {
+		case "NA27", "NA28":
+			na = true
+		case "SBL":
+			sbl = true
+		}
+	}
+	if na && !sbl {
+		flag = "N"
+	}
+	return na, sbl && !na, flag
 }
 
 var braced = regexp.MustCompile(`\{([HG][0-9]+[A-Za-z]?)\}`)

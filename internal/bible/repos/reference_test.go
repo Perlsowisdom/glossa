@@ -41,12 +41,46 @@ func addReferenceFiles(t *testing.T, f *fake) {
 				body = lexicon
 			case d.id == "TAGNT" && i == 0:
 				body = text
+			case d.id == "SBLGNT":
+				// Made-up text in the layout of the SBLGNT book files (a title line, then "Book C:V<TAB>text"), with the
+				// signs that point to the apparatus, and the brackets of the Pericope Adulterae.
+				body = "ΚΑΤΑ ΙΩΑΝΝΗΝ\nJohn 3:16\tοὕτως γὰρ ⸀ἠγάπησεν ὁ θεὸς ⸂τὸν κόσμον⸃, \nJohn 7:53\t⟦καὶ ἐπορεύθη ἕκαστος· \nJohn 8:1\tἸησοῦς δὲ ἐπορεύθη.⟧ \n"
+				if name != "John.txt" {
+					body = "TITLE\n"
+				}
+				f.files["/sbl/"+name] = []byte(body)
+				continue
 			case d.id == "cross-references":
 				f.files["/ob/"+name] = zipOf(t, map[string]string{"cross_references.txt": "From Verse\tTo Verse\tVotes\nJohn.3.16\tRom.5.8\t10\n"})
 				continue
 			}
 			f.files["/step/"+name] = []byte(body)
 		}
+	}
+}
+
+func TestInstallSBLGNT(t *testing.T) {
+	e := setup(t)
+	e.enable()
+	it := e.item("sblgnt", "SBLGNT")
+	if it.Licence.SPDX != "CC-BY-4.0" || it.Licence.URL == "" || !strings.Contains(it.Rights, "© Society of Biblical Literature and Logos Bible Software 2010") {
+		t.Fatalf("licence shown before the install: %+v / %s", it.Licence, it.Rights)
+	}
+	var res GetResult
+	e.must("bible.get", map[string]any{"source": "sblgnt", "item": "SBLGNT", "accept_licence": true}, &res)
+	if res.Module == nil || res.Module.Language != "grc" || !res.Module.Licence.Confirmed {
+		t.Fatalf("module: %+v", res.Module)
+	}
+	var read struct {
+		Verses []bible.Verse `json:"verses"`
+	}
+	e.must("bible.read", map[string]any{"module": "sblgnt", "ref": "John 3:16"}, &read)
+	if len(read.Verses) != 1 || read.Verses[0].Text != "οὕτως γὰρ ἠγάπησεν ὁ θεὸς τὸν κόσμον," {
+		t.Errorf("John 3:16: %+v", read.Verses)
+	}
+	e.must("bible.read", map[string]any{"module": "sblgnt", "ref": "John 7:53-8:1"}, &read)
+	if len(read.Verses) != 2 || !strings.HasPrefix(read.Verses[0].Text, "⟦") || !strings.HasSuffix(read.Verses[1].Text, "⟧") {
+		t.Errorf("Pericope Adulterae: %+v", read.Verses)
 	}
 }
 

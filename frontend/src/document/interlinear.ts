@@ -7,8 +7,8 @@
 // A stack is also a button: a click looks the word up in the Word tool (bible.ts).
 
 import { h } from "../dom";
-import { RunItem, Stack, isRtl, runOf, scriptLang, stackLabel, verseDirection } from "../interlinearwords";
-import { Lines, savedLines } from "../interlinearwords";
+import { Edition, RunItem, Stack, isRtl, runOf, scriptLang, stackLabel, verseDirection } from "../interlinearwords";
+import { Lines, savedEdition, savedLines } from "../interlinearwords";
 
 const LINES: [string, keyof Lines, (s: Stack) => string][] = [
   ["il-translit", "translit", (s) => s.translit],
@@ -37,8 +37,8 @@ export function stackEl(s: Stack, lang: string): HTMLElement {
 }
 
 // runNodes draws a verse's markup as stacks with the text between them (the spaces: they keep the verse's text whole).
-export function runNodes(markup: string, lang: string): { nodes: Node[]; dir: "rtl" | "ltr" } {
-  const items: RunItem[] = runOf(markup);
+export function runNodes(markup: string, lang: string, edition: Edition = "na"): { nodes: Node[]; dir: "rtl" | "ltr" } {
+  const items: RunItem[] = runOf(markup, edition);
   const stacks = items.flatMap((i) => (i.kind === "stack" ? [i.stack] : []));
   const dir = verseDirection(lang, stacks);
   const nodes = items.map((i) => (i.kind === "stack" ? stackEl(i.stack, lang) : document.createTextNode(i.text)));
@@ -65,6 +65,26 @@ export function chosenLines(): Lines | null {
 export function keepLines(l: Lines): void {
   try {
     localStorage.setItem(KEY, JSON.stringify(l));
+  } catch {
+    /* a convenience only */
+  }
+  document.dispatchEvent(new Event(LINES_EVENT));
+}
+
+// The reading a Greek text shows (Nestle-Aland, or the words of the SBL edition) is kept on this device beside the lines.
+const EDITION_KEY = "glossa.interlinear.edition";
+
+export function chosenEdition(): Edition {
+  try {
+    return savedEdition(localStorage.getItem(EDITION_KEY));
+  } catch {
+    return "na";
+  }
+}
+
+export function keepEdition(e: Edition): void {
+  try {
+    localStorage.setItem(EDITION_KEY, e);
   } catch {
     /* a convenience only */
   }

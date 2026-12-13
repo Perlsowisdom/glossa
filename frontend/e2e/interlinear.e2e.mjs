@@ -266,6 +266,49 @@ export default [
     },
   },
   {
+    row: "T84b: a Greek text that records the SBL edition offers the choice between Nestle-Aland and SBL words; an old copy does not",
+    shot: "t84-sbl-choice-light.png",
+    async run(t) {
+      const { page } = t.app;
+      const origs = async () => (await firstVerse(page)).stacks.map((s) => s.orig);
+      await page.evaluate(() => localStorage.removeItem("glossa.interlinear.edition"));
+      await open(t, "tagnt", "#passage/John.1", "Study");
+      await turnOn(t);
+      const radios = page.locator(".il-bar:visible input[name=il-edition]");
+      t.assert.equal(await radios.count(), 2);
+      t.assert.deepEqual((await origs()).slice(0, 6), ["Ἐν", "ἀρχῇ", "ἦν", "ὁ", "Λόγος", "θεὸν"], "Nestle-Aland words by default");
+      t.assert.equal((await origs()).includes("καὶ"), false, "a word only the SBL edition has is not in the Nestle-Aland reading");
+
+      // the SBL reading: one word less (NA only) and one word more (SBL only)
+      await page.locator(".il-bar:visible input[data-edition=sbl]").check();
+      await page.waitForFunction(() => [...document.querySelectorAll(".doc-bible .il-verse")].find((e) => e.offsetParent)?.querySelectorAll(".il-stack").length === 6);
+      await t.settled();
+      t.assert.deepEqual(await origs(), ["Ἐν", "ἀρχῇ", "ὁ", "Λόγος", "θεὸν", "καὶ"], "SBL words: ἦν is out and καὶ is in");
+      t.assert.match(await page.locator(".il-bar:visible .il-editions").textContent(), /SBL \(Holmes 2010\): words as STEPBible marks them, in NA28 spelling/, "the choice says what it is");
+      // the stored text and copying still follow the Nestle-Aland text for the verses that differ: no word highlights are drawn there
+      t.assert.equal(await page.locator(".doc-bible:visible .il-verse .vt[data-sbl]").count(), 1, "only John 1:1 differs");
+      await scheme(t, "light");
+      await t.shot("t84-sbl-choice-light.png");
+
+      // kept on this device, shared by Reader and Study
+      await t.showMode("Reader");
+      await page.locator(".doc-bible .il-verse:visible").first().waitFor({ timeout: 10000 });
+      await t.settled();
+      t.assert.equal((await origs()).includes("καὶ"), true, "the Reader uses the reading chosen in Study");
+      await page.locator(".il-bar:visible input[data-edition=na]").check();
+      await page.waitForFunction(() => ![...document.querySelectorAll(".doc-bible .il-verse")].find((e) => e.offsetParent)?.textContent.includes("καὶ"));
+      t.assert.equal((await origs()).includes("ἦν"), true);
+
+      // a copy installed before the SBL edition was recorded has no choice, and shows the Nestle-Aland words
+      await page.evaluate(() => localStorage.setItem("glossa.interlinear.edition", "sbl"));
+      await open(t, "stepold", "#passage/John.1");
+      await turnOn(t);
+      t.assert.equal(await page.locator(".il-bar:visible input[name=il-edition]").count(), 0);
+      t.assert.equal((await origs()).includes("καὶ"), false);
+      await page.evaluate(() => localStorage.removeItem("glossa.interlinear.edition"));
+    },
+  },
+  {
     row: "T75b: Read aloud in interlinear mode reads the English line, in English",
     shot: "t75-07-aloud.png",
     async run(t) {

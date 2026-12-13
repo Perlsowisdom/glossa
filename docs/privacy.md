@@ -25,7 +25,9 @@ cache only and never use the network.
 
 The open datasets in Get Bibles (T27) send nothing until you install one, and then only `GET` requests
 for its files: STEPBible's from `https://raw.githubusercontent.com/STEPBible/STEPBible-Data/master/…`
-(GitHub), OpenBible.info's `https://a.openbible.info/data/cross-references.zip`. Their entries appear
+(GitHub), the SBL Greek New Testament's 27 book files from
+`https://raw.githubusercontent.com/Faithlife/SBLGNT/master/data/sblgnt/text/` (GitHub), OpenBible.info's
+`https://a.openbible.info/data/cross-references.zip`. Their entries appear
 only while the catalogues are on.
 
 ## Free books from CCEL (ccel.org)

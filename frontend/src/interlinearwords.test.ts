@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
+import { parseMarkup, plainText } from "./markupwords";
 import {
-  defaultLines, glossText, isRtl, lineAvailable, linesFor, partsOf, reinstallParams, runOf, savedLines, spokenGloss, stackLabel, stacksOf,
+  defaultLines, editionFor, glossText, isRtl, lineAvailable, linesFor, partsOf, readingDiffers, reinstallParams, runOf, savedEdition, savedLines, spokenGloss, stackLabel, stacksOf,
   verseDirection, whyNot, withLine,
 } from "./interlinearwords";
 
@@ -124,5 +125,39 @@ describe("read aloud in interlinear mode", () => {
     expect(spokenGloss("and/ <obj.>")).toBe("and");
     expect(glossText(hebrew)).toBe("in beginning he created");
     expect(glossText(greek)).toBe("In the beginning");
+  });
+});
+
+describe("the SBL edition reading", () => {
+  // <w e="N"> is a word the SBL edition lacks; <y> is a word only it has (and its space is kept inside the element).
+  const verse = '<w s="G1722" g="In">Ἐν</w> <w s="G1510" g="was" e="N">ἦν</w> <w s="G3056" g="Word">Λόγος</w><y s="G2532" g="and"> καὶ</y>';
+
+  it("reads the Nestle-Aland words by default and the SBL edition's on request", () => {
+    expect(stacksOf(verse).map((s) => s.text)).toEqual(["Ἐν", "ἦν", "Λόγος"]);
+    expect(stacksOf(verse, "sbl").map((s) => s.text)).toEqual(["Ἐν", "Λόγος", "καὶ"]);
+    expect(glossText(verse, "sbl")).toBe("In Word and");
+    // the SBL-only word is set apart from the one before it
+    expect(runOf(verse, "sbl").slice(-2).map((i) => i.kind)).toEqual(["text", "stack"]);
+  });
+
+  it("takes the Nestle-Aland reading from a module that does not record the SBL edition", () => {
+    expect(editionFor("sbl", "ready")).toBe("sbl");
+    expect(editionFor("sbl", "old")).toBe("na");
+    expect(editionFor("sbl", undefined)).toBe("na");
+    expect(savedEdition("sbl")).toBe("sbl");
+    expect(savedEdition("garbage")).toBe("na");
+    expect(savedEdition(null)).toBe("na");
+  });
+
+  it("knows which verses read differently, and offers a reinstall for a Greek text without the SBL edition", () => {
+    expect(readingDiffers(verse)).toBe(true);
+    expect(readingDiffers('<w s="G1722" g="In">Ἐν</w>')).toBe(false);
+    const src = "https://raw.githubusercontent.com/STEPBible/STEPBible-Data/master#TAGNT";
+    expect(reinstallParams({ id: "tagnt", source: src, interlinear: "ready", editions: "old" })?.item).toBe("TAGNT");
+    expect(reinstallParams({ id: "tagnt", source: src, interlinear: "ready", editions: "ready" })).toBeNull();
+  });
+
+  it("leaves the SBL-only word out of a verse's plain text", () => {
+    expect(plainText(parseMarkup(verse))).toBe("Ἐν ἦν Λόγος");
   });
 });
