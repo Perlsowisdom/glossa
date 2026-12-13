@@ -269,6 +269,8 @@ open was dropped, duplicates were merged, and the dates of the original notes ar
 
 ### User bug list (T69 to T71, 10 December 2026)
 
+- The assistant's plugin guide is 49,086 bytes against its 48 KB cap (`TestTheGuideLoadsOnlyWhenAskedAndStaysSmall`); T85b went over and its new `FolderInfo.cloud` fields are now `guide:skip`. The next addition to `glossa.d.ts` or `plugins.md` will need trimming first. Agents touching those files must run `go test ./internal/assistant`.
+
 - Greek with a precomposed grave (U+1F78 ὸ, U+1F76 ὶ) draws the accent apart from its letter in the interlinear ("θεο` ν" in the T84b screenshot): the Greek font seems to lack those glyphs. Check the font stack for Greek Extended and the real TAGNT text.
 
 - `plugincommands.e2e.mjs` failed once at "still listed after turning it off" when run after the Obsidian check in `node e2e/run.mjs plugins` (passes alone and in a second combined run): the Commands page can show a plugin command just after the plugin is turned off. Order-dependent; not looked into.
