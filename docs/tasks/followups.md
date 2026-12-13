@@ -269,6 +269,8 @@ open was dropped, duplicates were merged, and the dates of the original notes ar
 
 ### User bug list (T69 to T71, 10 December 2026)
 
+- Greek with a precomposed grave (U+1F78 ὸ, U+1F76 ὶ) draws the accent apart from its letter in the interlinear ("θεο` ν" in the T84b screenshot): the Greek font seems to lack those glyphs. Check the font stack for Greek Extended and the real TAGNT text.
+
 - `plugincommands.e2e.mjs` failed once at "still listed after turning it off" when run after the Obsidian check in `node e2e/run.mjs plugins` (passes alone and in a second combined run): the Commands page can show a plugin command just after the plugin is turned off. Order-dependent; not looked into.
 
 - `moveSection` (dragging a heading in the strip) only looks at top-level heading blocks: a list-item heading can't be dragged, and a
