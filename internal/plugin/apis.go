@@ -622,7 +622,7 @@ func (r *Runtime) openFolder(ctx context.Context) (*safefolder.Root, error) {
 	if err != nil {
 		return nil, err
 	}
-	root, err := safefolder.Open(p)
+	root, err := r.folder.Open(p)
 	if errors.Is(err, safefolder.ErrNoFolder) {
 		return nil, errors.New("no folder is chosen yet. The person picks one in this plugin's settings")
 	}

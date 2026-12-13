@@ -144,7 +144,7 @@ func (r *Runtime) syncRoot(ctx context.Context) (*safefolder.Root, error) {
 	if err != nil {
 		return nil, err
 	}
-	root, err := safefolder.Open(p)
+	root, err := r.folder.Open(p)
 	if err != nil {
 		return nil, missing("Check that it is still there and that your sync service is running.")
 	}

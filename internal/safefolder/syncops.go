@@ -73,20 +73,26 @@ func (r *Root) Read(rel string, max int64) ([]byte, error) {
 
 // fileOnly resolves a path that must name something inside the folder, never the folder itself.
 func (r *Root) fileOnly(rel string) (string, error) {
+	full, _, err := r.fileOnlyPlain(rel)
+	return full, err
+}
+
+// fileOnlyPlain is fileOnly, and also says whether every folder on the way was already there and an ordinary folder.
+func (r *Root) fileOnlyPlain(rel string) (string, bool, error) {
 	clean, err := CleanRel(rel)
 	if err != nil {
-		return "", err
+		return "", false, err
 	}
 	if clean == "" {
-		return "", ErrOutside
+		return "", false, ErrOutside
 	}
-	return r.Resolve(clean)
+	return r.resolve(clean)
 }
 
 // Create writes a new file all at once, through a temporary file renamed into place, so a reader never sees half
 // of it. It makes the folders it needs, and returns fs.ErrExist when anything is already there.
 func (r *Root) Create(rel string, data []byte) error {
-	full, err := r.fileOnly(rel)
+	full, existed, err := r.fileOnlyPlain(rel)
 	if err != nil {
 		return err
 	}
@@ -94,14 +100,8 @@ func (r *Root) Create(rel string, data []byte) error {
 		return fs.ErrExist
 	}
 	dir := filepath.Dir(full)
-	if err := os.MkdirAll(dir, 0o755); err != nil {
+	if err := r.makeDirs(dir, rel, existed); err != nil {
 		return err
-	}
-	if _, err := r.Resolve(rel); err != nil { // the folders exist now: check them again
-		return err
-	}
-	if real, err := filepath.EvalSymlinks(dir); err != nil || !Within(r.dir, real) {
-		return ErrOutside
 	}
 	tmp, err := os.CreateTemp(dir, tempPattern)
 	if err != nil {
