@@ -22,28 +22,40 @@ const KindData = "data"
 const (
 	DefaultSTEPBible = "https://raw.githubusercontent.com/STEPBible/STEPBible-Data/master"
 	DefaultOpenBible = "https://a.openbible.info/data"
+	// DefaultSBLGNT is the folder of the SBL Greek New Testament's book files in Faithlife's repository (CC BY 4.0).
+	DefaultSBLGNT = "https://raw.githubusercontent.com/Faithlife/SBLGNT/master/data/sblgnt/text"
 )
 
 // dataset is one built-in item: its files (relative to the source URL) and how to install them.
 type dataset struct {
 	source, id, name, abbr, lang, kind string
 	about, rights, attribution         string
+	rightsHolder                       string // shown in the licence record, when the item has one
 	files                              []string
 	size                               int64
 	install                            func(ctx context.Context, s *Service, o bible.InstallOptions, paths []string) (bible.Meta, []string, error)
 }
 
-const stepRights = "STEPBible Data (github.com/STEPBible/STEPBible-Data): \"Data created by www.STEPBible.org based on work " +
+// stepAttribution is what the file headers of STEPBible's data ask for: credit to Tyndale House and STEPBible.org, with
+// a link to the data repository.
+const stepAttribution = ", STEPBible.org, based on work at Tyndale House Cambridge, CC BY 4.0, STEPBible.github.io/STEPBible-Data"
+
+// stepRights quotes the licence block of the TAGNT file header (the other STEPBible files carry the same words).
+const stepRights = "STEPBible Data (STEPBible.github.io/STEPBible-Data): \"Data created by www.STEPBible.org based on work " +
 	"at Tyndale House Cambridge (CC BY 4.0)\". \"This licence allows you to: Include any part of this data in software or " +
-	"publications without requesting permission\"; \"Refer others to github.com/STEPBible as the source of the data. " +
-	"Please do not redistribute it yourself.\""
+	"publications and send it to AI servers without requesting permission; Download the data and reformat it for your " +
+	"application; Attribute the data to Tyndale House and STEPBible.org, and include a link to " +
+	"STEPBible.github.io/STEPBible-Data as the source of this data. Please do not post copies of this data file elsewhere, " +
+	"so that this remains the single up-to-date source.\""
+
+const sblgntCopyright = "© Society of Biblical Literature and Logos Bible Software 2010"
 
 var datasets = []dataset{
 	{source: "stepbible", id: "TAHOT", name: "Hebrew Old Testament with Strong's numbers (STEPBible TAHOT)", abbr: "TAHOT",
 		lang: "hbo", kind: "bible",
 		about: "The Leningrad Codex text with every word tagged with its extended Strong's number, morphology and an " +
 			"English gloss, in English verse numbering. Translators Amalgamated Hebrew OT by STEPBible.org.",
-		rights: stepRights, attribution: "Translators Amalgamated Hebrew OT (TAHOT), STEPBible.org, based on work at Tyndale House Cambridge, CC BY 4.0",
+		rights: stepRights, attribution: "Translators Amalgamated Hebrew OT (TAHOT)" + stepAttribution,
 		files: []string{
 			"Translators Amalgamated OT+NT/TAHOT Gen-Deu - Translators Amalgamated Hebrew OT - STEPBible.org CC BY.txt",
 			"Translators Amalgamated OT+NT/TAHOT Jos-Est - Translators Amalgamated Hebrew OT - STEPBible.org CC BY.txt",
@@ -52,9 +64,10 @@ var datasets = []dataset{
 		}, size: 70208913, install: installSTEPText},
 	{source: "stepbible", id: "TAGNT", name: "Greek New Testament with Strong's numbers (STEPBible TAGNT)", abbr: "TAGNT",
 		lang: "grc", kind: "bible",
-		about: "The Greek New Testament (the words of the Nestle-Aland based editions) with every word tagged with its " +
-			"Strong's number, morphology and an English gloss. Translators Amalgamated Greek NT by STEPBible.org.",
-		rights: stepRights, attribution: "Translators Amalgamated Greek NT (TAGNT), STEPBible.org, based on work at Tyndale House Cambridge, CC BY 4.0",
+		about: "The Greek New Testament (the words of the Nestle-Aland 27th and 28th editions) with every word tagged with " +
+			"its Strong's number, morphology and an English gloss. It also marks which words the SBL edition has, for the " +
+			"interlinear's SBL choice (in NA28 spelling, not the SBLGNT text). Translators Amalgamated Greek NT by STEPBible.org.",
+		rights: stepRights, attribution: "Translators Amalgamated Greek NT (TAGNT)" + stepAttribution,
 		files: []string{
 			"Translators Amalgamated OT+NT/TAGNT Mat-Jhn - Translators Amalgamated Greek NT - STEPBible.org CC-BY.txt",
 			"Translators Amalgamated OT+NT/TAGNT Act-Rev - Translators Amalgamated Greek NT - STEPBible.org CC-BY.txt",
@@ -63,7 +76,7 @@ var datasets = []dataset{
 		lang: "en", kind: "dictionary",
 		about: "Brief definitions for every Greek Strong's number, from Abbott-Smith's Manual Greek Lexicon of the New " +
 			"Testament, edited by Tyndale House to match the extended Strong's numbers.",
-		rights: stepRights, attribution: "Translators Brief lexicon of Extended Strongs for Greek (TBESG), STEPBible.org, based on work at Tyndale House Cambridge, CC BY 4.0",
+		rights: stepRights, attribution: "Translators Brief lexicon of Extended Strongs for Greek (TBESG)" + stepAttribution,
 		files: []string{"Lexicons/TBESG - Translators Brief lexicon of Extended Strongs for Greek - STEPBible.org CC BY.txt"},
 		size:  4736912, install: installSTEPLexicon(true)},
 	{source: "stepbible", id: "TBESH", name: "Hebrew word list (STEPBible brief lexicon, glosses)", abbr: "TBESH",
@@ -74,9 +87,19 @@ var datasets = []dataset{
 		rights: stepRights + "\nTBESH: \"Meaning: These are based on the Abridged BDB by Online Bible, © Larry Pierce of " +
 			"OnlineBible.net. They are for guidance only. Permission should be gained from Online Bible before these are " +
 			"applied in any project.\" (Not installed.)",
-		attribution: "Translators Brief lexicon of Extended Strongs for Hebrew (TBESH), STEPBible.org, based on work at Tyndale House Cambridge, CC BY 4.0",
+		attribution: "Translators Brief lexicon of Extended Strongs for Hebrew (TBESH)" + stepAttribution,
 		files:       []string{"Lexicons/TBESH - Translators Brief lexicon of Extended Strongs for Hebrew - STEPBible.org CC BY.txt"},
 		size:        3288045, install: installSTEPLexicon(false)},
+	{source: "sblgnt", id: "SBLGNT", name: "The Greek New Testament: SBL Edition (SBLGNT)", abbr: "SBLGNT",
+		lang: "grc", kind: "bible",
+		about: "The Greek New Testament edited by Michael W. Holmes (2010), with its own spelling, accents and punctuation, " +
+			"including the Pericope Adulterae (John 7:53-8:11) in its brackets. Plain text from Faithlife's repository: the " +
+			"signs that point to the apparatus are left out, and there are no Strong's numbers or grammar.",
+		rights: sblgntCopyright + ". The SBLGNT is licensed under a Creative Commons Attribution 4.0 International " +
+			"Licence (creativecommons.org/licenses/by/4.0/). Source: github.com/Faithlife/SBLGNT.",
+		attribution:  "The Greek New Testament: SBL Edition. " + sblgntCopyright + ". CC BY 4.0. github.com/Faithlife/SBLGNT",
+		rightsHolder: "Society of Biblical Literature and Logos Bible Software",
+		files:        bible.SBLGNTBookFiles(), size: 1768791, install: installSBLGNT},
 	{source: "openbible", id: "cross-references", name: "Cross-references (OpenBible.info)", abbr: "OBXR",
 		lang: "en", kind: "commentary",
 		about: "About 340,000 cross-references between Bible verses, ranked by readers' votes. Glossa keeps the 25 " +
@@ -91,13 +114,18 @@ func (s *Service) dataSources() []Source {
 	return []Source{
 		{ID: "stepbible", Name: "STEPBible", Kind: KindData, URL: s.stepbible},
 		{ID: "openbible", Name: "OpenBible.info", Kind: KindData, URL: s.openbible},
+		{ID: "sblgnt", Name: "SBL Greek New Testament (Faithlife)", Kind: KindData, URL: s.sblgnt},
 	}
 }
 
 func (s *Service) dataItems(src Source) []Item {
-	src.URL = s.stepbible
-	if src.ID == "openbible" {
+	switch src.ID {
+	case "stepbible":
+		src.URL = s.stepbible
+	case "openbible":
 		src.URL = s.openbible
+	case "sblgnt":
+		src.URL = s.sblgnt
 	}
 	var out []Item
 	for _, d := range datasets {
@@ -107,6 +135,7 @@ func (s *Service) dataItems(src Source) []Item {
 		lic := must(licence.CreativeCommons, "CC-BY-4.0")
 		lic.Attribution = d.attribution
 		lic.URL = "https://creativecommons.org/licenses/by/4.0/"
+		lic.RightsHolder = d.rightsHolder
 		it := Item{Source: src.ID, SourceName: src.Name, ID: d.id, Name: d.name, Abbreviation: d.abbr, Kind: d.kind,
 			Size: d.size, Licence: lic, LicenceClear: true, Rights: d.rights, About: d.about, Supported: true,
 			Origin: strings.TrimRight(src.URL, "/") + "#" + d.id, base: src.URL}
@@ -194,6 +223,16 @@ func installSTEPText(ctx context.Context, s *Service, o bible.InstallOptions, pa
 	defer done()
 	o.Versification = "english"
 	return s.lib.InstallSTEP(ctx, o, rs)
+}
+
+func installSBLGNT(ctx context.Context, s *Service, o bible.InstallOptions, paths []string) (bible.Meta, []string, error) {
+	rs, done, err := openAll(paths)
+	if err != nil {
+		return bible.Meta{}, nil, err
+	}
+	defer done()
+	o.Versification = "english"
+	return s.lib.InstallSBLGNT(ctx, o, rs)
 }
 
 func installSTEPLexicon(meanings bool) func(context.Context, *Service, bible.InstallOptions, []string) (bible.Meta, []string, error) {

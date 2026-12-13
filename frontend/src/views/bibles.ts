@@ -127,7 +127,7 @@ function getBibles(changed: () => void) {
     disableButton.hidden = !r.enabled;
     clear(off, h("h2", {}, "Bible catalogues are off"),
       h("p", {}, "When you turn them on, Glossa downloads the lists of what is available from CrossWire (crosswire.org), " +
-        "eBible.org, STEPBible (stepbible.org) and OpenBible.info, and the Bibles, commentaries and lexicons you choose " +
+        "eBible.org, STEPBible (stepbible.org), the SBL Greek New Testament (Faithlife, on GitHub) and OpenBible.info, and the Bibles, commentaries and lexicons you choose " +
         "to install. Only these files are requested; nothing about you or your library is sent. You can turn them off " +
         "again here at any time."),
       button("Turn on Bible catalogues", enable, { class: "primary" }));

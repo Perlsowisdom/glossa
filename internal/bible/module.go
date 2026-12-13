@@ -91,6 +91,20 @@ type Meta struct {
 	// module with transliteration and lemma on its words, "old" for one installed before that (reinstall it to
 	// get them), and empty for any other module.
 	Interlinear string `json:"interlinear,omitempty" desc:"ready, or old for a STEPBible text installed before interlinear lines; empty otherwise"`
+	// Editions says whether a STEPBible Greek text records which words the SBL edition has: "ready" for one installed
+	// as step-3, "old" for one installed before (reinstall it to choose the SBL reading), empty for any other module.
+	Editions string `json:"editions,omitempty" desc:"ready for a STEPBible Greek text that has the SBL edition reading, old for one installed before it; empty otherwise"`
+}
+
+// editionsState says whether a module can show the SBL edition reading (see StepVersion).
+func editionsState(m Meta) string {
+	if m.Kind != KindBible || !strings.Contains(strings.ToLower(m.Source), "stepbible") || !strings.HasSuffix(m.Source, "#TAGNT") {
+		return ""
+	}
+	if m.Version == StepVersion {
+		return "ready"
+	}
+	return "old"
 }
 
 // interlinearState says whether a module can show interlinear lines (see StepVersion).
@@ -98,7 +112,7 @@ func interlinearState(m Meta) string {
 	switch {
 	case m.Kind != KindBible:
 		return ""
-	case m.Version == StepVersion:
+	case m.Version == StepVersion || m.Version == stepVersionLines:
 		return "ready"
 	case strings.Contains(strings.ToLower(m.Source), "stepbible"):
 		return "old"
@@ -255,6 +269,7 @@ func (m *Module) load() error {
 	}
 	m.Books = strings.Fields(books)
 	m.Interlinear = interlinearState(m.Meta)
+	m.Editions = editionsState(m.Meta)
 	if err := json.Unmarshal([]byte(lic), &m.Licence); err != nil {
 		return err
 	}

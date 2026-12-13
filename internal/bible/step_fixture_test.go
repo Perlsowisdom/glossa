@@ -40,7 +40,7 @@ func TestWriteSTEPFixture(t *testing.T) {
 	install("tahot", "Hebrew Old Testament (test fixture)", "TAHOT", "hbo", "TAHOT", fixtureHebrew())
 	install("tagnt", "Greek New Testament (test fixture)", "TAGNT", "grc", "TAGNT", fixtureGreek())
 
-	// The same Greek text as the importer made it before the interlinear change: no version, and no t, l, u or p.
+	// The same Greek text as the importer made it before the interlinear change: no version, and no t, l, u, p, e or SBL-only words.
 	install("stepold", "Greek New Testament, old copy (test fixture)", "TAGNT-old", "grc", "TAGNT", fixtureGreek())
 	mod, err := lib.Get("stepold")
 	if err != nil {
@@ -51,7 +51,7 @@ func TestWriteSTEPFixture(t *testing.T) {
 		t.Fatal(err)
 	}
 	var vs []Verse
-	strip := regexp.MustCompile(` (t|l|u|p)="[^"]*"`)
+	strip := regexp.MustCompile(` (t|l|u|p|e)="[^"]*"|<y [^>]*>[^<]*</y>`)
 	for rows.Next() {
 		var v Verse
 		if err := rows.Scan(&v.ID, &v.End, &v.Text, &v.Markup); err != nil {
@@ -112,13 +112,20 @@ func fixtureGreek() string {
 		{"θεὸν (theon)", "God", "G2316=N-ASM-T", "θεός=God"},
 	}
 	word := func(ref string, n int, w []string) string {
-		return fmt.Sprintf("%s#%02d=NKO\t%s\t%s\t%s\t%s\tNA28+NA27\n", ref, n, w[0], w[1], w[2], w[3])
+		ed := "NA28+NA27+SBL"
+		if ref == "Jhn.1.1" && n == 3 {
+			ed = "NA28+NA27" // "was": a Nestle-Aland word the SBL edition (as the fixture has it) lacks
+		}
+		return fmt.Sprintf("%s#%02d=NKO\t%s\t%s\t%s\t%s\t%s\n", ref, n, w[0], w[1], w[2], w[3], ed)
 	}
 	var b strings.Builder
 	b.WriteString(tagntHead)
 	for v := 1; v <= 3; v++ {
 		for i, w := range jn {
 			b.WriteString(word(fmt.Sprintf("Jhn.1.%d", v), i+1, w))
+		}
+		if v == 1 { // a word only the SBL edition has (as the fixture has it), last in John 1:1
+			b.WriteString("Jhn.1.1#07=O\tκαὶ (kai)\tand\tG2532=CONJ\tκαί=and\tSBL+WH\n")
 		}
 	}
 	for v := 1; v <= 71; v++ {

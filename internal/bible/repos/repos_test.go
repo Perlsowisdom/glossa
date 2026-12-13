@@ -167,7 +167,7 @@ func setup(t *testing.T) *env {
 	bible.RegisterLibrary(e.reg, e.lib)
 	Register(e.reg, filepath.Join(e.dir, "catalogues"), e.lib, WithHTTPClient(f.srv.Client()),
 		WithURLs(f.srv.URL+"/master.conf", f.srv.URL+"/sword/raw", f.srv.URL+"/ebible"),
-		WithDataURLs(f.srv.URL+"/step", f.srv.URL+"/ob"))
+		WithDataURLs(f.srv.URL+"/step", f.srv.URL+"/ob"), WithSBLGNTURL(f.srv.URL+"/sbl"))
 	return e
 }
 
@@ -250,7 +250,7 @@ func TestRefreshAndList(t *testing.T) {
 	for _, s := range src.Sources {
 		ids[s.ID] = s
 	}
-	if len(src.Sources) != 5 || ids["stepbible"].Items != 4 || ids["crosswire"].Items != 7 || ids["ebible"].Items != 3 || ids["test-beta"].Error == "" {
+	if len(src.Sources) != 6 || ids["stepbible"].Items != 4 || ids["crosswire"].Items != 7 || ids["ebible"].Items != 3 || ids["test-beta"].Error == "" {
 		t.Fatalf("sources: %+v", src.Sources)
 	}
 
