@@ -73,3 +73,18 @@ expansions (STEP's TEHMC/TEGMC) and pointing options are later too.
 - A module installed by the importer has a `step-2` version, which `bible.updates` may compare with a catalogue version; the
   STEPBible items have none, so nothing changes there.
 - The module list's JSON gains an optional `interlinear` field; the Local API and MCP see it and nothing else changes.
+
+## Amendment, 12 December 2026 (T84b): the Greek words an interlinear shows
+
+Status stays Accepted. The importer version is now `step-3` (`bible.StepVersion`); `step-2` modules still read and still show the
+transliteration and lemma lines (`Meta.Interlinear` is `ready` for both).
+
+- **Which Greek words are kept.** A TAGNT word is kept when its Editions column lists NA27 or NA28, not when its Word Type has a capital
+  `N`. That adds about 1,000 words that STEPBible's Nestle-Aland text has with a lower-case type (Mat 3:6 "River"). Where the column is empty
+  the Word Type decides, as before.
+- **The SBL edition.** A word the SBL edition lacks is written `e="N"`; a word only the SBL edition has is a `<y>` element (same
+  attributes as `<w>`), in the markup only, so the verse text, search, Strong's index and copy are the Nestle-Aland ones, and every reader that
+  does not ask for the SBL reading skips `<y>`. The Greek interlinear bar offers "Nestle-Aland (NA27/28)" or "SBL (Holmes 2010): words as
+  STEPBible marks them, in NA28 spelling"; it is not the SBLGNT text. The choice is kept on this device (`glossa.interlinear.edition`,
+  beside `glossa.interlinear.lines`) and shared by the Reader and Study. `Meta.Editions` (not stored) is `ready` for a `step-3` TAGNT, `old`
+  for an older one, which hides the choice and offers "Reinstall to choose the SBL edition".

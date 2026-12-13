@@ -51,7 +51,7 @@ function textNode(s: string): MarkupNode {
 
 // plainText is the text of nodes, leaving out notes and headings.
 export function plainText(nodes: MarkupNode[]): string {
-  return nodes.map((n) => (n.tag === "" ? n.text : n.tag === "f" || n.tag === "x" || n.tag === "h" ? "" : plainText(n.children))).join("");
+  return nodes.map((n) => (n.tag === "" ? n.text : n.tag === "f" || n.tag === "x" || n.tag === "h" || n.tag === "y" ? "" : plainText(n.children))).join("");
 }
 
 // hasWords reports whether markup holds tagged words, so the reader knows to draw them.

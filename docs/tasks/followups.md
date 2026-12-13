@@ -302,6 +302,11 @@ open was dropped, duplicates were merged, and the dates of the original notes ar
 
 ## Fixed
 
+### T84b (12 December 2026)
+
+- The TAGNT import no longer drops about 1,000 Nestle-Aland words (Mat 3:6 "River" and others, lower-case Word Type): a Greek word is kept when its Editions column lists NA27 or NA28 (importer `step-3`). The words that come back are ones NA27/28 print, not apparatus readings (checked on the real files, read from the web and not saved in the repository): about 590 `no`, 40 other lower-case types, 320 `KO` (mostly Mark 16:9-20 and John 7:53-8:11, which NA prints in double brackets) and 45 `O` (mostly the shorter ending of Mark, also double-bracketed). No word has an NA edition without being in the Nestle-Aland text.
+- The TAGNT, TAHOT, TBESG and TBESH attribution lines now carry the `STEPBible.github.io/STEPBible-Data` link, and the stored rights quote follows the current file header (including "send it to AI servers").
+
 ### T83 (12 December 2026)
 
 - The folder-sync plugin no longer re-checks the whole folder path on every call. `safefolder.Opener` (kept on the plugin's runtime) keeps the opened `Root` and re-opens it unless `os.Lstat` shows the chosen path and the real folder are still ordinary folders (not links or junctions) and `os.SameFile` says they are the same folders; a swap for a link or another folder, a rename or a removal is noticed on the next call. `Resolve` skips its `EvalSymlinks` probe only when every folder down to the target's parent exists and is an ordinary folder; `Write` and `Create` re-check after `MkdirAll` with the same walk and keep the real-path check only when they made folders. Benchmark `BenchmarkSyncFolderAPI` (a list, 50 reads, 50 writes through the plugin): about 1.29 s before, 0.24 s after. The `internal/sync` plugin pass is dominated by other work and the machine was noisy (before 112 s, after 155 s on a busy machine; folder pass 28 s and 33 s), so it is no usable measure of this change.
@@ -425,9 +430,12 @@ open was dropped, duplicates were merged, and the dates of the original notes ar
   offer sources until the list opens, and the three places change together. [4 Dec]
 - Group libraries are not browsed by the Zotero plugin (the Go connection never did either). [4 Dec]
 
-### SBL and UBS data (T84a)
+### SBL and UBS data (T84a, T84b)
 
-- The TAGNT import drops about 1,000 words that STEPBible lists in NA27 or NA28, because `internal/bible/step.go` keeps a word only when its Word Type has a capital `N` and these have `no`, `ko` and similar (for example Mat 3:6 "River"). Decide the rule with the "SBL edition" option, which reads the same `editions` column. [12 Dec]
-- The TAGNT attribution in `internal/bible/repos/datasets.go` lacks the link to `STEPBible.github.io/STEPBible-Data` that the file header asks for, and the stored rights quote predates the header's "send it to AI servers" wording. [12 Dec]
+- Interlinear SBL reading (T84b): STEPBible's marks of word order ("SBL»1": the SBL edition has the word in another place) are read as "the SBL edition has the word"; the SBL word order itself is not followed. Not measured on the real data: the size of a `step-3` TAGNT module and the time to install it (only fixture lines were run); the ADR 0022 estimate of 14 MB did not include the `e` attribute (about 6 bytes on roughly 5,000 words) or the `<y>` words (about 650 words).
+- In the SBL reading, exact-word highlights are not drawn or made on the 3 percent or so of verses whose words differ from the Nestle-Aland text (the stored text is the Nestle-Aland one, so character positions would not match); whole-verse highlights work. A real fix needs highlight positions that name the reading.
+- One TAGNT word has Word Type `N` but no NA edition in its Editions column (`Rev.2.3#14`, editions "TR"); with the new rule it is not imported. Ask STEPBible which is right, if it matters.
+- The CrossWire "SBLGNT" module in Get Bibles and the new Faithlife SBLGNT item are both Greek Bibles named "SBLGNT": consider hiding the CrossWire one (older text, narrower licence line; see `docs/sources/sbl-ubs-via-stepbible-sword.md` 2.3) or saying in its `about` that the Faithlife download is newer. The SBLGNT download has no Strong's numbers; MorphGNT (the owner's decision) would add them.
+- The SBLGNT download leaves out the apparatus (`data/sblgntapp`), whose licence cover is unconfirmed (2.2); only the signs that point to it are removed from the text.
 - `docs/sources/licensed-bible-data.md` 2.8 still calls the SBLGNT licence unconfirmed; Faithlife's GitHub repository has been CC BY 4.0 since January 2023 (see `docs/sources/sbl-ubs-via-stepbible-sword.md` 2.2). [12 Dec]
 - UBS Dictionary of the Greek NT (Louw-Nida domains, CC BY-SA 4.0, ubsicap/ubs-open-license) is usable as a download only after the owner decides on ShareAlike data and a new ADR is written. [12 Dec]

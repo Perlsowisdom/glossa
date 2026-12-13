@@ -23,6 +23,16 @@ export interface Stack {
   partStrongs: string; // "H9003/H7225", or the word's own number when it is not split
 }
 
+// Which words a Greek verse shows: the Nestle-Aland text (NA27/28), or the words of the SBL edition (Holmes 2010) as
+// STEPBible marks them, in NA28 spelling. The importer keeps a word the SBL edition lacks as <w e="N"> and a word only
+// the SBL edition has as <y>, which the ordinary reading never draws (markup.ts).
+export type Edition = "na" | "sbl";
+
+export const EDITION_LABELS: Record<Edition, string> = {
+  na: "Nestle-Aland (NA27/28)",
+  sbl: "SBL (Holmes 2010): words as STEPBible marks them, in NA28 spelling",
+};
+
 // A RunItem is a stack, or the text between stacks (the spaces, so the verse's text is kept whole).
 export type RunItem = { kind: "stack"; stack: Stack } | { kind: "text"; text: string };
 
@@ -43,10 +53,17 @@ export function partsOf(text: string, gloss: string, strongs: string): Part[] {
   return t.map((x, i) => ({ text: x, gloss: g[i], strong: s.length === t.length ? s[i] : "" }));
 }
 
+// inEdition says whether a word belongs to the reading: <y> words are the SBL edition's alone, e="N" words are
+// Nestle-Aland's alone, and every other word is in both.
+function inEdition(n: MarkupNode, edition: Edition): boolean {
+  if (n.tag === "y") return edition === "sbl";
+  return !(edition === "sbl" && n.attrs.e === "N");
+}
+
 function stackOf(n: MarkupNode): Stack | null {
   const strongs = strongsOf(n.attrs.s);
   const own = (m: MarkupNode): string => (m.tag === "" ? m.text : m.children.map(own).join(""));
-  const text = own(n);
+  const text = n.tag === "y" ? own(n).trim() : own(n);
   if (!text.trim()) return null;
   const gloss = n.attrs.g ?? "";
   const partStrongs = n.attrs.p ?? "";
@@ -57,15 +74,18 @@ function stackOf(n: MarkupNode): Stack | null {
 
 // runOf reads a verse's markup as stacks in the order of the original, with the text between them. Notes and
 // headings are left out. A tagged word without a Strong's number is still a stack (the original and its gloss).
-export function runOf(markup: string): RunItem[] {
+export function runOf(markup: string, edition: Edition = "na"): RunItem[] {
   const out: RunItem[] = [];
   const walk = (nodes: MarkupNode[]) => {
     for (const n of nodes) {
       if (n.tag === "") out.push({ kind: "text", text: n.text });
       else if (SKIP.has(n.tag)) continue;
-      else if (n.tag === "w") {
-        const s = stackOf(n);
-        if (s) out.push({ kind: "stack", stack: s });
+      else if (n.tag === "w" || n.tag === "y") {
+        const s = inEdition(n, edition) ? stackOf(n) : null;
+        if (s) {
+          if (n.tag === "y") out.push({ kind: "text", text: " " }); // the importer keeps the space inside the element
+          out.push({ kind: "stack", stack: s });
+        }
       } else walk(n.children);
     }
   };
@@ -73,8 +93,8 @@ export function runOf(markup: string): RunItem[] {
   return out;
 }
 
-export function stacksOf(markup: string): Stack[] {
-  return runOf(markup).flatMap((i) => (i.kind === "stack" ? [i.stack] : []));
+export function stacksOf(markup: string, edition: Edition = "na"): Stack[] {
+  return runOf(markup, edition).flatMap((i) => (i.kind === "stack" ? [i.stack] : []));
 }
 
 // ---- Direction ----------------------------------------------------------------------------------------------
@@ -143,12 +163,31 @@ export function lineAvailable(key: LineKey, interlinear: string | undefined): bo
   return key !== "translit" && key !== "lemma";
 }
 
+// ---- The edition ---------------------------------------------------------------------------------------------
+
+// savedEdition reads the choice kept on this device: the Nestle-Aland text unless the person chose the SBL edition.
+export function savedEdition(v: string | null | undefined): Edition {
+  return v === "sbl" ? "sbl" : "na";
+}
+
+// editionFor is the reading a Bible shows: the chosen one where the module records the SBL edition, else Nestle-Aland.
+export function editionFor(chosen: Edition, editions: string | undefined): Edition {
+  return editions === "ready" ? chosen : "na";
+}
+
+// readingDiffers says whether a verse reads differently in the SBL edition (the verse's stored text is the
+// Nestle-Aland one, so exact-word highlights are not drawn on a verse that differs).
+export function readingDiffers(markup: string): boolean {
+  return /<y[ >]|<w [^>]*\be="N"/.test(markup);
+}
+
 // ---- Modules ------------------------------------------------------------------------------------------------
 
 export interface ILModule {
   id: string;
   source?: string;
   interlinear?: string;
+  editions?: string;
 }
 
 // canInterlinear says why interlinear is not on offer for the Bibles shown ("" when it is): it needs one Bible whose
@@ -160,7 +199,7 @@ export function whyNot(modules: ILModule[]): string {
 
 // reinstallParams are the bible.get parameters that install a STEPBible text again, or null for any other module.
 export function reinstallParams(m: ILModule): { source: string; item: string; id: string; replace: true; accept_licence: true } | null {
-  if (m.interlinear !== "old") return null;
+  if (m.interlinear !== "old" && m.editions !== "old") return null;
   const item = /#(TAHOT|TAGNT)$/.exec(m.source ?? "")?.[1];
   return item ? { source: "stepbible", item, id: m.id, replace: true, accept_licence: true } : null;
 }
@@ -182,6 +221,6 @@ export function spokenGloss(g: string): string {
 }
 
 // glossText is a verse's English line, to be read aloud in interlinear mode.
-export function glossText(markup: string): string {
-  return stacksOf(markup).map((s) => spokenGloss(s.gloss)).filter(Boolean).join(" ");
+export function glossText(markup: string, edition: Edition = "na"): string {
+  return stacksOf(markup, edition).map((s) => spokenGloss(s.gloss)).filter(Boolean).join(" ");
 }

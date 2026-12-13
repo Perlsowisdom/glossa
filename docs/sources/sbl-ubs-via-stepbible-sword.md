@@ -333,6 +333,16 @@ Do not add: any UBS5, NA28 or MARBLE data from other sources, or any text from a
 - **STEPBible (STEPBible@Gmail.com):** only if Glossa ever charges money, and to ask which of the blog badge and the README is
   right.
 
+## 6a. What was built (T84b, 12 December 2026)
+
+Plan items 2, 3 and 6 and the dropped-words fix are built. The importer is `step-3`: a Greek word is kept when `editions` lists NA27 or NA28
+(about 1,000 words back; they are words NA27/28 print, including the double-bracketed Mark 16:9-20 and John 7:53-8:11, not apparatus
+readings); a word the SBL edition lacks has `e="N"`, and a word only SBL has is a `<y>` element in the markup, not in the verse text. The
+Greek interlinear has a choice between "Nestle-Aland (NA27/28)" and "SBL (Holmes 2010): words as STEPBible marks them, in NA28 spelling".
+The SBLGNT is a download from Faithlife's repository (plain-text book files, CC BY 4.0, apparatus signs left out). A correction to 2.1:
+the `editions` column does carry word-order marks, as `SBL»1` or `SBL«2` (the number of places moved); they are read as "has the word".
+Not built: MorphGNT, the UBS dictionary, the SBL word order.
+
 ## 7. Follow-ups found (also in `docs/tasks/followups.md`)
 
 - TAGNT import drops about 1,000 NA27/28 words with a lower-case Word Type (2.1, point 4).

@@ -26,8 +26,8 @@ import { searchFor } from "../views/search";
 import { sidebar } from "../views/sidebar";
 import { attachContextMenu, selectedIn } from "./contextmenu";
 import { chapterGrid, contentsPopover } from "./contentspop";
-import { LINES_EVENT, chosenLines, keepLines, runNodes, showLines } from "./interlinear";
-import { LINE_KEYS, LINE_LABELS, LineKey, lineAvailable, linesFor, reinstallParams, scriptLang, spokenGloss, whyNot, withLine } from "../interlinearwords";
+import { LINES_EVENT, chosenEdition, chosenLines, keepEdition, keepLines, runNodes, showLines } from "./interlinear";
+import { EDITION_LABELS, Edition, LINE_KEYS, LINE_LABELS, LineKey, editionFor, lineAvailable, linesFor, readingDiffers, reinstallParams, scriptLang, spokenGloss, whyNot, withLine } from "../interlinearwords";
 import { DocHost, DocView, bibleBooks, bibleModules } from "./view";
 import { SpeechSource, SpeechUnit, speaking, speechRedrawn, stopIf, textOfElement } from "../readaloud";
 import { NodeLike, QuotePart, VerseRange, cpLength, nodeAt, paintFor, partsOf, pointOf, tidyRange, verseTextOf } from "../verserange";
@@ -293,7 +293,7 @@ export function bibleDoc(host: DocHost): DocView {
 
   // interlinearVerseEl is a verse as word stacks: the verse's run takes the direction of the original (dir), so
   // Hebrew stacks start at the right and wrap leftward, while the lines inside a stack stay left to right.
-  function interlinearVerseEl(v: Verse, module: string, lang: string) {
+  function interlinearVerseEl(v: Verse, module: string, lang: string, edition: Edition) {
     const n = verseParts(v.id).verse;
     const end = v.end && v.end !== v.id ? `–${verseParts(v.end).verse}` : "";
     const base = v.base_id || v.id;
@@ -307,9 +307,11 @@ export function bibleDoc(host: DocHost): DocView {
       e.dataTransfer.setData("text/plain", v.ref);
       e.dataTransfer.effectAllowed = "copy";
     });
-    const words = runNodes(v.markup ?? "", lang);
+    const words = runNodes(v.markup ?? "", lang, edition);
+    // The stored text is the Nestle-Aland one: where the SBL reading differs, exact-word highlights would count other characters.
+    const differs = edition === "sbl" && readingDiffers(v.markup ?? "");
     return h("div", { class: "verse il-verse", "data-verse": v.id, "data-base": base, dir: words.dir, lang: scriptLang(lang) || null },
-      num, " ", verseText(base, module, words.nodes), " ");
+      num, " ", verseText(base, module, words.nodes, differs), " ");
   }
 
   // The lines shown now: the person's choice, or the default of this pane's mode (Reader or Study).
@@ -317,6 +319,9 @@ export function bibleDoc(host: DocHost): DocView {
   const ilModules = () => chosen().map((id) => modules.find((m) => m.id === id)).filter((m): m is Module => !!m);
   const ilWhyNot = () => whyNot(ilModules());
   const ilActive = () => host.tab().interlinear === true && ilWhyNot() === "";
+  // The reading of a Greek text: the person's choice where the module records the SBL edition, else Nestle-Aland.
+  const currentEdition = (m: Module | undefined): Edition => editionFor(chosenEdition(), m?.editions);
+  let shownEdition: Edition = "na";
 
   // drawBar fills the interlinear bar: a switch for each line, and for a STEPBible text installed before the
   // transliteration and lemma were kept, the offer to install it again.
@@ -333,13 +338,25 @@ export function bibleDoc(host: DocHost): DocView {
       return h("label", { class: "il-opt" }, input, " ", LINE_LABELS[k]);
     });
     const re = reinstallParams(m);
+    // Which words a Greek text shows. Only a text that records the SBL edition offers the choice.
+    const edition = currentEdition(m);
+    const readings = m.editions === "ready" ? h("span", { class: "il-opts il-editions", role: "radiogroup", "aria-label": "Greek words" },
+      (["na", "sbl"] as Edition[]).map((k) => {
+        const input = h("input", { type: "radio", name: "il-edition", value: k, checked: edition === k, "data-edition": k });
+        input.addEventListener("change", () => { if (input.checked) keepEdition(k); });
+        return h("label", { class: "il-opt" }, input, " ", EDITION_LABELS[k]);
+      })) : null;
     clear(ilBar,
       h("span", { class: "il-title" }, "Interlinear"),
       h("span", { class: "il-opts" }, opts),
       button("Turn off", () => setInterlinear(false), { class: "il-off" }),
+      readings,
       re ? h("p", { class: "il-old", role: "status" },
-        "This copy of the text was installed before transliteration and lemma were kept, so those lines are empty. ",
-        button(reinstalling ? "Reinstalling…" : "Reinstall to get interlinear lines", () => void reinstall(m.id), { class: "il-reinstall", disabled: reinstalling }),
+        m.interlinear === "old"
+          ? "This copy of the text was installed before transliteration and lemma were kept, so those lines are empty. "
+          : "This copy of the Greek text was installed before the SBL edition was recorded, so only the Nestle-Aland text is offered. ",
+        button(reinstalling ? "Reinstalling…" : m.interlinear === "old" ? "Reinstall to get interlinear lines" : "Reinstall to choose the SBL edition",
+          () => void reinstall(m.id), { class: "il-reinstall", disabled: reinstalling }),
         " It downloads the text again from STEPBible.") : null);
   }
 
@@ -352,7 +369,7 @@ export function bibleDoc(host: DocHost): DocView {
     const r = await msg.attempt(() => run("bible.get", params));
     reinstalling = false;
     if (r !== undefined) {
-      msg.ok(`Installed ${m!.name} again, with the interlinear lines.`);
+      msg.ok(`Installed ${m!.name} again, with the new interlinear data.`);
       modules = await biblesChanged();
       void read(host.ref());
     }
@@ -369,7 +386,12 @@ export function bibleDoc(host: DocHost): DocView {
     showLines(text, currentLines());
     if (alive) drawBar();
   }
-  const onLines = () => { if (alive) applyLines(); };
+  // A change of line only shows or hides lines (CSS); a change of reading draws the verses again.
+  const onLines = () => {
+    if (!alive) return;
+    if (ilActive() && currentEdition(ilModules()[0]) !== shownEdition) void read(host.ref());
+    else applyLines();
+  };
   document.addEventListener(LINES_EVENT, onLines);
   onPrefs(onLines); // the Reader and Study panes differ in their default lines; a change of mode shows as a change of prefs
 
@@ -378,11 +400,12 @@ export function bibleDoc(host: DocHost): DocView {
     shown = c.verses.map((v) => v.base_id || v.id);
     const m = modules.find((x) => x.id === c.module);
     const il = ilActive();
+    shownEdition = currentEdition(m);
     text.classList.toggle("il", il);
     clear(text,
       h("header", {}, h("h2", { class: "module-name" }, m?.name || c.module)),
       c.verses.length === 0 ? h("p", { class: "empty" }, "This Bible has no text for this passage.") : null,
-      c.verses.map((v) => [heading(v, last), il ? interlinearVerseEl(v, c.module, m?.language ?? "") : verseEl(v, c.module)]),
+      c.verses.map((v) => [heading(v, last), il ? interlinearVerseEl(v, c.module, m?.language ?? "", shownEdition) : verseEl(v, c.module)]),
       chapterButton(),
       c.attribution ? h("footer", { class: "attribution" }, c.attribution) : null);
     applyLines();
@@ -476,8 +499,8 @@ export function bibleDoc(host: DocHost): DocView {
   }
 
   // verseText holds one verse's words in one Bible: highlights on exact words count characters in it.
-  function verseText(base: number, module: string, kids: Node[] | string) {
-    return h("span", { class: "vt", "data-tb": base, "data-module": module }, kids);
+  function verseText(base: number, module: string, kids: Node[] | string, sbl = false) {
+    return h("span", { class: "vt", "data-tb": base, "data-module": module, "data-sbl": sbl ? "1" : null }, kids);
   }
 
   // paint marks the picked verses; it runs after the text is drawn and on every change.
@@ -514,7 +537,7 @@ export function bibleDoc(host: DocHost): DocView {
         const where = modules.find((m) => m.id === p.faint!.module)?.abbreviation || p.faint.module;
         vt.title = `Words highlighted in ${where}. In this Bible the whole verse is shown, faintly.`;
       }
-      for (const s of p.segments) wrapWords(vt, s.start, s.end, hlClasses(s.hl.style), s.hl.id);
+      if (!vt.dataset.sbl) for (const s of p.segments) wrapWords(vt, s.start, s.end, hlClasses(s.hl.style), s.hl.id);
     }
     reachWords();
   }
@@ -607,7 +630,7 @@ export function bibleDoc(host: DocHost): DocView {
 
   // wordsIn reads a text selection as a range of verse words in one Bible (the one it starts in).
   function wordsIn(r: Range): { range: VerseRange; module: string; parts: QuotePart[] } | null {
-    const all = [...text.querySelectorAll<HTMLElement>("[data-tb]")].filter((vt) => r.intersectsNode(vt) && vt.textContent);
+    const all = [...text.querySelectorAll<HTMLElement>("[data-tb]")].filter((vt) => r.intersectsNode(vt) && vt.textContent && !vt.dataset.sbl);
     if (!all.length) return null;
     const node = (n: Node) => n as unknown as NodeLike;
     const vtOf = (n: Node) => verseTextOf(node(n)) as unknown as HTMLElement | null;

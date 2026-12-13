@@ -28,6 +28,8 @@ function draw(nodes: MarkupNode[], hd: MarkupHandlers): Node[] {
         break;
       case "f": case "x": case "h":
         break;
+      case "y": // a word only the SBL edition has: drawn by the interlinear display alone (interlinearwords.ts)
+        break;
       case "p":
         if (out.length) out.push(document.createTextNode(" "));
         break;

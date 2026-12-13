@@ -193,6 +193,7 @@ export interface Module {
   books: string[];
   licence: Licence;
   source: string;
+  editions?: string; // "ready" for a STEPBible Greek text that records the SBL edition, "old" for one installed before it
   interlinear?: string; // "ready" for a STEPBible text with transliteration and lemma, "old" for one installed before them
 }
 
