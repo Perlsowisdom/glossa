@@ -165,7 +165,13 @@ func TestTraditionRules(t *testing.T) {
 	if list.Total != 1 || list.Items[0].TraditionBy != "user" {
 		t.Fatalf("user tradition: %+v", list)
 	}
-	must(t, r, env, "facet.rules", obj{"action": "remove", "id": rr.Rules[0].ID}, &rr)
+	calvin := "" // the two rules can share a millisecond, so their order is not fixed: find this one by its words
+	for _, x := range rr.Rules {
+		if x.Text == "calvin" {
+			calvin = x.ID
+		}
+	}
+	must(t, r, env, "facet.rules", obj{"action": "remove", "id": calvin}, &rr)
 	must(t, r, env, "library.items", obj{"tradition": "Reformed"}, &list)
 	if list.Total != 0 {
 		t.Fatalf("removed rule kept tags: %+v", list)
