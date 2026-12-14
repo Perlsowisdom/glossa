@@ -493,3 +493,18 @@ open was dropped, duplicates were merged, and the dates of the original notes ar
 - A request is capped at 30 s, so a large chunk on a slow uplink may fail; consider a longer limit for uploads.
 - Run the whole `internal/sync` engine suite against the fake Drive (a third transport mode); move the fake into a shared package.
 - "Add a book from Google Drive" (files the person picks) is not built.
+
+### Drive back-off, plugins check, book files (T92, T93, T94, 14 December 2026)
+
+- T92: a `net.download` answered with a lasting 403 rate limit shows only "Google would not let Glossa do that"; the plugin cannot
+  see the body of a failed download. With no Retry-After, only one 60 s default wait fits in the 100 s cap.
+- T93: other views with an async `show()` redraw may have the same last-draw-wins bug that `pluginpage.ts` had (fixed with a
+  draw counter). Check them. The original `+ undefined` failure was not seen again; its cause (the mode read before it was saved)
+  is inferred.
+- T94: `books.file` refuses personal copies, which includes every book with no stated licence, so a person's own purchased books
+  cannot be sent even to their own Drive. Allowing that needs the user's decision (perhaps a per-book confirmation). See ADR 0025.
+  Bible modules, CCEL and STEPBible data are refused too.
+- T94: the Google Drive, BookFusion and WebDAV plugins could declare `books.file` to offer "Send this book".
+- Agents on Windows: editing files with Python text mode or some editors leaves CRLF in the working copy. Git stores LF, so
+  commits are fine, but `TestGlossaDTSListsEveryFunctionAndNothingElse` fails on a CRLF working copy (it matches a line of
+  exactly `}`). Make that test strip `\r`.
