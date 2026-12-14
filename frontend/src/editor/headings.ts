@@ -1,7 +1,7 @@
 
-import { $getNodeByKey, $getRoot, $isElementNode, $isParagraphNode, LexicalEditor } from "lexical";
+import { $addUpdateTag, $getNodeByKey, $getRoot, $isElementNode, $isParagraphNode, $isRootNode, HISTORY_PUSH_TAG, LexicalEditor, LexicalNode } from "lexical";
 import { $createHeadingNode, $isHeadingNode } from "@lexical/rich-text";
-import { $isListItemNode, $isListNode } from "@lexical/list";
+import { $createListItemNode, $createListNode, $isListItemNode, $isListNode, ListNode } from "@lexical/list";
 import { topBlock } from "./common";
 import { $headingItems, $itemAtCaret, $itemLevel, $setItemLevel } from "./listheading";
 import { type HeadingInfo } from "./types";
@@ -37,20 +37,97 @@ export function setHeadingLevel(editor: LexicalEditor, key: string, level: numbe
   });
 }
 
+// A unit is a block of the text a section is cut from: a top-level block, or a list item that holds text
+// (a wrapper item, which only holds a nested list, is not one). level is its heading level, 0 for plain.
+interface Unit {
+  node: LexicalNode;
+  level: number;
+}
+
+function $units(): Unit[] {
+  const out: Unit[] = [];
+  const walk = (list: ListNode) => {
+    for (const li of list.getChildren()) {
+      if (!$isListItemNode(li)) continue;
+      const nested = li.getChildren().filter($isListNode);
+      if (li.getChildrenSize() !== nested.length) out.push({ node: li, level: $itemLevel(li) });
+      nested.forEach(walk);
+    }
+  };
+  for (const n of $getRoot().getChildren()) {
+    if ($isListNode(n)) walk(n);
+    else out.push({ node: n, level: $isHeadingNode(n) ? Number(n.getTag().slice(1)) : 0 });
+  }
+  return out;
+}
+
+function $rootChild(n: LexicalNode): LexicalNode {
+  let cur = n;
+  for (let p = cur.getParent(); p && !$isRootNode(p); p = cur.getParent()) cur = p;
+  return cur;
+}
+
+// $isolate cuts the lists around node so that node begins a top-level block: a list that holds items
+// before it is split in two (the second of the same type, numbering going on), up through the nested
+// lists. Nothing is created empty, and every item keeps its place in its own nesting.
+function $isolate(node: LexicalNode): void {
+  let cur = node;
+  for (;;) {
+    const parent = cur.getParent();
+    if (!parent || $isRootNode(parent)) return;
+    if (!$isListItemNode(cur) || !$isListNode(parent) || cur.getIndexWithinParent() === 0) {
+      cur = parent;
+      continue;
+    }
+    const before = cur.getIndexWithinParent();
+    const rest = [cur, ...cur.getNextSiblings()];
+    const fresh = $createListNode(parent.getListType(), parent.getStart() + before);
+    const holder = parent.getParent();
+    if ($isListItemNode(holder)) {
+      const wrap = $createListItemNode();
+      wrap.append(fresh);
+      holder.insertAfter(wrap);
+      fresh.append(...rest);
+      cur = wrap;
+    } else {
+      parent.insertAfter(fresh);
+      fresh.append(...rest);
+      cur = fresh;
+    }
+  }
+}
+
+// moveSection moves the section that starts at the heading key (a heading block or a list item with a
+// heading format) before the block or list item beforeKey, or to the end. A section runs to the next
+// heading of the same or a higher level, list-item headings counting as headings. A list the section
+// starts in, ends in or is moved into is split there: the items before stay in the first list, the moved
+// ones go into a list of the same type, the items after stay in a list (Lexical joins lists of one type
+// that end up side by side). One undo step.
 export function moveSection(editor: LexicalEditor, key: string, beforeKey: string | null) {
   editor.update(() => {
-    const kids = $getRoot().getChildren();
-    const levels = kids.map((n) => ($isHeadingNode(n) ? Number(n.getTag().slice(1)) : 0));
-    const from = kids.findIndex((n) => n.getKey() === key);
-    if (from < 0 || !levels[from]) return;
+    const units = $units();
+    const from = units.findIndex((u) => u.node.getKey() === key);
+    if (from < 0 || !units[from].level) return;
     let end = from + 1;
-    while (end < kids.length && !(levels[end] && levels[end] <= levels[from])) end++;
-    const target = beforeKey ? kids.find((n) => n.getKey() === beforeKey) ?? null : null;
-    const ti = target ? kids.indexOf(target) : kids.length;
+    while (end < units.length && !(units[end].level && units[end].level <= units[from].level)) end++;
+    const to = beforeKey ? units.findIndex((u) => u.node.getKey() === beforeKey) : -1;
+    const ti = to < 0 ? units.length : to;
     if (ti >= from && ti <= end) return;
-    const moving = kids.slice(from, end);
-    if (target) for (const n of moving) target.insertBefore(n);
+    const first = units[from].node;
+    const last = units[end]?.node ?? null;
+    const target = units[ti]?.node ?? null;
+    $isolate(first);
+    if (last) $isolate(last);
+    if (target) $isolate(target);
+    const top = $rootChild(first);
+    if ($isListNode(top)) top.setStart(1);
+    const after = last ? $rootChild(last) : null;
+    const moving: LexicalNode[] = [];
+    for (let n: LexicalNode | null = top; n && n.getKey() !== after?.getKey(); n = n.getNextSibling()) moving.push(n);
+    const at = target ? $rootChild(target) : null;
+    if (at) for (const n of moving) at.insertBefore(n);
     else for (const n of moving) $getRoot().append(n);
+    $addUpdateTag(HISTORY_PUSH_TAG);
   });
 }
 

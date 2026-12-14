@@ -279,9 +279,11 @@ open was dropped, duplicates were merged, and the dates of the original notes ar
 
 - `store.e2e.mjs` "Find new plugins lists a fake store's plugin" failed once in `node e2e/run.mjs plugins` (T88, 13 December 2026), in a run where the Readwise check took 41.6 s instead of about 4 s; it passed in the next run. Not looked into.
 
-- `moveSection` (dragging a heading in the strip) only looks at top-level heading blocks: a list-item heading can't be dragged, and a
+- DONE (13 December 2026, T89): `moveSection` (dragging a heading in the strip) only looks at top-level heading blocks: a list-item heading can't be dragged, and a
   section moved past a list holding headings treats the whole list as one block. Fixing it needs list items split out of their list.
-- The sermon outline of the Go side (`document.update` points) is fed by `pointsOf`; no e2e check opens a sermon with list headings.
+  Fixed in T89: sections are cut at list-item headings too (`$isolate` splits the lists), and the strip's names can now be dragged (there was no drag in the strip before). Check: `userbugs-editor.e2e.mjs` row T89, screenshot `t89-list-heading-drag.png`.
+- DONE (13 December 2026, T89): The sermon outline of the Go side (`document.update` points) is fed by `pointsOf`; no e2e check opens a sermon with list headings.
+  Covered in T89 (same row: the strip and the saved points list a list heading).
 - T78: the `assistantdraft` failure could not be reproduced (passes alone, in a full run and shuffled); the app installs
   nothing before Install draft by code and Go tests. The check now fails loudly if a plugin removal fails.
 - A full e2e run (12 December) failed `Problems: Help → Report a problem…` and, order-dependently, `Readwise plugin: …`.

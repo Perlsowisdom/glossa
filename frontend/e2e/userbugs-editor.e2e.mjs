@@ -6,7 +6,8 @@
 //   E4 to E7 the table of contents: only over itself, at the middle of the editor in view, two or more headings, a gap from the text
 // Screenshots, light and dark, at 1536 x 816: t69-toc-shown, t69-toc-hidden, t69-heading-list, t69-bold-heading.
 
-import { readFileSync } from "node:fs";
+import { copyFileSync, readFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
 const BODY = "# One\n\nfirst text\n\n## Two\n\nsecond text\n\n## Three\n\n" + Array.from({ length: 40 }, (_, i) => `line ${i}`).join("\n\n");
@@ -272,6 +273,42 @@ export default [
       g = await geometry(t);
       t.assert.ok(!g.shown, "in a narrow window there is no table of contents on top of the text");
       await app.resize(1480, 950);
+    },
+  },
+  {
+    row: "T89: a list-item heading in a sermon is in the strip and the saved points, and dragging it in the strip moves its section out of the list",
+    shot: "t89-list-heading-drag.png",
+    timeout: 120000,
+    async run(t) {
+      const { page } = t;
+      await t.openSermon("Intro words\n\n1. First item\n2. ## Second point\n3. Detail of the second\n4. ## Fourth point\n\n## Last heading\n\nclosing words", "List heading drag");
+      const names = () => page.locator(`${t.root} .rt-strip-name`).allTextContents();
+      t.assert.deepEqual(await names(), ["Second point", "Fourth point", "Last heading"], "the strip lists the list headings");
+      // The Go side's points: saved by a small edit.
+      await t.focusEnd();
+      await t.type("!");
+      await t.saved();
+      const points = async () => (await t.app.run("document.get", { id: t.id })).points.map((x) => x.h);
+      t.assert.deepEqual(await points(), ["Second point", "Fourth point", "Last heading"], "the saved points include the list headings");
+
+      // Drag "Second point" (with its detail, up to the next heading) to the lower half of "Last heading": the end of the text.
+      const g = await geometry(t);
+      await page.mouse.move(g.strip.left + 11, (g.strip.top + g.strip.bottom) / 2, { steps: 5 });
+      const last = page.locator(`${t.root} .rt-strip-name`).nth(2);
+      await last.waitFor({ state: "visible" });
+      const box = await last.boundingBox();
+      await page.locator(`${t.root} .rt-strip-name`).nth(0).dragTo(last, { targetPosition: { x: 20, y: box.height - 3 } });
+      await t.settled();
+      t.assert.deepEqual(await names(), ["Fourth point", "Last heading", "Second point"], `the strip shows the new order: ${JSON.stringify(await names())}`);
+      const body = await t.saved();
+      t.assert.ok(body.indexOf("Fourth point") < body.indexOf("Last heading") && body.indexOf("Last heading") < body.indexOf("Second point"), `the text has the new order: ${JSON.stringify(body)}`);
+      t.assert.ok(body.indexOf("Detail of the second") > body.indexOf("Second point"), "the detail went with its heading");
+      t.assert.ok(body.indexOf("First item") < body.indexOf("Fourth point") && body.indexOf("closing words") < body.indexOf("Second point"), "the rest stayed in place");
+      t.assert.deepEqual(await points(), ["Fourth point", "Last heading", "Second point"], "the saved points follow");
+      t.assert.deepEqual(await t.editor().locator("li[data-hl]").allTextContents(), ["Fourth point", "Second point"], "both are still heading items in lists");
+      t.assert.equal(await t.editor().locator("li").count(), 4, "no item was lost");
+      await t.shot("t89-list-heading-drag.png");
+      copyFileSync(join(t.shotDir ?? join(import.meta.dirname, "shots"), "t89-list-heading-drag.png"), join(tmpdir(), "t89-list-heading-drag.png"));
     },
   },
 ];

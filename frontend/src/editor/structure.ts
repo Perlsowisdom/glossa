@@ -25,6 +25,7 @@ export interface StructureOptions {
   headings(): StructureHeading[];
   blockKeys(): { key: string; level: number }[]; // every top-level block, 0 for a non-heading
   reveal(key: string): void;
+  move?(key: string, beforeKey: string | null): void; // drag a name in the strip to move its section
   caretBlock(): string | null; // the top-level block holding the caret
   caretHeading(): string | null; // the heading the caret is in or under
   toolbar?: HTMLElement; // the editor's toolbar, which sticks to the top while scrolling
@@ -162,7 +163,9 @@ export function structure(o: StructureOptions) {
         b.setAttribute("aria-label", hd.text || "Untitled heading");
         b.tabIndex = -1;
       } else b.textContent = hd.text || "Untitled heading";
-      b.addEventListener("mousedown", (e) => e.preventDefault());
+      // A name that can be dragged must take the mouse press (keeping the editor's focus would stop the drag).
+      if (kind === "name" && o.move) dragName(b, hd.key, hs);
+      else b.addEventListener("mousedown", (e) => e.preventDefault());
       b.addEventListener("click", () => go(hd.key, idOf));
       return b;
     };
@@ -170,6 +173,44 @@ export function structure(o: StructureOptions) {
     names.replaceChildren(...hs.map((hd) => mk(hd, "name")));
     mark();
     place();
+  }
+
+  // A name in the strip can be dragged: dropped on the upper half of another name, its section goes
+  // before that heading; on the lower half, before the heading that follows it (or to the end).
+  let dragging: string | null = null;
+  function dragName(b: HTMLElement, k: string, hs: StructureHeading[]) {
+    const clear = () => strip.querySelectorAll(".drop-before, .drop-after").forEach((e) => e.classList.remove("drop-before", "drop-after"));
+    const upper = (e: DragEvent) => {
+      const r = b.getBoundingClientRect();
+      return e.clientY < r.top + r.height / 2;
+    };
+    b.draggable = true;
+    b.addEventListener("dragstart", (e) => {
+      dragging = k;
+      e.dataTransfer?.setData("text/plain", b.textContent ?? "");
+      if (e.dataTransfer) e.dataTransfer.effectAllowed = "move";
+    });
+    b.addEventListener("dragend", () => {
+      dragging = null;
+      clear();
+    });
+    b.addEventListener("dragover", (e) => {
+      if (!dragging || dragging === k) return;
+      e.preventDefault();
+      clear();
+      b.classList.add(upper(e) ? "drop-before" : "drop-after");
+    });
+    b.addEventListener("dragleave", () => b.classList.remove("drop-before", "drop-after"));
+    b.addEventListener("drop", (e) => {
+      if (!dragging || dragging === k) return;
+      e.preventDefault();
+      const i = hs.findIndex((x) => x.key === k);
+      const before = upper(e) ? k : hs[i + 1]?.key ?? null;
+      const from = dragging;
+      dragging = null;
+      clear();
+      o.move!(from, before);
+    });
   }
 
   // The nearest ancestor that scrolls the page.
