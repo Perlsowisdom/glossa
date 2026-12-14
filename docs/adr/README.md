@@ -1,3 +1,4 @@
+| [0023](0023-plugin-uploads.md) | A plugin can upload a file it holds a handle to (bodyBytes or multipart), to declared hosts only, up to 96 MB a request | Proposed |
 # Architecture decision records
 
 Each decision is final until a later record replaces it.

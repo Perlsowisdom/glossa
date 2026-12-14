@@ -275,8 +275,11 @@ func (r *Runtime) installServices(g *goja.Object) {
 		if raw := r.argMap(call, 1); len(raw) > 0 {
 			b, _ := json.Marshal(raw)
 			if err := json.Unmarshal(b, &in); err != nil {
-				r.throw("the request is not valid: method and body are text, and headers are text pairs")
+				r.throw("the request is not valid: method and body are text, headers are text pairs, and bodyBytes and multipart are made as the guide says")
 			}
+		}
+		if err := r.resolveUpload(&in); err != nil {
+			r.throw("%s", err.Error())
 		}
 		if r.netc == nil {
 			r.netc = newNetClient(r.perms, r.svc.Version, r.svc.Net)
@@ -296,7 +299,7 @@ func (r *Runtime) installServices(g *goja.Object) {
 				r.throw("the request is not valid: headers are text pairs")
 			}
 		}
-		in.Method, in.Body, in.wantBytes = "GET", "", true // a download only asks for a file
+		in.Method, in.Body, in.BodyBytes, in.Multipart, in.wantBytes = "GET", "", nil, nil, true // a download only asks for a file
 		if r.netc == nil {
 			r.netc = newNetClient(r.perms, r.svc.Version, r.svc.Net)
 		}

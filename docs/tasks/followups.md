@@ -466,3 +466,11 @@ open was dropped, duplicates were merged, and the dates of the original notes ar
 - On macOS, a library scan does not list `.name.icloud` stand-ins as books to download; they are only counted by `cloud.check` when a folder is chosen.
 
 - T86 follow-up: the Mac font names in the "Glossa Greek" faces (Palatino, Times, and their bold/italic PostScript names) are from memory and were not checked on a Mac (the faces try Times New Roman before Palatino and Times, since the Mac Palatino's Greek Extended coverage is unknown); confirm on macOS that a grave draws above its letter. Linux has no named fallback beyond the browser default.
+
+### T85c (plugin uploads, 14 December 2026)
+
+- Added: `glossa.net.fetch` takes `bodyBytes` (a handle's bytes as the whole body) or `multipart` (text parts and handle parts; Glossa writes the boundary and `Content-Type`), exclusive with `body` and with each other, not with GET or HEAD. Up to 96 MB a request, 16 parts, same hosts, redirect and 30 second rules as `fetch`; the held copy is read in pieces, never joined or turned into a string. Handles come from `net.download`, `folder.readBytes`, `syncFolder.read` and sync chunks; a handle from an earlier call or a made-up one is refused. ADR 0023 is Proposed. Code: `internal/plugin/netupload.go`.
+- No API reads a book's file for a plugin, so "send a book" cannot get the file yet: that needs a `books` read call (and its own permission) in a later task.
+- Resumable uploads are not done. Drive's multipart size limit is unchecked (not read from Google's documentation).
+- The held copy of a file is in memory (up to 96 MB, 8 handles); only the sending is streamed. A very slow connection hits the 30 second request limit on large files.
+- T85a part (a), a typed server address (`net:ask`), still waits until OPDS or WebDAV is chosen.
