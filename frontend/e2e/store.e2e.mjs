@@ -31,7 +31,10 @@ export default [
   {
     row: "Store: Find new plugins lists a fake store's plugin; Install shows the install screen without Not reviewed, and approving installs it turned off",
     shot: "t54a-browse-1536x816.png",
-    timeout: 120000,
+    // A slow machine stretches every step: T90 saw this check pass in 7 s, and a run where the app was about 13 times slower
+    // (the same run, Readwise 60 s instead of 5 s) hit the 120 s limit with the page already showing the plugin. The waits
+    // below wait for a state, not a time; these limits only say how long a slow step may take before the check gives up.
+    timeout: 300000,
     async run(t) {
       const { app, page } = t;
       await t.reset();
@@ -48,7 +51,7 @@ export default [
         await page.locator("[data-plugin=store-search]").click();
         t.assert.equal(await page.getByRole("searchbox", { name: "Search the store" }).inputValue(), "count", "the words did not carry over");
         const row = page.locator(`[data-store-item=${ID}]`);
-        await row.waitFor({ timeout: 15000 });
+        await row.waitFor({ timeout: 45000 });
         t.assert.equal(app.store.asked("/index.json"), 1);
         t.assert.equal(app.store.asked("/dl/"), 0, "a file was downloaded before Install was pressed");
         t.assert.ok((await row.innerText()).toLowerCase().includes("word count"));
@@ -73,7 +76,7 @@ export default [
         // Install downloads the file, then shows the install screen: what it asks for, and no "Not reviewed".
         await row.getByRole("button", { name: /^Install/ }).click();
         const dlg = page.locator("dialog.plugin-install");
-        await dlg.waitFor({ timeout: 15000 });
+        await dlg.waitFor({ timeout: 45000 });
         const screen = await dlg.innerText();
         t.assert.ok(screen.includes("Install Word count?") && screen.includes("Read your notes, sermons, documents and book highlights"), screen);
         t.assert.ok(!screen.includes("Not reviewed"), screen);
@@ -81,7 +84,7 @@ export default [
 
         // Approving installs it, turned off.
         await dlg.getByRole("button", { name: "Install", exact: true }).click();
-        await row.getByText("Installed", { exact: true }).waitFor({ timeout: 15000 });
+        await row.getByText("Installed", { exact: true }).waitFor({ timeout: 45000 });
         const list = (await app.run("plugin.list")).installed;
         t.assert.equal(list.length, 1);
         t.assert.ok(list[0].id === ID && list[0].enabled === false && list[0].not_reviewed === false, JSON.stringify(list[0]));
