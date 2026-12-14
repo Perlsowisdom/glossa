@@ -149,6 +149,8 @@ type Manifest struct {
 	Commands []Command  `json:"commands,omitempty"`
 	Settings *Card      `json:"settings,omitempty"`
 	Sync     *SyncWords `json:"sync,omitempty"`
+	// OAuth declares the provider a plugin with the auth:oauth permission signs in to (ADR 0024).
+	OAuth *OAuthDecl `json:"oauth,omitempty"`
 }
 
 var (
@@ -196,6 +198,9 @@ const (
 	// PermLoopbackAsk lets the person type the address of a program on this computer in the plugin's card
 	// (a "loopback" field). After that, and only for that one port, the plugin may talk to it.
 	PermLoopbackAsk = "net:loopback:ask"
+	// PermAuthOAuth lets a plugin sign the person in to the one provider its plugin.json declares ("oauth"), with the scopes it declares,
+	// and use the sign-in with net.fetch (auth: true). Glossa keeps the tokens; the plugin never sees them (ADR 0024).
+	PermAuthOAuth = "auth:oauth"
 )
 
 // Perm is a parsed permission.
@@ -208,7 +213,7 @@ type Perm struct {
 // ParsePerm reads one permission string. It does not say whether the permission is available yet.
 func ParsePerm(s string) (Perm, error) {
 	switch s {
-	case PermItemsRead, PermItemsWrite, PermLinks, PermFolder, PermFolderRead, PermBooksAdd, PermTextRead, PermFolderSync, PermSecret, PermSettings, PermSync, PermCite, PermReading, PermHighlightsEdit, PermLoopbackAsk:
+	case PermItemsRead, PermItemsWrite, PermLinks, PermFolder, PermFolderRead, PermBooksAdd, PermTextRead, PermFolderSync, PermSecret, PermSettings, PermSync, PermCite, PermReading, PermHighlightsEdit, PermLoopbackAsk, PermAuthOAuth:
 		return Perm{Kind: s}, nil
 	}
 	if rest, ok := strings.CutPrefix(s, "net:loopback:"); ok {
@@ -383,6 +388,7 @@ func (m Manifest) Validate(o CheckOptions) []string {
 		}
 	}
 	out = append(out, m.validatePermissions()...)
+	out = append(out, m.validateOAuth()...)
 	out = append(out, m.validateInterface()...)
 	return out
 }
@@ -709,7 +715,7 @@ func CheckWith(dir string, o CheckOptions) Report {
 	}
 	r.Manifest = m
 	r.Problems = m.Validate(o)
-	r.Permissions = DescribePerms(m.Permissions)
+	r.Permissions = DescribeManifestPerms(m)
 	r.AddsCommands = DescribeCommands(m)
 	if m.Kind == KindTheme {
 		return checkTheme(dir, m, r)

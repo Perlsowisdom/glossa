@@ -25,6 +25,10 @@ type Services struct {
 
 	// Open shows a place in Glossa's window (glossa.ui.open). The plugin host calls it only while the person is using the plugin.
 	Open func(ctx context.Context, target map[string]any) error
+	// OpenBrowser opens an address in the person's web browser (the sign-in page). Without it a plugin cannot sign in.
+	OpenBrowser func(ctx context.Context, url string) error
+	// OAuth tunes the sign-in (tests make the waits short).
+	OAuth OAuthConfig
 
 	Items    Items
 	Books    Books
@@ -94,6 +98,7 @@ func (r *Runtime) installGlossa() {
 	_ = g.Set("ui", ui)
 
 	r.installServices(g)
+	r.installAuth(g)
 
 	console := vm.NewObject()
 	for _, level := range []string{"log", "info", "warn", "error", "debug"} {

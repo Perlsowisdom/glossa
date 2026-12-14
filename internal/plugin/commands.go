@@ -153,6 +153,7 @@ func (m *Manager) checkStaged(dir string, builtIn bool) CheckOut {
 				out.MorePerms = append(out.MorePerms, DescribePerm(p))
 			}
 		}
+		out.MorePerms = append(out.MorePerms, MoreOAuth(cur.Manifest.OAuth, rep.Manifest.OAuth)...)
 	}
 	return out
 }
@@ -380,6 +381,7 @@ func (m *Manager) remove(ctx context.Context, env *command.Env, p RemoveParams) 
 			return out, err
 		}
 	}
+	_ = m.secrets.Delete(OAuthSecretName(p.ID)) // a sign-in does not outlive its plugin (it is not revoked at the provider: the person can do that in their account)
 	if err := m.secrets.Delete(SecretName(p.ID)); err != nil {
 		return out, command.Errorf("failed", "could not update the system keychain: %v", err)
 	}

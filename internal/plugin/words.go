@@ -70,6 +70,8 @@ func DescribePerm(s string) string {
 		return "See and set where you are in your books, and how long you read."
 	case PermHighlightsEdit:
 		return "Change the colour and the note of your highlights, and move a highlight to the bin, where you can bring it back. It can't erase one for good."
+	case PermAuthOAuth:
+		return "Sign you in to one online account, in your web browser, and act there only as the permissions below allow. It never sees your password or the sign-in keys, which stay in your computer's password store."
 	case PermLoopbackAsk:
 		return "Talk to one program on this computer, at an address you type in its settings."
 	case "net":

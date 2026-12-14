@@ -77,6 +77,7 @@ type Runtime struct {
 	drain    goja.Callable
 	then     goja.Callable
 	netc     *netClient
+	authc    *authClient       // the sign-in (glossa.auth), made when first used
 	held     held              // data held for a sync plugin's calls (apis_syncfolder.go)
 	folder   safefolder.Opener // the chosen folder, kept between calls (T83)
 

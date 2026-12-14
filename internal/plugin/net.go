@@ -35,6 +35,9 @@ type FetchInit struct {
 	// (seconds) on an earlier reply is waited out before the next request to that host the same way; a Backoff too long to wait
 	// out is answered with a 429 and a Retry-After, without asking. A plugin has no timers.
 	WaitOnLimit bool `json:"waitOnLimit"`
+	// Auth sends the request signed in: Glossa adds the Authorization header from the plugin's sign-in (glossa.auth), refreshing the access token
+	// first when it has run out, or once after a 401. The plugin never sees the token. Only to the hosts the sign-in names (apiHosts).
+	Auth bool `json:"auth"`
 
 	bodyRaw   []byte   // BodyBytes resolved by the caller (apis.go) to the bytes Glossa holds
 	parts     []mpPart // Multipart resolved the same way

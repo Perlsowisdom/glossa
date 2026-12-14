@@ -6,6 +6,15 @@ open was dropped, duplicates were merged, and the dates of the original notes ar
 
 ## Open
 
+### Plugin sign-in (T85g1)
+
+- ADR 0024 is Proposed. The Drive plugin (T85g2) is the first user; try the flow against a real Google client by hand before accepting it (the tests use a fake provider only).
+- Uninstalling a plugin clears its stored sign-in but does not revoke it at the provider. Revoke first (best effort) if that matters.
+- An update that changes the declared provider or scopes keeps the old stored sign-in until the plugin asks for a new one; the update check does list the new scopes. Consider signing the person out when the provider changes.
+- The assistant's plugin guide does not teach `auth:oauth` (marked guide:skip in glossa.d.ts to stay under the cap), so it will not write sign-in plugins yet.
+- One sign-in per plugin, one provider; no device-code flow, no shared Glossa Google client, no Google Picker (all out of this task).
+- Settings fields for the client id and secret are plain plugin settings; there is no "How do I make a Google client?" help text in the app yet (T85g2 should add it to the card).
+
 ### Editor (notes and sermons)
 
 - The note and sermon editors have been judged to "keep missing the mark" more than once. Before

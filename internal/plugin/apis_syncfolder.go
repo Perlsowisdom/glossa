@@ -37,9 +37,10 @@ const (
 
 // codedError is an error a plugin can tell apart by its code.
 type codedError struct {
-	code string
-	msg  string
-	err  error
+	code  string
+	msg   string
+	err   error
+	plain bool // the message is worded for the person: the plugin may show it as it is
 }
 
 func (e *codedError) Error() string { return e.msg }
@@ -287,6 +288,9 @@ func (r *Runtime) errorValue(err error) *goja.Object {
 	var ce *codedError
 	if errors.As(err, &ce) {
 		_ = o.Set("code", ce.code)
+		if ce.plain {
+			_ = o.Set("plain", true)
+		}
 	}
 	return o
 }
