@@ -61,6 +61,7 @@ func newDriveRig(t *testing.T, signedIn bool) *driveRig {
 	cfg.MaxResponse = 8 << 20
 	now := time.Date(2026, 12, 14, 10, 0, 0, 0, time.UTC)
 	cfg.Now = func() time.Time { return now }
+	cfg.Sleep = func(context.Context, time.Duration) error { return nil } // the waits of waitOnLimit take no time here
 	g.svc.Net = cfg
 	g.svc.OpenBrowser = g.b.open
 	g.svc.OAuth = OAuthConfig{Timeout: 5 * time.Second, Heartbeat: time.Second}
@@ -385,11 +386,11 @@ func TestSlowDownThenSuccess(t *testing.T) {
 	if n.Load() < 3 {
 		t.Fatalf("only %d list requests: it did not ask again", n.Load())
 	}
-	// A 403 rateLimitExceeded is asked again too, and said plainly when it goes on.
+	// A 403 rateLimitExceeded is waited out by the host (waitOnLimit) too, and said plainly when it goes on.
 	var m atomic.Int32
 	g.d.fail = func(req string) (int, string, map[string]string) {
 		if req == "GET /drive/v3/files" && m.Add(1) <= 2 {
-			return 403, `{"error":{"code":403,"message":"x","errors":[{"reason":"rateLimitExceeded"}]}}`, nil
+			return 403, `{"error":{"code":403,"message":"x","errors":[{"reason":"rateLimitExceeded"}]}}`, map[string]string{"Retry-After": "0"}
 		}
 		return 0, "", nil
 	}

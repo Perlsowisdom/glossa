@@ -2,6 +2,7 @@ package plugin
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -30,8 +31,9 @@ type FetchInit struct {
 	BodyBytes *Bytes `json:"bodyBytes"`
 	// Multipart: Glossa makes a multipart body from text parts and handle parts, and writes the boundary and Content-Type.
 	Multipart *MultipartBody `json:"multipart"`
-	// WaitOnLimit: when the service answers 429 (slow down), or 503 with a Retry-After, with a wait of up to 90 seconds, Glossa
-	// waits and asks again, up to 3 times and 100 seconds in all, then hands over the last reply as it is. A Backoff header
+	// WaitOnLimit: when the service answers 429 (slow down), 503 with a Retry-After, or 403 with a JSON error reason of
+	// rateLimitExceeded or userRateLimitExceeded (Google's way) or a status of RESOURCE_EXHAUSTED, with a wait of up to 90 seconds
+	// (60 seconds when there is no Retry-After), Glossa waits and asks again, up to 3 times and 100 seconds in all, then hands over the last reply as it is. A Backoff header
 	// (seconds) on an earlier reply is waited out before the next request to that host the same way; a Backoff too long to wait
 	// out is answered with a 429 and a Retry-After, without asking. A plugin has no timers.
 	WaitOnLimit bool `json:"waitOnLimit"`
@@ -286,10 +288,46 @@ func (c *netClient) fetch(ctx context.Context, rawURL string, in FetchInit) (Fet
 	}
 }
 
-// slowDown says whether a reply asks the caller to wait: 429, or 503 with a Retry-After.
+// slowDown says whether a reply asks the caller to wait: 429, 503 with a Retry-After, or a 403 whose JSON body says the rate limit
+// was reached (Google Drive answers that way). Any other 403 (no permission, a full Drive) is not a request to wait.
 func slowDown(rep FetchReply) bool {
 	_, has := rep.Headers["retry-after"]
-	return rep.Status == 429 || (rep.Status == 503 && has)
+	return rep.Status == 429 || (rep.Status == 503 && has) || (rep.Status == 403 && rateLimit403(rep))
+}
+
+// maxLimitBody is how much of a 403 reply is read to see whether it is a rate limit.
+const maxLimitBody = 64 << 10
+
+// rateLimit403 reads Google's error shape, {"error":{"errors":[{"reason":"rateLimitExceeded"}],"status":"..."}}, in the first 64 KB of the
+// reply. The reply itself is not changed.
+func rateLimit403(rep FetchReply) bool {
+	body := []byte(rep.Body)
+	if rep.raw != nil {
+		body = rep.raw
+	}
+	if len(body) > maxLimitBody {
+		return false // a rate-limit answer is small; a big body is something else
+	}
+	var e struct {
+		Error struct {
+			Status string `json:"status"`
+			Errors []struct {
+				Reason string `json:"reason"`
+			} `json:"errors"`
+		} `json:"error"`
+	}
+	if json.Unmarshal(body, &e) != nil {
+		return false
+	}
+	if e.Error.Status == "RESOURCE_EXHAUSTED" {
+		return true
+	}
+	for _, x := range e.Error.Errors {
+		if x.Reason == "rateLimitExceeded" || x.Reason == "userRateLimitExceeded" {
+			return true
+		}
+	}
+	return false
 }
 
 // noteBackoff remembers a Backoff header (seconds) as "no request to that host before then".

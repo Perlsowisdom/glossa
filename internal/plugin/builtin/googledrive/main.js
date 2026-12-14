@@ -38,7 +38,7 @@
     if (status2 === 403) fail("Google would not let Glossa do that" + (message ? ": " + message.slice(0, 120) : ".") + " If you changed your client, sign in again.");
     fail("Google Drive answered with a problem" + (message ? ": " + message.slice(0, 120) : ` (${status2}).`));
   }
-  var retryable = (status2, reason) => status2 >= 500 || reason === "rateLimitExceeded" || reason === "userRateLimitExceeded";
+  var retryable = (status2) => status2 >= 500;
   async function call(method, url, s = {}) {
     const headers = { ...s.headers || {} };
     let body;
@@ -50,7 +50,7 @@
       const r = await glossa.net.fetch(url, { method, headers, body, bodyBytes: s.bytes, multipart: s.multipart, auth: true, waitOnLimit: true });
       if (r.ok) return r;
       const { reason, message } = reasonOf(r);
-      if (attempt < RETRIES && retryable(r.status, reason)) continue;
+      if (attempt < RETRIES && retryable(r.status)) continue;
       driveError(r.status, reason, message);
     }
   }
@@ -153,7 +153,7 @@
       for (let attempt = 0; ; attempt++) {
         const r = await glossa.net.download(`${FILES}/${file.id}?alt=media`, { auth: true, waitOnLimit: true });
         if (r.ok && r.bytes) return r.bytes;
-        if (attempt < RETRIES && (r.status >= 500 || r.status === 403)) continue;
+        if (attempt < RETRIES && r.status >= 500) continue;
         driveError(r.status, "", "");
       }
     });

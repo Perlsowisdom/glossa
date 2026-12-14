@@ -66,7 +66,8 @@ function driveError(status: number, reason: string, message: string): never {
   fail("Google Drive answered with a problem" + (message ? ": " + message.slice(0, 120) : ` (${status}).`));
 }
 
-const retryable = (status: number, reason: string) => status >= 500 || reason === "rateLimitExceeded" || reason === "userRateLimitExceeded";
+// A rate limit (429, or Google's 403 rateLimitExceeded) is waited out by Glossa itself (waitOnLimit); only a server error is asked again at once.
+const retryable = (status: number) => status >= 500;
 
 async function call(method: string, url: string, s: Send = {}): Promise<FetchReply> {
   const headers: Record<string, string> = { ...(s.headers || {}) };
@@ -76,11 +77,11 @@ async function call(method: string, url: string, s: Send = {}): Promise<FetchRep
     headers["Content-Type"] = "application/json; charset=UTF-8";
   }
   for (let attempt = 0; ; attempt++) {
-    // waitOnLimit: Glossa itself waits and asks again after a 429 (a plugin has no timers).
+    // waitOnLimit: Glossa itself waits and asks again after a 429 or a 403 rate limit (a plugin has no timers).
     const r = await glossa.net.fetch(url, { method: method as FetchOptions["method"], headers, body, bodyBytes: s.bytes, multipart: s.multipart, auth: true, waitOnLimit: true });
     if (r.ok) return r;
     const { reason, message } = reasonOf(r);
-    if (attempt < RETRIES && retryable(r.status, reason)) continue;
+    if (attempt < RETRIES && retryable(r.status)) continue;
     driveError(r.status, reason, message);
   }
 }
@@ -213,7 +214,7 @@ async function read({ name }: { name: string }): Promise<SyncBytes> {
     for (let attempt = 0; ; attempt++) {
       const r = await glossa.net.download(`${FILES}/${file.id}?alt=media`, { auth: true, waitOnLimit: true });
       if (r.ok && r.bytes) return r.bytes;
-      if (attempt < RETRIES && (r.status >= 500 || r.status === 403)) continue;
+      if (attempt < RETRIES && r.status >= 500) continue;
       driveError(r.status, "", "");
     }
   });

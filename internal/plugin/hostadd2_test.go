@@ -240,3 +240,74 @@ func TestNetWaitsOutABackoffAndAMaintenanceNotice(t *testing.T) {
 		t.Fatal(out, err, waits)
 	}
 }
+
+// Google answers a rate limit with a 403 and a reason in its JSON: that is waited out; any other 403 is not.
+func TestNetWaitsOutAGoogleStyle403RateLimitOnly(t *testing.T) {
+	var hits atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		n := hits.Add(1)
+		switch r.URL.Path {
+		case "/limit":
+			if n <= 1 {
+				w.WriteHeader(403)
+				fmt.Fprint(w, `{"error":{"code":403,"errors":[{"reason":"rateLimitExceeded"}]}}`)
+				return
+			}
+		case "/always":
+			w.WriteHeader(403)
+			fmt.Fprint(w, `{"error":{"code":403,"errors":[{"reason":"userRateLimitExceeded"}]}}`)
+			return
+		case "/quota":
+			w.WriteHeader(403)
+			fmt.Fprint(w, `{"error":{"code":403,"errors":[{"reason":"storageQuotaExceeded"}]}}`)
+			return
+		case "/text":
+			w.WriteHeader(403)
+			fmt.Fprint(w, `rateLimitExceeded, but not JSON`)
+			return
+		}
+		fmt.Fprint(w, "fine")
+	}))
+	t.Cleanup(srv.Close)
+	var waits []time.Duration
+	cfg := NetConfig{Rate: 1000, Burst: 1000, HostMap: map[string]string{"example.com": srv.Listener.Addr().String()},
+		Sleep: func(_ context.Context, d time.Duration) error { waits = append(waits, d); return nil }}
+	g := newRig(t)
+	g.svc.Net = cfg
+	r := g.run(t, withPerms("net:example.com"), `glossa.register({
+	  async go() {
+	    const out = {};
+	    out.a = (await glossa.net.fetch("https://example.com/limit", { waitOnLimit: true })).body;
+	    out.waits = 1;
+	    const q = await glossa.net.fetch("https://example.com/quota", { waitOnLimit: true });
+	    out.q = [q.status, q.body];
+	    const t = await glossa.net.fetch("https://example.com/text", { waitOnLimit: true });
+	    out.t = [t.status, t.body];
+	    return out;
+	  } });`)
+	out, err := call(t, r, "go", nil)
+	if err != nil || !strings.Contains(out, `"a":"fine"`) || !strings.Contains(out, `403,"{\"error\"`) || !strings.Contains(out, `"t":[403,"rateLimitExceeded, but not JSON"]`) {
+		t.Fatal(out, err)
+	}
+	if len(waits) != 1 || waits[0] != defaultWait {
+		t.Fatalf("it waited %v: once, the default wait, for the rate limit, and not for the other 403s", waits)
+	}
+	if hits.Load() != 4 {
+		t.Fatalf("%d requests: limit twice, quota once, text once", hits.Load())
+	}
+	// Without waitOnLimit a rate-limit 403 is handed over as it is, at once; with it and no end to the limit, after 3 waits.
+	waits, hits = nil, atomic.Int32{}
+	r2 := g.run(t, withPerms("net:example.com"), `glossa.register({
+	  async go() {
+	    const a = await glossa.net.fetch("https://example.com/always");
+	    const b = await glossa.net.fetch("https://example.com/always", { waitOnLimit: true });
+	    return [a.status, b.status];
+	  } });`)
+	out, err = call(t, r2, "go", nil)
+	if err != nil || out != "[403,403]" {
+		t.Fatal(out, err)
+	}
+	if len(waits) != 1 || hits.Load() != 3 {
+		t.Fatalf("waits %v, %d requests: the 100 seconds in all allow one 60-second wait", waits, hits.Load())
+	}
+}
