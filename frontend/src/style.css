@@ -1,8 +1,21 @@
+/* T86: Georgia has basic Greek but no Greek Extended (U+1F00-1FFF), so a precomposed letter such as U+1F78 was split into
+   the letter and a combining accent and drawn with the accent beside it. "Glossa Greek" names system fonts that have the
+   precomposed glyphs and takes only the Greek ranges (fonts known to have Greek Extended first; the Mac's Palatino and Times
+   are last because their coverage is unchecked); every other character, and Hebrew, still comes from the next font. */
+@font-face { font-family: "Glossa Greek"; font-weight: 400; font-style: normal; unicode-range: U+0370-03FF, U+1F00-1FFF;
+  src: local("Palatino Linotype"), local("Times New Roman"), local("Cambria"), local("Segoe UI"), local("Palatino"), local("Times"); }
+@font-face { font-family: "Glossa Greek"; font-weight: 700; font-style: normal; unicode-range: U+0370-03FF, U+1F00-1FFF;
+  src: local("Palatino Linotype Bold"), local("Times New Roman Bold"), local("TimesNewRomanPS-BoldMT"), local("Cambria Bold"), local("Segoe UI Bold"), local("Palatino-Bold"), local("Palatino Bold"), local("Times-Bold"); }
+@font-face { font-family: "Glossa Greek"; font-weight: 400; font-style: italic; unicode-range: U+0370-03FF, U+1F00-1FFF;
+  src: local("Palatino Linotype Italic"), local("Times New Roman Italic"), local("TimesNewRomanPS-ItalicMT"), local("Cambria Italic"), local("Segoe UI Italic"), local("Palatino-Italic"), local("Palatino Italic"), local("Times-Italic"); }
+@font-face { font-family: "Glossa Greek"; font-weight: 700; font-style: italic; unicode-range: U+0370-03FF, U+1F00-1FFF;
+  src: local("Palatino Linotype Bold Italic"), local("Times New Roman Bold Italic"), local("TimesNewRomanPS-BoldItalicMT"), local("Cambria Bold Italic"), local("Segoe UI Bold Italic"), local("Palatino-BoldItalic"), local("Palatino Bold Italic"), local("Times-BoldItalic"); }
+
 :root {
   --bg: #fbfaf7; --panel: #f3f0ea; --fg: #1f1d1a; --muted: #625d55; --line: #ddd7cb;
   --accent: #7a4b1e; --accent-fg: #fff; --focus: #2563eb;
   --ok: #2f6b3a; --ok-bg: #e3f1e5; --warn: #7a5a00; --warn-bg: #f8edc9; --bad: #a12a2a; --bad-bg: #f8e1e1;
-  --mark: #fde68a; --reading: Georgia, "Iowan Old Style", "Palatino Linotype", serif;
+  --mark: #fde68a; --reading: "Glossa Greek", Georgia, "Iowan Old Style", "Palatino Linotype", serif;
   --rail-bg: #efebe3; --rail-hover: #e4ded2; --rail-on: #f7ecdf; --tip-bg: #2b2824; --tip-fg: #fbfaf7;
   /* Controls (controls.ts): the soft amber fill, the off track, the segmented well. */
   --fill: #d9944a; --fill-fg: #1f1d1a; --fill-soft: #f6e6d2; --fill-soft-fg: #6b3f12;
