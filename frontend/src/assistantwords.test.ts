@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { draftFilesText, draftManifest, linkRefs, pluginFiles, segments } from "./assistantwords";
+import { draftFilesText, draftManifest, linkRefs, pluginFiles, segments, subscriptionView } from "./assistantwords";
 
 describe("segments", () => {
   it("splits drafts from text", () => {
@@ -45,3 +45,33 @@ describe("linkRefs", () => {
   });
 });
 
+
+describe("subscriptionView", () => {
+  const base = { id: "claude-code", label: "Claude Code", installed: true, signedIn: false };
+
+  it("says what the subscription is, and that no key is needed", () => {
+    expect(subscriptionView("claude-code", null).intro).toBe("Your Claude subscription (Pro or Max), through Claude Code. No key needed.");
+    expect(subscriptionView("codex", null).intro).toBe("Your ChatGPT subscription, through Codex. No key needed.");
+    expect(subscriptionView("codex", null).state).toBe("unknown");
+  });
+
+  it("points a missing tool to its install link", () => {
+    const v = subscriptionView("claude-code", { ...base, installed: false });
+    expect(v).toMatchObject({ state: "missing", who: "Claude Code isn't installed", action: "install", actionLabel: "Install Claude Code" });
+  });
+
+  it("offers Sign in, with a note, when signed out, and waits while the browser is open", () => {
+    expect(subscriptionView("claude-code", base)).toMatchObject({ state: "out", action: "sign-in", actionLabel: "Sign in", note: "Opens your browser" });
+    expect(subscriptionView("claude-code", base, true).actionLabel).toBe("Waiting for your browser…");
+  });
+
+  it("names the account and offers Sign out when signed in", () => {
+    const v = subscriptionView("claude-code", { ...base, signedIn: true, account: "a@b.test", plan: "max", method: "claude.ai" });
+    expect(v).toMatchObject({ state: "in", who: "Signed in as a@b.test (Max)", action: "sign-out", actionLabel: "Sign out", note: "" });
+    expect(subscriptionView("codex", { ...base, id: "codex", signedIn: true, method: "ChatGPT" }).who).toBe("Signed in");
+  });
+
+  it("does not call an API key a subscription", () => {
+    expect(subscriptionView("codex", { ...base, id: "codex", signedIn: true, method: "API key" }).note).toContain("not a subscription");
+  });
+});

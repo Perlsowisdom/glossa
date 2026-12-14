@@ -5,7 +5,7 @@
 
 import { ask } from "../ask";
 import { Message, RunError, onEvent, run } from "../api";
-import { AssistantConfig, CLIInfo, LOCAL_CHOICES, ONLINE_CHOICES, providerLine } from "../assistantwords";
+import { AssistantConfig, CLIInfo, CLIStatus, LOCAL_CHOICES, ONLINE_CHOICES, SUBSCRIPTIONS, providerLine, subscriptionView } from "../assistantwords";
 import { segmented, settingRow, tick, toggleSwitch } from "../controls";
 import { badge, button, clear, field, h } from "../dom";
 import { icon } from "../icons";
@@ -543,6 +543,9 @@ function modelPage(): PageView {
   const details = h("div", { class: "assistant-details settings-card" });
   let cfg: AssistantConfig | null = null;
   let tools: CLIInfo[] = []; // Claude Code and Codex, found or not
+  const statuses = new Map<string, CLIStatus>(); // what each tool says about its sign-in (assistant.cli.status)
+  let signingIn = ""; // the tool whose sign-in is waiting on the browser
+  const subs = h("div", { class: "subscriptions settings-card" });
 
   function toggle(open: boolean) {
     chips.hidden = !open;
@@ -580,6 +583,65 @@ function modelPage(): PageView {
       h("div", { class: "row wrap" }, LOCAL_CHOICES.map((id) => chip(id, labelOf(id)))),
       h("h3", {}, "Other"),
       h("div", { class: "row wrap" }, chip("custom", "Custom address"), chip("off", "Off")));
+  }
+
+  // Your subscriptions: Claude (through Claude Code) and ChatGPT (through Codex). Choosing one picks that tool
+  // as the assistant; the tool does its own signing in and Glossa only runs it.
+  function renderSubs() {
+    const on = SUBSCRIPTIONS.find((x) => x.id === cfg?.provider);
+    clear(subs,
+      h("h3", {}, "Your subscriptions"),
+      h("div", { class: "row wrap", role: "group", "aria-label": "Your subscriptions" }, SUBSCRIPTIONS.map((x) =>
+        h("button", { type: "button", class: "provider-chip", "aria-pressed": String(cfg?.provider === x.id), "data-sub": x.id, onclick: () => void pickSub(x.id) }, x.chip))),
+      on ? subPanel(on.id) : h("p", { class: "hint" }, "Choose one to use your Claude or ChatGPT subscription through its own tool, with no key."));
+  }
+
+  function subPanel(id: string): HTMLElement {
+    const st = statuses.get(id) ?? null;
+    const v = subscriptionView(id, st, signingIn === id);
+    const t = tools.find((x) => x.id === id);
+    const status = new Message();
+    const act = async (cmd: string) => {
+      signingIn = cmd === "assistant.cli.sign_in" ? id : "";
+      renderSubs();
+      const r = await status.attempt(() => run<CLIStatus>(cmd, { id }));
+      signingIn = "";
+      if (r) statuses.set(id, r);
+      renderSubs();
+    };
+    let action: HTMLElement | null = null;
+    if (v.action === "install") {
+      const url = st?.install_url || t?.install_url || "";
+      action = h("a", { class: "install-link", href: url, onclick: (e: Event) => { e.preventDefault(); if (url) openLink(url); } }, v.actionLabel);
+    } else if (v.action === "sign-in") {
+      action = signingIn === id
+        ? h("span", { class: "row wrap" }, h("button", { type: "button", class: "primary", disabled: true }, v.actionLabel),
+          button("Cancel", () => void run("assistant.cli.cancel", { id }).catch(() => undefined)))
+        : button(v.actionLabel, () => void act("assistant.cli.sign_in"), { class: "primary" });
+    } else if (v.action === "sign-out") {
+      action = button(v.actionLabel, () => void act("assistant.cli.sign_out"));
+    }
+    return h("div", { class: "subscription-panel", "data-state": v.state, role: "group", "aria-label": `${SUBSCRIPTIONS.find((x) => x.id === id)?.chip} subscription` },
+      h("p", {}, v.intro),
+      h("p", { class: "subscription-who", role: "status", "aria-live": "polite" }, v.who),
+      h("div", { class: "row wrap" }, action,
+        h("a", { class: "refresh-link", href: "#", onclick: (e: Event) => { e.preventDefault(); void loadStatus(id); } }, "Refresh")),
+      v.note ? h("p", { class: "hint" }, v.note) : null,
+      h("p", { class: "hint" }, "These tools send what they read from your library to their own service. Glossa never sees your sign-in."),
+      status.el);
+  }
+
+  async function loadStatus(id: string) {
+    statuses.delete(id);
+    renderSubs();
+    const r = await run<CLIStatus>("assistant.cli.status", { id }).catch(() => null);
+    if (r) statuses.set(id, r);
+    renderSubs();
+  }
+
+  async function pickSub(id: string) {
+    await pick(id);
+    if (!statuses.has(id)) void loadStatus(id);
   }
 
   async function set(params: object): Promise<boolean> {
@@ -651,6 +713,7 @@ function modelPage(): PageView {
   function render() {
     if (!cfg) return;
     current.textContent = providerLine(cfg);
+    renderSubs();
     for (const b of chips.querySelectorAll<HTMLElement>(".provider-chip")) b.setAttribute("aria-pressed", String(b.dataset.id === cfg.provider));
     if (cfg.provider === "off") return void clear(details);
     const c = cfg;
@@ -710,11 +773,12 @@ function modelPage(): PageView {
     tools = await run<CLIInfo[]>("assistant.cli.detect").catch(() => []);
     renderChips();
     render();
+    if (SUBSCRIPTIONS.some((x) => x.id === cfg?.provider)) void loadStatus(cfg!.provider);
   }
 
   const el = pageEl("Assistant model", "Online services use a key kept in your system keychain. Claude Code and Codex use the account already set up on this computer. The assistant only reads your library; what it writes comes as a draft that you check and install yourself.",
     h("div", { class: "settings-card" }, settingRow("Provider", "Who answers the assistant’s questions. Choosing sends nothing.", h("div", { class: "row wrap provider-row" }, current, change))),
-    chips, saved, details, msg.el);
+    subs, chips, saved, details, msg.el);
   return { el, show };
 }
 
