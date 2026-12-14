@@ -13,13 +13,17 @@ const PANE_MENU = "[aria-label='Pane menu']";
 const scheme = async (t, which) => { await t.app.page.emulateMedia({ colorScheme: which }); await t.app.page.waitForTimeout(300); };
 const norm = (s) => s.replace(/\s+/g, " ").trim();
 
-// writeModules builds the three test modules into the app's modules folder (the library copy this run owns).
+// writeModules builds the three test modules into the app's modules folder (the library copy this run owns), once per
+// run: a second build would replace tahot.db while the app has it open, which Windows refuses.
+const written = new Set();
 function writeModules(t) {
   const dir = join(t.app.library, "modules");
+  if (written.has(dir)) return;
   mkdirSync(dir, { recursive: true });
   execFileSync("go", ["test", "./internal/bible", "-run", "TestWriteSTEPFixture", "-count=1"], {
     cwd: repo, stdio: "inherit", env: { ...process.env, GLOSSA_STEP_FIXTURE_DIR: dir },
   });
+  written.add(dir);
 }
 
 // open starts from a clean page with this Bible chosen and the passage open in the mode asked for.

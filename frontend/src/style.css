@@ -1,14 +1,15 @@
 /* T86: Georgia has basic Greek but no Greek Extended (U+1F00-1FFF), so a precomposed letter such as U+1F78 was split into
    the letter and a combining accent and drawn with the accent beside it. "Glossa Greek" names system fonts that have the
-   precomposed glyphs and takes only the Greek ranges; every other character, and Hebrew, still comes from the next font. */
+   precomposed glyphs and takes only the Greek ranges (fonts known to have Greek Extended first; the Mac's Palatino and Times
+   are last because their coverage is unchecked); every other character, and Hebrew, still comes from the next font. */
 @font-face { font-family: "Glossa Greek"; font-weight: 400; font-style: normal; unicode-range: U+0370-03FF, U+1F00-1FFF;
-  src: local("Palatino Linotype"), local("Palatino"), local("Times New Roman"), local("Times"), local("Cambria"), local("Segoe UI"); }
+  src: local("Palatino Linotype"), local("Times New Roman"), local("Cambria"), local("Segoe UI"), local("Palatino"), local("Times"); }
 @font-face { font-family: "Glossa Greek"; font-weight: 700; font-style: normal; unicode-range: U+0370-03FF, U+1F00-1FFF;
-  src: local("Palatino Linotype Bold"), local("Palatino-Bold"), local("Palatino Bold"), local("Times New Roman Bold"), local("Times-Bold"), local("Cambria Bold"), local("Segoe UI Bold"); }
+  src: local("Palatino Linotype Bold"), local("Times New Roman Bold"), local("TimesNewRomanPS-BoldMT"), local("Cambria Bold"), local("Segoe UI Bold"), local("Palatino-Bold"), local("Palatino Bold"), local("Times-Bold"); }
 @font-face { font-family: "Glossa Greek"; font-weight: 400; font-style: italic; unicode-range: U+0370-03FF, U+1F00-1FFF;
-  src: local("Palatino Linotype Italic"), local("Palatino-Italic"), local("Palatino Italic"), local("Times New Roman Italic"), local("Times-Italic"), local("Cambria Italic"), local("Segoe UI Italic"); }
+  src: local("Palatino Linotype Italic"), local("Times New Roman Italic"), local("TimesNewRomanPS-ItalicMT"), local("Cambria Italic"), local("Segoe UI Italic"), local("Palatino-Italic"), local("Palatino Italic"), local("Times-Italic"); }
 @font-face { font-family: "Glossa Greek"; font-weight: 700; font-style: italic; unicode-range: U+0370-03FF, U+1F00-1FFF;
-  src: local("Palatino Linotype Bold Italic"), local("Palatino-BoldItalic"), local("Palatino Bold Italic"), local("Times New Roman Bold Italic"), local("Times-BoldItalic"), local("Cambria Bold Italic"), local("Segoe UI Bold Italic"); }
+  src: local("Palatino Linotype Bold Italic"), local("Times New Roman Bold Italic"), local("TimesNewRomanPS-BoldItalicMT"), local("Cambria Bold Italic"), local("Segoe UI Bold Italic"), local("Palatino-BoldItalic"), local("Palatino Bold Italic"), local("Times-BoldItalic"); }
 
 :root {
   --bg: #fbfaf7; --panel: #f3f0ea; --fg: #1f1d1a; --muted: #625d55; --line: #ddd7cb;

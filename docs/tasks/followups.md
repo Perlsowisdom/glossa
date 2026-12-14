@@ -451,4 +451,4 @@ open was dropped, duplicates were merged, and the dates of the original notes ar
 - Adding single book files from a cloud folder (`library.add` copies them) does not check for online-only files first; Windows would download them while copying.
 - On macOS, a library scan does not list `.name.icloud` stand-ins as books to download; they are only counted by `cloud.check` when a folder is chosen.
 
-- T86 follow-up: the Mac font names in the "Glossa Greek" faces (Palatino, Times, and their bold/italic PostScript names) are from memory and were not checked on a Mac; confirm on macOS that a grave draws above its letter. Linux has no named fallback beyond the browser default.
+- T86 follow-up: the Mac font names in the "Glossa Greek" faces (Palatino, Times, and their bold/italic PostScript names) are from memory and were not checked on a Mac (the faces try Times New Roman before Palatino and Times, since the Mac Palatino's Greek Extended coverage is unknown); confirm on macOS that a grave draws above its letter. Linux has no named fallback beyond the browser default.
