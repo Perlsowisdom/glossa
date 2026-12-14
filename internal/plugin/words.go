@@ -54,6 +54,8 @@ func DescribePerm(s string) string {
 		return "Read the files in one folder you choose. It can't change, delete or rename them."
 	case PermBooksAdd:
 		return "Add books to your library from files it gets for you, the same way you add one yourself. It can't change or remove a book."
+	case PermBooksFile:
+		return "Read your books' files, to send them somewhere. Only books whose licence lets a copy leave this computer; never a personal copy."
 	case PermTextRead:
 		return "Read Bible and book text in your library, within each book's licence."
 	case PermFolderSync:

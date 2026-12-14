@@ -188,9 +188,9 @@ func TestBooksAddNeedsItsPermissionCannotChangeBooksAndHandlesDoNotOutliveTheCal
 		t.Fatal("a book was added without the permission")
 	}
 
-	// With it, the only call is add: nothing changes or removes a book.
+	// With it, the calls are add and file (which needs its own permission): nothing changes or removes a book.
 	h = newBooksHost(t, files, "books.add")
-	if out, err := h.rt.Call(context.Background(), "shape", nil); err != nil || string(out) != `["add"]` {
+	if out, err := h.rt.Call(context.Background(), "shape", nil); err != nil || string(out) != `["add","file"]` {
 		t.Fatalf("%s %v", out, err)
 	}
 

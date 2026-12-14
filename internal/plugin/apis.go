@@ -32,6 +32,7 @@ var permWords = map[string]string{
 	PermFolder:         "permission to use a folder",
 	PermFolderRead:     "permission to read a folder",
 	PermBooksAdd:       "permission to add books",
+	PermBooksFile:      "permission to read your books' files",
 	PermTextRead:       "permission to read Bible and book text",
 	PermFolderSync:     "permission to keep sync files in a folder",
 	PermSecret:         "permission to keep a key",
@@ -342,6 +343,11 @@ func (r *Runtime) installServices(g *goja.Object) {
 			defer r.held.drop(handle) // the file is Glossa's now: let go of the copy the plugin held
 			return r.booksAdd(ctx, in, file)
 		})
+	})
+	set(books, "file", func(call goja.FunctionCall) goja.Value {
+		r.need(PermBooksFile)
+		id := r.argString(call, 0, "The book id")
+		return r.async(func(ctx context.Context) (any, error) { return r.booksFile(ctx, id) })
 	})
 	_ = g.Set("books", books)
 

@@ -179,6 +179,9 @@ const (
 	PermFolderRead = "folder:read"
 	// PermBooksAdd lets a plugin hand Glossa a book file to add to the library, as if the person had added it. It cannot change or remove a book.
 	PermBooksAdd = "books.add"
+	// PermBooksFile lets a plugin get a handle to the original file of a library book, to send it somewhere (net.fetch bodyBytes or multipart).
+	// It passes the whole-file licence check first: a personal copy, or a book whose licence does not allow a copy to leave the computer, is refused (ADR 0025).
+	PermBooksFile = "books.file"
 	// PermTextRead lets a plugin read Bible and book text in the person's library. What it gets passes through the same licence
 	// gate as the text MCP and the local API give other programs: a book whose licence refuses text gives an error, never the text.
 	PermTextRead = "text.read"
@@ -213,7 +216,7 @@ type Perm struct {
 // ParsePerm reads one permission string. It does not say whether the permission is available yet.
 func ParsePerm(s string) (Perm, error) {
 	switch s {
-	case PermItemsRead, PermItemsWrite, PermLinks, PermFolder, PermFolderRead, PermBooksAdd, PermTextRead, PermFolderSync, PermSecret, PermSettings, PermSync, PermCite, PermReading, PermHighlightsEdit, PermLoopbackAsk, PermAuthOAuth:
+	case PermItemsRead, PermItemsWrite, PermLinks, PermFolder, PermFolderRead, PermBooksAdd, PermBooksFile, PermTextRead, PermFolderSync, PermSecret, PermSettings, PermSync, PermCite, PermReading, PermHighlightsEdit, PermLoopbackAsk, PermAuthOAuth:
 		return Perm{Kind: s}, nil
 	}
 	if rest, ok := strings.CutPrefix(s, "net:loopback:"); ok {
@@ -444,7 +447,7 @@ func (m Manifest) validatePermissions() []string {
 
 // syncRefused are the permissions a sync plugin may not have: it sees encrypted files and their names, never the
 // person's items, and it does not take part in the item sync.
-var syncRefused = []string{PermItemsRead, PermItemsWrite, PermLinks, PermSync, PermCite, PermFolder, PermFolderRead, PermBooksAdd, PermTextRead, PermReading, PermHighlightsEdit}
+var syncRefused = []string{PermItemsRead, PermItemsWrite, PermLinks, PermSync, PermCite, PermFolder, PermFolderRead, PermBooksAdd, PermBooksFile, PermTextRead, PermReading, PermHighlightsEdit}
 
 // kindPermission says what is wrong with one permission for this kind of plugin.
 func (m Manifest) kindPermission(p Perm, s string) []string {

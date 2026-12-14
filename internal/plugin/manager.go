@@ -49,6 +49,8 @@ type Manager struct {
 	BooksInto string
 	// TextGate makes the licence gate for the text glossa.text gives a plugin (the one MCP and the local API use). Without it a plugin gets no text.
 	TextGate func(reg *command.Registry, env *command.Env) ResultGate
+	// FileGate makes the licence check for a book's whole file (books.file). Without it a plugin gets no file.
+	FileGate func(reg *command.Registry, env *command.Env) FileGate
 	// Open shows a place in the window for glossa.ui.open (the local API's open). Without it ui.open has nowhere to show it.
 	Open func(ctx context.Context, target map[string]any) error
 	// OpenBrowser opens an address in the web browser for a plugin's sign-in (the app sets it). Without it a plugin cannot sign in.
@@ -296,6 +298,9 @@ func (m *Manager) services(e entry, env *command.Env) *Services {
 			svc.Books = registryBooks{reg: m.reg, env: env, into: into}
 			if m.TextGate != nil {
 				svc.Text = NewRegistryText(m.reg, env, m.TextGate(m.reg, env))
+			}
+			if m.FileGate != nil {
+				svc.BookFiles = NewRegistryBookFiles(m.reg, env, m.FileGate(m.reg, env))
 			}
 		}
 	}
