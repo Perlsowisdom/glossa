@@ -103,7 +103,10 @@ export default [
       await card.getByText("once you turn the plugin on").waitFor({ timeout: 15000 });
       await go(t, "#settings/commands");
       await page.locator("#cmd-filter").fill("echo");
-      t.assert.equal(await page.locator(".cmd-list li", { hasText: "plugin.cmd-demo.echo" }).count(), 0, "still listed after turning it off");
+      // The page is kept from the visit before and shows that list until it has asked the app again (T88), so wait for the old row to go.
+      const stale = page.locator(".cmd-list li", { hasText: "plugin.cmd-demo.echo" });
+      await stale.first().waitFor({ state: "detached", timeout: 10000 }).catch(() => {});
+      t.assert.equal(await stale.count(), 0, "still listed after turning it off");
       await app.run("plugin.remove", { id: ID, keep_links: false }).catch(() => {});
     },
   },

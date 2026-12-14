@@ -273,7 +273,7 @@ open was dropped, duplicates were merged, and the dates of the original notes ar
 
 - DONE (T86): Greek with a precomposed grave (U+1F78 ὸ, U+1F76 ὶ) draws the accent apart from its letter in the interlinear ("θεο` ν" in the T84b screenshot): the Greek font seems to lack those glyphs. Check the font stack for Greek Extended and the real TAGNT text. Cause: Georgia has no Greek Extended glyphs; fixed with a "Glossa Greek" system-font family first in `--reading` (docs/tasks/T86-greek-accent-display.md).
 
-- `plugincommands.e2e.mjs` failed once at "still listed after turning it off" when run after the Obsidian check in `node e2e/run.mjs plugins` (passes alone and in a second combined run): the Commands page can show a plugin command just after the plugin is turned off. Order-dependent; not looked into.
+- DONE (T88): `plugincommands.e2e.mjs` failed once at "still listed after turning it off" when run after the Obsidian check in `node e2e/run.mjs plugins` (passes alone and in a second combined run): the Commands page can show a plugin command just after the plugin is turned off. Cause: a test race. The Go side removes a plugin's commands before the off call returns, but the Commands page is kept from the visit before and shows its old list until it has asked again; the check counted at once. The check now waits for the old row to go (T88).
 
 - `moveSection` (dragging a heading in the strip) only looks at top-level heading blocks: a list-item heading can't be dragged, and a
   section moved past a list holding headings treats the whole list as one block. Fixing it needs list items split out of their list.
