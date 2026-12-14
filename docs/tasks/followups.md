@@ -275,6 +275,10 @@ open was dropped, duplicates were merged, and the dates of the original notes ar
 
 - DONE (T88): `plugincommands.e2e.mjs` failed once at "still listed after turning it off" when run after the Obsidian check in `node e2e/run.mjs plugins` (passes alone and in a second combined run): the Commands page can show a plugin command just after the plugin is turned off. Cause: a test race. The Go side removes a plugin's commands before the off call returns, but the Commands page is kept from the visit before and shows its old list until it has asked again; the check counted at once. The check now waits for the old row to go (T88).
 
+- The Settings pages are made once and then hidden and shown, so the Commands page shows the list from the last visit until its fresh `commands(true)` and `plugin.list` calls come back (T88): a plugin turned off a moment ago flashes in the list. Clearing the list or showing a loading state in `show()` would stop it.
+
+- `store.e2e.mjs` "Find new plugins lists a fake store's plugin" failed once in `node e2e/run.mjs plugins` (T88, 13 December 2026), in a run where the Readwise check took 41.6 s instead of about 4 s; it passed in the next run. Not looked into.
+
 - `moveSection` (dragging a heading in the strip) only looks at top-level heading blocks: a list-item heading can't be dragged, and a
   section moved past a list holding headings treats the whole list as one block. Fixing it needs list items split out of their list.
 - The sermon outline of the Go side (`document.update` points) is fed by `pointsOf`; no e2e check opens a sermon with list headings.
