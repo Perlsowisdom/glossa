@@ -514,8 +514,8 @@ open was dropped, duplicates were merged, and the dates of the original notes ar
 - T95: no e2e check yet. It needs a fake plugin with `books.file` and a personal-copy book: open the dialog, check the wording,
   Escape means "Don't send", then "Forget books you allowed". The card shows only a count of allowed books, not a list.
 - T95: when the user accepts ADR 0025, fold the T95 addendum into its body (the body still says a personal copy never goes).
-- T96: the signed-in fields of `claude auth status --json` (`email`, `subscriptionType`) were not seen signed in; check them on a
-  signed-in computer. If they differ, the page still says "Signed in", without the account.
+- T96: checked by hand on 14 December 2026 in a test build: Claude sign-in from the Model page works and shows
+  "Signed in as <email>". The `subscriptionType` (plan) field is still unchecked.
 - T96: the Codex commands (`codex login status`, `codex login`, `codex logout`) come from memory of Codex's docs and are tested
   only against a fake. Check them against the current Codex docs.
 - T96: the real sign-in without a window was not run (the user's own sign-in must not be changed by a test). Try it by hand.
