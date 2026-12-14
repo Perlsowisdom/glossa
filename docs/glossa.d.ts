@@ -22,7 +22,7 @@ interface Glossa {
 
   /** Notes, sermons and highlights, and the titles and authors of the library's books. Needs items.read (to read) or items.write (to read and change). */
   readonly items: GlossaItems;
-  /** Add a book to the library. Needs books.add. */
+  /** Add a book to the library (books.add), or get a book's file to send somewhere (books.file). */
   readonly books: GlossaBooks;
   /** Bible and book text from the library, within each book's licence. Needs text.read. */
   readonly text: GlossaText;
@@ -494,6 +494,12 @@ interface GlossaBooks {
    *  The details fill in a book this call added; one the library already had is left as it is (`alreadyThere`). Cannot change or remove a book. */
   add(book: { file: SyncBytes; name: string; title?: string; subtitle?: string; authors?: string[]; publisher?: string; year?: number; isbn?: string;
     series?: string; seriesNo?: string; language?: string }): Promise<{ bookId: string; added: boolean; alreadyThere: boolean }>;
+  // guide:skip (sending a book's file: the assistant's guide leaves it out to stay small; see docs/plugins.md)
+  /** The original file of a library book, as a handle for `net.fetch` (`bodyBytes`, `multipart`); the plugin cannot read it. Needs books.file.
+   *  Throws a plain error for a personal copy, a book whose licence does not let a copy leave the computer, anything that is not a book file in the
+   *  library (a Bible module, a note), a file over 96 MB, and when 8 handles are already held (ADR 0025). */
+  file(bookId: string): Promise<{ file: SyncBytes; name: string; size: number; format: string }>;
+  // guide:end
 }
 
 /** Text that has passed the licence check other programs go through: a book whose licence refuses text gives an error, never

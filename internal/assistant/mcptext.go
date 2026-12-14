@@ -3,6 +3,7 @@ package assistant
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"sort"
 	"strings"
@@ -68,6 +69,25 @@ func TextGate(reg *command.Registry, env *command.Env) mcp.ResultGate {
 		}
 		d := &Deps{Run: RegistryRunner(reg, env), Gate: Gate{Local: false}}
 		return f(ctx, d, params, tree)
+	}
+}
+
+// BookFileGate is the licence check for a book's whole file leaving the computer (a plugin with books.file). It reads the book's licence
+// fresh for each call and returns a plain error, worded for the person, when the licence does not let a copy of the file go.
+func BookFileGate(reg *command.Registry, env *command.Env) func(ctx context.Context, itemID string) error {
+	return func(ctx context.Context, itemID string) error {
+		d := &Deps{Run: RegistryRunner(reg, env), Gate: Gate{Local: false}}
+		l, title, err := d.itemLicence(ctx, itemID)
+		if err != nil {
+			return err
+		}
+		if title == "" {
+			title = itemID
+		}
+		if g := d.Gate.File(title, l); g.Refused {
+			return errors.New(g.Notice)
+		}
+		return nil
 	}
 }
 

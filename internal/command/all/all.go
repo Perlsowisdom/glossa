@@ -94,6 +94,10 @@ func RegistryFull(dataDir string, s secrets.Store) (*command.Registry, *plugin.M
 	pm.TextGate = func(reg *command.Registry, env *command.Env) plugin.ResultGate {
 		return plugin.ResultGate(assistant.TextGate(reg, env))
 	}
+	// A plugin with books.file gets a book's file only after the licence check for a whole file.
+	pm.FileGate = func(reg *command.Registry, env *command.Env) plugin.FileGate {
+		return plugin.FileGate(assistant.BookFileGate(reg, env))
+	}
 	pm.Open = api.OpenPlace
 	applyPolicy(r)
 	return r, pm, api

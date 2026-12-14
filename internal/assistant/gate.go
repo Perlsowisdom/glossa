@@ -57,6 +57,26 @@ func (g Gate) Book(title string, l licence.Licence, text string) Gated {
 	return limit(title, l, text)
 }
 
+// File gates a whole book file that would leave the computer (a plugin sending it to an online service). It is stricter than Book, because
+// the whole work goes, not a quotation: a personal copy never goes (there is no local exception, the file is leaving), nothing goes whose
+// licence does not allow keeping a copy, and nothing goes whose licence does not allow giving copies to others. There is no quoting limit
+// that could make a whole file acceptable, so a work with an export limit is refused too.
+func (g Gate) File(title string, l licence.Licence) Gated {
+	if Personal(l) {
+		return Gated{Refused: true, Notice: fmt.Sprintf("Not sent: %q is a personal copy, and its file stays on this computer.", title)}
+	}
+	if !l.Store {
+		return Gated{Refused: true, Notice: fmt.Sprintf("Not sent: the licence of %q does not allow keeping a copy of it.", title)}
+	}
+	if !l.Share {
+		return Gated{Refused: true, Notice: fmt.Sprintf("Not sent: the licence of %q does not allow giving copies to others.", title)}
+	}
+	if l.Export != nil {
+		return Gated{Refused: true, Notice: fmt.Sprintf("Not sent: the licence of %q limits how much of it may be copied out, so the whole file may not go.", title)}
+	}
+	return Gated{}
+}
+
 // Personal reports whether a licence makes a work a personal copy (unknown licences count).
 func Personal(l licence.Licence) bool { return l.Plain() == "Personal copy" }
 

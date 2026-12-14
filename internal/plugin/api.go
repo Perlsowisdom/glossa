@@ -30,14 +30,15 @@ type Services struct {
 	// OAuth tunes the sign-in (tests make the waits short).
 	OAuth OAuthConfig
 
-	Items    Items
-	Books    Books
-	Text     Text
-	Links    Links
-	Settings Settings
-	Secret   Secret
-	Folder   Folder
-	Net      NetConfig
+	Items     Items
+	Books     Books
+	Text      Text
+	BookFiles BookFiles
+	Links     Links
+	Settings  Settings
+	Secret    Secret
+	Folder    Folder
+	Net       NetConfig
 }
 
 // logf logs one line with any secret taken out of it.
