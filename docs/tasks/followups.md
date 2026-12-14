@@ -271,7 +271,7 @@ open was dropped, duplicates were merged, and the dates of the original notes ar
 
 - The assistant's plugin guide is 49,086 bytes against its 48 KB cap (`TestTheGuideLoadsOnlyWhenAskedAndStaysSmall`); T85b went over and its new `FolderInfo.cloud` fields are now `guide:skip`. The next addition to `glossa.d.ts` or `plugins.md` will need trimming first. Agents touching those files must run `go test ./internal/assistant`.
 
-- Greek with a precomposed grave (U+1F78 ὸ, U+1F76 ὶ) draws the accent apart from its letter in the interlinear ("θεο` ν" in the T84b screenshot): the Greek font seems to lack those glyphs. Check the font stack for Greek Extended and the real TAGNT text.
+- DONE (T86): Greek with a precomposed grave (U+1F78 ὸ, U+1F76 ὶ) draws the accent apart from its letter in the interlinear ("θεο` ν" in the T84b screenshot): the Greek font seems to lack those glyphs. Check the font stack for Greek Extended and the real TAGNT text. Cause: Georgia has no Greek Extended glyphs; fixed with a "Glossa Greek" system-font family first in `--reading` (docs/tasks/T86-greek-accent-display.md).
 
 - `plugincommands.e2e.mjs` failed once at "still listed after turning it off" when run after the Obsidian check in `node e2e/run.mjs plugins` (passes alone and in a second combined run): the Commands page can show a plugin command just after the plugin is turned off. Order-dependent; not looked into.
 
@@ -450,3 +450,5 @@ open was dropped, duplicates were merged, and the dates of the original notes ar
 - Google Drive for desktop's "Mirror files" and Dropbox's "Make available offline" wording, and the Windows virtual-drive layout (`My Drive` only), are from general knowledge; a localised Google Drive (a folder not called `My Drive`) is not recognised.
 - Adding single book files from a cloud folder (`library.add` copies them) does not check for online-only files first; Windows would download them while copying.
 - On macOS, a library scan does not list `.name.icloud` stand-ins as books to download; they are only counted by `cloud.check` when a folder is chosen.
+
+- T86 follow-up: the Mac font names in the "Glossa Greek" faces (Palatino, Times, and their bold/italic PostScript names) are from memory and were not checked on a Mac; confirm on macOS that a grave draws above its letter. Linux has no named fallback beyond the browser default.

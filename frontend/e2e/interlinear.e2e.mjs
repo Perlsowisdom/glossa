@@ -397,4 +397,40 @@ export default [
       await t.shot();
     },
   },
+  {
+    row: "T86: a Greek letter with a grave accent is drawn as one glyph, so the word is as wide as the same word without the accent",
+    shot: "t86-greek-accent.png",
+    async run(t) {
+      const { page } = t.app;
+      writeModules(t);
+      await open(t, "tagnt", "#passage/John.1");
+      await turnOn(t);
+      const m = await page.evaluate(async () => {
+        await document.fonts.ready;
+        const stack = [...document.querySelectorAll(".doc-bible .il-stack")].find((e) => e.offsetParent && e.querySelector(".il-orig").textContent === "θεὸν");
+        const orig = stack.querySelector(".il-orig");
+        const probe = (text, family) => {
+          const s = document.createElement("span");
+          s.style.cssText = "position:absolute;visibility:hidden;white-space:nowrap;font-size:1.35em;" + (family ? `font-family:${family};` : "");
+          s.textContent = text;
+          orig.appendChild(s);
+          const w = s.getBoundingClientRect().width;
+          s.remove();
+          return w;
+        };
+        return {
+          codes: [...orig.textContent].map((c) => c.codePointAt(0).toString(16)),
+          family: getComputedStyle(orig).fontFamily,
+          withGrave: probe("θεὸν"), without: probe("θεον"),
+          georgiaWith: probe("θεὸν", "Georgia"), georgiaWithout: probe("θεον", "Georgia"),
+          loaded: document.fonts.check('16px "Glossa Greek"', "ὸ"),
+        };
+      });
+      console.log(`      ${JSON.stringify(m)}`);
+      t.assert.deepEqual(m.codes, ["3b8", "3b5", "1f78", "3bd"], "the displayed word keeps the precomposed letter");
+      t.assert.ok(m.family.startsWith('"Glossa Greek"'), m.family);
+      t.assert.ok(Math.abs(m.withGrave - m.without) <= 1, `with grave ${m.withGrave}px, without ${m.without}px`);
+      await t.shot();
+    },
+  },
 ];
