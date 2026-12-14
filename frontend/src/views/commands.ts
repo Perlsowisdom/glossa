@@ -19,6 +19,8 @@ export function commandsView() {
   let all: CommandInfo[] = [];
   let pluginNames = new Map<string, string>(); // plugin id -> name, for the commands plugins add
   let current: CommandInfo | null = null;
+  let loading = 0; // the number of the newest show(); not 0 while it is still asking
+  let busy = false;
 
   const form = h("form", { class: "console settings-card" },
     title, summary,
@@ -62,6 +64,10 @@ export function commandsView() {
   const pluginOf = (c: CommandInfo): string | null => { const p = c.id.split("."); return p[0] === "plugin" && p.length === 3 ? p[1] : null; };
 
   function render() {
+    if (busy) {
+      clear(list, [h("li", { class: "cmd-loading hint", role: "presentation" }, "Loading commands…")]);
+      return;
+    }
     const q = filter.value.toLowerCase();
     const shown = all.filter((c) => !q || (c.id + " " + c.summary + " " + (pluginNames.get(pluginOf(c) ?? "") ?? "")).toLowerCase().includes(q));
     // Glossa's own commands first, then each plugin's under its name.
@@ -95,14 +101,32 @@ export function commandsView() {
     params.focus();
   }
 
+  // The page is made once and kept while Settings shows other pages, so its list is from the last visit. show() drops
+  // that list at once, before the page is painted, and asks again: a plugin turned off since then never flashes in it.
+  // A show() that a newer one overtook throws its answer away.
   async function show() {
-    all = await commands(true); // plugins add and remove commands while Glossa runs
-    try {
-      const l = await run<{ installed: { id: string; name: string }[] }>("plugin.list", {});
-      pluginNames = new Map(l.installed.map((p) => [p.id, p.name]));
-    } catch { /* the ids are shown instead of names */ }
-    current = current ? all.find((c) => c.id === current!.id) ?? null : null;
+    const mine = ++loading;
+    busy = true;
+    list.setAttribute("aria-busy", "true");
     render();
+    try {
+      const [cmds, names] = await Promise.all([
+        commands(true), // plugins add and remove commands while Glossa runs
+        run<{ installed: { id: string; name: string }[] }>("plugin.list", {})
+          .then((l) => new Map(l.installed.map((p) => [p.id, p.name])))
+          .catch(() => null), // the ids are shown instead of names
+      ]);
+      if (mine !== loading) return;
+      all = cmds;
+      if (names) pluginNames = names;
+      current = current ? all.find((c) => c.id === current!.id) ?? null : null;
+    } finally {
+      if (mine === loading) {
+        busy = false;
+        list.removeAttribute("aria-busy");
+        render();
+      }
+    }
   }
 
   return { el, show, focus: () => filter.focus() };
