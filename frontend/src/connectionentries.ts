@@ -6,6 +6,7 @@ import { Message, afterCommand, onEvent, run } from "./api";
 import { ConnState, PLACES, Place, PluginEntry, emptyState, setZoteroUsable } from "./connectionstate";
 import { closePopover } from "./popover";
 import { PluginCall, askPluginDialog, noticeQueue } from "./plugindialog";
+import { askFileConfirm } from "./pluginconfirm";
 import { announce, syncPlugin } from "./syncaction";
 
 export type { Place, PluginEntry };
@@ -97,6 +98,11 @@ export async function runPluginHandler(plugin: string, handler: "menu" | "button
     for (;;) {
       noticeQueue(out.notices);
       if (out.done) break;
+      if (out.confirm) {
+        const choice = await askFileConfirm(out.confirm); // Glossa's own question about a personal copy, never a plugin's form
+        out = await run<PluginCall>("plugin.reply", { call: out.call, confirm: out.confirm.id, choice });
+        continue;
+      }
       const values = await askPluginDialog(out.dialog!.spec);
       out = await run<PluginCall>("plugin.reply", { call: out.call, dialog: out.dialog!.id, ...(values ? { values } : {}) });
     }

@@ -211,6 +211,11 @@ async function drawCard(host: HTMLElement, id: string, note: Message, redraw: ()
       else await runPluginHandler(id, "button", { id: b.id }, note);
       redraw();
     }, { "data-plugin-button": b.id }))) : null,
+    c.allowed_books ? h("div", { class: "row wrap" }, button("Forget books you allowed", async () => {
+      note.clear();
+      try { await run("plugin.forget_files", { id }); note.ok("Forgotten. It will ask before sending those books again."); } catch (e) { note.error(e); }
+      redraw();
+    }, { "data-plugin-forget-files": "1", title: `${c.allowed_books} book${c.allowed_books === 1 ? "" : "s"} you said Always to` })) : null,
     note.el,
     c.problem ? h("p", { class: "msg error plugin-problem" }, c.problem) : null,
     c.status.map((l) => h("p", { class: `connection-status plugin-status ${l.tone ?? "ok"}`, "data-tone": l.tone ?? "ok" }, l.text)));

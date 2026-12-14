@@ -347,7 +347,8 @@ func (r *Runtime) installServices(g *goja.Object) {
 	set(books, "file", func(call goja.FunctionCall) goja.Value {
 		r.need(PermBooksFile)
 		id := r.argString(call, 0, "The book id")
-		return r.async(func(ctx context.Context) (any, error) { return r.booksFile(ctx, id) })
+		inv := r.person() // the call the person started, or nil: a personal copy is asked about only while the person is using the plugin
+		return r.async(func(ctx context.Context) (any, error) { return r.booksFile(ctx, inv, id) })
 	})
 	_ = g.Set("books", books)
 

@@ -5,7 +5,7 @@ import type { Kind } from "./pluginlist";
 
 export interface Field { id: string; type: "text" | "secret" | "select" | "checkbox" | "folder" | "loopback"; label: string; help?: string; scope?: string; options?: { value: string; label: string }[]; hidden?: boolean }
 export interface CardField extends Field { value?: unknown; set: boolean }
-export interface Card { id: string; name: string; fields: CardField[]; buttons: { id: string; label: string; action?: string }[]; status: { text: string; tone?: string }[]; problem?: string }
+export interface Card { id: string; name: string; fields: CardField[]; buttons: { id: string; label: string; action?: string }[]; status: { text: string; tone?: string }[]; problem?: string; allowed_books?: number }
 export interface Info {
   id: string; name: string; version: string; author: string; licence: string; kind: Kind; description?: string;
   enabled: boolean; not_reviewed: boolean; built_in: boolean; permissions: string[]; status?: string; status_text?: string;

@@ -40,6 +40,7 @@ func Register(r *command.Registry, dir string, s secrets.Store, builtin fs.FS) *
 		command.Define("plugin.disable", "Turn an installed plugin or theme off. Its settings, key and links are kept.", false, m.disable),
 		command.Define("plugin.remove", "Remove a plugin: its code, settings and key. Its links are kept unless keep_links is false. Notes it made stay as ordinary notes.", true, m.remove),
 		command.Define("plugin.card", "Show a plugin's settings card: its fields with their values (a key is only said to be saved), its buttons and its status lines.", false, m.card),
+		command.Define("plugin.forget_files", "Forget the personal copies the person said Always to for a plugin (books.file), so it asks again.", true, m.forgetFiles),
 		command.Define("plugin.set_setting", "Change one field of a plugin's settings card.", false, m.setSetting),
 		command.Define("plugin.set_secret", "Save a plugin's key in the system keychain. It is never shown again.", false, m.setSecret),
 		command.Define("plugin.clear_secret", "Remove a plugin's key from the system keychain.", false, m.clearSecret),
@@ -377,6 +378,9 @@ func (m *Manager) remove(ctx context.Context, env *command.Env, p RemoveParams) 
 		} else {
 			out.LinksRemoved = n
 		}
+		if err := (StoreFileAllow{Store: env.Store}).Forget(ctx, p.ID); err != nil { // the books the person allowed it to send go with it
+			return out, err
+		}
 		if err := (StoreSettings{Store: env.Store}).DeleteSettings(ctx, p.ID); err != nil {
 			return out, err
 		}
@@ -404,12 +408,13 @@ type CardField struct {
 
 // CardOut is plugin.card's result.
 type CardOut struct {
-	ID      string       `json:"id"`
-	Name    string       `json:"name"`
-	Fields  []CardField  `json:"fields"`
-	Buttons []Button     `json:"buttons"`
-	Status  []StatusLine `json:"status" desc:"Lines the plugin shows under the fields"`
-	Problem string       `json:"problem,omitempty" desc:"Why the status could not be read, in a sentence"`
+	ID           string       `json:"id"`
+	Name         string       `json:"name"`
+	Fields       []CardField  `json:"fields"`
+	Buttons      []Button     `json:"buttons"`
+	Status       []StatusLine `json:"status" desc:"Lines the plugin shows under the fields"`
+	Problem      string       `json:"problem,omitempty" desc:"Why the status could not be read, in a sentence"`
+	AllowedBooks int          `json:"allowed_books,omitempty" desc:"How many personal copies the person said Always to for this plugin (books.file)"`
 }
 
 // StatusLine is one line of a card's status.
@@ -425,6 +430,9 @@ func (m *Manager) card(ctx context.Context, env *command.Env, p IDParams) (CardO
 		return CardOut{}, err
 	}
 	out := CardOut{ID: p.ID, Name: e.Manifest.Name, Fields: []CardField{}, Buttons: []Button{}, Status: []StatusLine{}}
+	if env != nil && env.Store != nil {
+		out.AllowedBooks = (StoreFileAllow{Store: env.Store}).Count(ctx, p.ID)
+	}
 	if e.Manifest.Settings != nil {
 		device, library := map[string]json.RawMessage{}, map[string]json.RawMessage{}
 		if env != nil && env.Store != nil {
@@ -775,6 +783,7 @@ type InvokeParams struct {
 type CallOut struct {
 	Call    string          `json:"call,omitempty" desc:"Set while a question waits; answer it with plugin.reply"`
 	Dialog  *DialogRequest  `json:"dialog,omitempty"`
+	Confirm *ConfirmRequest `json:"confirm,omitempty" desc:"Set while Glossa asks whether a personal copy of a book may be sent; answer it with plugin.reply (confirm and choice)"`
 	Notices []string        `json:"notices" desc:"Short notices the plugin made, in order"`
 	Done    bool            `json:"done"`
 	Result  json.RawMessage `json:"result,omitempty"`
@@ -849,6 +858,9 @@ func (m *Manager) pump(ctx context.Context, id string) (CallOut, error) {
 		switch ev.Kind {
 		case "notice":
 			out.Notices = append(out.Notices, ev.Text)
+		case "confirm":
+			out.Call, out.Confirm = id, ev.Confirm
+			return out, nil
 		case "dialog":
 			out.Call, out.Dialog = id, ev.Dialog
 			return out, nil
@@ -865,9 +877,11 @@ func (m *Manager) pump(ctx context.Context, id string) (CallOut, error) {
 
 // ReplyParams is what plugin.reply takes.
 type ReplyParams struct {
-	Call   string          `json:"call" required:"true" desc:"The id of the plugin call that asked the question"`
-	Dialog int             `json:"dialog" required:"true" desc:"The question's number"`
-	Values json.RawMessage `json:"values,omitempty" desc:"The answers by field id; leave out to close the question without answering"`
+	Call    string          `json:"call" required:"true" desc:"The id of the plugin call that asked the question"`
+	Dialog  int             `json:"dialog,omitempty" desc:"The question's number (for a plugin's form)"`
+	Confirm int             `json:"confirm,omitempty" desc:"The number of the question Glossa asked about a personal copy"`
+	Choice  string          `json:"choice,omitempty" enum:"once,always,no" desc:"The answer to that question; leave out for no"`
+	Values  json.RawMessage `json:"values,omitempty" desc:"The answers by field id; leave out to close the question without answering"`
 }
 
 func (m *Manager) reply(ctx context.Context, env *command.Env, p ReplyParams) (CallOut, error) {
@@ -881,6 +895,24 @@ func (m *Manager) reply(ctx context.Context, env *command.Env, p ReplyParams) (C
 	if len(p.Values) > 0 && string(p.Values) != "null" {
 		values = p.Values
 	}
-	pc.rt.ReplyDialog(p.Dialog, values)
+	if p.Confirm > 0 {
+		pc.rt.ReplyConfirm(p.Confirm, p.Choice)
+	} else {
+		pc.rt.ReplyDialog(p.Dialog, values)
+	}
 	return m.pump(ctx, p.Call)
+}
+
+// forgetFiles is plugin.forget_files: "Forget books you allowed" on a plugin's card.
+func (m *Manager) forgetFiles(ctx context.Context, env *command.Env, p IDParams) (CardOut, error) {
+	if _, err := m.load(p.ID); err != nil {
+		return CardOut{}, err
+	}
+	if env == nil || env.Store == nil {
+		return CardOut{}, command.Errorf("failed", "there is no library to forget them in")
+	}
+	if err := (StoreFileAllow{Store: env.Store}).Forget(ctx, p.ID); err != nil {
+		return CardOut{}, err
+	}
+	return m.card(ctx, env, p)
 }

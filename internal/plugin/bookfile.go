@@ -85,7 +85,11 @@ func (b registryBookFiles) File(ctx context.Context, id string) (BookFile, error
 		return BookFile{}, fmt.Errorf("Not sent: %q is not a book file in your library, so there is no file to send.", title)
 	}
 	if err := b.gate(ctx, id); err != nil {
-		return BookFile{}, err
+		var pc *PersonalCopyError
+		// A personal copy the person has allowed passes: the licence was read and checked in full, and this was its only objection.
+		if !(personalOK(ctx) && errors.As(err, &pc)) {
+			return BookFile{}, err
+		}
 	}
 	for _, f := range it.Files {
 		if !f.Online || f.Path == "" {
@@ -111,11 +115,15 @@ func (b registryBookFiles) File(ctx context.Context, id string) (BookFile, error
 }
 
 // booksFile is glossa.books.file. It runs off the plugin's goroutine.
-func (r *Runtime) booksFile(ctx context.Context, id string) (any, error) {
+func (r *Runtime) booksFile(ctx context.Context, inv *Invocation, id string) (any, error) {
 	if r.svc.BookFiles == nil {
 		return nil, errors.New("sending a book's file is not available here")
 	}
 	f, err := r.svc.BookFiles.File(ctx, id)
+	var pc *PersonalCopyError
+	if errors.As(err, &pc) {
+		f, err = r.personalCopy(ctx, inv, id, pc)
+	}
 	if err != nil {
 		return nil, err
 	}

@@ -162,7 +162,7 @@ The words the install screen shows for each permission above, and the same words
 - `folder`: Read and write files in one folder you choose.
 - `folder:read`: Read the files in one folder you choose. It can't change, delete or rename them.
 - `books.add`: Add books to your library from files it gets for you, the same way you add one yourself. It can't change or remove a book.
-- `books.file`: Read your books' files, to send them somewhere. Only books whose licence lets a copy leave this computer; never a personal copy.
+- `books.file`: Read your books' files, to send them somewhere. A book whose licence lets it be shared goes as it is. A personal copy goes only after Glossa asks you, each time or once for good, and never if its licence forbids keeping a copy.
 - `text.read`: Read Bible and book text in your library, within each book's licence.
 - `folder:sync`: Keep Glossa's encrypted sync files in one folder you choose: make, replace and delete them there. It sees only their names and scrambled contents, and nothing outside that folder.
 - `highlights.edit`: Change the colour and the note of your highlights, and move a highlight to the bin, where you can bring it back. It can't erase one for good.
@@ -242,9 +242,15 @@ glossa.ui.open({ kind: "passage", ref });  // or book (bookId, place), note and 
 - `net.download` and `folder.readBytes` give a handle to a file Glossa holds (up to 96 MB, until the call ends); `books.add` takes it. A book the library already had is left as it is.
 - `books.file` (ADR 0025) gives `glossa.books.file(bookId)`: `{ file, name, size, format }`, where `file` is a handle like `net.download` gives (up to 96 MB, 8 handles at once,
   gone when the call ends) that `net.fetch` takes as `bodyBytes` or a multipart part; the plugin never reads the bytes. **Which books.** Only a book the person's library holds as a file
-  (added or scanned in). It goes only if its licence is Public domain, Free to share or My own work, allows keeping a copy and giving copies to others, and has no export limit. A **personal
-  copy** (the default for a book with no licence, and "unknown") never goes; a Bible or reference module, a note, a sermon, a book whose file is not on this computer, and a book over 96 MB are refused
+  (added or scanned in). It goes without a question only if its licence is Public domain, Free to share or My own work, allows keeping a copy and giving copies to others, and has no export limit. A **personal
+  copy** (the default for a book with no licence, and "unknown") whose licence allows keeping a copy and sets no export limit goes only after the person confirms (T95, below); a licence that forbids keeping a copy or limits export is refused with no question. A Bible or reference module, a note, a sermon, a book whose file is not on this computer, and a book over 96 MB are refused
   with a plain error and no handle. Licences are read fresh on each call. The check is `assistant.BookFileGate` (`Gate.File`), a stricter form of the one `text.read` uses. A sync plugin may not ask for it.
+- **Personal copies with confirmation (T95, ADR 0025 addendum).** For a personal copy, Glossa asks the person in a dialog it draws itself, never one the plugin can make or word. It names
+  the book, the plugin and the hosts the plugin declared with `net:`, and says: "This is your personal copy. Send it only to your own account. Glossa can't check where it ends up."
+  The buttons are **Send this time**, **Always for this book with <plugin>** and **Don't send** (the default, and what Escape does). The question is asked only while the person is using the
+  plugin (a menu entry or button they pressed). Otherwise, such as in a sync run or a command, `books.file` throws with `e.code === "needs_confirmation"` and nothing is shown, unless the
+  person has already said Always for that book. If the person says no, it throws with `e.code === "declined"`. Neither error names the book. "Always" is kept per book and plugin on this
+  computer only (it does not sync) and the licence is read again after each answer. Settings → Plugins → the plugin's card has "Forget books you allowed", and removing the plugin forgets them.
 - `text.read` text has passed Glossa's licence check, the one MCP and the local API use: a book whose licence refuses text throws a plain error, and a limited one
   comes back shortened with a `notice`. `text.book` reads a `section` (from 1) or the best matches for a `query`; up to 60,000 characters a call.
 - `ui.open(target)` is checked as the local API's open is, and works only while the person is using the plugin (as `ui.dialog` does); otherwise it throws. Never inside a command.
