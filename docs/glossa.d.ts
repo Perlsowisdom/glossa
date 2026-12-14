@@ -484,7 +484,7 @@ interface GlossaNet {
   /** HTTPS to a declared host only. Plain http only to 127.0.0.1 or localhost on a declared port. Send a file with `bodyBytes` or `multipart`. */
   fetch(url: string, options?: FetchOptions): Promise<FetchReply>;
   /** A GET for a file: `bytes` is a handle to it (up to 96 MB, until the call ends), when the status is 200 to 299. */
-  download(url: string, options?: { headers?: Record<string, string>; auth?: boolean }): Promise<{ status: number; ok: boolean; headers: Record<string, string>; bytes: SyncBytes | null }>;
+  download(url: string, options?: { headers?: Record<string, string>; auth?: boolean; waitOnLimit?: boolean }): Promise<{ status: number; ok: boolean; headers: Record<string, string>; bytes: SyncBytes | null }>;
 }
 
 interface GlossaBooks {
