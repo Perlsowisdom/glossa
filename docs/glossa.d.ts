@@ -32,14 +32,18 @@ interface Glossa {
   readonly net: GlossaNet;
   /** One folder the person picks in the plugin's settings card. Needs folder, or folder:read to only read. */
   readonly folder: GlossaFolder;
+  // guide:skip
   /** The encrypted sync files in one folder the person picks, for a plugin of kind "sync". Needs folder:sync. */
   readonly syncFolder: GlossaSyncFolder;
+  // guide:end
   /** One slot in the computer's password store. Needs secret. */
   readonly secret: GlossaSecret;
   /** The plugin's own settings, as declared in plugin.json. Needs settings. */
   readonly settings: GlossaSettings;
+  // guide:skip
   /** Helpers for keeping two sides in step. Needs sync. */
   readonly sync: GlossaSync;
+  // guide:end
   /** Notices and forms, drawn by Glossa. */
   readonly ui: GlossaUi;
   // guide:skip (the assistant's guide leaves out what it does not write plugins for, to stay small)
@@ -72,6 +76,7 @@ interface PluginHandlers {
   button?(call: { id: string }): unknown | Promise<unknown>;
   /** Lines to show on the settings card. */
   status?(): StatusLine[] | Promise<StatusLine[]>;
+  // guide:skip
   /** "Sync now", and the sync when Glossa opens. Needs the sync permission. */
   sync?(call: { reason: SyncReason }): SyncResult | Promise<SyncResult>;
   /** The person chose how to settle a conflict from a sync. */
@@ -97,6 +102,7 @@ interface PluginHandlers {
    *  Throw an error with `plain = true` to give the person a sentence ("Zotero is not running."). Throw one with `code` set to "not_found"
    *  when the source is not there. */
   cite?(call: CiteCall): CiteReply | Promise<CiteReply>;
+  // guide:end
   /** Runs a command declared in plugin.json's "commands" when another app runs it. `args` is already checked. Return `{ text, data }` or a string (the text).
    *  Nobody is using the plugin then, so glossa.ui.dialog and glossa.ui.open throw. */
   command?(id: string, args: Record<string, unknown>, context: { via: "command" }): CommandResult | string | void | Promise<CommandResult | string | void>;
@@ -116,6 +122,7 @@ interface CommandResult {
   data?: unknown;
 }
 
+// guide:skip
 /** What Glossa asks of a plugin that offers sources to cite. */
 type CiteCall =
   /** A page of sources, newest or best first as you like, or those that match `query` (words in titles, authors and years). `collection`
@@ -184,6 +191,7 @@ interface CiteChangedReply {
 /** Why a sync runs: "now" (the person pressed Sync now), "start" (Glossa opened) or "all" (a button the plugin declared with
  *  `"action": "syncAll"`: look at everything again, not only what changed since the last sync). */
 type SyncReason = "now" | "start" | "all";
+// guide:end
 
 interface StatusLine {
   text: string;
@@ -193,6 +201,7 @@ interface StatusLine {
 
 type ItemKind = "note" | "sermon" | "highlight" | "book";
 
+// guide:skip
 interface SyncResult {
   /** How many items were looked at. Optional: Glossa counts the changes if you leave it out. */
   checked?: number;
@@ -222,6 +231,7 @@ interface SyncConflict {
    *  (choice "theirs") instead of the usual three. Nothing is deleted. */
   removed?: boolean;
 }
+// guide:end
 
 interface GlossaItems {
   /** List notes, sermons (every kind of document) or highlights, newest first. At most 500. */
@@ -520,11 +530,13 @@ interface GlossaFolder {
   write(path: string, text: string): Promise<void>;
 }
 
+// guide:skip
 interface SyncEntry {
   name: string;
   dir: boolean;
   size: number;
 }
+// guide:end
 
 /** The contents of a sync file. They are encrypted, large, and Glossa keeps them: a plugin holds only this handle, passes it on
  *  (from read() to the answer, from create()'s argument to glossa.syncFolder.create) and cannot look inside it. */
@@ -533,6 +545,7 @@ interface SyncBytes {
   size: number;
 }
 
+// guide:skip
 interface GlossaSyncFolder {
   /** Which folder is chosen, and whether it can be used. It never throws for a folder that is missing or not writable: see `problem`. */
   info(): Promise<FolderInfo>;
@@ -550,6 +563,7 @@ interface GlossaSyncFolder {
   /** Delete a folder and everything in it (never the chosen folder itself). */
   removeAll(dir: string): Promise<void>;
 }
+// guide:end
 
 interface GlossaSecret {
   get(): Promise<string | null>;
@@ -563,6 +577,7 @@ interface GlossaSettings {
   set(key: string, value: unknown): Promise<void>;
 }
 
+// guide:skip
 interface GlossaSync {
   /** A short fingerprint of the parts. */
   hash(...parts: string[]): string;
@@ -571,6 +586,7 @@ interface GlossaSync {
   /** The two texts cut where they first differ, for a conflict. */
   excerpt(glossa: string, theirs: string): { glossa: string; theirs: string };
 }
+// guide:end
 
 interface DialogOption {
   value: string;

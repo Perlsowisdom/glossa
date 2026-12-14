@@ -269,7 +269,7 @@ open was dropped, duplicates were merged, and the dates of the original notes ar
 
 ### User bug list (T69 to T71, 10 December 2026)
 
-- The assistant's plugin guide is 49,086 bytes against its 48 KB cap (`TestTheGuideLoadsOnlyWhenAskedAndStaysSmall`); T85b went over and its new `FolderInfo.cloud` fields are now `guide:skip`. The next addition to `glossa.d.ts` or `plugins.md` will need trimming first. Agents touching those files must run `go test ./internal/assistant`.
+- DONE (T91): the assistant's plugin guide was 49,086 bytes against its 48 KB cap. T91 hid the sync API (`syncFolder`, `sync`, the sync handlers and types) and the not-yet-supported `cite` API in `glossa.d.ts` with `guide:skip`, so the guide is now 40,551 bytes (target 45,000). Agents touching `glossa.d.ts` or `plugins.md` must still run `go test ./internal/assistant`.
 
 - DONE (T86): Greek with a precomposed grave (U+1F78 ὸ, U+1F76 ὶ) draws the accent apart from its letter in the interlinear ("θεο` ν" in the T84b screenshot): the Greek font seems to lack those glyphs. Check the font stack for Greek Extended and the real TAGNT text. Cause: Georgia has no Greek Extended glyphs; fixed with a "Glossa Greek" system-font family first in `--reading` (docs/tasks/T86-greek-accent-display.md).
 
