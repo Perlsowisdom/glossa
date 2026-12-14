@@ -104,6 +104,8 @@ type service struct {
 	convs       map[string]*conversation
 	attachments map[string]*attached // what the person attached with +, kept for the session (attach.go)
 	attachOrder []string
+	auth        authState // sign-ins waiting on a tool (cli_auth.go)
+	times       authTimes
 }
 
 // Register adds the assistant commands to r. Tools run other commands through r.
@@ -118,6 +120,12 @@ func Register(r *command.Registry, keys secrets.Store, opts ...Option) {
 			"or confirm what is sent to it. Uses no network.", true, s.configSet),
 		command.Define("assistant.cli.detect", "Look for the Claude Code and Codex command-line tools on this computer and give their versions. "+
 			"Runs each with --version; uses no network.", false, s.cliDetect),
+		command.Define("assistant.cli.status", "Ask Claude Code or Codex whether it is signed in, and as whom (id: claude-code or codex). Runs the tool's own status command; "+
+			"Glossa uses no network and reads none of the tool's saved sign-in.", false, s.cliStatus),
+		command.Define("assistant.cli.sign_in", "Start Claude Code's or Codex's own sign-in (opens your browser), wait up to 5 minutes and give the new status. "+
+			"Glossa runs only the installed tool and never handles your password or token.", true, s.cliSignIn),
+		command.Define("assistant.cli.sign_out", "Sign out of Claude Code or Codex with the tool's own logout command and give the new status.", true, s.cliSignOut),
+		command.Define("assistant.cli.cancel", "Stop a sign-in that assistant.cli.sign_in is waiting on.", false, s.cliCancel),
 		command.Define("assistant.models", "List the models the chosen provider offers.", false, s.models),
 		command.Define("assistant.test", "Check that the chosen provider answers and accepts the key.", false, s.test),
 		command.Define("assistant.preview", "Show exactly what the first message of a chat would send, and where, without sending it.", false, s.preview),

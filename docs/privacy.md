@@ -175,6 +175,7 @@ quoting limits apply.
 | When | What happens |
 | --- | --- |
 | The Model page opens, or you ask `assistant.cli.detect` | Looks for `claude` and `codex` on PATH and runs each with `--version`. No network from Glossa |
+| You choose Claude or ChatGPT under Your subscriptions, or press Refresh, Sign in or Sign out (`assistant.cli.status`, `.sign_in`, `.sign_out`) | Runs `claude auth ...` or `codex login ...` on this computer. The tool signs in and opens your browser itself; Glossa makes no network call of its own and never reads or keeps the tool's sign-in. The account name is shown on the page only |
 | You press Test connection | Nothing is run or sent; it reports the version found |
 | You send a question | Runs the tool with no window, in an empty temporary folder, with the question, Glossa's instructions and the chat so far on its standard input, and a config naming Glossa's own `mcp-assistant` mode. That mode offers only the assistant's tools (the read-only ones, and the two that help write a plugin or theme), each result passing the licence gate; the tool's own file, shell and web tools are switched off. Pressing Stop ends the tool and everything it started |
 

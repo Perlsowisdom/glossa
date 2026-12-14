@@ -996,6 +996,10 @@ details.more summary { cursor: pointer; color: var(--accent); }
 .tool-choice { display: inline-flex; align-items: center; gap: 8px; }
 .install-link { font-size: .85rem; color: var(--link, var(--fill)); }
 .provider-chip:disabled { opacity: .7; cursor: default; }
+.subscriptions h3 { margin: 0 0 8px; }
+.subscription-panel { margin-top: 12px; }
+.subscription-panel p { margin: 6px 0; }
+.refresh-link { font-size: .85rem; }
 .assistant-details h3 { margin: 14px 0 6px; }
 .assistant-details input[type=url], .assistant-details input[type=text], .key-form input { min-width: 16rem; flex: 1 1 16rem; }
 .key-state { margin: 4px 0; }

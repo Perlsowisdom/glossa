@@ -96,3 +96,30 @@ the whole reply), `assistant.cancel`, `assistant.conversation`, `assistant.save`
   adapter.
 - Tests never use the network: Go tests use an `httptest` server and the interface tests a local fake
   server started by the test.
+
+## Addendum: Subscription sign-in through the tools (T96)
+
+Status: **Proposed**. The Model page gains a "Your subscriptions" row (Claude, through Claude Code;
+ChatGPT, through Codex) with the account, **Sign in** and **Sign out**.
+
+**The rule.** Anthropic does not allow a third-party app to offer claude.ai login unless approved. So
+Glossa never runs a claude.ai (or ChatGPT) sign-in of its own, and never reads, copies or stores the
+tokens or credential files of Claude Code or Codex. It only runs the person's own installed tool, which
+signs in for itself and opens the browser itself:
+
+- Claude Code: `claude auth status --json`, `claude auth login --claudeai`, `claude auth logout`.
+- Codex: `codex login status`, `codex login`, `codex logout` (from Codex's public documentation; Codex
+  was not installed where this was built, so it is tested against a fake).
+
+**Commands** (`assistant.cli.status`, `assistant.cli.sign_in`, `assistant.cli.sign_out`,
+`assistant.cli.cancel`; all internal to the interface, so no model or other app can sign the person in or
+out). They accept only `claude-code` and `codex` and run only the tool that detection found, by the same
+path rules. Status returns `{installed, signedIn, account?, plan?, method?}` taken only from what the tool
+says; Glossa makes no network call of its own. Sign-in starts the tool without a console window (Windows
+`CREATE_NO_WINDOW`, elsewhere no terminal), with standard input empty, waits up to 5 minutes, can be
+cancelled, and returns the new status. If the tool asks a question that only a keyboard can answer, or
+exits without signing in, the person gets a plain error with the exact command to run in a terminal.
+What a tool prints is never logged or put in an error; the account is shown on the Model page only.
+
+**Consequences.** The tools still send what they read to their provider (the privacy note stays).
+Choosing a chip selects the tool as the provider exactly as before; models are still the tool's own.

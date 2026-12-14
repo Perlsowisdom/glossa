@@ -20,6 +20,18 @@ export interface CLIInfo {
   install_url: string;
 }
 
+// Whether a command-line tool is installed and signed in (assistant.cli.status).
+export interface CLIStatus {
+  id: string;
+  label: string;
+  installed: boolean;
+  signedIn: boolean;
+  account?: string;
+  plan?: string;
+  method?: string;
+  install_url?: string;
+}
+
 export interface AssistantConfig {
   provider: string;
   label?: string;
@@ -59,6 +71,45 @@ export function providerLine(c: AssistantConfig): string {
   if (c.provider === "custom") return c.local ? "Custom, on this computer" : "Custom address";
   if (c.provider === "local") return c.local ? "Local model, on this computer" : "Local model, at another address";
   return `${c.label}, with your own key`;
+}
+
+// "Your subscriptions": the chips are the services; each runs through its own tool, which does the signing in.
+export const SUBSCRIPTIONS: { id: string; chip: string; plan: string; tool: string }[] = [
+  { id: "claude-code", chip: "Claude", plan: "Claude subscription (Pro or Max)", tool: "Claude Code" },
+  { id: "codex", chip: "ChatGPT", plan: "ChatGPT subscription", tool: "Codex" },
+];
+
+export type SubscriptionView = {
+  intro: string;
+  state: "unknown" | "missing" | "out" | "in";
+  who: string; // "Signed in as …", "Signed out", "Claude Code isn't installed", or "" while checking
+  action: "" | "install" | "sign-in" | "sign-out";
+  actionLabel: string;
+  note: string; // under the action
+};
+
+// subscriptionView is what the row says for one tool, from its status (null while it is being asked).
+// The account is shown only here, on the page.
+export function subscriptionView(id: string, st: CLIStatus | null, busy = false): SubscriptionView {
+  const sub = SUBSCRIPTIONS.find((x) => x.id === id) ?? SUBSCRIPTIONS[0];
+  const intro = `Your ${sub.plan}, through ${sub.tool}. No key needed.`;
+  if (!st) return { intro, state: "unknown", who: "Checking…", action: "", actionLabel: "", note: "" };
+  if (!st.installed) return { intro, state: "missing", who: `${sub.tool} isn't installed`, action: "install", actionLabel: `Install ${sub.tool}`, note: "" };
+  if (!st.signedIn) {
+    return {
+      intro, state: "out", who: "Signed out", action: "sign-in", actionLabel: busy ? "Waiting for your browser…" : "Sign in",
+      note: busy ? "Finish signing in in your browser, or cancel." : "Opens your browser",
+    };
+  }
+  const as = st.account ? `Signed in as ${st.account}` : "Signed in";
+  const extra: string[] = [];
+  if (st.plan) extra.push(st.plan.charAt(0).toUpperCase() + st.plan.slice(1));
+  // A key is not a subscription: say so, so nobody expects their plan to pay.
+  const key = /api|console/i.test(st.method ?? "");
+  return {
+    intro, state: "in", who: extra.length ? `${as} (${extra.join(", ")})` : as, action: "sign-out", actionLabel: "Sign out",
+    note: key ? `${sub.tool} is signed in with an API key, not a subscription.` : "",
+  };
 }
 
 export interface Segment {

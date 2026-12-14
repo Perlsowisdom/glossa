@@ -59,6 +59,65 @@ func fakeCLI() {
 		os.Exit(1)
 	case "version":
 		fmt.Println("9.9.9 (Fake Tool)")
+	case "auth-claude", "auth-codex":
+		fakeAuth(os.Getenv("GLOSSA_FAKE_CLI") == "auth-codex")
+	}
+}
+
+// fakeAuth stands in for `claude auth ...` and `codex login ...`. GLOSSA_FAKE_STATE is a file that
+// exists while the fake is signed in; GLOSSA_FAKE_LOGIN says how a login goes: ok, stdin (asks for a
+// code and reads standard input), prompt (asks for a code and waits without reading), hang (waits
+// for the browser), or fail. Every call's arguments are appended to GLOSSA_FAKE_ARGS.
+func fakeAuth(codex bool) {
+	args := strings.Join(os.Args[1:], " ")
+	if f := os.Getenv("GLOSSA_FAKE_ARGS"); f != "" {
+		old, _ := os.ReadFile(f)
+		_ = os.WriteFile(f, append(old, []byte(args+"\n")...), 0o600)
+	}
+	state := os.Getenv("GLOSSA_FAKE_STATE")
+	in := func() bool { _, err := os.Stat(state); return err == nil }
+	const email = "fake.person@example.test"
+	switch args {
+	case "auth status --json":
+		if in() {
+			fmt.Printf(`{"loggedIn":true,"authMethod":"claude.ai","apiProvider":"firstParty","email":%q,"subscriptionType":"max","extra":{"x":1}}`+"\n", email)
+			return
+		}
+		fmt.Println(`{"loggedIn":false,"authMethod":"none","apiProvider":"firstParty"}`)
+		os.Exit(1)
+	case "login status":
+		if in() {
+			fmt.Fprintln(os.Stderr, "Logged in using ChatGPT")
+			return
+		}
+		fmt.Fprintln(os.Stderr, "Not logged in")
+		os.Exit(1)
+	case "auth login --claudeai", "login":
+		fmt.Println("Opening browser to sign in for", email)
+		switch os.Getenv("GLOSSA_FAKE_LOGIN") {
+		case "stdin":
+			fmt.Print("Paste code here if prompted > ")
+			b := make([]byte, 1)
+			if n, _ := os.Stdin.Read(b); n == 0 {
+				fmt.Fprintln(os.Stderr, "no input for", email)
+				os.Exit(1)
+			}
+		case "prompt":
+			fmt.Print("Enter the code from your browser: ")
+			time.Sleep(time.Minute)
+		case "hang":
+			time.Sleep(time.Minute)
+		case "fail":
+			fmt.Fprintln(os.Stderr, "login failed for", email)
+			os.Exit(1)
+		}
+		_ = os.WriteFile(state, []byte("x"), 0o600)
+	case "auth logout", "logout":
+		_ = os.Remove(state)
+		fmt.Println("Logged out", email)
+	default:
+		fmt.Fprintln(os.Stderr, "unexpected arguments", args)
+		os.Exit(2)
 	}
 }
 
