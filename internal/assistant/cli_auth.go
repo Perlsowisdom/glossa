@@ -58,15 +58,14 @@ var authKinds = map[string]authKind{
 }
 
 const (
-	statusTimeout    = 20 * time.Second
-	defaultSignIn    = 5 * time.Minute
-	defaultPromptGap = 3 * time.Second
+	statusTimeout = 20 * time.Second
+	defaultSignIn = 5 * time.Minute
 )
 
 // authTimes are the waits, replaced in tests.
 type authTimes struct {
 	signIn time.Duration // how long a sign-in may wait for the person at the browser
-	prompt time.Duration // how long a question on the tool's output may stand before it is taken as needing a terminal
+	prompt time.Duration // if set (tests only), how long a question on the tool's output may stand before it is taken as needing a terminal
 }
 
 // WithAuthTimes changes how long sign-in waits, for tests.
@@ -231,10 +230,10 @@ func (s *service) cliSignIn(ctx context.Context, _ *command.Env, p CLIIDParams) 
 	if total <= 0 {
 		total = defaultSignIn
 	}
+	// Off unless set (tests): Claude Code's own login may show a "paste the code" line while it waits for the
+	// browser, so a standing question is not by itself a sign it needs a terminal. Stdin is empty, the wait is
+	// capped, and the person can cancel.
 	gap := s.times.prompt
-	if gap <= 0 {
-		gap = defaultPromptGap
-	}
 	rctx, cancel := context.WithTimeout(ctx, total)
 	s.auth.running[pr.ID] = cancel
 	s.auth.mu.Unlock()
@@ -268,6 +267,9 @@ func (s *service) cliSignIn(ctx context.Context, _ *command.Env, p CLIIDParams) 
 			case <-done:
 				return
 			case <-tick.C:
+			}
+			if gap <= 0 {
+				continue
 			}
 			q, n := seen.asking()
 			if !q || n != last {
