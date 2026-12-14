@@ -102,9 +102,9 @@ Its main points, as read on 28 November 2026:
 - **Readium might change the format.** Because Glossa keeps unknown fields and records which copy it follows, a
   change means updating one converter, not every plugin.
 
-## Addendum, 4 December 2026: what T57a decided (Proposed)
+## Addendum, 4 December 2026: what T57a decided (Accepted)
 
-Status: Proposed. These are the points the decision left open. The copy of the format followed is recorded in `docs/sources/readium-annotations.md`.
+Status: Accepted (accepted by the user on 13 December 2026). These are the points the decision left open. The copy of the format followed is recorded in `docs/sources/readium-annotations.md`.
 
 - **CFIs are real paths, not chapter-level.** Glossa stores only a chapter-level CFI with each highlight, so the sanitiser follows the document's own
   elements (as the raw XHTML tokens give them: even step an element, odd step the text between elements) and keeps, for every run of text, its

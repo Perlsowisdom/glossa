@@ -39,7 +39,7 @@ This settles the open question above (T32).
 - **Consequence:** "crash reports" are no longer a network feature in the list above: nothing is sent unless the
   person opens the issue page themselves.
 
-## Addendum, 9 December 2026: reading time (Proposed, T68a)
+## Addendum, 9 December 2026: reading time (Accepted, T68a)
 
 Glossa now keeps a record of when a book was read, on this device, so that a plugin the person allows can report it (for example to a reading service).
 
