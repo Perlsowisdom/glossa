@@ -118,6 +118,7 @@ Glossa opens and when a book's position or reading time changes, at most once a 
 | `links` | `"device"` or `"library"`, when the plugin asks for `links`. Device links stay on this computer; library links travel with the library. |
 | `menus`, `settings` | The declared interface (below). |
 | `commands` | Commands other apps can run (see "Commands other apps can run"). |
+| `oauth` | The provider a plugin with `auth:oauth` signs in to: `authUrl`, `tokenUrl`, `revokeUrl` (optional), `scopes`, `apiHosts`, and the client (`clientIdField` and `clientSecretField` name settings fields; `clientId` ships one). See "Signing in to an online account". |
 | `sync` | Optional words and a default for a plugin that joins Sync now: `{ "button": "Import from Readwise now", "openLabel": "Import from Readwise when Glossa opens", "onOpen": false }`. A connection that only brings things in says so here; `onOpen: false` starts the sync when Glossa opens turned off (the person can turn it on). |
 
 ## Permissions
@@ -138,6 +139,7 @@ Each is enforced inside Glossa. A call the plugin did not declare throws an erro
 | `text.read` | `glossa.text.passage` and `glossa.text.book`: read a Bible passage or part of a book, only what the book's licence lets other programs read. |
 | `folder:sync` | **Only a `sync` plugin.** Make, replace and delete Glossa's encrypted sync files in one folder the person picks: `glossa.syncFolder`. No `..`, no links followed, never outside that folder. A sync plugin may not ask for `folder`. |
 | `reading` | `glossa.reading`: where the person is in a book, moving it, and reading sessions; the `readingChanged` handler. Kept on this device. See "Reading position and time". |
+| `auth:oauth` | `glossa.auth` (sign in, sign out, status) to the one provider `oauth` declares, with only the scopes it lists, and `auth: true` on `net.fetch` and `net.download`. Glossa keeps the tokens; the plugin never sees them. See "Signing in to an online account". |
 | `secret` | One slot in the computer's password store. |
 | `settings` | The plugin's own settings, as declared. |
 | `sync` | Join "Sync now" and the sync when Glossa opens. |
@@ -162,6 +164,7 @@ The words the install screen shows for each permission above, and the same words
 - `text.read`: Read Bible and book text in your library, within each book's licence.
 - `folder:sync`: Keep Glossa's encrypted sync files in one folder you choose: make, replace and delete them there. It sees only their names and scrambled contents, and nothing outside that folder.
 - `highlights.edit`: Change the colour and the note of your highlights, and move a highlight to the bin, where you can bring it back. It can't erase one for good.
+- `auth:oauth`: Sign you in to one online account, in your web browser, and act there only as the permissions below allow. It never sees your password or the sign-in keys, which stay in your computer's password store. Each scope it asks for follows as a line of its own (for Google Drive's `drive.file`: "Once you sign in to Google: see and change only the files in your Google Drive that it creates or that you pick for it."); a scope Glossa has no words for is shown as it is.
 - `secret`: Keep one key or password in your computer's password store.
 - `settings`: Keep its own settings.
 - `sync`: Join "Sync now" and the sync when Glossa opens.
@@ -274,6 +277,29 @@ plugin, lasts for one call, and Glossa holds at most 8 of them and 256 MB for a 
 in one request, and `body`, `bodyBytes` and `multipart` cannot be mixed. See ADR 0023.
 
 `plugins/foldersync/src/main.ts` is the whole of the built-in one and the smallest example.
+
+## Signing in to an online account
+
+A plugin that keeps things in an online account (Google Drive, say) asks for `auth:oauth`, declares the provider in plugin.json (`oauth`, see ADR 0024), and
+never holds a token. Every URL is https; the token and revoke hosts and the `apiHosts` must also be declared `net:<host>`; `scopes` are the only scopes it may
+ask for, and the install screen lists them. The client id comes from a `text` settings field the person fills in (`clientIdField`; the plugin cannot change it) or
+from a `clientId` in plugin.json, and the client secret, if the provider issued one, from a `secret` field (`clientSecretField`).
+
+```js
+// from a button or menu entry (it only works while the person is using the plugin)
+const s = await glossa.auth.signIn({ offline: true });      // { signedIn: true, scopes: [...], expiresAt }
+const f = await glossa.net.fetch("https://www.googleapis.com/drive/v3/files", { auth: true });
+await glossa.auth.status();                                  // { signedIn, scopes, expiresAt }, no network
+await glossa.auth.signOut();                                 // revokes at the provider when revokeUrl is declared, and clears it
+```
+
+What Glossa does: it opens a listener on 127.0.0.1 on a random port (only for this sign-in; closed after success, failure, cancel or 5 minutes), makes a PKCE
+(S256) challenge and a state, opens the browser at the provider's page, accepts one request with the right state, shows a plain "You can close this tab" page, exchanges the
+code, and keeps the tokens in the password store. `auth: true` adds the bearer header (only to `apiHosts`, over https), refreshes an expired token first, and refreshes
+once more after a 401. If the provider refuses the refresh (`invalid_grant`) the sign-in is cleared and the call throws a plain error with `code` `auth_expired`
+("Sign in to Google again."); other codes are `auth_needed`, `auth_cancelled`, `auth_timeout` and `auth_failed`. Tokens and the client secret are blanked out of the
+problem log. One sign-in per plugin; limits (one request at a time per call, the rate limit, 30 seconds a request) are those of `net.fetch`. While the browser is open the call
+shows a notice every 45 seconds so the plugin is not stopped for being quiet.
 
 ## The declared interface
 

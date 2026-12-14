@@ -36,6 +36,10 @@ interface Glossa {
   /** The encrypted sync files in one folder the person picks, for a plugin of kind "sync". Needs folder:sync. */
   readonly syncFolder: GlossaSyncFolder;
   // guide:end
+  // guide:skip (signing in to an online account: the assistant's guide leaves it out to stay small; see docs/plugins.md)
+  /** Sign in to the one provider plugin.json declares, and send requests signed in. Needs auth:oauth. */
+  readonly auth: GlossaAuth;
+  // guide:end
   /** One slot in the computer's password store. Needs secret. */
   readonly secret: GlossaSecret;
   /** The plugin's own settings, as declared in plugin.json. Needs settings. */
@@ -459,6 +463,11 @@ interface FetchOptions {
   /** When the service answers 429 (slow down) with a Retry-After of up to 90 seconds, Glossa waits and asks again, up to 3 times
    *  and 100 seconds in all, and then gives you the last reply as it is. A plugin has no timers, so this is how it waits. */
   waitOnLimit?: boolean;
+  /** Send the request signed in: Glossa adds `Authorization: Bearer ...` from the plugin's sign-in (glossa.auth), refreshing the access token first when it has
+   *  run out, and once more after a 401. You never see the token, and an Authorization header you set is dropped. Needs auth:oauth, a signed-in plugin, and an
+   *  https address at one of the hosts `oauth.apiHosts` names in plugin.json. If the provider no longer accepts the sign-in, Glossa clears it and the call throws
+   *  a plain error (code `auth_expired`: "Sign in to Google again."); not signed in is code `auth_needed`. */
+  auth?: boolean;
 }
 
 interface FetchReply {
@@ -475,7 +484,7 @@ interface GlossaNet {
   /** HTTPS to a declared host only. Plain http only to 127.0.0.1 or localhost on a declared port. Send a file with `bodyBytes` or `multipart`. */
   fetch(url: string, options?: FetchOptions): Promise<FetchReply>;
   /** A GET for a file: `bytes` is a handle to it (up to 96 MB, until the call ends), when the status is 200 to 299. */
-  download(url: string, options?: { headers?: Record<string, string> }): Promise<{ status: number; ok: boolean; headers: Record<string, string>; bytes: SyncBytes | null }>;
+  download(url: string, options?: { headers?: Record<string, string>; auth?: boolean }): Promise<{ status: number; ok: boolean; headers: Record<string, string>; bytes: SyncBytes | null }>;
 }
 
 interface GlossaBooks {
@@ -568,6 +577,30 @@ interface GlossaSyncFolder {
   remove(name: string): Promise<void>;
   /** Delete a folder and everything in it (never the chosen folder itself). */
   removeAll(dir: string): Promise<void>;
+}
+// guide:end
+
+// guide:skip
+/** The result of signing in, and of asking. Never holds a token. */
+interface AuthStatus {
+  signedIn: boolean;
+  /** The scopes the provider granted. */
+  scopes: string[];
+  /** When the current access token runs out, in milliseconds since 1970 (0 when signed out). Glossa refreshes it by itself. */
+  expiresAt: number;
+}
+
+interface GlossaAuth {
+  /** Open the person's web browser at the provider's sign-in page and wait (up to 5 minutes) for them to finish. Only while the person is using the plugin
+   *  (a button or menu entry). Glossa runs the whole flow (a listener on 127.0.0.1 for this one sign-in, PKCE, the code exchange) and keeps the tokens in the
+   *  computer's password store. `scopes` must be among those declared in plugin.json (default: all of them). `offline` asks for a refresh token, so the sign-in
+   *  lasts. The client id is the one the person pasted in the plugin's settings (or the one plugin.json ships). Errors are plain, with a code: auth_cancelled
+   *  (the person said no, or it was stopped), auth_timeout, auth_failed. */
+  signIn(options?: { scopes?: string[]; offline?: boolean }): Promise<AuthStatus>;
+  /** Ask the provider to revoke the sign-in (best effort, when plugin.json gives a revokeUrl) and clear it from the password store. */
+  signOut(): Promise<{ signedIn: false; revoked: boolean }>;
+  /** Whether the plugin is signed in. Never goes to the network. */
+  status(): Promise<AuthStatus>;
 }
 // guide:end
 

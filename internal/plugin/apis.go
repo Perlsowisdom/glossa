@@ -40,6 +40,7 @@ var permWords = map[string]string{
 	PermCite:           "permission to offer sources to cite",
 	PermReading:        "permission to see and set where you are in your books, and how long you read",
 	PermHighlightsEdit: "permission to change your highlights",
+	PermAuthOAuth:      "permission to sign in to an online account",
 }
 
 // need throws unless one of the permissions was declared.
@@ -285,6 +286,10 @@ func (r *Runtime) installServices(g *goja.Object) {
 			r.netc = newNetClient(r.perms, r.svc.Version, r.svc.Net)
 		}
 		c := r.netc
+		if in.Auth {
+			send := r.signedFetch(u)
+			return r.async(func(ctx context.Context) (any, error) { return send(ctx, in) })
+		}
 		return r.async(func(ctx context.Context) (any, error) { return c.fetch(ctx, u, in) })
 	})
 	set(netObj, "download", func(call goja.FunctionCall) goja.Value {
@@ -304,8 +309,13 @@ func (r *Runtime) installServices(g *goja.Object) {
 			r.netc = newNetClient(r.perms, r.svc.Version, r.svc.Net)
 		}
 		c := r.netc
+		do := func(ctx context.Context) (FetchReply, error) { return c.fetch(ctx, u, in) }
+		if in.Auth {
+			send := r.signedFetch(u)
+			do = func(ctx context.Context) (FetchReply, error) { return send(ctx, in) }
+		}
 		return r.async(func(ctx context.Context) (any, error) {
-			rep, err := c.fetch(ctx, u, in)
+			rep, err := do(ctx)
 			if err != nil {
 				return nil, err
 			}
@@ -438,6 +448,9 @@ func (r *Runtime) installServices(g *goja.Object) {
 		f := r.settingField(key)
 		if f.Type == "loopback" {
 			r.throw("only the person can type that address, in the plugin's settings")
+		}
+		if r.m.OAuth != nil && key == r.m.OAuth.ClientIDField {
+			r.throw("only the person can type the sign-in's client ID, in the plugin's settings")
 		}
 		val := r.argAny(call, 1)
 		if err := f.check(val); err != nil {

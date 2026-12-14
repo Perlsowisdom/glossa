@@ -68,6 +68,7 @@ func (a *App) startup(ctx context.Context) {
 	a.bg, a.stop = bg, stop
 	if a.plugins != nil {
 		a.plugins.Emit = emit
+		a.plugins.OpenBrowser = func(_ context.Context, url string) error { return openExternal(a.ctx, url, false) }
 	}
 	if a.api != nil {
 		a.api.Attach(a.reg, a.env, core.Version, emit, func() { bringToFront(ctx) })

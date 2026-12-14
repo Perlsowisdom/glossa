@@ -1,4 +1,3 @@
-| [0023](0023-plugin-uploads.md) | A plugin can upload a file it holds a handle to (bodyBytes or multipart), to declared hosts only, up to 96 MB a request | Proposed |
 # Architecture decision records
 
 Each decision is final until a later record replaces it.
@@ -27,3 +26,5 @@ Each decision is final until a later record replaces it.
 | [0020](0020-assistant-attachments.md) | The AI chat is tied to nothing; the + button attaches notes, passages, books and files, through the licence gate | Accepted |
 | [0021](0021-pictures-in-notes.md) | Pictures in notes and sermons are kept once in the library (by SHA-256), cleaned, limited to 10 MB, synced as encrypted blobs and never sent to AI providers | Accepted |
 | [0022](0022-interlinear-display.md) | Interlinear display: a mode of a tagged Bible tab (word stacks in original order, Hebrew right to left) built on TAHOT and TAGNT, with new `<w>` attributes and a module version to tell old installs | Accepted |
+| [0023](0023-plugin-uploads.md) | A plugin can upload a file it holds a handle to (bodyBytes or multipart), to declared hosts only, up to 96 MB a request | Proposed |
+| [0024](0024-plugin-sign-in.md) | Plugin sign-in with OAuth: Glossa runs the loopback and PKCE flow, keeps the tokens, and signs a plugin's requests to named hosts; the plugin never sees a token | Proposed |

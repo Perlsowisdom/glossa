@@ -51,6 +51,8 @@ type Manager struct {
 	TextGate func(reg *command.Registry, env *command.Env) ResultGate
 	// Open shows a place in the window for glossa.ui.open (the local API's open). Without it ui.open has nowhere to show it.
 	Open func(ctx context.Context, target map[string]any) error
+	// OpenBrowser opens an address in the web browser for a plugin's sign-in (the app sets it). Without it a plugin cannot sign in.
+	OpenBrowser func(ctx context.Context, url string) error
 	// Store says where the store's list comes from; the zero value is the real store.
 	Store StoreConfig
 
@@ -195,7 +197,7 @@ type Info struct {
 func (m *Manager) info(ctx context.Context, env *command.Env, e entry) Info {
 	i := Info{ID: e.Manifest.ID, Name: e.Manifest.Name, Version: e.Manifest.Version, Author: e.Manifest.Author, Licence: e.Manifest.Licence,
 		Kind: e.Manifest.Kind, Description: e.Manifest.Description, Sends: e.Manifest.Sends, Enabled: e.State.Enabled, NotReviewed: e.State.NotReviewed, BuiltIn: e.State.BuiltIn,
-		Permissions: DescribePerms(e.Manifest.Permissions), Menus: e.Manifest.Menus, Commands: commandInfos(e.Manifest), Card: e.Manifest.Settings, SyncWords: e.Manifest.Sync,
+		Permissions: DescribeManifestPerms(e.Manifest), Menus: e.Manifest.Menus, Commands: commandInfos(e.Manifest), Card: e.Manifest.Settings, SyncWords: e.Manifest.Sync,
 		CanSync: contains(e.Manifest.Permissions, PermSync) && e.State.Enabled && !m.AllOff()}
 	if env != nil && env.Store != nil {
 		i.Links, _ = StoreLinks{Store: env.Store}.CountLinks(ctx, e.Manifest.ID)
@@ -275,10 +277,11 @@ func (m *Manager) services(e entry, env *command.Env) *Services {
 		Notice:  func(p, text string) { slog.Info("plugin notice: "+text, "plugin", p) },
 		Redact: func() []string {
 			v, _ := m.secrets.Get(SecretName(id))
-			return []string{v}
+			return append([]string{v}, OAuthRedact(m.secrets, id)...) // the key, and the sign-in's tokens
 		},
 	}
 	svc.Open = m.Open
+	svc.OpenBrowser = m.OpenBrowser
 	svc.Secret = Secret{Store: m.secrets}
 	if env != nil && env.Store != nil {
 		st := StoreSettings{Store: env.Store}
