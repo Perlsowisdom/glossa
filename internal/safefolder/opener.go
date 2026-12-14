@@ -64,6 +64,10 @@ func (o *Opener) unchanged() bool {
 	if err != nil || !plainFolder(ai) || !os.SameFile(ai, o.abs) {
 		return false
 	}
+	if o.root.dir == o.path {
+		// The chosen path is already the real folder: the one look at it above is the look at both.
+		return os.SameFile(ai, o.real)
+	}
 	ri, err := os.Lstat(o.root.dir)
 	return err == nil && plainFolder(ri) && os.SameFile(ri, o.real)
 }
