@@ -508,3 +508,17 @@ open was dropped, duplicates were merged, and the dates of the original notes ar
 - Agents on Windows: editing files with Python text mode or some editors leaves CRLF in the working copy. Git stores LF, so
   commits are fine, but `TestGlossaDTSListsEveryFunctionAndNothingElse` fails on a CRLF working copy (it matches a line of
   exactly `}`). Make that test strip `\r`.
+
+### Personal copies and subscriptions (T95, T96, 14 December 2026)
+
+- T95: no e2e check yet. It needs a fake plugin with `books.file` and a personal-copy book: open the dialog, check the wording,
+  Escape means "Don't send", then "Forget books you allowed". The card shows only a count of allowed books, not a list.
+- T95: when the user accepts ADR 0025, fold the T95 addendum into its body (the body still says a personal copy never goes).
+- T96: the signed-in fields of `claude auth status --json` (`email`, `subscriptionType`) were not seen signed in; check them on a
+  signed-in computer. If they differ, the page still says "Signed in", without the account.
+- T96: the Codex commands (`codex login status`, `codex login`, `codex logout`) come from memory of Codex's docs and are tested
+  only against a fake. Check them against the current Codex docs.
+- T96: the real sign-in without a window was not run (the user's own sign-in must not be changed by a test). Try it by hand.
+  The coordinator turned off the "prompt left standing for 3 s means it needs a terminal" rule by default, because Claude Code may
+  show a paste-the-code line while it waits for the browser; the sign-in now ends when the tool exits, on Cancel, or after 5 minutes.
+- T96: no e2e check of the Model page; the e2e fake CLI reads stdin first, so it needs `auth` handling before one can be written.
