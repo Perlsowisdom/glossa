@@ -7,6 +7,8 @@ import (
 	"testing"
 )
 
+var round int
+
 // BenchmarkSyncFolderAPI is one round of what a sync does over the folder-sync plugin: a list, then 50 reads and 50 writes
 // through glossa.syncFolder. It measures the cost of each call opening and checking the chosen folder (T83).
 func BenchmarkSyncFolderAPI(b *testing.B) {
@@ -38,6 +40,7 @@ func BenchmarkSyncFolderAPI(b *testing.B) {
 	}
 	b.ResetTimer()
 	for n := 0; n < b.N; n++ {
+		round++ // the benchmark runs this function again with a bigger b.N: file names must not repeat, or create says "exists"
 		if _, err := tr.List(ctx, "dev"); err != nil {
 			b.Fatal(err)
 		}

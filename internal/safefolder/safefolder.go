@@ -117,12 +117,32 @@ func Within(root, p string) bool {
 // Resolve is the absolute path of rel in the folder. No folder on the way may be a link, and the nearest part
 // that exists must really be inside the folder. The last part may be a link: callers look at it themselves.
 func (r *Root) Resolve(rel string) (string, error) {
-	full, _, err := r.resolve(rel)
+	full, _, _, err := r.resolve(rel)
 	return full, err
 }
 
+// lastPart is what the walk in resolve saw of the target itself (the last part of the path), so a caller that needs to
+// know whether the target is there, and what it is, does not look at it a second time. checked is false when the walk
+// did not look at the target (the path names the folder itself); st is nil when the target is not there.
+type lastPart struct {
+	st      os.FileInfo
+	checked bool
+}
+
+// info is the target's os.Lstat: what the walk saw, or a fresh look when the walk did not reach the target. A target
+// that is not there gives an error that satisfies errors.Is(err, fs.ErrNotExist), as os.Lstat does.
+func (l lastPart) info(full string) (os.FileInfo, error) {
+	if !l.checked {
+		return os.Lstat(full)
+	}
+	if l.st == nil {
+		return nil, &fs.PathError{Op: "lstat", Path: full, Err: fs.ErrNotExist}
+	}
+	return l.st, nil
+}
+
 // resolve is Resolve, and also says whether every folder on the way to the target (down to its parent) was found, and
-// was an ordinary folder.
+// was an ordinary folder, and what it saw of the target itself.
 //
 // Why a walk of that kind may skip the EvalSymlinks probe: the folder (r.dir) is already fully resolved by Open, so it is
 // a real path. The walk then looked at each part below it with os.Lstat, which does not follow a link, and refused any
@@ -134,10 +154,10 @@ func (r *Root) Resolve(rel string) (string, error) {
 // normalises on Windows (case, 8.3 short names) never take a path out of the folder, and Within compares the names we
 // built ourselves from r.dir. The walk, like the probe, is a check at one moment: a part swapped for a link right after
 // it is not caught by either.
-func (r *Root) resolve(rel string) (full string, plain bool, err error) {
+func (r *Root) resolve(rel string) (full string, plain bool, last lastPart, err error) {
 	rel, err = CleanRel(rel)
 	if err != nil {
-		return "", false, err
+		return "", false, last, err
 	}
 	full = filepath.Join(r.dir, filepath.FromSlash(rel))
 	parts := strings.Split(rel, "/")
@@ -153,14 +173,18 @@ func (r *Root) resolve(rel string) (full string, plain bool, err error) {
 			if i < len(parts)-1 {
 				plain = false // a folder on the way is missing
 			}
+			last = lastPart{checked: true} // this part, or a folder above it, is not there: the target is not
 			break
 		}
 		if err != nil {
-			return "", false, err
+			return "", false, last, err
+		}
+		if i == len(parts)-1 {
+			last = lastPart{st: st, checked: true}
 		}
 		if i < len(parts)-1 {
 			if IsLink(st) {
-				return "", false, ErrLink
+				return "", false, last, ErrLink
 			}
 			if !st.IsDir() {
 				plain = false // something on the way is not a folder
@@ -168,19 +192,19 @@ func (r *Root) resolve(rel string) (full string, plain bool, err error) {
 		}
 	}
 	if plain {
-		return full, true, nil
+		return full, true, last, nil
 	}
 	probe := filepath.Dir(full)
 	for Within(r.dir, probe) {
 		real, err := filepath.EvalSymlinks(probe)
 		if err == nil {
 			if !Within(r.dir, real) {
-				return "", false, ErrOutside
+				return "", false, last, ErrOutside
 			}
 			break
 		}
 		if !errors.Is(err, fs.ErrNotExist) {
-			return "", false, err
+			return "", false, last, err
 		}
 		next := filepath.Dir(probe)
 		if next == probe {
@@ -188,18 +212,18 @@ func (r *Root) resolve(rel string) (full string, plain bool, err error) {
 		}
 		probe = next
 	}
-	return full, false, nil
+	return full, false, last, nil
 }
 
 // Write puts a file in the folder, making the folders it needs. It writes to a temporary file in the same
 // folder and renames it over the target, so a file is never left half written, and it refuses to write over
 // a link or anything that is not an ordinary file.
 func (r *Root) Write(rel string, data []byte) error {
-	full, existed, err := r.resolve(rel)
+	full, existed, last, err := r.resolve(rel)
 	if err != nil {
 		return err
 	}
-	if st, err := os.Lstat(full); err == nil && !st.Mode().IsRegular() {
+	if st, err := last.info(full); err == nil && !st.Mode().IsRegular() {
 		return ErrNotFile
 	}
 	dir := filepath.Dir(full)
@@ -231,7 +255,7 @@ func (r *Root) makeDirs(dir, rel string, existed bool) error {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return err
 	}
-	if _, _, err := r.resolve(rel); err != nil { // the folders exist now: check them again
+	if _, _, _, err := r.resolve(rel); err != nil { // the folders exist now: check them again
 		return err
 	}
 	if existed {

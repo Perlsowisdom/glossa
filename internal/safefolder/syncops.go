@@ -26,11 +26,11 @@ const tempPattern = ".tmp-*"
 
 // List returns what is directly inside a folder. Links are left out. A folder that is not there is empty.
 func (r *Root) List(rel string) ([]Entry, error) {
-	full, err := r.Resolve(rel)
+	full, _, last, err := r.resolve(rel)
 	if err != nil {
 		return nil, err
 	}
-	if st, err := os.Lstat(full); err == nil && IsLink(st) {
+	if st, err := last.info(full); err == nil && IsLink(st) {
 		return nil, ErrLink
 	}
 	des, err := os.ReadDir(full)
@@ -54,11 +54,11 @@ func (r *Root) List(rel string) ([]Entry, error) {
 
 // Read returns an ordinary file whole, or fs.ErrNotExist. A file over max bytes is refused before it is read.
 func (r *Root) Read(rel string, max int64) ([]byte, error) {
-	full, err := r.fileOnly(rel)
+	full, _, last, err := r.fileOnlyPlain(rel)
 	if err != nil {
 		return nil, err
 	}
-	st, err := os.Lstat(full)
+	st, err := last.info(full)
 	if err != nil {
 		return nil, err
 	}
@@ -73,18 +73,18 @@ func (r *Root) Read(rel string, max int64) ([]byte, error) {
 
 // fileOnly resolves a path that must name something inside the folder, never the folder itself.
 func (r *Root) fileOnly(rel string) (string, error) {
-	full, _, err := r.fileOnlyPlain(rel)
+	full, _, _, err := r.fileOnlyPlain(rel)
 	return full, err
 }
 
 // fileOnlyPlain is fileOnly, and also says whether every folder on the way was already there and an ordinary folder.
-func (r *Root) fileOnlyPlain(rel string) (string, bool, error) {
+func (r *Root) fileOnlyPlain(rel string) (string, bool, lastPart, error) {
 	clean, err := CleanRel(rel)
 	if err != nil {
-		return "", false, err
+		return "", false, lastPart{}, err
 	}
 	if clean == "" {
-		return "", false, ErrOutside
+		return "", false, lastPart{}, ErrOutside
 	}
 	return r.resolve(clean)
 }
@@ -92,11 +92,11 @@ func (r *Root) fileOnlyPlain(rel string) (string, bool, error) {
 // Create writes a new file all at once, through a temporary file renamed into place, so a reader never sees half
 // of it. It makes the folders it needs, and returns fs.ErrExist when anything is already there.
 func (r *Root) Create(rel string, data []byte) error {
-	full, existed, err := r.fileOnlyPlain(rel)
+	full, existed, last, err := r.fileOnlyPlain(rel)
 	if err != nil {
 		return err
 	}
-	if _, err := os.Lstat(full); err == nil {
+	if _, err := last.info(full); err == nil {
 		return fs.ErrExist
 	}
 	dir := filepath.Dir(full)
@@ -127,22 +127,22 @@ func (r *Root) Create(rel string, data []byte) error {
 // Replace renames an ordinary file to another name in the folder in one step, replacing an ordinary file already
 // there. fs.ErrNotExist when from is missing.
 func (r *Root) Replace(from, to string) error {
-	pf, err := r.fileOnly(from)
+	pf, _, lastFrom, err := r.fileOnlyPlain(from)
 	if err != nil {
 		return err
 	}
-	pt, err := r.fileOnly(to)
+	pt, _, lastTo, err := r.fileOnlyPlain(to)
 	if err != nil {
 		return err
 	}
-	st, err := os.Lstat(pf)
+	st, err := lastFrom.info(pf)
 	if err != nil {
 		return err
 	}
 	if !st.Mode().IsRegular() {
 		return ErrNotFile
 	}
-	if st, err := os.Lstat(pt); err == nil && !st.Mode().IsRegular() {
+	if st, err := lastTo.info(pt); err == nil && !st.Mode().IsRegular() {
 		return ErrNotFile
 	}
 	return os.Rename(pf, pt)
