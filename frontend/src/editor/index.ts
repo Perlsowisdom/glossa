@@ -81,6 +81,7 @@ export function createEditor(host: HTMLElement, opts: EditorOptions = {}): RichE
     blockKeys: () => editor.getEditorState().read(() => $getRoot().getChildren().map((n) => ({
       key: n.getKey(), level: $isHeadingNode(n) ? Number(n.getTag().slice(1)) : 0 }))),
     reveal: (key) => revealHeading(editor, key),
+    move: (key, before) => moveSection(editor, key, before),
     caretBlock: () => editor.getEditorState().read(() => topBlock()?.getKey() ?? null),
     caretHeading: () => caretHeading(editor),
     toolbar: bar.el,
