@@ -1,3 +1,5 @@
+| A reply from `net.fetch` | 8 MB, and 30 seconds |
+| A request body from handles (`bodyBytes`, `multipart`) | 96 MB, and the same 30 seconds for the whole request |
 # Writing a Glossa plugin
 
 This is the guide for people who write plugins (ADR 0017). A plugin adds a connection to another program or
@@ -213,7 +215,7 @@ glossa.items.list("note", { limit: 50 });   glossa.items.get("note", id);   glos
 glossa.items.create("note", { title, body, tags, passage });   glossa.items.update("note", id, { body });   glossa.items.passages(["Jn 3:16"]);
 glossa.items.annotations({ bookId });   glossa.items.placeAnnotations(set, { bookId });
 glossa.links.get(kind, id);  glossa.links.set(kind, id, { outsideId, fingerprint, extra });  glossa.links.list(kind, { prefix });  glossa.links.batch({ set: [...], remove: [...] });  glossa.links.remove(kind, id);
-glossa.net.fetch(url, { method, headers, body, waitOnLimit })   // resolves to { status, ok, headers, body }
+glossa.net.fetch(url, { method, headers, body, bodyBytes, multipart, waitOnLimit })   // resolves to { status, ok, headers, body }; body, bodyBytes (a handle) and multipart are exclusive
 glossa.folder.info();  glossa.folder.list(path);  glossa.folder.read(path);  glossa.folder.readBytes(path);  glossa.folder.write(path, text);
 glossa.net.download(url);  glossa.books.add({ file, name: "Title.epub", title, authors });   // file is a handle from download or readBytes
 glossa.syncFolder.list(dir);  glossa.syncFolder.read(name);  glossa.syncFolder.create(name, bytes);  glossa.syncFolder.replace(from, to);  glossa.syncFolder.remove(name);  glossa.syncFolder.removeAll(dir);   // a sync plugin only
@@ -266,8 +268,10 @@ through; Glossa shows any other failure as a problem in the plugin.
 **Large files.** Sync carries books and modules in pieces of 4 MB (at most 64 MB), too much to push through a JavaScript string. The
 contents of a file are therefore held by Glossa and the plugin gets a **handle** (`{ handle, size }`): `read` returns the one
 `glossa.syncFolder.read` gave, and `create` receives one to hand to `glossa.syncFolder.create`. A handle cannot be opened by the
-plugin, lasts for one call, and Glossa holds at most 8 of them and 256 MB for a plugin. A sync plugin that has to send bytes over the
-network cannot do so yet: `glossa.net.fetch` has text bodies only.
+plugin, lasts for one call, and Glossa holds at most 8 of them and 256 MB for a plugin. A plugin sends a handle's bytes over the network with
+`glossa.net.fetch(url, { method: "PUT", headers, bodyBytes: handle })`, or inside a multipart body Glossa writes
+(`multipart: { parts: [{ headers, text }, { headers, bytes: handle }] }`; it sets the boundary and `Content-Type`). Same hosts as any fetch, up to 96 MB
+in one request, and `body`, `bodyBytes` and `multipart` cannot be mixed. See ADR 0023.
 
 `plugins/foldersync/src/main.ts` is the whole of the built-in one and the smallest example.
 

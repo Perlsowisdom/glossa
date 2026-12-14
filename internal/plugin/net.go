@@ -26,14 +26,43 @@ type FetchInit struct {
 	Method  string            `json:"method"`
 	Headers map[string]string `json:"headers"`
 	Body    string            `json:"body"`
+	// BodyBytes: the whole body is the bytes behind this handle (net.download, folder.readBytes, the sync transport).
+	BodyBytes *Bytes `json:"bodyBytes"`
+	// Multipart: Glossa makes a multipart body from text parts and handle parts, and writes the boundary and Content-Type.
+	Multipart *MultipartBody `json:"multipart"`
 	// WaitOnLimit: when the service answers 429 (slow down), or 503 with a Retry-After, with a wait of up to 90 seconds, Glossa
 	// waits and asks again, up to 3 times and 100 seconds in all, then hands over the last reply as it is. A Backoff header
 	// (seconds) on an earlier reply is waited out before the next request to that host the same way; a Backoff too long to wait
 	// out is answered with a 429 and a Retry-After, without asking. A plugin has no timers.
 	WaitOnLimit bool `json:"waitOnLimit"`
 
-	wantBytes bool // glossa.net.download: the reply is a file, kept as bytes (FetchReply.raw) and never as text
+	bodyRaw   []byte   // BodyBytes resolved by the caller (apis.go) to the bytes Glossa holds
+	parts     []mpPart // Multipart resolved the same way
+	wantBytes bool     // glossa.net.download: the reply is a file, kept as bytes (FetchReply.raw) and never as text
 }
+
+// MultipartBody is a multipart request body that Glossa makes from text and held bytes.
+type MultipartBody struct {
+	Type     string          `json:"type"`     // "related" (default) or "form-data"
+	Boundary string          `json:"boundary"` // optional; made up when empty
+	Parts    []MultipartPart `json:"parts"`
+}
+
+// MultipartPart is one part: headers, and either text or the bytes behind a handle.
+type MultipartPart struct {
+	Headers map[string]string `json:"headers"`
+	Text    *string           `json:"text"`
+	Bytes   *Bytes            `json:"bytes"`
+}
+
+// mpPart is a part with its bytes resolved.
+type mpPart struct {
+	headers map[string]string
+	data    []byte
+}
+
+// maxUpload is the most one request may send from handles: the same as the most a download may hold.
+const maxUpload = maxHeldFile
 
 // Limits on waiting for a service that said to slow down.
 const (
@@ -204,6 +233,12 @@ func (c *netClient) fetch(ctx context.Context, rawURL string, in FetchInit) (Fet
 	if int64(len(in.Body)) > c.cfg.MaxRequest {
 		return FetchReply{}, errors.New("what was to be sent is too big")
 	}
+	if err := checkUpload(method, in); err != nil {
+		return FetchReply{}, err
+	}
+	if in.BodyBytes != nil && in.bodyRaw == nil || in.Multipart != nil && in.parts == nil {
+		return FetchReply{}, errors.New("the bytes to send were not looked up")
+	}
 	if target, ok := c.mapped[strings.ToLower(u.Hostname())]; ok && u.Scheme == "https" {
 		u.Scheme, u.Host = "http", target // a test points a declared host at a program on this computer
 	} else if u.Scheme == "http" {
@@ -288,9 +323,20 @@ func (c *netClient) once(ctx context.Context, method string, u *url.URL, in Fetc
 	if in.Body != "" {
 		body = strings.NewReader(in.Body)
 	}
+	newBody, size, ctype, err := uploadBody(in)
+	if err != nil {
+		return FetchReply{}, err
+	}
+	if newBody != nil {
+		body = newBody()
+	}
 	req, err := http.NewRequestWithContext(ctx, method, u.String(), body)
 	if err != nil {
 		return FetchReply{}, errors.New("that is not a web address")
+	}
+	if newBody != nil {
+		req.ContentLength = size
+		req.GetBody = func() (io.ReadCloser, error) { return io.NopCloser(newBody()), nil }
 	}
 	for k, v := range in.Headers {
 		switch strings.ToLower(k) {
@@ -303,6 +349,9 @@ func (c *netClient) once(ctx context.Context, method string, u *url.URL, in Fetc
 		req.Header.Set(k, v)
 	}
 	req.Header.Set("User-Agent", "Glossa/"+c.version)
+	if ctype != "" {
+		req.Header.Set("Content-Type", ctype) // Glossa writes the boundary, so it also writes this
+	}
 	if err := c.lim.wait(ctx); err != nil {
 		return FetchReply{}, err
 	}

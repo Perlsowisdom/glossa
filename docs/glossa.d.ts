@@ -450,6 +450,12 @@ interface FetchOptions {
   headers?: Record<string, string>;
   /** Text to send. */
   body?: string;
+  /** The whole body is this handle's bytes (from net.download, folder.readBytes, syncFolder.read or a sync transport chunk), read from Glossa's copy in pieces
+   *  and never as a string. Up to 96 MB. Set `Content-Type` in `headers`. Not with `body` or `multipart`; not with GET or HEAD. */
+  bodyBytes?: SyncBytes;
+  /** A multipart body Glossa writes from text parts and handle parts (for example Google Drive's metadata part, then the file part). Glossa writes the
+   *  boundary and the `Content-Type` header (`multipart/related` unless `type` says otherwise). Up to 16 parts and 96 MB of data. Not with `body` or `bodyBytes`. */
+  multipart?: { type?: "related" | "form-data" | "mixed"; boundary?: string; parts: Array<{ headers?: Record<string, string>; text?: string; bytes?: SyncBytes }> };
   /** When the service answers 429 (slow down) with a Retry-After of up to 90 seconds, Glossa waits and asks again, up to 3 times
    *  and 100 seconds in all, and then gives you the last reply as it is. A plugin has no timers, so this is how it waits. */
   waitOnLimit?: boolean;
@@ -466,7 +472,7 @@ interface FetchReply {
 }
 
 interface GlossaNet {
-  /** HTTPS to a declared host only. Plain http only to 127.0.0.1 or localhost on a declared port. */
+  /** HTTPS to a declared host only. Plain http only to 127.0.0.1 or localhost on a declared port. Send a file with `bodyBytes` or `multipart`. */
   fetch(url: string, options?: FetchOptions): Promise<FetchReply>;
   /** A GET for a file: `bytes` is a handle to it (up to 96 MB, until the call ends), when the status is 200 to 299. */
   download(url: string, options?: { headers?: Record<string, string> }): Promise<{ status: number; ok: boolean; headers: Record<string, string>; bytes: SyncBytes | null }>;
