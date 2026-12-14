@@ -330,9 +330,9 @@ Built in the plugin's `sync()` and `resolve()`, on the shared runner from T48.
   calls. The menu says "Send to Any" for a linked item too. The page picker is two forms (search words, then the page) in place
   of one list with a search box and "Show more". Import lists plain pages only.
 
-## Addendum, 2 December 2026: what T50a decided (Proposed)
+## Addendum, 2 December 2026: what T50a decided (Accepted)
 
-Status: Proposed. It records what the second plugin (Readwise, T50a) needed from the host, and how people move over. The Go
+Status: Accepted (accepted by the user on 13 December 2026). It records what the second plugin (Readwise, T50a) needed from the host, and how people move over. The Go
 connection and its card stay until T50b.
 
 ### What the host gained (step 1)
@@ -395,9 +395,9 @@ never overwrites or displaces a link the plugin already has, and the marker is w
 devices. `readwise_sources` and `readwise_highlights` stay, unused, for one release. Settings → Connections no longer lists a
 connection once a plugin with its id is installed.
 
-## Addendum, 2 December 2026: what T51a decided (Proposed)
+## Addendum, 2 December 2026: what T51a decided (Accepted)
 
-Status: Proposed. It records what the third plugin (Obsidian, T51a) needed from the host, and how people move over. The Go
+Status: Accepted (accepted by the user on 13 December 2026). It records what the third plugin (Obsidian, T51a) needed from the host, and how people move over. The Go
 connection and its card stay until T51b.
 
 ### What the host gained (step 1)
@@ -457,7 +457,7 @@ connection was on. It never overwrites or displaces a link the plugin already ha
 twice, and `obsidian_links` stays, unused, for one release. Settings → Connections already hides a connection once a plugin with its
 id is installed.
 
-## Addendum, 2 December 2026: what T52a decided (Proposed)
+## Addendum, 2 December 2026: what T52a decided (Accepted)
 
 T52a is the first half of step 5 of the order of work: the `sync` kind, folder sync as the built-in sync plugin, and moving people over. T52b removes what the core no longer needs and updates Settings → Sync and the docs.
 
@@ -500,7 +500,7 @@ The cost of this design: a sync plugin that must put bytes on the network cannot
 - Settings → Privacy lists only `connection` plugins; a sync plugin that uses the network will need to be listed there when one exists. The kind badge for `sync` is "Sync".
 - `docs/plugins.md` and `docs/glossa.d.ts` document the kind, the permission and `glossa.syncFolder` (done here); `docs/glossa.d.ts` is checked against the glossa object by a test.
 
-## Addendum, 3 December 2026: what T53a decided (Proposed)
+## Addendum, 3 December 2026: what T53a decided (Accepted)
 
 T53a is the first half of step 6 of the order of work: the assistant writes plugins and themes as drafts. T53b writes the docs and the help text.
 
@@ -526,7 +526,7 @@ It takes the draft's files and returns plain findings: it writes them to a tempo
 
 The trigger and why; the draft format; that a check is the install check plus `Lint`; the limits; that the guide is a tool result the person can open; where Save as and Install draft go; and that the assistant only writes drafts.
 
-## Addendum, 3 December 2026: what T54a decided (Proposed)
+## Addendum, 3 December 2026: what T54a decided (Accepted)
 
 T54a is the first part of the store (step 7 of the order of work): the store's core in Glossa and the contents of the store repository. T63a builds the plugin manager screens, including Browse, on top of it; Settings → Plugins has one plain "Browse plugins and themes" button until then.
 
@@ -572,7 +572,7 @@ The list in `allowed-licences.json` is a proposal, permissive licences only: MIT
 - Call `store.index` only when Browse is opened. Show `skipped` if you want to; show `needs_newer_glossa` as a reason Install is not offered.
 - Errors have the codes `store_unavailable` (no network, bad answer, list too big or in a newer format), `store_mismatch` (size, hash, id, kind, version or permissions differ) and `store_changed` (the listing changed after the person looked); all carry plain sentences.
 
-## Addendum, 3 December 2026: what T63a decided (Proposed)
+## Addendum, 3 December 2026: what T63a decided (Accepted)
 
 T63a turns Settings → Plugins into the manager the user asked for ("plugin management like Obsidian's"). The store (T54a) is unchanged.
 
@@ -594,9 +594,9 @@ T63a turns Settings → Plugins into the manager the user asked for ("plugin man
 
 The master switch and what it stops; Installed, its search and the group of included plugins with Add back; a plugin's own page and where it is in Settings; Browse, its details view and the one line about fetching; that Update appears after Browse has been opened; and `plugin.all_off` for the command reference.
 
-## Addendum, 4 December 2026: what T55a decided (Proposed)
+## Addendum, 4 December 2026: what T55a decided (Accepted)
 
-Status: Proposed. It records how Zotero became a plugin (T55a) and what the host gained to make that possible: the `cite` permission. The Go
+Status: Accepted (accepted by the user on 13 December 2026). It records how Zotero became a plugin (T55a) and what the host gained to make that possible: the `cite` permission. The Go
 connection and its card stay until T55b. ADR 0017 said: "The citation engine and styles stay in the core; the plugin supplies sources to it
 through a `cite` permission, so other reference managers could do the same."
 
@@ -664,9 +664,9 @@ frontend (`connectwords.ts`, `connectionstate.ts`, `connectionentries.ts`) and t
 `cite_items` and the migration (for one more release). Document: `privacy.md` (Zotero section), the plugin README, `e2e-scope.md`, `followups.md`
 (the `SourcePrefixes` follow-up and group libraries).
 
-## Addendum, 4 December 2026: what T57a decided about highlights (Proposed)
+## Addendum, 4 December 2026: what T57a decided about highlights (Accepted)
 
-Status: Proposed. ADR 0018 said plugins with `items.read` get highlights in Readium's shape and plugins with `items.write` can hand Glossa
+Status: Accepted (accepted by the user on 13 December 2026). ADR 0018 said plugins with `items.read` get highlights in Readium's shape and plugins with `items.write` can hand Glossa
 annotations to place. This records the two calls (`docs/glossa.d.ts`); `apiVersion` stays 1, because they are additions.
 
 - **`glossa.items.annotations({ bookId })` or `({ bible })`** (`items.read` or `items.write`) returns `{ set, count, quotesLeftOut }`: the same Readium
@@ -687,9 +687,9 @@ annotations to place. This records the two calls (`docs/glossa.d.ts`); `apiVersi
 - **Tests.** A plugin can place but not delete (`TestAPluginCanPlaceHighlightsButNeverDeleteOrWriteRows`), and the existing allow-list test still
   refuses any command with delete, restore or purge in it.
 
-## Addendum, 4 December 2026: what T56a decided (Proposed)
+## Addendum, 4 December 2026: what T56a decided (Accepted)
 
-Status: Proposed. It records what the Calibre plugin (T56a) needed from the host. ADR 0017 stays Proposed for this part until the user approves it. `apiVersion` stays 1:
+Status: Accepted (accepted by the user on 13 December 2026). It records what the Calibre plugin (T56a) needed from the host. `apiVersion` stays 1:
 everything here is an addition. T56b writes the documents.
 
 ### What the host gained
@@ -742,9 +742,9 @@ everything here is an addition. T56b writes the documents.
 - The documents (`docs/plugins.md`, `docs/glossa.d.ts`) are near the assistant guide's 48 KB cap (about 230 bytes of headroom): write compactly or shorten
   elsewhere, and run `TestTheGuideLoadsOnlyWhenAskedAndStaysSmall`.
 
-## Addendum, 9 December 2026: reading text and opening places, T67a (Proposed)
+## Addendum, 9 December 2026: reading text and opening places, T67a (Accepted)
 
-Status: Proposed, with the rest of this ADR. `apiVersion` stays 1: both are additions.
+Status: Accepted (accepted by the user on 13 December 2026). `apiVersion` stays 1: both are additions.
 
 - **`text.read` and `glossa.text.passage(ref, { bible? })`, `glossa.text.book(bookId, { section?, query? })`.** A plugin reads Bible and book text only after the result
   has passed `assistant.TextGate`, the licence gate MCP and the local API use. `internal/plugin` cannot import `internal/assistant` (the assistant imports the plugin
@@ -754,9 +754,9 @@ Status: Proposed, with the rest of this ADR. `apiVersion` stays 1: both are addi
 - **`glossa.ui.open(target)`**, no permission. It goes through the local API's open (`localapi.Service.OpenPlace`: the same checks of references and ids, the same event),
   not a second route, and only while the person is using the plugin (the rule `ui.dialog` follows), so a plugin cannot move the window by itself.
 
-## Addendum, 9 December 2026: reading position, reading time and highlight places, T68a (Proposed)
+## Addendum, 9 December 2026: reading position, reading time and highlight places, T68a (Accepted)
 
-Status: Proposed, with the rest of this ADR. `apiVersion` stays 1: all of it is additions. It gives a plugin what a reading-app plugin such as BookFusion's needs and nothing
+Status: Accepted (accepted by the user on 13 December 2026). `apiVersion` stays 1: all of it is additions. It gives a plugin what a reading-app plugin such as BookFusion's needs and nothing
 BookFusion-specific. The host-side facts are in `docs/plugins.md` ("Reading position and time") and `docs/glossa.d.ts`.
 
 - **Highlight places.** `items.annotations` gives each EPUB highlight a `glossa:ChapterSelector` (`spine`, 0-based, and `startOffset`/`endOffset`) and each PDF highlight a
@@ -788,9 +788,9 @@ BookFusion-specific. The host-side facts are in `docs/plugins.md` ("Reading posi
 - Positions are 0-based for chapters and pages, as BookFusion's `chapter_index` is.
 - `readingChanged` may arrive while a sync is running; keep the plugin's own once-a-minute rule too (it is cheap).
 
-## Addendum, 9 December 2026: the BookFusion plugin and `highlights.edit`, T68b (Proposed)
+## Addendum, 9 December 2026: the BookFusion plugin and `highlights.edit`, T68b (Accepted)
 
-Status: Proposed, with the rest of this ADR. `apiVersion` stays 1.
+Status: Accepted (accepted by the user on 13 December 2026). `apiVersion` stays 1.
 
 - **A new permission, `highlights.edit`** ("Change the colour and the note of your highlights, and move a highlight to the bin, where you can bring it back. It can't erase one for good."). T68a gave
   a plugin `items.placeAnnotations`, which only adds, so a plugin could not keep a highlight's colour or note in step with another app, or follow a delete. `items.changeHighlight(id, { style, note })` and
