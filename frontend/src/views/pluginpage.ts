@@ -31,15 +31,20 @@ export function pluginPage(id: string, host: PluginHost): { el: HTMLElement; sho
   const title = h("h2", { tabindex: "-1" }, id);
   const el = h("section", { class: "settings-section", "data-plugin-page": id }, title, msg.el, attention, body);
 
+  // Several things redraw the page at once (a button, a saved key, the page opening). Only the newest draw may
+  // put its result on screen, or an older one that read the plugin before a change could land last and show stale values.
+  let drawn = 0;
   async function show() {
+    const mine = ++drawn;
     let list: PluginList;
     let syncs: SyncInfo[] = [];
     try {
       list = await run<PluginList>("plugin.list");
       syncs = await run<SyncInfo[]>("connect.sync.list").catch(() => []);
     } catch (e) {
-      return msg.error(e);
+      return mine === drawn ? msg.error(e) : undefined;
     }
+    if (mine !== drawn) return;
     const p = list.installed.find((x) => x.id === id);
     if (!p) {
       host.changed();
