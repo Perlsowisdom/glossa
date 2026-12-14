@@ -100,11 +100,11 @@ export default [
       await shot1536(t, "t48-install-1536x816.png");
       // Cancelling installs nothing.
       await dlg.getByRole("button", { name: "Cancel" }).click();
-      t.assert.equal((await app.run("plugin.list")).installed.length, 0);
+      t.assert.equal((await app.run("plugin.list")).installed.length, 0, "cancelling the install screen installs nothing");
       const card = await installFixture(t);
       t.assert.ok((await card.innerText()).includes("Not reviewed"), "the card says Not reviewed");
       t.assert.equal(await card.getByRole("switch", { name: /Use Fixture connection/ }).isChecked(), false, "off after install");
-      t.assert.equal((await app.run("plugin.list")).installed[0].enabled, false);
+      t.assert.equal((await app.run("plugin.list")).installed[0]?.enabled, false, "plugin.list says the fixture is installed and off");
       t.assert.equal(await card.locator(".plugin-settings").count(), 0, "no settings card while it is off");
       await t.shot("t48-install-1536x816.png");
       await t.app.resize(800, 800);
@@ -127,7 +127,14 @@ export default [
       t.assert.ok(!(await app.log()).includes("fixture-secret-key"), "the key is in the app's output");
       await settings.locator("select[data-field=mode]").selectOption("full");
       await page.waitForFunction(() => document.querySelector("select[data-field=mode]")?.value === "full");
-      t.assert.equal((await app.run("plugin.card", { id: ID })).fields.find((f) => f.id === "mode").value, "full");
+      // The select shows "full" the moment it is chosen; the app saves it a moment later, so wait for the saved value.
+      let saved;
+      for (const deadline = Date.now() + 10000; Date.now() < deadline;) {
+        saved = (await app.run("plugin.card", { id: ID })).fields.find((f) => f.id === "mode")?.value;
+        if (saved === "full") break;
+        await page.waitForTimeout(100);
+      }
+      t.assert.equal(saved, "full", "plugin.card reports the mode field as full after choosing it");
       await shot1536(t, "t48-card-1536x816.png");
     },
   },
