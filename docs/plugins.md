@@ -361,7 +361,7 @@ Privacy shows it.
 
 Detail on single calls that `glossa.d.ts` also says in its comments, and how the install check works.
 
-- `net.fetch` sets `User-Agent: Glossa/<version>`. With `waitOnLimit: true`, a 429 with a `Retry-After` of up to 90 seconds makes Glossa wait and ask again
+- `net.fetch` sets `User-Agent: Glossa/<version>`. With `waitOnLimit: true`, a 429, a 503 with a `Retry-After`, or a 403 whose JSON error reason is `rateLimitExceeded` or `userRateLimitExceeded` (Google's way; any other 403 is returned at once), with a wait of up to 90 seconds (60 if none is named), makes Glossa wait and ask again
   (3 times, 100 seconds at most) before handing over the last reply, because a plugin has no timers. HTTPS goes only to the declared hosts, a redirect may not
   leave them, and a host name that points at this computer or a private network is refused.
 - `items.annotations({ bookId })` (or `{ bible }`) gives a book's or a Bible's highlights as a Readium Annotations set (`items.read`); `items.placeAnnotations(set, { bookId })`

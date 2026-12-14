@@ -460,8 +460,10 @@ interface FetchOptions {
   /** A multipart body Glossa writes from text parts and handle parts (for example Google Drive's metadata part, then the file part). Glossa writes the
    *  boundary and the `Content-Type` header (`multipart/related` unless `type` says otherwise). Up to 16 parts and 96 MB of data. Not with `body` or `bodyBytes`. */
   multipart?: { type?: "related" | "form-data" | "mixed"; boundary?: string; parts: Array<{ headers?: Record<string, string>; text?: string; bytes?: SyncBytes }> };
-  /** When the service answers 429 (slow down) with a Retry-After of up to 90 seconds, Glossa waits and asks again, up to 3 times
-   *  and 100 seconds in all, and then gives you the last reply as it is. A plugin has no timers, so this is how it waits. */
+  /** When the service answers 429 (slow down), 503 with a Retry-After, or 403 with a JSON error reason of `rateLimitExceeded` or
+   *  `userRateLimitExceeded` (Google's way), with a wait of up to 90 seconds (60 when none is named), Glossa waits and asks again, up to
+   *  3 times and 100 seconds in all, and then gives you the last reply as it is. Any other 403 is returned at once. A plugin has no
+   *  timers, so this is how it waits. */
   waitOnLimit?: boolean;
   /** Send the request signed in: Glossa adds `Authorization: Bearer ...` from the plugin's sign-in (glossa.auth), refreshing the access token first when it has
    *  run out, and once more after a 401. You never see the token, and an Authorization header you set is dropped. Needs auth:oauth, a signed-in plugin, and an
