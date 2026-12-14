@@ -60,9 +60,21 @@ func syncPluginWith(t *testing.T, code string, folder string, perms ...string) *
 }
 
 func TestTheAdapterMeansWhatTheTransportMeans(t *testing.T) {
-	ctx := context.Background()
 	dir := t.TempDir()
-	tr := NewSyncTransport(foldersyncRuntime(t, dir))
+	checkTransportMeaning(t, NewSyncTransport(foldersyncRuntime(t, dir)))
+	if _, err := os.Stat(filepath.Join(dir, transport.RootName, "dev")); !os.IsNotExist(err) {
+		t.Fatal("folder not removed")
+	}
+	if _, err := os.Stat(filepath.Join(dir, transport.RootName)); err != nil {
+		t.Fatal("the sync folder itself went")
+	}
+}
+
+// checkTransportMeaning is the check every sync transport passes, whatever it keeps the files in: the folder-sync plugin, and the
+// Google Drive plugin over a fake Drive.
+func checkTransportMeaning(t *testing.T, tr transport.Transport) {
+	t.Helper()
+	ctx := context.Background()
 	if es, err := tr.List(ctx, ""); err != nil || len(es) != 0 {
 		t.Fatalf("empty list = %v, %v", es, err)
 	}
@@ -101,11 +113,8 @@ func TestTheAdapterMeansWhatTheTransportMeans(t *testing.T) {
 	if err := tr.RemoveAll(ctx, "dev"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := os.Stat(filepath.Join(dir, transport.RootName, "dev")); !os.IsNotExist(err) {
-		t.Fatal("folder not removed")
-	}
-	if _, err := os.Stat(filepath.Join(dir, transport.RootName)); err != nil {
-		t.Fatal("the sync folder itself went")
+	if es, err := tr.List(ctx, "dev"); err != nil || len(es) != 0 {
+		t.Fatalf("list of a removed folder = %v, %v", es, err)
 	}
 }
 

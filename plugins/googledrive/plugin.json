@@ -1,0 +1,46 @@
+{
+  "id": "googledrive",
+  "name": "Google Drive sync",
+  "version": "1.0.0",
+  "author": "Glossa",
+  "licence": "MIT OR Apache-2.0",
+  "minGlossa": "0.7.0",
+  "apiVersion": 1,
+  "kind": "sync",
+  "main": "main.js",
+  "description": "Keeps Glossa's encrypted sync files in a “Glossa Sync” folder in your own Google Drive, through your own Google client. Glossa can see only the files it makes there.",
+  "sends": "Glossa talks only to Google, after you sign in on Google's own page (it never sees your Google password). It makes, reads, replaces and moves to the Drive bin Glossa's own encrypted sync files in a “Glossa Sync” folder, and nothing else in your Drive. Google never sees your notes or your sync password: the files are encrypted before they leave Glossa.",
+  "permissions": ["auth:oauth", "net:www.googleapis.com", "net:oauth2.googleapis.com", "settings", "secret"],
+  "oauth": {
+    "provider": "Google",
+    "authUrl": "https://accounts.google.com/o/oauth2/v2/auth",
+    "tokenUrl": "https://oauth2.googleapis.com/token",
+    "revokeUrl": "https://oauth2.googleapis.com/revoke",
+    "scopes": ["https://www.googleapis.com/auth/drive.file"],
+    "apiHosts": ["www.googleapis.com"],
+    "clientIdField": "clientId",
+    "clientSecretField": "clientSecret"
+  },
+  "settings": {
+    "fields": [
+      {
+        "id": "clientId",
+        "type": "text",
+        "label": "Your Google client ID",
+        "help": "From the Google client you make for yourself (press “Setup guide”). It ends in apps.googleusercontent.com. Use the same client on every device."
+      },
+      {
+        "id": "clientSecret",
+        "type": "secret",
+        "label": "Your Google client secret",
+        "help": "From the same page as the client ID. Kept in this computer's password store."
+      },
+      { "id": "lastError", "type": "text", "label": "What went wrong last time", "hidden": true }
+    ],
+    "buttons": [
+      { "id": "signin", "label": "Sign in to Google", "when": "notReady" },
+      { "id": "signout", "label": "Sign out", "when": "ready" },
+      { "id": "guide", "label": "Setup guide" }
+    ]
+  }
+}

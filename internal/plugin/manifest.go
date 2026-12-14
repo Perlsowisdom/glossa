@@ -34,7 +34,7 @@ const (
 )
 
 // BuiltInIDs are the ids of the plugins that ship with Glossa (ADR 0017). Only those plugins may use them.
-var BuiltInIDs = []string{"any", "readwise", "obsidian", "zotero", "calibre", "bookfusion", "sync", "foldersync"}
+var BuiltInIDs = []string{"any", "readwise", "obsidian", "zotero", "calibre", "bookfusion", "sync", "foldersync", "googledrive"}
 
 // Menu is one entry a plugin adds to Glossa's menus.
 type Menu struct {

@@ -483,3 +483,13 @@ open was dropped, duplicates were merged, and the dates of the original notes ar
 - Resumable uploads are not done. Drive's multipart size limit is unchecked (not read from Google's documentation).
 - The held copy of a file is in memory (up to 96 MB, 8 handles); only the sending is streamed. A very slow connection hits the 30 second request limit on large files.
 - T85a part (a), a typed server address (`net:ask`), still waits until OPDS or WebDAV is chosen.
+
+### Google Drive plugin (T85g2, 14 December 2026)
+
+- Not yet tried against real Google Drive: check that a rename keeps the `modifiedTime` the plugin sets, whether a 429 carries
+  Retry-After, whether Drive answers 404 under a trashed parent, and whether the "unverified app" screen shows for a personal
+  `drive.file` client. Try it by hand with a real client before accepting ADR 0024.
+- A 403 `rateLimitExceeded` is retried at once (plugins have no timers). Treat it as slow-down in `net.go` so the back-off waits.
+- A request is capped at 30 s, so a large chunk on a slow uplink may fail; consider a longer limit for uploads.
+- Run the whole `internal/sync` engine suite against the fake Drive (a third transport mode); move the fake into a shared package.
+- "Add a book from Google Drive" (files the person picks) is not built.
