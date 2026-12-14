@@ -496,7 +496,8 @@ interface GlossaBooks {
     series?: string; seriesNo?: string; language?: string }): Promise<{ bookId: string; added: boolean; alreadyThere: boolean }>;
   // guide:skip (sending a book's file: the assistant's guide leaves it out to stay small; see docs/plugins.md)
   /** The original file of a library book, as a handle for `net.fetch` (`bodyBytes`, `multipart`); the plugin cannot read it. Needs books.file.
-   *  Throws a plain error for a personal copy, a book whose licence does not let a copy leave the computer, anything that is not a book file in the
+   *  A personal copy whose licence allows keeping a copy goes only after the person confirms in a dialog Glossa draws (T95): `e.code` is `"needs_confirmation"` when nobody was there to ask
+   *  (a sync run, a command) and `"declined"` when the person said no; neither says which book. Throws a plain error for a book whose licence does not let a copy leave the computer, anything that is not a book file in the
    *  library (a Bible module, a note), a file over 96 MB, and when 8 handles are already held (ADR 0025). */
   file(bookId: string): Promise<{ file: SyncBytes; name: string; size: number; format: string }>;
   // guide:end

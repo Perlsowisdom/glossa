@@ -47,7 +47,7 @@ func applyPolicy(r *command.Registry) {
 		"app.*", "assistant.*", "problems.*", "connect.*",
 		// Pictures are the interface's: other apps see a note's picture as [picture: caption] and never its bytes.
 		"picture.*",
-		"plugin.invoke", "plugin.reply", "plugin.menu",
+		"plugin.invoke", "plugin.reply", "plugin.menu", "plugin.forget_files",
 		// A model must not install plugins or turn them on or off for the person: the install screen is
 		// where they see what a plugin asks for.
 		"plugin.install", "plugin.enable", "plugin.disable", "plugin.all_off", "plugin.add_back",

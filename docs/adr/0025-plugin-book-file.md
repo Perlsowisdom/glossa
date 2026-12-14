@@ -44,3 +44,30 @@ With no licence check wired in (nothing gives the manager one), there is no file
 - The person decides, book by book, by setting the licence (My own work, Public domain, Free to share). A purchased book never leaves, even to the person's own cloud account.
 - A person who wants their own purchased books in their own cloud has no way to do it through a plugin. Allowing it, with a per-book confirmation by the person, would be a later decision.
 - The permission is plain to see on the install screen and in updates; nothing else about the licence gate, the install screen or plugin limits changes.
+
+## Addendum: Personal copies with confirmation (T95)
+
+Status: Proposed. Decided by the user on 14 December 2026 ("Yes, with confirmation"); not accepted until the user accepts it. This replaces the rule above that a personal copy never goes,
+and the last consequence above (no way to send a purchased book to the person's own cloud). Nothing else in this ADR changes.
+
+**The rule.**
+
+1. A book with a shareable licence (public domain, free to share, own work) goes as before, with no question.
+2. A personal copy (a personal purchase, an unknown licence, "open, other" with sharing off) goes only if its licence allows keeping a copy (`store_allowed`) and sets no export limit,
+   and only after the person confirms. A licence that forbids keeping a copy, or that limits how much may be copied out, is refused as before, with no question.
+3. Only a book the person imported counts, as above. A Bible module, CCEL or STEPBible data, a note or a sermon is refused whatever the person answers.
+
+**The confirmation.** Glossa's interface draws it. It is not a `ui.dialog`, so a plugin can neither draw nor word it: Glossa makes the question from the book's title, the plugin's name and
+the hosts the plugin declared with `net:`, and says: "This is your personal copy. Send it only to your own account. Glossa can't check where it ends up." The buttons are **Send this
+time**, **Always for this book with <plugin>** and **Don't send**. Don't send is the default, and what Escape and any unclear answer mean. Glossa cannot see where the plugin's service
+puts the file, and the wording says so.
+
+**Always.** It is kept per book and plugin, as a per-device setting in the library file (`plugin.device.books-file/<plugin>`, apart from the plugin's own settings, which the plugin
+can write). It does not sync to other devices, because a yes given on one computer is not a yes for another. The plugin's settings card has "Forget books you allowed", and removing the
+plugin forgets them.
+
+**When it is asked.** Only while the person is using the plugin (a menu entry or button they pressed), as `ui.open` and `auth.signIn` require. A sync run at start-up, or a call the person
+did not start, gets the error code `needs_confirmation` and no dialog, unless Always was given for that book. If the person says no, the code is `declined`. The licence is read again
+after the answer, since it may have changed while the dialog was open; Always does not skip that check. Errors carry no title and nothing beyond what this ADR already gave.
+
+**Install screen.** The `books.file` line now says a personal copy goes only after Glossa asks, and never if its licence forbids keeping a copy.

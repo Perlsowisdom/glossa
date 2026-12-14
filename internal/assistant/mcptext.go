@@ -11,6 +11,7 @@ import (
 	"github.com/Perlsowisdom/glossa/internal/command"
 	"github.com/Perlsowisdom/glossa/internal/licence"
 	"github.com/Perlsowisdom/glossa/internal/mcp"
+	"github.com/Perlsowisdom/glossa/internal/plugin"
 )
 
 // textGates are the commands marked as returning book or Bible text (command.MarkText) that run_command
@@ -85,6 +86,11 @@ func BookFileGate(reg *command.Registry, env *command.Env) func(ctx context.Cont
 			title = itemID
 		}
 		if g := d.Gate.File(title, l); g.Refused {
+			// A personal copy that may be kept, with no limit on copying it out, goes only if the person confirms (ADR 0025, T95):
+			// the plugin host asks. Everything else that is refused stays refused, with no question.
+			if Personal(l) && l.Store && l.Export == nil {
+				return &plugin.PersonalCopyError{Title: title, Reason: errors.New(g.Notice)}
+			}
 			return errors.New(g.Notice)
 		}
 		return nil

@@ -289,6 +289,7 @@ func (m *Manager) services(e entry, env *command.Env) *Services {
 		st := StoreSettings{Store: env.Store}
 		svc.Settings, svc.Folder = st, managerFolder{m, st}
 		svc.Links = StoreLinks{Store: env.Store}
+		svc.FileAllow = StoreFileAllow{Store: env.Store}
 		if m.reg != nil {
 			svc.Items = registryItems{m.reg, env}
 			into := m.BooksInto

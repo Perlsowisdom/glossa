@@ -34,11 +34,15 @@ type Services struct {
 	Books     Books
 	Text      Text
 	BookFiles BookFiles
-	Links     Links
-	Settings  Settings
-	Secret    Secret
-	Folder    Folder
-	Net       NetConfig
+	// FileAllow remembers the personal copies the person said "Always" to (books.file). Without it every personal copy is asked about.
+	FileAllow FileAllow
+	// ConfirmFile answers the confirmation about a personal copy instead of the person (tests only). It returns a Choice.
+	ConfirmFile func(ctx context.Context, req ConfirmRequest) string
+	Links       Links
+	Settings    Settings
+	Secret      Secret
+	Folder      Folder
+	Net         NetConfig
 }
 
 // logf logs one line with any secret taken out of it.

@@ -91,6 +91,7 @@ type Runtime struct {
 	active *Invocation
 	dlg    map[int]dialogWaiter
 	dlgID  int
+	cfm    map[int]chan string // confirmations waiting for the person (bookfile_confirm.go)
 }
 
 type dialogWaiter struct {
@@ -382,11 +383,12 @@ func (r *Runtime) person() *Invocation {
 
 // Event is something that happens during a call.
 type Event struct {
-	Kind   string          // "notice", "dialog" or "done"
-	Text   string          // the notice
-	Dialog *DialogRequest  // a question for the person
-	Result json.RawMessage // what the handler returned, for "done"
-	Err    error           // set with "done" when the handler failed
+	Kind    string          // "notice", "dialog", "confirm" or "done"
+	Text    string          // the notice
+	Dialog  *DialogRequest  // a question for the person
+	Confirm *ConfirmRequest // Glossa's own question about a personal copy (books.file)
+	Result  json.RawMessage // what the handler returned, for "done"
+	Err     error           // set with "done" when the handler failed
 }
 
 // Invocation is one call of a handler. The caller reads its events with Next until "done".

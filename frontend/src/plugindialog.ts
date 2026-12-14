@@ -21,6 +21,7 @@ export interface DialogSpec { title: string; intro?: string; fields: DialogField
 export interface PluginCall {
   call?: string;
   dialog?: { id: number; spec: DialogSpec };
+  confirm?: { id: number; book: string; plugin: string; hosts: string[] };
   notices: string[];
   done: boolean;
   result?: unknown;
