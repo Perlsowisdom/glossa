@@ -381,7 +381,7 @@ func (s *service) freeItems(ctx context.Context, env *command.Env) []FreeItem {
 				} `json:"licence"`
 			} `json:"items"`
 		}
-		if err := s.call(ctx, env, "bible.available", map[string]any{"kind": kind, "supported": true, "limit": 100000}, &res); err != nil {
+		if err := s.call(ctx, env, "bible.available", map[string]any{"kind": kind, "supported": true, "limit": 100000, "include_duplicates": true}, &res); err != nil {
 			break
 		}
 		for _, it := range res.Items {
