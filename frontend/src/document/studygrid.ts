@@ -278,7 +278,7 @@ export function studyGrid(o: StudyGridOptions) {
 
     // The tabs are drawn again on every change; the keyboard stays on the one it was on.
     const f = document.activeElement as HTMLElement | null;
-    const keep = f && ui.tabs.contains(f) ? (f.dataset.ver ? `[data-ver="${f.dataset.ver}"]` : f.dataset.pass ? `[data-pass="${f.dataset.pass}"]` : f.dataset.tab ? `[data-tab="${f.dataset.tab}"]` : "") : "";
+    const keep = f && ui.tabs.contains(f) ? (f.dataset.ver ? `[data-ver="${f.dataset.ver}"]` : f.dataset.pass ? `[data-pass="${f.dataset.pass}"]` : f.dataset.il ? `[data-il="${f.dataset.il}"]` : f.dataset.tab ? `[data-tab="${f.dataset.tab}"]` : "") : "";
     clear(ui.tabs, p.tabs.map((t) => tabButton(p, t)));
     if (keep) ui.tabs.querySelector<HTMLElement>(keep)?.focus();
     const strip = ui.tabs.parentElement!;
@@ -304,12 +304,13 @@ export function studyGrid(o: StudyGridOptions) {
     // Read mode draws no tabs, so a Bible's version control is in the top bar there.
     const inBar = o.mode() === "read" && tab.kind === "bible" ? splitBibleTitle(tabLabel(tab)) : null;
     const hadBar = ui.tools.contains(document.activeElement);
-    if (inBar) ui.tools.replaceChildren(versionButton(p, tab, inBar.version, true, "bar"));
+    const hadIl = hadBar && !!(document.activeElement as HTMLElement | null)?.classList.contains("grid-tab-il");
+    if (inBar) ui.tools.replaceChildren(versionButton(p, tab, inBar.version, true, "bar"), interlinearButton(p, tab, "bar"));
     else {
       versionBtns.delete(`bar:${tab.id}`);
       setChildren(ui.tools, m.view.tools ? [m.view.tools] : []);
     }
-    if (hadBar) ui.tools.querySelector<HTMLElement>(".grid-tab-ver")?.focus();
+    if (hadBar) ui.tools.querySelector<HTMLElement>(hadIl ? ".grid-tab-il" : ".grid-tab-ver")?.focus();
     ui.link.hidden = !followsPassage(tab) && !p.tabs.some(followsPassage);
     ui.contents.hidden = !m.view.menu?.contents;
     return ui.el;
@@ -365,6 +366,22 @@ export function studyGrid(o: StudyGridOptions) {
     versionBtns.set(key, pb);
     if (old) reanchorPopover(old, pb);
     return pb;
+  }
+
+  // interlinearButton turns the original words (Hebrew or Greek, with English under each) on or off for a Bible tab. It is the
+  // same in the tab and, in Read mode, in the top bar. Without the STEPBible text the Bible says what is missing and offers it.
+  function interlinearButton(p: Pane, t: Tab, where: "tab" | "bar"): HTMLElement {
+    const on = t.interlinear === true;
+    const label = on ? "Turn off interlinear" : "Interlinear";
+    const b = h("button", { type: "button", class: `icon-btn grid-tab-il${where === "bar" ? " in-bar" : ""}`, "aria-pressed": String(on), "aria-label": label,
+      title: on ? "Turn off interlinear (Alt+I)" : "Interlinear: the Hebrew or Greek with English under each word (Alt+I)", "aria-keyshortcuts": "Alt+I", "data-il": t.id },
+    icon("interlinear"));
+    b.addEventListener("click", (e) => {
+      e.stopPropagation();
+      if (t.id !== p.active) setGrid(selectTab(g, t.id)); // a tab not shown yet is selected first, which mounts its view
+      mounted.get(t.id)?.view.menu?.interlinearButton?.();
+    });
+    return b;
   }
 
   function tabButton(p: Pane, t: Tab): HTMLElement {
@@ -423,7 +440,9 @@ export function studyGrid(o: StudyGridOptions) {
       versionBtns.delete(`tab:${t.id}`);
       versionBtns.delete(`pass:${t.id}`);
     }
-    const wrap = h("span", { class: `grid-tab${on ? " on" : ""}${parts ? " has-ver" : ""}`, role: "presentation" }, ver, b, pass, x);
+    const il = parts && on ? interlinearButton(p, t, "tab") : null;
+    il?.addEventListener("keydown", keys);
+    const wrap = h("span", { class: `grid-tab${on ? " on" : ""}${parts ? " has-ver" : ""}`, role: "presentation" }, ver, b, pass, il, x);
     // Right-click, the menu key or Shift+F10 on a tab.
     wrap.addEventListener("contextmenu", (e) => {
       e.preventDefault();
@@ -814,6 +833,16 @@ export function studyGrid(o: StudyGridOptions) {
       const anchor = p && t && uis.get(p.id)?.tabs.querySelector<HTMLElement>(`[data-pass="${t.id}"]`);
       if (p && t && anchor) openVersions(p, t, anchor, "passage");
     }, 0);
+  });
+
+  // Alt+I turns interlinear on or off for the selected pane's Bible (the Interlinear button on its tab).
+  document.addEventListener("keydown", (e) => {
+    if (!e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || e.key.toLowerCase() !== "i" || el.offsetParent === null) return;
+    if ((e.target as Element | null)?.closest?.("textarea, [contenteditable=''], [contenteditable='true']")) return;
+    const ask = selectedView()?.menu?.interlinearButton;
+    if (!ask) return;
+    e.preventDefault();
+    if (!e.repeat) ask();
   });
 
   // Ctrl+T opens a New tab page in the selected pane, Ctrl+Shift+T brings back the last closed tab. The tabs are in Study; the

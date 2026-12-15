@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { parseMarkup, plainText } from "./markupwords";
 import {
   defaultLines, editionFor, glossText, isRtl, lineAvailable, linesFor, partsOf, readingDiffers, reinstallParams, runOf, savedEdition, savedLines, spokenGloss, stackLabel, stacksOf,
-  verseDirection, whyNot, withLine,
+  missingOriginals, originalFor, originalItem, verseDirection, whyNot, withLine,
 } from "./interlinearwords";
 
 // Gen 1:1 as the module holds it (internal/bible/step_test.go): the first word has a prefix, the second none.
@@ -159,5 +159,31 @@ describe("the SBL edition reading", () => {
 
   it("leaves the SBL-only word out of a verse's plain text", () => {
     expect(plainText(parseMarkup(verse))).toBe("Ἐν ἦν Λόγος");
+  });
+});
+
+describe("the STEPBible texts", () => {
+  const tahot = { id: "tahot", source: "https://raw.githubusercontent.com/STEPBible/STEPBible-Data/master#TAHOT", interlinear: "ready", books: ["Gen", "Ps"] };
+  const tagnt = { id: "tagnt", source: "https://x/master#TAGNT", interlinear: "ready", books: ["John"] };
+  it("knows which text a module is", () => {
+    expect(originalItem(tahot)).toBe("TAHOT");
+    expect(originalItem({ source: "https://x/y#TAGNT" })).toBe("TAGNT");
+    expect(originalItem({ source: "https://ebible.org/eng-web" })).toBe("");
+    expect(originalItem({})).toBe("");
+  });
+  it("lists what is not installed", () => {
+    expect(missingOriginals([])).toEqual(["TAHOT", "TAGNT"]);
+    expect(missingOriginals([{ source: "x#TAHOT" }])).toEqual(["TAGNT"]);
+    expect(missingOriginals([tahot, tagnt])).toEqual([]);
+  });
+  it("picks the text for a book", () => {
+    expect(originalFor([tahot, tagnt], "Gen", "old")).toBe("tahot");
+    expect(originalFor([tahot, tagnt], "John", "new")).toBe("tagnt");
+    expect(originalFor([tagnt], "Gen", "old")).toBeNull();
+    expect(originalFor([tagnt], "Rom", "new")).toBeNull();
+    expect(originalFor([{ ...tagnt, books: [] }], "Rom", "new")).toBe("tagnt");
+    expect(originalFor([{ id: "web", source: "x" }], "John", "new")).toBeNull();
+    expect(originalFor([{ ...tagnt, id: "old", interlinear: "old" }, tagnt], "John", "new")).toBe("tagnt");
+    expect(originalFor([{ ...tagnt, id: "old", interlinear: "old" }], "John", "new")).toBe("old");
   });
 });

@@ -7,6 +7,7 @@
 import { Highlight, Message, Module, Ref, run } from "../api";
 import { biblesChanged, onBibles } from "../bibles";
 import { bibleBooks as bibleTypedBooks, bookRows, openAt } from "../biblebooks";
+import { farFrom, neighbourIn, readingAt } from "../biblescrollwords";
 import { button, clear, h } from "../dom";
 import {
   Book, Column, Verse, alignColumns, markSegments, neighbourChapters, selectionRuns, verseParts, verseRangeText,
@@ -22,12 +23,16 @@ import { lookUpCard, wordInfo } from "../lookup";
 import { attachMarking } from "../marking";
 import { hlClasses, replaced, styleOf } from "../markingwords";
 import { onPrefs, prefs, setModules, state } from "../state";
+import { installFlow } from "../views/bibles";
 import { searchFor } from "../views/search";
 import { sidebar } from "../views/sidebar";
 import { attachContextMenu, selectedIn } from "./contextmenu";
 import { chapterGrid, contentsPopover } from "./contentspop";
 import { LINES_EVENT, chosenEdition, chosenLines, keepEdition, keepLines, runNodes, showLines } from "./interlinear";
-import { EDITION_LABELS, Edition, LINE_KEYS, LINE_LABELS, LineKey, editionFor, lineAvailable, linesFor, readingDiffers, reinstallParams, scriptLang, spokenGloss, whyNot, withLine } from "../interlinearwords";
+import {
+  EDITION_LABELS, Edition, LINE_KEYS, LINE_LABELS, LineKey, ORIGINALS, OriginalItem, editionFor, lineAvailable, linesFor, missingOriginals, originalFor, readingDiffers, reinstallParams,
+  scriptLang, spokenGloss, whyNot, withLine,
+} from "../interlinearwords";
 import { DocHost, DocView, bibleBooks, bibleModules } from "./view";
 import { SpeechSource, SpeechUnit, speaking, speechRedrawn, stopIf, textOfElement } from "../readaloud";
 import { NodeLike, QuotePart, VerseRange, cpLength, nodeAt, paintFor, partsOf, pointOf, tidyRange, verseTextOf } from "../verserange";
@@ -69,7 +74,9 @@ export function bibleDoc(host: DocHost): DocView {
   };
   // Interlinear: the lines to show, and the prompt to reinstall an old STEPBible text (see ilBar below).
   const ilBar = h("div", { class: "il-bar", role: "group", "aria-label": "Interlinear lines", hidden: true });
-  const el = h("div", { class: "doc doc-bible" }, msg.el, ilBar, text);
+  // What the Interlinear button says when the Hebrew and Greek texts are not installed, and the offer to get them.
+  const offer = h("div", { class: "il-offer", role: "region", "aria-label": "Interlinear data", hidden: true });
+  const el = h("div", { class: "doc doc-bible" }, msg.el, offer, ilBar, text);
 
   const words = { onRef: (osis: string) => void go(osis) };
   let modules: Module[] = [];
@@ -92,6 +99,19 @@ export function bibleDoc(host: DocHost): DocView {
   let expanded = false;
   let expandedFor = "";
   let chapter: { ref: string; start: number; end: number } | null = null;
+  // Continuous scrolling: one Bible shown by whole chapters keeps the chapter before and the chapter after loaded as the pane
+  // nears either end (the way a book's sections do, document/bookscroll.ts), and lets far chapters go. The pane's passage
+  // follows the chapter being read.
+  let scrolling = false;
+  const ends = { prev: false, next: false }; // nothing more to load that way
+  let chunksEl: HTMLElement | null = null; // the loaded chapters, in order
+  let reading: HTMLElement | null = null; // the chapter being read
+  let growP: Promise<void> | null = null;
+  let scroller: HTMLElement | null = null;
+  let unbind: () => void = () => {};
+  let lastTop = 0;
+  let frame = 0;
+  let drawnFor = ""; // the passage last drawn, so a new one starts at the top and a redraw of the same one stays put
 
   function chosen(): string[] {
     const want = host.tab().modules?.length ? host.tab().modules! : state.modules;
@@ -104,6 +124,12 @@ export function bibleDoc(host: DocHost): DocView {
     if (!ref) return;
     const p = await msg.attempt(() => run<Ref>("verse.parse", { ref }));
     if (!p || !alive) return;
+    // The chapter being read is already the pane's passage: going to it is going to its top.
+    if (scrolling && parsed?.display === p.display && p.start === parsed.start && p.end === parsed.end) {
+      const at = chunkList().find((e) => e.dataset.display === p.display);
+      const sc = bind();
+      if (at && sc) return void (sc.scrollTop += at.getBoundingClientRect().top - sc.getBoundingClientRect().top - 4);
+    }
     if (parsed && parsed.display !== p.display) history.unshift(parsed.display);
     history.splice(20);
     host.go(p.display);
@@ -113,7 +139,7 @@ export function bibleDoc(host: DocHost): DocView {
     const n = ++seq;
     wanted = ref;
     input.value = ref;
-    if (!ref) return void clear(text, h("p", { class: "empty" }, "Type a passage in the box above."));
+    if (!ref) return void (scrolling = false, chunksEl = null, clear(text, h("p", { class: "empty" }, "Type a passage in the box above.")));
     const p = await msg.attempt(() => run<Ref>("verse.parse", { ref }));
     if (!p || n !== seq || !alive) return;
     parsed = p;
@@ -137,18 +163,30 @@ export function bibleDoc(host: DocHost): DocView {
     if (host.tab().title !== title) host.update({ title });
     if (ids.length === 0) {
       shown = [];
+      scrolling = false;
+      chunksEl = null;
       drawBar();
       clear(text, h("p", { class: "empty" }, modules.length
         ? "Choose a Bible to read this passage: click the Bible name on this tab."
         : "No Bibles are installed yet. Get one in Library → Get Bibles."));
       return;
     }
-    await loadHighlights();
+    // One Bible, whole chapters: the chapter can be read on from (continuous scrolling).
+    const whole = ids.length === 1 && !!chapter && (expanded || (p.start === chapter.start && p.end === chapter.end));
+    await loadHighlights([whole && chapter ? chapter.ref : p.osis]);
     const r = await msg.attempt(() => run<{ ref: string; columns: Column[] }>("bible.parallel", { modules: ids, ref: expanded && chapter ? chapter.ref : p.osis, markup: true }));
     if (!r || n !== seq || !alive) return;
-    if (ids.length === 1) renderSingle(r.columns[0]);
+    const fresh = p.display !== drawnFor;
+    drawnFor = p.display;
+    if (ids.length === 1) renderSingle(r.columns[0], whole);
     else renderParallel(r.columns);
+    // A passage chosen from elsewhere starts at the top; a redraw of the same one (a Bible added, interlinear turned on) stays put.
+    if (fresh && !expanded && !speaking(speech)) {
+      const sc = bind();
+      if (sc) { sc.scrollTop = 0; lastTop = 0; }
+    }
     if (expanded) markChosen(p);
+    sync();
   }
 
   // chapterButton sits one line below the passage: show the whole chapter, or only the verses asked for.
@@ -382,6 +420,101 @@ export function bibleDoc(host: DocHost): DocView {
     void read(host.ref());
   }
 
+  // The Interlinear button (on the tab, and in Read mode's top bar; Alt+I) ------------------------------------------
+  // On a Hebrew or Greek text it turns the stacks on or off. On another Bible it opens the Hebrew or Greek text for this passage
+  // when that is installed, and when it is not, says so in one line and offers to get it from STEPBible.
+
+  const OT_BOOKS = 39; // book numbers up to Malachi (helpers.ts verseParts)
+  function askInterlinear() {
+    if (host.tab().interlinear === true || ilWhyNot() === "") {
+      closeOffer();
+      return setInterlinear(host.tab().interlinear !== true);
+    }
+    if (!offer.hidden) return closeOffer();
+    const at = parsed ? verseParts(parsed.start).book : 0;
+    const book = books.find((b) => b.number === at)?.osis ?? "";
+    const id = at > 0 ? originalFor(modules, book, at <= OT_BOOKS ? "old" : "new") : null;
+    if (id) return useOriginal(id);
+    showOffer(at > 0 && at <= OT_BOOKS ? "old" : "new");
+  }
+
+  // useOriginal shows this passage in the Hebrew or Greek text, in interlinear.
+  function useOriginal(id: string) {
+    closeOffer();
+    host.update({ modules: [id], interlinear: true });
+    renderPicker(); // the list of Bibles shows the one now read, or a click on the Bible read before would do nothing
+    void read(host.ref());
+  }
+
+  function closeOffer() {
+    offer.hidden = true;
+    clear(offer);
+  }
+
+  // showOffer says what is missing and offers the STEPBible texts that are not installed.
+  function showOffer(testament: "old" | "new") {
+    const missing = missingOriginals(modules);
+    const here = ORIGINALS.find((o) => o.testament === testament)!;
+    const items = missing.length ? missing : [here.item];
+    const what = items.length === ORIGINALS.length ? "Hebrew and Greek" : ORIGINALS.find((o) => o.item === items[0])!.what;
+    const why = modules.some((m) => m.interlinear) && !missing.includes(here.item)
+      ? `Interlinear needs a ${here.what} text with the original words, and none installed has this book.`
+      : items.length === ORIGINALS.length ? "Interlinear shows the Hebrew or Greek words with the English under each, and it needs the STEPBible texts, which are not installed."
+        : `Interlinear for this passage needs the ${here.what} text from STEPBible, which is not installed.`;
+    const dialog = h("div", { class: "il-offer-dialog" });
+    const cell = h("div", { class: "il-offer-cell", "aria-live": "polite" });
+    const get = button(`Get the ${what} interlinear data (STEPBible, CC BY 4.0)`, () => void getOriginals(items, get, dialog, cell), { class: "primary il-get" });
+    clear(offer,
+      h("p", { class: "il-offer-line", role: "status" }, why),
+      h("div", { class: "row" }, get, button("Not now", closeOffer, { class: "il-offer-close" })),
+      dialog, cell);
+    offer.hidden = false;
+    get.focus();
+  }
+
+  // installOne runs the Get Bibles install flow for one text: it shows the size and licence, and downloads only after the
+  // person confirms. It says whether the text got installed (false when it was declined or failed).
+  function installOne(item: OriginalItem, dialog: HTMLElement, cell: HTMLElement): Promise<boolean> {
+    return new Promise((res) => {
+      let over = false;
+      const finish = (ok: boolean) => {
+        if (over) return;
+        over = true;
+        watch.disconnect();
+        clear(dialog);
+        clear(cell);
+        res(ok);
+      };
+      // Cancel empties the dialog without a word; a started download has its progress in the cell.
+      const watch = new MutationObserver(() => { if (!dialog.firstChild && !cell.firstChild) finish(false); });
+      watch.observe(dialog, { childList: true });
+      watch.observe(cell, { childList: true });
+      void installFlow({ source: "stepbible", id: item }, cell, {
+        msg, dialog,
+        intro: "This is the text interlinear is drawn from.",
+        done: () => { void biblesChanged(); finish(true); },
+        failed: () => finish(false),
+      }).then(() => { if (!dialog.firstChild && !cell.firstChild) finish(false); });
+    });
+  }
+
+  async function getOriginals(items: OriginalItem[], get: HTMLButtonElement, dialog: HTMLElement, cell: HTMLElement) {
+    get.disabled = true;
+    for (const item of items) {
+      if (!alive || !(await installOne(item, dialog, cell))) {
+        get.disabled = false;
+        return;
+      }
+    }
+    if (!alive) return;
+    modules = await biblesChanged();
+    const at = parsed ? verseParts(parsed.start).book : 0;
+    const id = originalFor(modules, books.find((b) => b.number === at)?.osis ?? "", at <= OT_BOOKS ? "old" : "new");
+    closeOffer();
+    if (id) useOriginal(id);
+    else msg.ok("Installed. Open a Bible book it covers to read it in interlinear.");
+  }
+
   function applyLines() {
     showLines(text, currentLines());
     if (alive) drawBar();
@@ -395,26 +528,187 @@ export function bibleDoc(host: DocHost): DocView {
   document.addEventListener(LINES_EVENT, onLines);
   onPrefs(onLines); // the Reader and Study panes differ in their default lines; a change of mode shows as a change of prefs
 
-  function renderSingle(c: Column) {
+  // chunkEl is the verses of one chapter (or of the passage asked for), as a section the scroller can add and drop.
+  function chunkEl(c: Column, span: { start: number; end: number; display: string; osis: string }): HTMLElement {
     const last = { chapter: -1 };
-    shown = c.verses.map((v) => v.base_id || v.id);
+    const m = modules.find((x) => x.id === c.module);
+    const il = ilActive();
+    return h("section", { class: "bible-chunk", "data-start": span.start, "data-end": span.end, "data-display": span.display, "data-osis": span.osis },
+      c.verses.map((v) => [heading(v, last), il ? interlinearVerseEl(v, c.module, m?.language ?? "", shownEdition) : verseEl(v, c.module)]));
+  }
+
+  const chunkList = () => (chunksEl ? [...chunksEl.children] as HTMLElement[] : []);
+  const versesShown = () => [...text.querySelectorAll<HTMLElement>(".verse[data-base]")].map((e) => Number(e.dataset.base));
+  const chapterName = (id: number) => {
+    const { book, chapter: ch } = verseParts(id);
+    return `${books.find((b) => b.number === book)?.name ?? "Chapter"} ${ch}`;
+  };
+
+  function renderSingle(c: Column, whole: boolean) {
     const m = modules.find((x) => x.id === c.module);
     const il = ilActive();
     shownEdition = currentEdition(m);
     text.classList.toggle("il", il);
+    const span = whole && chapter
+      ? { start: chapter.start, end: chapter.end, display: chapterName(chapter.start), osis: chapter.ref }
+      : { start: parsed?.start ?? 0, end: parsed?.end ?? 0, display: parsed?.display ?? "", osis: parsed?.osis ?? "" };
+    const first = chunkEl(c, span);
+    chunksEl = h("div", { class: "bible-chunks" }, first);
+    const toggle = chapterButton();
+    const scroll = whole && c.verses.length > 0;
     clear(text,
-      h("header", {}, h("h2", { class: "module-name" }, m?.name || c.module)),
+      // The Bible's name is in the tab. A pane that reads on through chapters has no heading of its own above them.
+      scroll ? null : h("header", {}, h("h2", { class: "module-name" }, m?.name || c.module)),
       c.verses.length === 0 ? h("p", { class: "empty" }, "This Bible has no text for this passage.") : null,
-      c.verses.map((v) => [heading(v, last), il ? interlinearVerseEl(v, c.module, m?.language ?? "", shownEdition) : verseEl(v, c.module)]),
-      chapterButton(),
+      expanded ? toggle : null, // the whole chapter is below: the way back to the verses asked for is at the top
+      chunksEl,
+      expanded ? null : toggle,
       c.attribution ? h("footer", { class: "attribution" }, c.attribution) : null);
+    scrolling = scroll;
+    ends.prev = ends.next = false;
+    reading = first;
+    shown = versesShown();
     applyLines();
     paint();
     paintMarks();
     drawn();
   }
 
+  // Continuous scrolling ---------------------------------------------------------------------------------------
+  // The pane scrolls inside the grid's body. A chapter is added below when the end is near and above when the start is, with
+  // what is being read kept exactly where it was, and far chapters are unloaded (the way the book's scroll mode does).
+
+  function bind(): HTMLElement | null {
+    const sc = el.closest<HTMLElement>(".grid-body");
+    if (sc === scroller) return sc;
+    unbind();
+    scroller = sc;
+    unbind = () => {};
+    if (!sc) return null;
+    const later = () => { cancelAnimationFrame(frame); frame = requestAnimationFrame(sync); };
+    const onScroll = () => {
+      if (Math.abs(sc.scrollTop - lastTop) < 1) return; // our own adjustments are not the reader scrolling
+      lastTop = sc.scrollTop;
+      later();
+    };
+    sc.addEventListener("scroll", onScroll, { passive: true });
+    const watch = new ResizeObserver(later);
+    watch.observe(sc);
+    lastTop = sc.scrollTop;
+    unbind = () => { sc.removeEventListener("scroll", onScroll); watch.disconnect(); cancelAnimationFrame(frame); };
+    return sc;
+  }
+
+  // sync follows the scroll: the passage becomes the chapter being read, and chapters are added or let go.
+  function sync() {
+    if (!alive || !scrolling || !chunksEl) return;
+    const sc = bind();
+    if (!sc || !el.isConnected || sc.clientHeight === 0) return;
+    follow(sc);
+    const room = sc.clientHeight * 1.5;
+    if (!ends.next && sc.scrollHeight - sc.scrollTop - sc.clientHeight < room) void grow(1);
+    if (!ends.prev && sc.scrollTop < room) void grow(-1);
+    prune(sc);
+  }
+
+  // The chapter being read is the one at the top of the pane: a line just under its top edge (a short chapter at the top must not
+  // hand the pane's passage to the one below it).
+  const readingLine = (sc: HTMLElement) => sc.getBoundingClientRect().top + Math.min(sc.clientHeight * 0.3, 40);
+
+  // follow makes the chapter near the top of the pane the pane's passage: the tab's passage button, the place box and the sidebar.
+  function follow(sc: HTMLElement) {
+    const list = chunkList();
+    if (list.length < 2) return;
+    const now = list[readingAt(list.map((e) => e.getBoundingClientRect().top), readingLine(sc))];
+    if (now === reading) return;
+    reading = now;
+    const display = now.dataset.display ?? "";
+    if (!display || display === parsed?.display) return;
+    const start = Number(now.dataset.start);
+    const end = Number(now.dataset.end);
+    parsed = { display, osis: now.dataset.osis ?? "", start, end };
+    chapter = { ref: parsed.osis, start, end };
+    expanded = false;
+    expandedFor = "";
+    drawnFor = display;
+    wanted = display; // this pane drew it: the grid's change of passage must not draw it again
+    input.value = display;
+    neighbours = neighbourChapters(start, books);
+    prev.disabled = !neighbours.prev;
+    next.disabled = !neighbours.next;
+    text.querySelector(".chapter-toggle-row")?.remove();
+    // The pane's passage first: a change of the title alone would show the grid the old passage against this one's new name.
+    host.go(display);
+    const names = chosen().map((id) => modules.find((m) => m.id === id)?.abbreviation || id);
+    host.update({ title: bibleTitle(names, display) });
+  }
+
+  // grow adds the next chapter below or the previous one above. When it added one, the pane looks again for whether more is
+  // needed; when it did not (the end of the Bible, a failure) it stops, so nothing loops.
+  function grow(dir: 1 | -1): Promise<void> {
+    if (!growP) growP = load(dir).catch(() => false).then((added) => { growP = null; if (added) sync(); });
+    return growP;
+  }
+
+  async function load(dir: 1 | -1): Promise<boolean> {
+    const key = dir > 0 ? "next" : "prev";
+    if (!scrolling || ends[key] || !chunksEl) return false;
+    const list = chunkList();
+    const edge = dir > 0 ? list[list.length - 1] : list[0];
+    const mod = chosen()[0];
+    if (!edge || !mod) return false;
+    const have = booksOf(chosen().map((id) => modules.find((m) => m.id === id)?.books ?? []));
+    const ref = neighbourIn(Number(dir > 0 ? edge.dataset.end : edge.dataset.start), dir, books, have);
+    if (!ref) return !(ends[key] = true);
+    const mine = seq;
+    const p = await run<Ref>("verse.parse", { ref });
+    const r = await run<{ columns: Column[] }>("bible.parallel", { modules: [mod], ref: p.osis, markup: true });
+    const marks = await run<Highlight[]>("highlight.list", { ref: p.osis, on: "verses" }).catch(() => [] as Highlight[]);
+    if (mine !== seq || !alive || !scrolling || !chunksEl || !edge.isConnected) return false;
+    const c = r.columns[0];
+    if (!c || c.verses.length === 0) return !(ends[key] = true);
+    highlights = [...highlights.filter((x) => !marks.some((y) => y.id === x.id)), ...marks];
+    const sec = chunkEl(c, { start: p.start, end: p.end, display: p.display, osis: p.osis });
+    const sc = bind();
+    if (dir > 0 || !sc) chunksEl.append(sec);
+    else {
+      // Keep what is being read exactly where it was, whatever the new chapter's height.
+      const was = edge.getBoundingClientRect().top;
+      chunksEl.prepend(sec);
+      sc.scrollTop += edge.getBoundingClientRect().top - was;
+      lastTop = sc.scrollTop;
+    }
+    shown = versesShown();
+    applyLines();
+    paint();
+    paintMarks(sec);
+    drawn();
+    return true;
+  }
+
+  // prune lets go of chapters far from the view, so a long stretch of reading does not pile up. Anything removed above the view
+  // is made up for, so the text does not move.
+  function prune(sc: HTMLElement) {
+    const list = chunkList();
+    if (list.length <= 4) return;
+    const view = sc.getBoundingClientRect();
+    const rects = list.map((e) => e.getBoundingClientRect());
+    const at = readingAt(rects.map((r) => r.top), readingLine(sc));
+    const drop = farFrom(rects, view, sc.clientHeight * 4, at);
+    if (!drop.length) return;
+    const keep = list[at];
+    const was = keep.getBoundingClientRect().top;
+    for (const i of drop) list[i].remove();
+    if (drop.some((i) => i < at)) {
+      sc.scrollTop += keep.getBoundingClientRect().top - was;
+      lastTop = sc.scrollTop;
+    }
+    shown = versesShown();
+  }
+
   function renderParallel(columns: Column[]) {
+    scrolling = false;
+    chunksEl = null;
     text.classList.remove("il");
     drawBar();
     const rows = alignColumns(columns);
@@ -467,6 +761,15 @@ export function bibleDoc(host: DocHost): DocView {
     },
     async more() {
       if (!parsed) return false;
+      // Scrolling: the next chapter is added below and reading carries on into it.
+      if (scrolling) {
+        while (growP) await growP;
+        const had = chunkList().length;
+        const last = chunkList()[had - 1]?.dataset.end;
+        await grow(1);
+        const now = chunkList();
+        return now[now.length - 1]?.dataset.end !== last;
+      }
       const until = (cond: () => boolean) => new Promise<boolean>((res) => {
         const t = setTimeout(() => { waiting = waiting.filter((w) => w !== done); res(false); }, 10000);
         const done = () => { if (!cond()) return false; clearTimeout(t); res(true); return true; };
@@ -515,15 +818,15 @@ export function bibleDoc(host: DocHost): DocView {
   // paintMarks draws the highlights: on a whole verse (its cell, side by side), on exact words, or
   // faintly on the whole verse for words highlighted in another Bible. It runs when the text is
   // drawn and when the highlights change, never while text is being selected.
-  function paintMarks() {
-    for (const m of [...text.querySelectorAll("mark[data-hl]")]) m.replaceWith(...m.childNodes);
-    text.normalize();
-    for (const e of text.querySelectorAll<HTMLElement>("[data-hl], .hl")) {
+  function paintMarks(root: HTMLElement = text) {
+    for (const m of [...root.querySelectorAll("mark[data-hl]")]) m.replaceWith(...m.childNodes);
+    root.normalize();
+    for (const e of root.querySelectorAll<HTMLElement>("[data-hl], .hl")) {
       e.classList.remove(...[...e.classList].filter((c) => c === "hl" || c.startsWith("hl-")));
       delete e.dataset.hl;
       if (e.classList.contains("vt")) e.removeAttribute("title");
     }
-    for (const vt of text.querySelectorAll<HTMLElement>("[data-tb]")) {
+    for (const vt of root.querySelectorAll<HTMLElement>("[data-tb]")) {
       const module = vt.dataset.module ?? "";
       const p = paintFor(highlights, Number(vt.dataset.tb), cpLength(vt.textContent ?? ""), module);
       const host = vt.closest<HTMLElement>(".verse, td") ?? vt;
@@ -582,8 +885,11 @@ export function bibleDoc(host: DocHost): DocView {
     sel.addRange(r);
   }
 
-  async function loadHighlights() {
-    highlights = parsed ? (await run<Highlight[]>("highlight.list", { ref: parsed.osis, on: "verses" }).catch(() => [])) : [];
+  // loadHighlights reads the highlights of the passage (refs), or of every chapter loaded, and draws them.
+  async function loadHighlights(refs?: string[]) {
+    const of = refs ?? (scrolling ? chunkList().map((e) => e.dataset.osis ?? "").filter(Boolean) : parsed ? [parsed.osis] : []);
+    const lists = await Promise.all(of.map((ref) => run<Highlight[]>("highlight.list", { ref, on: "verses" }).catch(() => [] as Highlight[])));
+    highlights = lists.flat().filter((x, i, all) => all.findIndex((y) => y.id === x.id) === i);
     if (alive) paintMarks();
   }
 
@@ -670,7 +976,9 @@ export function bibleDoc(host: DocHost): DocView {
   // choose remembers the Bibles for this tab, and as the default for new Bible tabs.
   function choose(ids: string[]) {
     setModules(ids);
-    host.update({ modules: ids });
+    // Interlinear belongs to the Hebrew and Greek texts: another Bible takes the tab out of it.
+    const stale = host.tab().interlinear === true && whyNot(ids.map((id) => modules.find((m) => m.id === id)).filter((m): m is Module => !!m)) !== "";
+    host.update({ modules: ids, ...(stale ? { interlinear: undefined } : {}) });
     renderPicker();
     void read(host.ref());
   }
@@ -878,6 +1186,7 @@ export function bibleDoc(host: DocHost): DocView {
     },
     // Interlinear: a mode of this tab, for a Bible whose words carry the original (the STEPBible Hebrew and Greek texts).
     interlinear: () => ({ on: host.tab().interlinear === true && ilWhyNot() === "", why: ilWhyNot(), toggle: () => setInterlinear(host.tab().interlinear !== true) }),
+    interlinearButton: askInterlinear,
     link: () => (parsed ? `#passage/${parsed.osis}` : null),
     print() {
       const ids = chosen();
@@ -920,6 +1229,7 @@ export function bibleDoc(host: DocHost): DocView {
     destroy() {
       alive = false;
       seq++;
+      unbind();
       stopIf(speech);
       stopBibles();
       marking.close();

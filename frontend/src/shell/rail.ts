@@ -324,6 +324,7 @@ function helpContent(hooks: RailHooks): HTMLElement {
     ["Alt+← and Alt+→", "Previous and next chapter"],
     ["Alt+↓ on a Bible tab", "Choose the Bible"],
     ["Alt+↑ on a Bible tab", "Choose the book and chapter"],
+    ["Alt+I", "Interlinear on or off for the Bible in the selected pane"],
     ["Ctrl+.", "Show or hide the right sidebar"],
     ["Alt+N", "New note"],
     ["Ctrl+T", "New tab page in the selected pane (the Reader goes to Study first)"],

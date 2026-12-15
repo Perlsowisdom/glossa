@@ -67,6 +67,65 @@ const firstVerse = (page) => page.evaluate(() => {
 });
 
 export default [
+  // T107: this check runs first on purpose: the Hebrew and Greek test modules are written into the library copy by the next
+  // one, and until then the copy holds only the ordinary Bibles.
+  {
+    row: "T107: a Bible tab has an Interlinear button; without the Hebrew and Greek data it says so in one line and offers STEPBible's texts (no download here: bible.get is stubbed)",
+    shot: "t107-il-offer.png",
+    async run(t) {
+      const { page } = t.app;
+      const mods = await t.app.run("bible.modules");
+      t.assert.equal(mods.some((m) => m.interlinear), false, "this check needs a library without the STEPBible texts");
+      await t.app.resize(1536, 816);
+      await open(t, mods[0].id, "#passage/John.1");
+      const btn = () => page.locator(".grid-tab.on .grid-tab-il:visible").first();
+      t.assert.equal(await btn().getAttribute("aria-pressed"), "false");
+      t.assert.match(await btn().getAttribute("title"), /Interlinear.*\(Alt\+I\)/, "the button says what it is and its key");
+      await page.evaluate(() => {
+        const app = window.go.main.App;
+        const orig = app.Run.bind(app);
+        window.__bibleGet = [];
+        app.Run = (id, p) => {
+          if (id !== "bible.get") return orig(id, p);
+          window.__bibleGet.push(JSON.parse(p));
+          return Promise.reject(JSON.stringify({ code: "unavailable", message: "no network in this test" }));
+        };
+      });
+      await btn().click();
+      const offer = page.locator(".il-offer:visible");
+      await offer.waitFor({ timeout: 5000 });
+      t.assert.match(await offer.locator(".il-offer-line").textContent(), /needs the STEPBible texts, which are not installed/);
+      const get = offer.locator(".il-get");
+      t.assert.equal((await get.textContent()).trim(), "Get the Hebrew and Greek interlinear data (STEPBible, CC BY 4.0)");
+      t.assert.ok(await page.evaluate(() => document.activeElement?.classList.contains("il-get")), "the offer has the keyboard");
+      await t.shot();
+      // The offer goes to the install flow of Get Bibles, which asks for the size and licence first.
+      await get.click();
+      await page.waitForFunction(() => window.__bibleGet.length === 1);
+      t.assert.deepEqual(await page.evaluate(() => window.__bibleGet[0]), { source: "stepbible", item: "TAHOT", preview: true });
+      await page.locator(".doc-bible:visible .msg.error").waitFor({ timeout: 5000 });
+      t.assert.equal(await get.isDisabled(), false, "a failed start can be tried again");
+      await offer.locator(".il-offer-close").click();
+      t.assert.equal(await page.locator(".il-offer:visible").count(), 0);
+      // Alt+I asks the same, and the pane menu keeps its disabled item.
+      await page.locator(".doc-bible .bible-text").first().focus();
+      await page.keyboard.press("Alt+i");
+      await page.locator(".il-offer:visible").waitFor({ timeout: 5000 });
+      await page.keyboard.press("Alt+i");
+      await page.locator(".il-offer:visible").waitFor({ state: "detached", timeout: 5000 });
+      const item = await paneMenuItem(page, "Interlinear");
+      t.assert.equal(await item.isDisabled(), true);
+      await page.keyboard.press("Escape");
+      // Read mode has no tabs: the button is in the top bar beside the version button.
+      await t.showMode("Reader");
+      const bar = page.locator(".reader-controls .grid-tools .grid-tab-il:visible");
+      await bar.waitFor({ timeout: 5000 });
+      t.assert.equal(await page.locator(".reader-controls .grid-tools .grid-tab-ver:visible").count(), 1);
+      await bar.click();
+      await page.locator(".il-offer:visible").waitFor({ timeout: 5000 });
+      await t.shot("t107-il-offer-read.png");
+    },
+  },
   {
     row: "T75b: Interlinear is on the pane menu of a TAHOT or TAGNT tab; turning it on draws word stacks and is remembered in the tab",
     shot: "t75-01-on.png",
@@ -399,6 +458,68 @@ export default [
       await page.waitForFunction(() => ![...document.querySelectorAll(".doc-bible .il-verse")].some((e) => e.offsetParent));
       t.assert.equal(await page.locator(".il-bar:visible").count(), 0);
       await t.shot();
+    },
+  },
+  {
+    row: "T107: the Interlinear button turns interlinear on and off (Study, Read and Alt+I); on an ordinary Bible it opens the installed Hebrew or Greek text",
+    shot: "t107-il-on-1536-light.png",
+    async run(t) {
+      const { page } = t.app;
+      writeModules(t);
+      const mods = await t.app.run("bible.modules");
+      const plain = mods.find((m) => !m.interlinear && !["tahot", "tagnt", "stepold"].includes(m.id)).id;
+      await t.app.resize(1536, 816);
+      await open(t, "tahot", "#passage/Gen.1", "Study");
+      const btn = () => page.locator(".grid-tab.on .grid-tab-il:visible").first();
+      t.assert.equal(await btn().getAttribute("aria-pressed"), "false");
+      await btn().click();
+      await page.locator(".doc-bible .il-verse:visible").first().waitFor({ timeout: 10000 });
+      t.assert.equal(await btn().getAttribute("aria-pressed"), "true");
+      t.assert.match(await btn().getAttribute("title"), /Turn off interlinear/);
+      await t.shot("t107-il-on-1536-light.png");
+      await scheme(t, "dark");
+      await t.shot("t107-il-on-1536-dark.png");
+      await scheme(t, "light");
+      await btn().click();
+      await page.waitForFunction(() => ![...document.querySelectorAll(".doc-bible .il-verse")].some((e) => e.offsetParent));
+      t.assert.equal(await btn().getAttribute("aria-pressed"), "false");
+      // Alt+I from the text
+      await page.locator(".doc-bible .bible-text").first().focus();
+      await page.keyboard.press("Alt+i");
+      await page.locator(".doc-bible .il-verse:visible").first().waitFor({ timeout: 10000 });
+      await page.keyboard.press("Alt+i");
+      await page.waitForFunction(() => ![...document.querySelectorAll(".doc-bible .il-verse")].some((e) => e.offsetParent));
+      // Read mode, at the narrower size
+      await t.app.resize(900, 700);
+      await t.showMode("Reader");
+      const bar = page.locator(".reader-controls .grid-tab-il:visible");
+      await bar.click();
+      await page.locator(".doc-bible .il-verse:visible").first().waitFor({ timeout: 10000 });
+      t.assert.equal(await bar.getAttribute("aria-pressed"), "true");
+      await t.shot("t107-il-on-read-900-light.png");
+      await scheme(t, "dark");
+      await t.shot("t107-il-on-read-900-dark.png");
+      await scheme(t, "light");
+      await bar.click();
+      await page.waitForFunction(() => ![...document.querySelectorAll(".doc-bible .il-verse")].some((e) => e.offsetParent));
+      // An ordinary Bible: the button opens the Greek text for a New Testament passage, the Hebrew for an Old Testament one.
+      await t.app.resize(1536, 816);
+      await open(t, plain, "#passage/John.1", "Study");
+      await btn().click();
+      await page.locator(`.doc-bible .il-verse:visible`).first().waitFor({ timeout: 10000 });
+      const seen = await page.evaluate(() => [...document.querySelectorAll(".doc-bible .vt")].map((e) => e.dataset.module + "@" + !!e.offsetParent));
+      t.assert.equal(await page.locator(`.doc-bible .vt[data-module="tagnt"]:visible`).count() > 0, true, "the Greek text is the one shown: " + seen.join(","));
+      t.assert.equal(await page.locator(".grid-tab.on .grid-tab-ver-text").textContent(), "TAGNT");
+      t.assert.equal(await btn().getAttribute("aria-pressed"), "true");
+      await open(t, plain, "#passage/Gen.1", "Study");
+      await btn().click();
+      await page.locator('.doc-bible .il-verse:visible').first().waitFor({ timeout: 10000 });
+      t.assert.equal(await page.locator('.doc-bible .vt[data-module="tahot"]:visible').count() > 0, true, "the Hebrew text for the Old Testament");
+      // Choosing an ordinary Bible again takes the tab out of interlinear.
+      await page.locator(".grid-tab.on .grid-tab-ver:visible").first().click();
+      await page.locator(`.popover .bible-pick[data-m="${plain}"]`).click();
+      await page.waitForFunction(() => ![...document.querySelectorAll(".doc-bible .il-verse")].some((e) => e.offsetParent));
+      t.assert.equal(await btn().getAttribute("aria-pressed"), "false", "the button no longer shows it on");
     },
   },
   {

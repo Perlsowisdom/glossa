@@ -33,6 +33,7 @@ export interface DocMenu {
   passage?(anchor: HTMLElement): void; // the book and chapter chooser, opened from the passage part of the tab (studygrid.ts)
   ink?: { writing(): boolean; shown(): boolean; toggleWriting(): void; toggleShown(): void } | null; // a PDF: ink on its pages
   interlinear?(): { on: boolean; why: string; toggle(): void }; // a Bible: the word stacks of the original (why is empty when it is on offer)
+  interlinearButton?(): void; // a Bible: the Interlinear button on its tab (Alt+I): turn it on or off, or say what is missing and offer the data
   layout?: { current(): "pages" | "scroll"; set(l: "pages" | "scroll"): void }; // a book: Pages or Scroll
 }
 

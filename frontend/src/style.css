@@ -424,7 +424,6 @@ td.actions button { margin: 0 2px 2px 0; }
 .stepper button { border: 0; background: none; border-radius: 999px; padding: 2px 10px; color: var(--muted); font-size: .85rem; }
 .stepper button:hover:not(:disabled) { background: var(--well-on); color: var(--fg); }
 .stepper output { min-width: 3.4em; text-align: center; font-variant-numeric: tabular-nums; font-size: .85rem; font-weight: 600; }
-.reader[data-mode="read"] .bible-text { margin: 0 auto; }
 
 /* Study grid (document/studygrid.ts): columns of panes, each with one slim bar of tabs and tools. */
 .view.reader { display: flex; flex-direction: column; height: 100%; max-width: none; padding-bottom: 8px; box-sizing: border-box; }
@@ -442,6 +441,7 @@ td.actions button { margin: 0 2px 2px 0; }
 .grid-tabstrip::-webkit-scrollbar { display: none; }
 .grid-tabs { display: flex; min-width: 0; }
 .grid-tab { display: inline-flex; align-items: center; border-radius: 6px; max-width: 12rem; flex: 0 0 auto; min-width: 0; }
+.grid-tab.has-ver { max-width: 14.5rem; }
 .grid-tab.on { background: var(--bg); box-shadow: 0 1px 2px rgb(0 0 0 / .1); }
 .grid-tab-ver { display: inline-flex; align-items: center; gap: 2px; min-width: 0; flex: 0 1 auto; border: 0; background: none; cursor: pointer;
   min-height: 28px; padding: 2px 2px 2px 8px; font-size: .85rem; color: var(--muted); border-radius: 6px; }
@@ -463,6 +463,12 @@ td.actions button { margin: 0 2px 2px 0; }
 .grid-tab-btn { border: 0; background: none; padding: 3px 4px 3px 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   font-size: .85rem; color: var(--muted); max-width: 10rem; min-width: 0; cursor: pointer; }
 .grid-tab.on .grid-tab-btn { color: var(--fg); font-weight: 600; }
+.grid-tab-il { flex: none; padding: 3px; border-radius: 6px; color: var(--muted); }
+.grid-tab-il .icon { width: 16px; height: 16px; }
+.grid-tab-il:hover { color: var(--fg); background: var(--rail-on); }
+.grid-tab-il[aria-pressed="true"] { color: var(--accent); background: var(--fill-soft); }
+.grid-tab-il.in-bar { border: 1px solid var(--line); background: var(--bg); height: 28px; width: 28px; box-sizing: border-box; padding: 4px; color: var(--fg); }
+.grid-tab-il.in-bar[aria-pressed="true"] { color: var(--accent); background: var(--fill-soft); }
 .grid-tab-close { border: 0; background: none; padding: 2px 4px; color: var(--muted); opacity: .55; cursor: pointer; display: inline-flex; }
 .grid-tab-close .icon { width: 13px; height: 13px; }
 .grid-tab:hover .grid-tab-close, .grid-tab.on .grid-tab-close { opacity: 1; }
@@ -473,7 +479,7 @@ td.actions button { margin: 0 2px 2px 0; }
 .grid-link[aria-pressed="true"] { color: var(--accent); }
 .grid-bar > .icon-btn { flex: none; padding: 4px; border-radius: 6px; }
 @container pane (max-width: 300px) {
-  .grid-tab { max-width: 8rem; }
+  .grid-tab, .grid-tab.has-ver { max-width: 8rem; }
 }
 /* The selected pane's reader controls, in the top bar (studygrid.ts syncControls, reader.ts fit). */
 .reader-controls { display: flex; align-items: center; gap: 4px; flex: none; min-width: 0; }
@@ -485,7 +491,7 @@ td.actions button { margin: 0 2px 2px 0; }
 .grid-place .passage-box input { width: 10.5rem; flex: none; }
 .grid-place input { padding: 2px 8px; height: 28px; }
 .grid-place .icon-btn { padding: 3px; }
-.grid-tools { flex: none; display: flex; }
+.grid-tools { flex: none; display: flex; align-items: center; gap: 4px; }
 .reader-controls > .icon-btn, .grid-bar-end > .icon-btn { flex: none; padding: 4px; border-radius: 6px; }
 /* Study: each pane's Read aloud and pane menu, at the end of its tab bar. */
 .grid-bar-end { display: flex; align-items: center; gap: 2px; flex: none; }
@@ -544,7 +550,13 @@ td.actions button { margin: 0 2px 2px 0; }
 .bible-add:hover:not(:disabled) { background: var(--panel); }
 .bible-add[aria-pressed="true"] { color: var(--fill-soft-fg); }
 .bible-add:disabled { opacity: .5; }
-.bible-text { font-family: var(--reading); font-size: calc(1.12rem * var(--text-size, 1)); line-height: var(--line-height, 1.75); max-width: 46rem; }
+.bible-text { font-family: var(--reading); font-size: calc(1.12rem * var(--text-size, 1)); line-height: var(--line-height, 1.75); max-width: 46rem; margin: 0 auto; }
+/* A Bible scrolls on through its chapters (document/bible.ts): the pane keeps its place itself when a chapter is added above. */
+.grid-body:has(> .doc-bible) { overflow-anchor: none; }
+.bible-chunk + .bible-chunk { margin-top: 8px; }
+/* What sits above the text (a message, the interlinear lines, the offer of the Hebrew and Greek texts) stays in view as chapters scroll. */
+.doc-bible > .msg, .doc-bible > .il-bar, .doc-bible > .il-offer { position: sticky; top: 0; z-index: 3; }
+.doc-bible > .msg:not(:empty):not(.error) { background: var(--book-bg, var(--bg)); }
 .bible-text:focus { outline: none; }
 .bible-text .module-name { font-family: system-ui, sans-serif; font-size: .9rem; color: var(--muted); margin: 4px 0; }
 .bible-text .chapter { font-size: 1.25rem; margin: 18px 0 6px; }
@@ -629,7 +641,8 @@ dl.info dd { margin: 0; }
   font-size: calc(1.06rem * var(--text-size, 1)); line-height: var(--line-height, 1.7); }
 .reader[data-font="sans"] .book-text, .reader[data-font="sans"] .commentary-text { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
 .reader[data-width="wide"] .book-text { max-width: none; }
-.commentary-text { font-family: var(--reading); font-size: calc(1rem * var(--text-size, 1)); line-height: var(--line-height, 1.7); max-width: 46rem; }
+.commentary-text { font-family: var(--reading); font-size: calc(1rem * var(--text-size, 1)); line-height: var(--line-height, 1.7); max-width: 46rem; margin: 0 auto; }
+.reader[data-width="wide"] .commentary-text { max-width: none; }
 /* Read mode's page colour, for every kind of text. */
 .reader[data-mode="read"][data-theme="light"] .grid-body, .reader[data-mode="read"][data-theme="light"] .book-body { --book-bg: #fffefb; --book-fg: #1f1d1a; --book-link: #7a4b1e; background: #fffefb; color: #1f1d1a; }
 .reader[data-mode="read"][data-theme="sepia"] .grid-body, .reader[data-mode="read"][data-theme="sepia"] .book-body { --book-bg: #f4ecd8; --book-fg: #3b2f20; --book-link: #7a4b1e; background: #f4ecd8; color: #3b2f20; }
@@ -2135,6 +2148,12 @@ button.link.danger-link { color: var(--bad); }
 .il-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin: 0 0 10px; padding: 6px 10px; font-family: system-ui, sans-serif;
   font-size: .85rem; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; }
 .il-bar[hidden] { display: none; }
+.il-offer { max-width: 46rem; margin: 0 auto 10px; padding: 8px 12px; font-family: system-ui, sans-serif; font-size: .9rem; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; }
+.il-offer[hidden] { display: none; }
+.il-offer-line { margin: 0 0 8px; }
+.il-offer .row { gap: 8px; flex-wrap: wrap; }
+.il-offer-cell:empty, .il-offer-dialog:empty { display: none; }
+.il-offer-cell, .il-offer-dialog { margin-top: 8px; }
 .il-title { font-weight: 600; }
 .il-opts { display: flex; flex-wrap: wrap; gap: 4px 12px; }
 .il-opt { display: inline-flex; align-items: center; gap: 4px; cursor: pointer; }
