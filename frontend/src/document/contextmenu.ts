@@ -71,3 +71,19 @@ function open(r: Range, x: number, y: number, a: TextActions) {
   void refreshConnections();
   openPopover(anchor, menu, { label: "Selected text", side: "below", menu: true, className: "ctx-pop", onClose: () => setTimeout(() => anchor.remove(), 0) });
 }
+
+// popMenuAt opens a menu of buttons at the pointer of a right-click, or, for the menu key and Shift+F10 (which send no
+// position), beside the element the keyboard is on. The pane and tab menus (studygrid.ts) use it.
+export function popMenuAt(e: MouseEvent, menu: HTMLElement, label: string): void {
+  let x = e.clientX;
+  let y = e.clientY;
+  if (!x && !y && e.target instanceof Element) {
+    const box = e.target.getBoundingClientRect();
+    x = box.left;
+    y = box.bottom;
+  }
+  const anchor = h("span", { class: "ctx-anchor", style: `left:${x}px;top:${y}px` });
+  document.body.append(anchor);
+  menu.classList.add("menu-list", "ctx-menu");
+  openPopover(anchor, menu, { label, side: "below", menu: true, className: "ctx-pop", onClose: () => setTimeout(() => anchor.remove(), 0) });
+}

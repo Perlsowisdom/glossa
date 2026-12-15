@@ -22,6 +22,8 @@ import { ClosedTab, closedBetween, remember, reopen } from "./closedtabs";
 import { setSelectedTab, setSelectedView } from "../gridhook";
 import { mountDoc } from "./mount";
 import { newTabItems } from "./newtabwords";
+import { popMenuAt } from "./contextmenu";
+import { CtxItem, editable, otherSide, paneMenuItems, tabMenuItems } from "./tabmenuwords";
 import { DocHost, DocView, followsPassage, tabLabel } from "./view";
 import { paneMenu as paneMenuGroups } from "../docwords";
 import { speechControls, watchSelected } from "../readaloud";
@@ -410,7 +412,13 @@ export function studyGrid(o: StudyGridOptions) {
       versionBtns.delete(`tab:${t.id}`);
       versionBtns.delete(`pass:${t.id}`);
     }
-    return h("span", { class: `grid-tab${on ? " on" : ""}${parts ? " has-ver" : ""}`, role: "presentation" }, ver, b, pass, x);
+    const wrap = h("span", { class: `grid-tab${on ? " on" : ""}${parts ? " has-ver" : ""}`, role: "presentation" }, ver, b, pass, x);
+    // Right-click, the menu key or Shift+F10 on a tab.
+    wrap.addEventListener("contextmenu", (e) => {
+      e.preventDefault();
+      tabContextMenu(e, p, t);
+    });
+    return wrap;
   }
 
   function paneUI(paneId: string): PaneUI {
@@ -436,6 +444,13 @@ export function studyGrid(o: StudyGridOptions) {
     const body = h("div", { class: "grid-body" });
     const preview = h("div", { class: "grid-preview", hidden: true, "aria-hidden": "true" });
     const pel = h("section", { class: "grid-pane", "data-pane": paneId }, bar, body, preview);
+    // A right-click on the page where no view opened a menu of its own (a selection's text menu, ink's) gets the pane's menu.
+    // Writing places keep the browser's menu for spelling and paste.
+    body.addEventListener("contextmenu", (e) => {
+      if (e.defaultPrevented || editable(e.target instanceof Element ? e.target : null)) return;
+      e.preventDefault();
+      paneContextMenu(e, paneId);
+    });
     pel.addEventListener("pointerdown", () => select(paneId), true);
     pel.addEventListener("focusin", () => select(paneId));
     // The ⋯ menu's shortcuts work while the keyboard is in the pane.
@@ -474,6 +489,48 @@ export function studyGrid(o: StudyGridOptions) {
       setGrid(d.tabId ? dropTab(g, d.tabId, paneId, zone) : insertTab(g, d.spec!, paneId, zone));
     });
     return { el: pel, tabs, place, tools, link, contents, more, speak, body, preview };
+  }
+
+  // tabContextMenu is the menu on a tab in the strip (tabmenuwords.ts).
+  function tabContextMenu(e: MouseEvent, p: Pane, t: Tab) {
+    const to = otherSide(panes(g).map((q) => q.id), p.id);
+    const items = tabMenuItems({ tabs: p.tabs.length, canReopen: closed.length > 0, canMove: to !== null && moveTab(g, t.id, to, "into") !== null });
+    const run: Record<string, () => void> = {
+      close: () => { setGrid(closeTab(g, t.id)); focusSelected(); },
+      "close-others": () => {
+        let n: Grid = g;
+        for (const o of p.tabs) if (o.id !== t.id) n = closeTab(n, o.id);
+        setGrid(selectTab(n, t.id));
+      },
+      reopen: () => {
+        const back = reopen(g, closed);
+        if (!back) return;
+        closed = back.list;
+        setGrid(back.grid);
+        focusSelected();
+      },
+      "move-side": () => { if (to) setGrid(moveTab(g, t.id, to, "into")); },
+    };
+    popMenuAt(e, ctxList(items, run), "Tab menu");
+  }
+
+  // paneContextMenu is the menu on a pane's page where no text is selected and nothing of the view's own has opened.
+  function paneContextMenu(e: MouseEvent, paneId: string) {
+    const p = findPane(g, paneId)?.pane;
+    const tab = p && activeTab(p);
+    if (!p || !tab) return;
+    const run: Record<string, () => void> = {
+      "new-tab": () => { setGrid(openTab(g, { kind: "new" }, paneId)); focusSelected(); },
+      close: () => { setGrid(closeTab(g, tab.id)); focusSelected(); },
+    };
+    popMenuAt(e, ctxList(paneMenuItems(), run), "Pane menu");
+  }
+
+  function ctxList(items: CtxItem[], run: Record<string, () => void>): HTMLElement {
+    const close = () => closePopover();
+    return h("div", {}, items.map((it) => h("button", { type: "button", class: `menu-item${it.danger ? " danger" : ""}`, disabled: !!it.disabled,
+      onclick: () => { close(); run[it.id]?.(); } },
+    h("span", {}, it.label), it.keys ? h("kbd", { class: "menu-keys" }, it.keys) : null)));
   }
 
   function endDrag() {
