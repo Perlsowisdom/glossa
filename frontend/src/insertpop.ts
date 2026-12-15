@@ -19,7 +19,7 @@ import { verseQuoteFor } from "./docpage";
 import type { SermonDoc } from "./views/sermons";
 
 // The Bible quotations and highlights are read from: the one being read, else the first installed.
-async function currentBible(): Promise<string> {
+export async function currentBible(): Promise<string> {
   const mods = await installedBibles();
   return state.modules.find((m) => mods.some((x) => x.id === m)) ?? mods[0]?.id ?? "";
 }

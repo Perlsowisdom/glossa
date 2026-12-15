@@ -22,6 +22,7 @@ export interface RailHooks {
   go(place: PlaceId): void;
   search(query: string): void;
   settings(page?: string): void;
+  menu?(anchor: HTMLElement): void; // the Menu button at the top (shell/menu.ts)
 }
 
 const ICONS: Record<string, string> = { search: "search", library: "library", reader: "reader", study: "study", work: "work" };
@@ -113,8 +114,13 @@ export function rail(shell: HTMLElement, hooks: RailHooks) {
   onUpdateReady(paintHelp);
   paintHelp();
 
+  // The Menu button sits first on the rail. It is not a ".rail-item": the places list stays the places.
+  const menuBtn = h("button", { type: "button", class: "rail-menu", "aria-haspopup": "menu", "aria-expanded": "false" }, icon("menu"), h("span", { class: "rail-label" }, "Menu"));
+  menuBtn.addEventListener("click", () => hooks.menu?.(menuBtn));
+  menuBtn.hidden = !hooks.menu;
+
   const nav = h("nav", { class: "rail", "aria-label": "Places" },
-    h("div", { class: "rail-top" }, [...links.values()], grid),
+    h("div", { class: "rail-top" }, menuBtn, [...links.values()], grid),
     h("div", { class: "rail-bottom" }, updateBtn, syncBtn, settingsBtn, helpBtn));
   const edge = h("div", { class: "rail-edge", "aria-hidden": "true" });
   const reveal = h("button", { type: "button", class: "rail-reveal", "aria-label": "Show the rail", title: "Show the rail (Alt+0)" }, icon("rail"));
@@ -122,7 +128,7 @@ export function rail(shell: HTMLElement, hooks: RailHooks) {
   // Arrow keys move between rail entries, as in a toolbar.
   nav.addEventListener("keydown", (e) => {
     if (e.key !== "ArrowDown" && e.key !== "ArrowUp" && e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
-    const items = [...nav.querySelectorAll<HTMLElement>(".rail-item")].filter((x) => x.offsetParent !== null);
+    const items = [...nav.querySelectorAll<HTMLElement>(".rail-item, .rail-menu")].filter((x) => x.offsetParent !== null);
     const i = items.indexOf(document.activeElement as HTMLElement);
     if (i < 0) return;
     e.preventDefault();
@@ -220,7 +226,7 @@ export function rail(shell: HTMLElement, hooks: RailHooks) {
     target.focus();
   }
 
-  return { el: nav, edge, reveal, setContext, focus, openSearch: () => openSearch(links.get("search")!) };
+  return { el: nav, edge, reveal, setContext, focus, openHelp: () => { peek(true); helpBtn.click(); }, openSearch: () => openSearch(links.get("search")!) };
 }
 
 // railControls are the rail's settings, shown in the Rail settings popover and in Settings →

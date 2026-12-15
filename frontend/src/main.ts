@@ -15,9 +15,12 @@ import { closePopover } from "./popover";
 import { closeMarking } from "./marking";
 import { keepNativeMenuForWriting } from "./spellcheck";
 import { rail } from "./shell/rail";
+import { DockSide, otherSide } from "./shell/dockwords";
+import { DockStrip, dockStrip } from "./shell/dockstrip";
+import { openMenu } from "./shell/menu";
 import { rightRail } from "./shell/rightrail";
 import { PLACES, PlaceId, ReaderMode, isView, modeOfRoute, placeForKey, placeOf, readingRoute, viewKey, viewLabel } from "./shellwords";
-import { applyTheme, loadPref, onPrefs, prefs, savePref, setNavigator, setPrefs } from "./state";
+import { applyTheme, loadPref, onPrefs, prefs, savePref, setNavigator, setPrefs, state } from "./state";
 import { binView } from "./views/bin";
 import { biblesView } from "./views/bibles";
 import { fromLogosView } from "./views/fromlogos";
@@ -26,7 +29,7 @@ import { listsView } from "./views/lists";
 import { notesSectionView } from "./views/notes";
 import { plansView } from "./views/plans";
 import { readerView } from "./views/reader";
-import { follow, reportView } from "./views/report";
+import { follow, openReport, reportView } from "./views/report";
 import { startLocalApi } from "./localapi";
 import { highlightsView } from "./highlightspanel";
 import { searchFor, searchView } from "./views/search";
@@ -37,6 +40,7 @@ import { startUpdates } from "./updates";
 import { bootLibraryWindow } from "./librarywindow";
 import { openInGrid } from "./document/open";
 import { parseOpen, setWindowMode } from "./windowwords";
+import { flushOpenDocs, activeDoc, reloadOpenDocs } from "./activedoc";
 import { settingsView } from "./views/settings";
 import { sidebar } from "./views/sidebar";
 import { WorkSide, workSide } from "./views/work";
@@ -198,6 +202,15 @@ function bootMain(app: HTMLElement) {
     go: (p) => goPlace(p),
     search: (q) => searchFor(q),
     settings: (page) => show(page ? `settings/${page}` : "settings", true),
+    menu: (anchor) => openMenu(anchor, {
+      dock: bound()?.Dock ? (s) => void dock(s) : undefined,
+      onTop: bound()?.SetOnTop ? { get: () => onTop, set: (on) => void setOnTop(on) } : undefined,
+      print: () => views.get(viewKey(current))?.print?.(),
+      report: () => (state.parsed ? () => openReport("passage", state.parsed!.osis) : null),
+      settings: () => show("settings", true),
+      commands: () => show("settings/commands", true),
+      help: () => theRail.openHelp(),
+    }),
   });
   const side = sidebar();
   shell.append(theRail.edge, theRail.reveal, theRail.el, main, side.el, rightRail(() => side.toggle()));
@@ -206,6 +219,66 @@ function bootMain(app: HTMLElement) {
   onPrefs(() => theRail.setContext(placeOf(current).id, prefs.reading.mode));
   // The sidebar's close button hands the keyboard back to the page.
   document.addEventListener("glossa:sidebar-closed", () => main.focus());
+
+  // Dock to side (app/dock.go, shell/dockstrip.ts): the window becomes a narrow notes strip at a screen edge. The rail,
+  // sidebar and pages are hidden while it is, and Undock brings back the view you were in. Nothing here is saved, so a
+  // start after closing while docked opens as a full window.
+  let strip: DockStrip | null = null;
+  let docked: DockSide | null = null;
+  let onTop = false;
+  let onTopBefore = false;
+  async function setOnTop(on: boolean) {
+    try {
+      await bound()!.SetOnTop!(on);
+      onTop = on;
+      strip?.paintOnTop();
+    } catch (err) {
+      console.error("keep on top:", err);
+    }
+  }
+  async function dock(s: DockSide) {
+    const api = bound();
+    if (!api?.Dock) return;
+    const first = docked === null;
+    // The note being written goes into the strip first; what is open is saved so the strip works from what is on screen.
+    const open = first ? activeDoc() : null;
+    const openId = open?.kind === "note" ? open.id() : null;
+    if (first) await flushOpenDocs();
+    try {
+      await api.Dock(s);
+    } catch (err) {
+      console.error("dock:", err);
+      return;
+    }
+    closePopover();
+    docked = s;
+    if (!first) {
+      strip?.setSide(s);
+      return;
+    }
+    onTopBefore = onTop;
+    onTop = true;
+    strip = dockStrip({ side: s, openId, onSwap: () => void dock(otherSide(docked!)), onUndock: () => void undock(), onTop: { get: () => onTop, set: (on) => void setOnTop(on) } });
+    shell.append(strip.el);
+    shell.classList.add("docked");
+  }
+  async function undock() {
+    const s = strip;
+    if (!s || !docked) return;
+    const ids = await s.destroy();
+    s.el.remove();
+    strip = null;
+    docked = null;
+    shell.classList.remove("docked");
+    try {
+      await bound()?.Undock?.();
+    } catch (err) {
+      console.error("undock:", err);
+    }
+    onTop = onTopBefore;
+    void reloadOpenDocs(ids.map((id) => ({ kind: "note", item_id: id })));
+    main.focus();
+  }
 
   document.addEventListener("keydown", (e) => {
     const ctrl = e.ctrlKey || e.metaKey;

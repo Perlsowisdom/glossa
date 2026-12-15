@@ -49,6 +49,7 @@ export interface NotePage {
   flush(): Promise<void>;
   destroy(): void;
   note(): Note | null;
+  insert(md: string): void; // put Markdown (a verse quotation) in the text at the cursor
   print(): void; // Print or save for this note
   speech: SpeechSource; // Read aloud (readaloud.ts)
 }
@@ -377,6 +378,7 @@ export function notePage(o: NotePageOptions): NotePage {
   return {
     el,
     note: () => note,
+    insert: (md) => editor?.insertMarkdown(md),
     print,
     speech,
     focus: () => (note?.title || !tbox.value() ? (note ? editor?.focus() : tbox.focus()) : editor?.focus()),

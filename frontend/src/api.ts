@@ -29,6 +29,11 @@ interface Bound {
   Mode?(): Promise<string>;
   OpenInMain?(spec: string): Promise<void>;
   OpenLibraryWindow?(): Promise<void>;
+  // Dock to side (app/dock.go)
+  Dock?(side: string): Promise<void>;
+  Undock?(): Promise<void>;
+  SetOnTop?(on: boolean): Promise<void>;
+  Docked?(): Promise<string>;
 }
 
 export function bound(): Bound | null {

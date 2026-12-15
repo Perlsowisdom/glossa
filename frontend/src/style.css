@@ -2180,3 +2180,43 @@ button.link.danger-link { color: var(--bad); }
   .lib-cat-body:has(> .lib-filter-side:not([hidden])) { grid-template-columns: minmax(0, 1fr); }
   .lib-filter-side { position: static; max-height: none; border-right: 0; }
 }
+
+/* Menu button and Dock to side (T105: shell/menu.ts, shell/dockstrip.ts, app/dock.go) */
+.rail-menu { position: relative; display: flex; align-items: center; gap: 10px; width: 100%; min-height: 40px; padding: 0 12px; margin-bottom: 4px;
+  border: 0; border-radius: 8px; background: none; color: var(--muted); cursor: pointer; font: inherit; }
+.rail-menu:hover { background: var(--rail-hover); color: var(--fg); border: 0; }
+.rail-menu[aria-expanded="true"] { background: var(--rail-on); color: var(--accent); }
+.shell[data-rail="condensed"] .rail-menu { justify-content: center; padding: 0; }
+.shell[data-rail="condensed"] .rail-menu:hover .rail-label,
+.shell[data-rail="condensed"] .rail-menu:focus-visible .rail-label { opacity: 1; }
+.shell[data-rail="condensed"] .rail-menu[aria-expanded="true"] .rail-label { opacity: 0; }
+@media (max-width: 700px) { .rail-menu { display: none; } }
+
+.app-menu { min-width: 250px; }
+.app-menu .menu-entry { display: flex; align-items: center; gap: 9px; width: 100%; }
+.app-menu .menu-ico { display: inline-flex; width: 16px; flex: none; }
+.app-menu .menu-text { flex: 1; text-align: left; }
+.app-menu .menu-check { display: inline-flex; color: var(--accent); }
+.app-menu .menu-check .icon { width: 16px; height: 16px; }
+.app-menu .menu-key { color: var(--muted); font-size: .8rem; }
+.app-menu .menu-cap { padding: 6px 10px 2px; color: var(--muted); font-size: .72rem; text-transform: uppercase; letter-spacing: .04em; }
+.app-menu .menu-sep { height: 1px; margin: 6px 4px; background: var(--line); }
+.app-menu .menu-sub { padding-left: 18px; }
+.app-menu .menu-entry:disabled { opacity: .5; cursor: default; }
+
+/* Docked: the window is a narrow strip of notes. Everything but the strip is hidden. */
+.shell.docked, .shell.docked.autohide { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
+.shell.docked > :not(.dock-strip) { display: none !important; }
+.shell.docked::before { display: none; }
+.dock-strip { grid-column: 1 / -1; grid-row: 1; display: flex; flex-direction: column; min-height: 0; min-width: 0; height: 100vh; background: var(--bg); }
+.dock-head { display: flex; align-items: center; gap: 4px; padding: 6px 8px; background: var(--rail-bg); border-bottom: 1px solid var(--line); }
+.dock-title { flex: 1; display: inline-flex; align-items: center; gap: 6px; font-weight: 600; font-size: .9rem; }
+.dock-title .icon { color: var(--accent); width: 18px; height: 18px; }
+.dock-head .icon-btn[aria-pressed="true"] { background: var(--rail-on); color: var(--accent); }
+.dock-picker { display: flex; gap: 6px; padding: 8px; border-bottom: 1px solid var(--line); }
+.dock-pick { flex: 1; min-width: 0; }
+.dock-note { flex: 1; min-height: 0; overflow: auto; padding: 8px 12px; }
+.dock-foot { padding: 8px; border-top: 1px solid var(--line); background: var(--rail-bg); }
+.dock-verse-row { display: flex; gap: 6px; }
+.dock-verse { flex: 1; min-width: 0; }
+.dock-why { margin: 6px 0 0; min-height: 1.2em; }
