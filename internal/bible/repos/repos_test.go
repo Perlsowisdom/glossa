@@ -15,6 +15,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/Perlsowisdom/glossa/internal/bible"
 	"github.com/Perlsowisdom/glossa/internal/bible/sword"
@@ -31,13 +32,18 @@ type fake struct {
 	files map[string][]byte
 	mu    sync.Mutex
 	hits  map[string]int
+	hook  func(w http.ResponseWriter, r *http.Request) bool // answers a request itself when it returns true
 }
 
 func (f *fake) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	f.mu.Lock()
 	f.hits[r.URL.Path]++
 	data, ok := f.files[r.URL.Path]
+	hook := f.hook
 	f.mu.Unlock()
+	if hook != nil && hook(w, r) {
+		return
+	}
 	if !ok {
 		http.NotFound(w, r)
 		return
@@ -135,6 +141,7 @@ func newFake(t *testing.T, tinyVersion string) *fake {
 		"mods.d/tinycom.conf": strings.Replace(swordtest.Conf("TinyCom", "zCom", ""), "/texts/TinyCom/", "/comments/zcom/tinycom/", 1),
 	})
 	addReferenceFiles(t, f)
+	addHelloAOFiles(t, f)
 	f.files["/master.conf"] = []byte("[Repos]\n" +
 		"1=HTTPSPackagePreference=CrossWire|" + host + "|/sword/raw\n" +
 		"2=FTPSource=CrossWire|ftp.example.org|/pub/sword/raw\n" +
@@ -167,7 +174,8 @@ func setup(t *testing.T) *env {
 	bible.RegisterLibrary(e.reg, e.lib)
 	Register(e.reg, filepath.Join(e.dir, "catalogues"), e.lib, WithHTTPClient(f.srv.Client()),
 		WithURLs(f.srv.URL+"/master.conf", f.srv.URL+"/sword/raw", f.srv.URL+"/ebible"),
-		WithDataURLs(f.srv.URL+"/step", f.srv.URL+"/ob"), WithSBLGNTURL(f.srv.URL+"/sbl"))
+		WithDataURLs(f.srv.URL+"/step", f.srv.URL+"/ob"), WithSBLGNTURL(f.srv.URL+"/sbl"),
+		WithHelloAOURL(f.srv.URL+"/helloao/api"), WithRetryDelays(time.Millisecond, time.Millisecond))
 	return e
 }
 
@@ -250,7 +258,7 @@ func TestRefreshAndList(t *testing.T) {
 	for _, s := range src.Sources {
 		ids[s.ID] = s
 	}
-	if len(src.Sources) != 6 || ids["stepbible"].Items != 4 || ids["crosswire"].Items != 7 || ids["ebible"].Items != 3 || ids["test-beta"].Error == "" {
+	if len(src.Sources) != 7 || ids["stepbible"].Items != 4 || ids["crosswire"].Items != 7 || ids["ebible"].Items != 3 || ids["test-beta"].Error == "" {
 		t.Fatalf("sources: %+v", src.Sources)
 	}
 

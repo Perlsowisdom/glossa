@@ -85,7 +85,7 @@ func (s *Service) getCmd(ctx context.Context, _ *command.Env, p GetParams) (GetR
 	if err := s.online(); err != nil {
 		return GetResult{}, err
 	}
-	if it.conf == nil && it.Source != "" && !isData(it) {
+	if it.conf == nil && it.Source != "" && it.kind == "" && !isData(it) {
 		s.resolveEBible(ctx, &it)
 	}
 	res := GetResult{Item: it, Preview: p.Preview, Warnings: []string{}}
@@ -122,6 +122,8 @@ func (s *Service) getCmd(ctx context.Context, _ *command.Env, p GetParams) (GetR
 	var m bible.Meta
 	var warnings []string
 	switch {
+	case it.kind == KindHelloAO:
+		m, warnings, err = s.installHelloAO(ctx, key, it, opts)
 	case isData(it):
 		m, warnings, err = s.installData(ctx, key, it, opts)
 	case it.conf != nil:
@@ -198,12 +200,21 @@ func (s *Service) size(ctx context.Context, it Item) (int64, error) {
 	if it.Size > 0 || it.conf != nil {
 		return it.Size, nil
 	}
-	resp, err := s.do(ctx, http.MethodHead, s.ebibleZip(it))
-	if err != nil {
-		return 0, err
+	url := s.ebibleZip(it)
+	if it.kind == KindHelloAO {
+		url = helloaoComplete(it)
 	}
-	resp.Body.Close()
-	return max(resp.ContentLength, 0), nil
+	var n int64
+	err := s.withRetry(ctx, url, func() error {
+		resp, err := s.do(ctx, http.MethodHead, url)
+		if err != nil {
+			return err
+		}
+		resp.Body.Close()
+		n = max(resp.ContentLength, 0)
+		return nil
+	})
+	return n, err
 }
 
 func (s *Service) ebibleZip(it Item) string {
@@ -246,7 +257,15 @@ func (c *counter) Read(p []byte) (int, error) {
 }
 
 // download saves a URL to a file, adding its bytes to the progress count.
-func (s *Service) download(ctx context.Context, key, url, dest string, base int64) (int64, error) {
+func (s *Service) download(ctx context.Context, key, url, dest string, base int64) (n int64, err error) {
+	err = s.withRetry(ctx, url, func() error {
+		n, err = s.downloadOnce(ctx, key, url, dest, base)
+		return err
+	})
+	return n, err
+}
+
+func (s *Service) downloadOnce(ctx context.Context, key, url, dest string, base int64) (int64, error) {
 	resp, err := s.do(ctx, http.MethodGet, url)
 	if err != nil {
 		return 0, err

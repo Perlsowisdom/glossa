@@ -20,6 +20,19 @@ address and which files you request, as with any download.
 | You click Install, before anything is downloaded (`bible.get` with `preview`) | eBible.org only: `HEAD https://ebible.org/Scriptures/<id>_usfm.zip` for the size, and, when the catalogue does not name the licence, `https://ebible.org/<id>/copr.htm` |
 | You confirm the install (`bible.get`) | SWORD: the module's data files (`ot.bzs`, `ot.bzv`, `ot.bzz`, `nt.…`, or `ot`, `ot.vss`, `nt`, `nt.vss`), or a dictionary's `<name>.idx`, `.dat`, `.zdx`, `.zdt` from its repository folder; eBible.org: `https://ebible.org/Scriptures/<id>_usfm.zip` |
 
+The Free Use Bible API (bible.helloao.org, run by AO Lab) is a third catalogue, on and off with the others. It needs
+no account or key. Requests are the same kind (HTTPS `GET`, or `HEAD` for a size, with `User-Agent: Glossa`, no cookies
+and nothing about you or your library), one at a time, and Glossa tries a failed one again up to three more times,
+waiting longer each time:
+
+| When | Requests |
+| --- | --- |
+| You refresh the catalogues | `https://bible.helloao.org/api/available_translations.json`, the list of translations with their licences |
+| You click Install, before anything is downloaded | `HEAD https://bible.helloao.org/api/<id>/complete.json` for the size |
+| You confirm the install | `https://bible.helloao.org/api/<id>/complete.json`, the whole translation as one JSON file |
+
+Only translations whose licence Glossa can match to Public Domain or Creative Commons are listed.
+
 Listing, searching the catalogues and checking for updates (`bible.available`, `bible.updates`) read the
 cache only and never use the network.
 

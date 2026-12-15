@@ -25,6 +25,7 @@ const (
 	DefaultMasterList = "https://crosswire.org/ftpmirror/pub/sword/masterRepoList.conf"
 	DefaultCrossWire  = "https://crosswire.org/ftpmirror/pub/sword/raw"
 	DefaultEBible     = "https://ebible.org"
+	DefaultHelloAO    = "https://bible.helloao.org/api"
 	userAgent         = "Glossa"
 	maxCatalogue      = 64 << 20
 	maxDownload       = 1 << 30
@@ -38,6 +39,9 @@ type Service struct {
 	masterURL  string
 	crosswire  string
 	ebible     string
+	helloao    string
+	delays     []time.Duration // waits before each retry of a Free Use Bible API request
+	apiMu      sync.Mutex      // one Free Use Bible API download at a time
 	stepbible  string
 	openbible  string
 	sblgnt     string
@@ -64,6 +68,13 @@ func WithURLs(master, crosswire, ebible string) Option {
 	return func(s *Service) { s.masterURL, s.crosswire, s.ebible = master, crosswire, ebible }
 }
 
+// WithHelloAOURL replaces the Free Use Bible API's folder (https://bible.helloao.org/api).
+func WithHelloAOURL(u string) Option { return func(s *Service) { s.helloao = u } }
+
+// WithRetryDelays replaces the waits before each retry of a Free Use Bible API request; no delays
+// means no retries.
+func WithRetryDelays(d ...time.Duration) Option { return func(s *Service) { s.delays = d } }
+
 // WithDataURLs replaces the STEPBible and OpenBible.info download folders.
 func WithDataURLs(stepbible, openbible string) Option {
 	return func(s *Service) { s.stepbible, s.openbible = stepbible, openbible }
@@ -76,6 +87,7 @@ func WithSBLGNTURL(u string) Option { return func(s *Service) { s.sblgnt = u } }
 func New(dir string, lib *bible.Library, opts ...Option) *Service {
 	s := &Service{dir: dir, lib: lib, http: &http.Client{Timeout: 10 * time.Minute},
 		masterURL: DefaultMasterList, crosswire: DefaultCrossWire, ebible: DefaultEBible,
+		helloao: DefaultHelloAO, delays: []time.Duration{2 * time.Second, 6 * time.Second, 18 * time.Second},
 		stepbible: DefaultSTEPBible, openbible: DefaultOpenBible, sblgnt: DefaultSBLGNT,
 		now: time.Now, memo: map[string]memoEntry{}, progress: map[string]*Progress{}}
 	for _, o := range opts {
@@ -95,6 +107,7 @@ func (s *Service) defaults() []Source {
 	return append([]Source{
 		{ID: "crosswire", Name: "CrossWire", Kind: KindSWORD, URL: s.crosswire},
 		{ID: "ebible", Name: "eBible.org", Kind: KindEBible, URL: s.ebible},
+		s.helloaoSource(),
 	}, s.dataSources()...)
 }
 
@@ -119,7 +132,7 @@ func (s *Service) load() (*state, error) {
 	if len(st.Sources) == 0 {
 		st.Sources = s.defaults()
 	}
-	for _, d := range s.dataSources() {
+	for _, d := range append(s.dataSources(), s.helloaoSource()) {
 		if !hasSource(st.Sources, d.ID) {
 			st.Sources = append(st.Sources, d)
 		}
@@ -174,21 +187,35 @@ func (s *Service) online() error {
 
 // cacheFile is where a source's raw catalogue is kept.
 func (s *Service) cacheFile(src Source) string {
-	if src.Kind == KindEBible {
+	switch src.Kind {
+	case KindEBible:
 		return filepath.Join(s.dir, src.ID+".translations.csv")
+	case KindHelloAO:
+		return filepath.Join(s.dir, src.ID+".translations.json")
 	}
 	return filepath.Join(s.dir, src.ID+".mods.d.tar.gz")
 }
 
 func (s *Service) catalogueURL(src Source) string {
-	if src.Kind == KindEBible {
+	switch src.Kind {
+	case KindEBible:
 		return joinURL(src.URL, "Scriptures", "translations.csv")
+	case KindHelloAO:
+		return joinURL(src.URL, "available_translations.json")
 	}
 	return joinURL(src.URL, "mods.d.tar.gz")
 }
 
 // get fetches a URL into memory, refusing bodies over limit.
-func (s *Service) get(ctx context.Context, url string, limit int64) ([]byte, error) {
+func (s *Service) get(ctx context.Context, url string, limit int64) (data []byte, err error) {
+	err = s.withRetry(ctx, url, func() error {
+		data, err = s.getOnce(ctx, url, limit)
+		return err
+	})
+	return data, err
+}
+
+func (s *Service) getOnce(ctx context.Context, url string, limit int64) ([]byte, error) {
 	resp, err := s.do(ctx, http.MethodGet, url)
 	if err != nil {
 		return nil, err
@@ -199,7 +226,7 @@ func (s *Service) get(ctx context.Context, url string, limit int64) ([]byte, err
 		return nil, err
 	}
 	if int64(len(data)) > limit {
-		return nil, fmt.Errorf("%s is larger than %d bytes", url, limit)
+		return nil, &tooLarge{fmt.Errorf("%s is larger than %d bytes", url, limit)}
 	}
 	return data, nil
 }
@@ -222,7 +249,7 @@ func (s *Service) do(ctx context.Context, method, url string) (*http.Response, e
 		if resp.StatusCode == http.StatusNotFound {
 			return nil, fmt.Errorf("%s: %w", url, errNotFound)
 		}
-		return nil, fmt.Errorf("%s: %s", url, resp.Status)
+		return nil, &statusError{url: url, code: resp.StatusCode, status: resp.Status}
 	}
 	return resp, nil
 }
@@ -258,8 +285,11 @@ func (s *Service) items(src Source) ([]Item, error) {
 }
 
 func parse(src Source, data []byte) ([]Item, error) {
-	if src.Kind == KindEBible {
+	switch src.Kind {
+	case KindEBible:
 		return parseEBible(src, data)
+	case KindHelloAO:
+		return parseHelloAO(src, data)
 	}
 	return parseSWORD(src, data)
 }
@@ -282,3 +312,14 @@ func (s *Service) writeCache(src Source, data []byte) (int, error) {
 	s.mu.Unlock()
 	return len(items), os.Rename(path+".tmp", path)
 }
+
+// statusError is a response that was not 200 OK; its text is "<url>: <status>".
+type statusError struct {
+	url, status string
+	code        int
+}
+
+func (e *statusError) Error() string { return fmt.Sprintf("%s: %s", e.url, e.status) }
+
+// tooLarge marks a body over its limit, which a retry would not change.
+type tooLarge struct{ error }
