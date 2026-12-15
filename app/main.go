@@ -55,6 +55,9 @@ type App struct {
 	// mode is which window this process shows; link joins the main and library windows (ADR 0026).
 	mode windowlink.Mode
 	link *windowlink.Link
+	// dockSt is Dock to side (dock.go), made on first use.
+	dockOnce sync.Once
+	dockSt   *dockState
 }
 
 // rescanEvery is how often library folders are rescanned. Unchanged files are skipped, so it is cheap.
