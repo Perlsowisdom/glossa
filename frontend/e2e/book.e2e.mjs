@@ -127,7 +127,7 @@ const checks = [
       await book.locator(".book-text p").first().click({ button: "right" });
       const menu = page.locator(".ctx-menu:visible");
       await menu.waitFor({ timeout: 5000 });
-      t.assert.deepEqual((await menu.locator("button").allInnerTexts()).map((x) => x.split("\n")[0].trim()), ["Open in new tab", "Close tab"]);
+      t.assert.deepEqual((await menu.locator("button").allInnerTexts()).map((x) => x.split("\n")[0].trim()), ["Open in new tab", "Duplicate tab", "Close tab"]);
       await t.shot();
       await page.keyboard.press("Escape");
       await page.locator(".grid-tab-btn").filter({ hasText: EPUB_TITLE }).first().click({ button: "right" });

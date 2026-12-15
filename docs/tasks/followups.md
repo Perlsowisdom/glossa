@@ -545,3 +545,6 @@ open was dropped, duplicates were merged, and the dates of the original notes ar
   support on Windows (app bar), to be checked.
 - T102: the e2e "isn't installed" case renames the checked-in fake `codex.cmd` for a moment; a copy of the fake-cli folder per
   run would be cleaner. Sign-in wait/cancel and Codex signed-in have no e2e coverage (Go tests cover them).
+- e2e: "T59: a Bible tab has a passage button…" (bibles.e2e.mjs) fails when run together with the book and newtab checks
+  (`npm run e2e -- book newtab`), waiting for `.grid-tab.on .grid-tab-pass`; it passes on its own. Same failure on the code from
+  before T97 (4c25228), so it is an older order dependence, not from T97–T102.
