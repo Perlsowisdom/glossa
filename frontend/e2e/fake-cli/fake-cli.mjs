@@ -2,6 +2,9 @@
 // the network or any real tool. claude.cmd and codex.cmd run it as `node fake-cli.mjs <tool> <args>`.
 //
 //   --version               prints a version
+//   auth status --json     Claude Code's sign-in commands (T96); Codex's are login status, login and logout.
+//   auth login --claudeai  The state is a file that exists while signed in (auth-state.mjs). They answer at once
+//   auth logout            and never read standard input. The account is the fake one named in auth-state.mjs.
 //   a question that has    prints a tool call and an answer that mentions Romans 8:28
 //     "Romans 8"
 //   a question that has    writes the process IDs of itself and a child to glossa-fake-cli.pids
@@ -13,10 +16,34 @@ import { spawn } from "node:child_process";
 import { appendFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { existsSync, rmSync, writeFileSync } from "node:fs";
+import { FAKE_ACCOUNT, authStateFile } from "./auth-state.mjs";
 
 const [tool, ...args] = process.argv.slice(2);
 if (args.includes("--version")) {
   console.log(tool === "codex" ? "codex-cli 0.99.0" : "2.1.0 (Claude Code)");
+  process.exit(0);
+}
+
+// The sign-in commands answer at once and never wait for input.
+const cmdLine = args.join(" ");
+const signedIn = () => existsSync(authStateFile(tool));
+if (tool === "codex" ? ["login status", "login", "logout"].includes(cmdLine) : ["auth status --json", "auth login --claudeai", "auth logout"].includes(cmdLine)) {
+  if (cmdLine === "auth status --json") {
+    if (signedIn()) console.log(JSON.stringify({ loggedIn: true, authMethod: "claude.ai", apiProvider: "firstParty", email: FAKE_ACCOUNT, subscriptionType: "max" }));
+    else { console.log(JSON.stringify({ loggedIn: false, authMethod: "none", apiProvider: "firstParty" })); process.exit(1); }
+  } else if (cmdLine === "login status") {
+    if (signedIn()) console.error("Logged in using ChatGPT");
+    else { console.error("Not logged in"); process.exit(1); }
+  } else if (cmdLine === "auth logout" || cmdLine === "logout") {
+    rmSync(authStateFile(tool), { force: true });
+    console.log("Signed out.");
+  } else {
+    // A login that finishes after a moment, as if the person had finished in the browser.
+    await new Promise((r) => setTimeout(r, 400));
+    writeFileSync(authStateFile(tool), "1");
+    console.log("Signed in.");
+  }
   process.exit(0);
 }
 
