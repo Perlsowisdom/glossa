@@ -15,7 +15,7 @@ export default [
       await page.evaluate(() => { location.hash = "#reader"; });
       await page.reload();
       await page.waitForSelector(".rail-menu", { timeout: 15000 });
-      const names = await page.evaluate(() => [...document.querySelectorAll(".rail-top .rail-item")].filter((e) => !e.hidden).map((e) => e.textContent.trim()));
+      const names = await page.evaluate(() => [...document.querySelectorAll(".rail-top > .rail-item")].filter((e) => !e.hidden).map((e) => e.textContent.trim()));
       t.assert.deepEqual(names, ["Search", "Library", "Reader", "Study", "My work"], "the places list is unchanged");
       await page.locator(".rail-menu").click();
       await page.locator(".app-menu").waitFor();
