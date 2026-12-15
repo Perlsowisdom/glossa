@@ -87,7 +87,7 @@ function getBibles(changed: () => void) {
     disableButton);
 
   const el = h("section", { "aria-label": "Get Bibles" },
-    h("p", { class: "hint" }, "Bibles, commentaries, cross-references and lexicons from CrossWire, eBible.org, STEPBible and OpenBible.info. Pick a language, then Install."),
+    h("p", { class: "hint" }, "Bibles, commentaries, cross-references and lexicons from CrossWire, eBible.org, the Free Use Bible API (bible.helloao.org), STEPBible and OpenBible.info. Pick a language, then Install."),
     off, toolbar, status, msg.el, dialog, list);
 
   language.addEventListener("change", () => { pickedLanguage = true; load(); });
@@ -127,7 +127,7 @@ function getBibles(changed: () => void) {
     disableButton.hidden = !r.enabled;
     clear(off, h("h2", {}, "Bible catalogues are off"),
       h("p", {}, "When you turn them on, Glossa downloads the lists of what is available from CrossWire (crosswire.org), " +
-        "eBible.org, STEPBible (stepbible.org), the SBL Greek New Testament (Faithlife, on GitHub) and OpenBible.info, and the Bibles, commentaries and lexicons you choose " +
+        "eBible.org, the Free Use Bible API (bible.helloao.org), STEPBible (stepbible.org), the SBL Greek New Testament (Faithlife, on GitHub) and OpenBible.info, and the Bibles, commentaries and lexicons you choose " +
         "to install. Only these files are requested; nothing about you or your library is sent. You can turn them off " +
         "again here at any time."),
       button("Turn on Bible catalogues", enable, { class: "primary" }));

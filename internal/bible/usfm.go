@@ -412,3 +412,9 @@ func (t *usfmTokens) skipMilestone() {
 func isMarkerChar(c byte) bool {
 	return c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || c == '-'
 }
+
+// KnownUSFMBook reports whether code (such as "GEN" or "1CO") is a book Glossa can place.
+func KnownUSFMBook(code string) bool { return usfmBooks[strings.ToUpper(code)] != 0 }
+
+// USFMParagraph reports whether style (without its backslash) is a paragraph style Glossa reads.
+func USFMParagraph(style string) bool { return usfmPara[style] }

@@ -23,15 +23,16 @@ import (
 
 // Source kinds.
 const (
-	KindSWORD  = "sword"  // a SWORD repository: mods.d.tar.gz and module folders
-	KindEBible = "ebible" // eBible.org's translations.csv and USFM zips
+	KindSWORD   = "sword"   // a SWORD repository: mods.d.tar.gz and module folders
+	KindEBible  = "ebible"  // eBible.org's translations.csv and USFM zips
+	KindHelloAO = "helloao" // the Free Use Bible API: available_translations.json and complete.json
 )
 
 // Source is one catalogue.
 type Source struct {
 	ID        string `json:"id"`
 	Name      string `json:"name"`
-	Kind      string `json:"kind" desc:"sword or ebible"`
+	Kind      string `json:"kind" desc:"sword, ebible, helloao or data"`
 	URL       string `json:"url" desc:"Repository folder (sword) or site (ebible)"`
 	Refreshed int64  `json:"refreshed_at,omitempty" desc:"Unix time in milliseconds of the last successful refresh"`
 	Items     int    `json:"items" desc:"Entries in the cached catalogue"`
@@ -63,7 +64,8 @@ type Item struct {
 	Update       bool            `json:"update_available,omitempty"`
 
 	conf *sword.Conf
-	base string // SWORD repository URL or eBible.org site
+	base string // SWORD repository URL, eBible.org site or Free Use Bible API folder
+	kind string // the source's kind, set where the item is installed in its own way (KindHelloAO)
 }
 
 // parseMasterList reads CrossWire's masterRepoList.conf: lines "id=Type=Name|host|path" in a
