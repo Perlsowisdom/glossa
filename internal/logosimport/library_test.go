@@ -64,9 +64,10 @@ func newLibHarness(t *testing.T, free []map[string]any) *libHarness {
 	Register(h.r)
 	if free != nil {
 		type p struct {
-			Kind      string `json:"kind"`
-			Supported bool   `json:"supported"`
-			Limit     int    `json:"limit"`
+			Kind              string `json:"kind"`
+			Supported         bool   `json:"supported"`
+			Limit             int    `json:"limit"`
+			IncludeDuplicates bool   `json:"include_duplicates"`
 		}
 		h.r.Add(command.Define("bible.available", "stand-in", false, func(_ context.Context, _ *command.Env, q p) (map[string]any, error) {
 			var items []map[string]any
