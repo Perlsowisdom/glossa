@@ -330,7 +330,7 @@ export default [
         } });
       });
       await turnOn(t);
-      await page.locator(".reader-controls .speak-bar [data-speak=play]:visible").first().click();
+      await page.locator(".speak-bar [data-speak=play]:visible").first().click();
       // the chapter heading is read first; the voice finishes it, then the first verse is read
       await page.waitForFunction(() => window.__speech.spoken.length >= 1, null, { timeout: 8000 });
       await page.evaluate(() => { const u = window.__speech.current; window.__speech.current = null; u.onend?.({}); });
@@ -339,7 +339,7 @@ export default [
       const verse1 = sp.find((s) => /beginning/.test(s.text));
       t.assert.equal(norm(verse1.text), "in beginning he created God the heavens and the earth");
       t.assert.ok(/^en/i.test(verse1.lang) || verse1.lang === "", `spoken in English, not Hebrew: "${verse1.lang}"`);
-      await page.locator(".reader-controls .speak-bar [data-speak=stop]:visible").first().click().catch(() => {});
+      await page.locator(".speak-bar [data-speak=stop]:visible").first().click().catch(() => {});
       await t.shot();
     },
   },

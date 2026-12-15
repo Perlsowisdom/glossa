@@ -109,7 +109,15 @@ main { grid-column: 2; grid-row: 1; overflow: auto; min-width: 0; min-height: 0;
 .rail-item:hover { background: var(--rail-hover); color: var(--fg); border: 0; }
 .rail-item[aria-current="page"], .rail-item[aria-expanded="true"] { background: var(--rail-on); color: var(--accent); }
 .rail-item[aria-current="page"]::before { content: ""; position: absolute; left: -6px; top: 8px; bottom: 8px; width: 3px; border-radius: 2px; background: var(--accent); }
-.rail-grid { margin-top: 6px; }
+/* The Reader's tools under the places (views/reader.ts via shell/railtools.ts): Find, Bibles, Reading settings, Grid presets, More. */
+.rail-tools { display: flex; flex-direction: column; gap: 2px; }
+.rail-tools[hidden] { display: none; }
+.rail-sep { height: 1px; background: var(--line); margin: 5px 6px; }
+.rail-cap { display: none; font-size: .68rem; text-transform: uppercase; letter-spacing: .06em; color: var(--faint); padding: 2px 12px 0; }
+.shell[data-rail="expanded"] .rail-cap { display: block; }
+.rail-tool { min-height: 34px; }
+.rail-tool .icon { width: 19px; height: 19px; }
+.rail-aa { width: 20px; text-align: center; font-family: var(--reading); font-weight: 700; font-size: 1.02rem; flex: none; }
 .rail-label { white-space: nowrap; }
 /* Condensed: the label becomes a tooltip, shown on hover and on keyboard focus. */
 .shell[data-rail="condensed"] .rail-item { justify-content: center; padding: 0; }
@@ -167,11 +175,12 @@ kbd { font-family: inherit; font-size: .8rem; border: 1px solid var(--line); bor
 .place-tabs a[aria-current="page"] { color: var(--fg); border-bottom-color: var(--accent); font-weight: 600; }
 .place-tabs.back { border-bottom: 0; padding-bottom: 0; }
 
-/* Focus (a note or sermon in Read mode, views/reader.ts): only the page shows, with a button to leave it. */
+/* Focus (a note or sermon in Read mode, views/reader.ts): only the page shows, at the full width of the window. The rail hides
+   itself as with "Hide automatically" (shell/rail.ts adds .autohide in Focus) and slides in over the page from the left edge. */
 .shell[data-focus], .shell.autohide[data-focus] { grid-template-columns: 0 minmax(0, 1fr) 0 0; }
-.shell[data-focus] > .rail, .shell[data-focus] > .rail-edge, .shell[data-focus] > .rail-reveal, .shell[data-focus] > .rightbar,
+.shell[data-focus] > .rail-reveal, .shell[data-focus] > .rightbar,
 .shell[data-focus] > .right-rail, .shell.autohide[data-focus]::before { display: none; }
-.reader[data-focus] .topbar > :not(.leave-focus):not(.spacer), .reader[data-focus] .today-strip { display: none; }
+.reader[data-focus] .today-strip { display: none; }
 /* Right rail: the slim column at the window's right edge with the one study tools toggle. It does not follow the
    left rail's width or hiding. The sidebar sits in the column to its left, so the toggle never moves. */
 .right-rail { grid-column: 4; grid-row: 1; width: 44px; display: flex; flex-direction: column; align-items: center; padding: 10px 0; background: var(--rail-bg);
@@ -477,7 +486,11 @@ td.actions button { margin: 0 2px 2px 0; }
 .grid-place input { padding: 2px 8px; height: 28px; }
 .grid-place .icon-btn { padding: 3px; }
 .grid-tools { flex: none; display: flex; }
-.reader-controls > .icon-btn { flex: none; padding: 4px; border-radius: 6px; }
+.reader-controls > .icon-btn, .grid-bar-end > .icon-btn { flex: none; padding: 4px; border-radius: 6px; }
+/* Study: each pane's Read aloud and pane menu, at the end of its tab bar. */
+.grid-bar-end { display: flex; align-items: center; gap: 2px; flex: none; }
+.grid-bar-end:empty { display: none; }
+.grid-bar-end .icon { width: 17px; height: 17px; }
 .reader-controls .icon { width: 17px; height: 17px; }
 .topbar[data-fit="compact"] .book-unit, .topbar[data-fit="menu"] .book-unit, .topbar[data-fit="wrap"] .book-unit { display: none; }
 /* Compact label "3 / 1070": the "of N" text is hidden visually and its number drawn after a slash. */
@@ -713,7 +726,7 @@ mark.hl { color: inherit; border-radius: 2px; }
   .rail-top { flex-direction: row; flex: 1; justify-content: space-around; }
   .rail-top .rail-item[hidden]:not(.rail-grid) { display: flex !important; }
   .rail-bottom { flex-direction: row; }
-  .rail-bottom .rail-item:last-child, .rail-grid { display: none !important; }
+  .rail-bottom .rail-item:last-child, .rail-grid, .rail-tools { display: none !important; }
   .rail .rail-item, .shell[data-rail] .rail-item { flex-direction: column; justify-content: center; gap: 0; min-height: 48px; padding: 2px 8px; width: auto; font-size: .72rem; }
   .shell[data-rail] .rail-label { position: static; transform: none; opacity: 1; background: none; color: inherit; padding: 0; font-size: .72rem; }
   .rail-item[aria-current="page"]::before { display: none; }

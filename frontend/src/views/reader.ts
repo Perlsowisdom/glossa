@@ -1,7 +1,7 @@
-// Reader: a slim top bar (search in what is open, reading settings, grid presets, a ⋯
-// menu), today's reading as one line, then the study grid
-// (document/studygrid.ts). Study mode shows the whole grid; Read mode shows the selected pane's
-// document alone, full width, and switching keeps your place because the same view stays mounted.
+// Reader: today's reading as one line, then the study grid (document/studygrid.ts). Study mode shows the whole grid, with
+// only the pane tabs above the panes; Read mode shows the selected pane's document alone, full width, under a slim bar with
+// that pane's place controls. Search in what is open, Bibles, reading settings, grid presets and ⋯ are tools on the left rail
+// (shell/rail.ts, set here with setRailTools). Switching keeps your place because the same view stays mounted.
 
 import { Message } from "../api";
 import { segmented, settingRow } from "../controls";
@@ -9,18 +9,14 @@ import { button, h } from "../dom";
 import { studyGrid } from "../document/studygrid";
 import { setOpener } from "../document/open";
 import { openGridPresets, setGridPresets } from "../gridhook";
-import { icon } from "../icons";
 import { todayCard } from "../plancard";
-import { popoverOpen, togglePopover } from "../popover";
+import { closePopover, popoverOpen, togglePopover } from "../popover";
 import { bookZoom, currentLayout, setBookZoom, setLayout } from "../booklayout";
 import { ReadingPrefs, SPACINGS, TEXT_SIZES, focusing, gridButtonPlace, stepSize } from "../shellwords";
 import { navigate, onPrefs, prefs, setPrefs, state } from "../state";
+import { RailTool, setRailTools } from "../shell/railtools";
 import { openReport } from "./report";
 import { sidebar } from "./sidebar";
-
-function iconButton(name: string, label: string, onclick: (e: Event) => void, attrs: Record<string, unknown> = {}): HTMLButtonElement {
-  return h("button", { type: "button", class: "icon-btn", "aria-label": label, title: label, ...attrs, onclick }, icon(name));
-}
 
 const NOTHING_TO_PRINT = "Select a pane with a passage, book or note to print.";
 
@@ -28,7 +24,7 @@ export function readerView() {
   const msg = new Message();
   const side = sidebar();
   const today = todayCard();
-  // The selected pane's reader controls live in the top bar, after the search and Aa.
+  // In Read mode the selected pane's reader controls (place, version, contents, ⋯) live in the slim top bar. Study has no bar.
   const controls = h("div", { class: "reader-controls", role: "group", "aria-label": "Reader controls for the selected pane", hidden: true });
   const grid = studyGrid({
     mode: () => prefs.reading.mode,
@@ -40,20 +36,16 @@ export function readerView() {
 
   // Reader and Study are separate places on the left rail (shell/rail.ts); this view is the one reading area under both, so
   // the Reader's book and position and Study's panes and tabs are both still here after switching. The mode is set by the rail.
-  // For a note or a sermon the Reader is Focus: only that page shows (no rail, sidebar or other panes) and it stays editable.
-  // The shell hides what is around the page while this is on (style.css); Esc leaves, to Study.
+  // For a note or a sermon the Reader is Focus: only that page shows, at the full width of the window, and it stays editable.
+  // The rail and the sidebar are hidden (style.css); the rail slides in over the page when the pointer reaches the left edge or
+  // with Alt+0 or F6 (shell/rail.ts, whatever the user's Hide setting), and Esc puts it away. Esc with the rail hidden leaves, to Study.
   const isFocus = () => focusing(prefs.reading.mode, grid.selectedKind());
-  const leaveFocus = h("button", { type: "button", class: "leave-focus", hidden: true, title: "Leave Focus and go to Study (Esc)", "aria-keyshortcuts": "Escape" }, "Leave Focus");
-  leaveFocus.addEventListener("click", () => {
-    navigate("study");
-    grid.focus();
-  });
   function syncMode() {
     const on = isFocus();
-    leaveFocus.hidden = !on;
     el.toggleAttribute("data-focus", on);
     document.querySelector(".shell")?.toggleAttribute("data-focus", on && !el.hidden);
-    aaBtn.hidden = (prefs.reading.mode !== "read" || on) && !showsBook();
+    syncBar();
+    syncTools();
   }
   document.addEventListener("keydown", (e) => {
     if (e.key !== "Escape" || e.defaultPrevented || e.ctrlKey || e.altKey || e.metaKey || e.shiftKey || !isFocus() || el.hidden) return;
@@ -63,43 +55,52 @@ export function readerView() {
     grid.focus();
   });
 
-  // Search in what is open: the selected pane's Bibles or book ------------------------------------
-  const findInput = h("input", { type: "search", "aria-label": "Search in what is open", placeholder: "Search in what is open", autocomplete: "off" });
-  const findForm = h("form", { class: "find", role: "search", hidden: true }, findInput);
-  const findBtn = iconButton("search", "Search in what is open", () => {
-    findForm.hidden = !findForm.hidden;
-    findBtn.setAttribute("aria-expanded", String(!findForm.hidden));
-    if (!findForm.hidden) findInput.focus();
-  }, { "aria-expanded": "false" });
-  findInput.addEventListener("keydown", (e) => {
-    if (e.key === "Escape" && !findInput.value) {
-      findForm.hidden = true;
-      findBtn.setAttribute("aria-expanded", "false");
-      findBtn.focus();
-    }
-  });
-  findForm.addEventListener("submit", (e) => {
-    e.preventDefault();
-    const q = findInput.value.trim();
+  // The rail's tools --------------------------------------------------------------------------------
+  const NOTHING_TO_SEARCH = "The selected pane has nothing to search. Select a pane with a Bible or a book.";
+  // Search in what is open: the selected pane's Bibles or book, in a popover beside the rail icon.
+  function findIn(anchor: HTMLElement) {
     const v = grid.selectedView();
-    if (!q) return;
-    if (v?.menu?.find) void v.menu.find(q, findInput);
-    else msg.info("The selected pane has nothing to search. Select a pane with a Bible or a book.");
-  });
-
-  // Reading settings, grid and the ⋯ menu ---------------------------------------------------------
-  const aaBtn = h("button", { type: "button", class: "aa-btn", "aria-haspopup": "dialog", "aria-expanded": "false", "aria-label": "Reading settings", title: "Reading settings" }, "Aa");
-  aaBtn.addEventListener("click", () => togglePopover(aaBtn, () => readingControls(), { label: "Reading settings", side: "below" }));
-
-  const gridBtn: HTMLButtonElement = iconButton("grid", "Grid presets", () => openGridPresets(gridBtn), { "aria-haspopup": "dialog", "aria-expanded": "false" });
-
-  const moreBtn: HTMLButtonElement = iconButton("more", "More", () => togglePopover(moreBtn, () => h("div", { class: "menu-list" },
-    button("Passage report", () => state.parsed && openReport("passage", state.parsed.osis),
-      { title: "Everything your library holds about this passage, in one place" }),
-    button("Notes on this passage", () => side.notesHere()),
-    printItem(),
-    button("Reading plans", () => navigate("plans"))), { label: "More", side: "below", menu: true }),
-  { "aria-haspopup": "menu", "aria-expanded": "false" });
+    if (v?.menu?.search) v.menu.search(anchor);
+    else msg.info(NOTHING_TO_SEARCH);
+  }
+  function readingSettings(anchor: HTMLElement, onClose: () => void) {
+    togglePopover(anchor, () => readingControls(), { label: "Reading settings", side: "right", onClose });
+  }
+  // Grid presets on the rail (the default); when "Grid presets on the rail" is off they are in More.
+  function gridPresets(anchor: HTMLElement) {
+    openGridPresets(anchor);
+  }
+  function more(anchor: HTMLElement, onClose: () => void) {
+    togglePopover(anchor, () => h("div", { class: "menu-list" },
+      button("Passage report", () => state.parsed && openReport("passage", state.parsed.osis),
+        { title: "Everything your library holds about this passage, in one place" }),
+      button("Notes on this passage", () => side.notesHere()),
+      printItem(),
+      gridButtonPlace(prefs.reading.mode, prefs.rail) === "toolbar" ? button("Grid presets", () => { closePopover(); queueMicrotask(() => gridPresets(anchor)); }) : null,
+      button("Reading plans", () => navigate("plans"))), { label: "More", side: "right", menu: true, onClose });
+  }
+  // railTools says which tools the rail offers for the mode and the selected pane. Focus has none.
+  function railTools(): RailTool[] {
+    if (isFocus() || el.hidden) return [];
+    const study = prefs.reading.mode === "study";
+    const list: RailTool[] = [
+      { id: "find", group: "find", icon: "search", label: "Find in this pane", popup: "dialog", keys: "Control+F", run: (a) => findIn(a) },
+    ];
+    if (study && grid.selectedView()?.menu?.bibles) {
+      list.push({ id: "bibles", group: "find", icon: "book-plus", label: "Bibles", popup: "dialog", run: (a) => grid.selectedView()?.menu?.bibles?.(a) });
+    }
+    if ((!study) || showsBook()) {
+      list.push({ id: "aa", group: "layout", glyph: "Aa", label: "Reading settings", popup: "dialog", className: "aa-btn", run: readingSettings });
+    }
+    if (gridButtonPlace(prefs.reading.mode, prefs.rail) === "rail") {
+      list.push({ id: "grid", group: "layout", icon: "grid", label: "Grid presets", popup: "dialog", className: "rail-grid", run: (a) => gridPresets(a) });
+    }
+    list.push({ id: "more", group: "layout", icon: "more", label: "More", popup: "menu", run: more });
+    return list;
+  }
+  function syncTools() {
+    setRailTools(railTools());
+  }
 
   // Print or save in ⋯ is there but off, with the reason, when the selected pane has nothing to print.
   function printItem(): HTMLElement {
@@ -118,8 +119,11 @@ export function readerView() {
     else msg.info(NOTHING_TO_PRINT);
   }
 
-  const bar = h("div", { class: "topbar", role: "group", "aria-label": "Reader" },
-    leaveFocus, findBtn, findForm, aaBtn, controls, gridBtn, h("span", { class: "spacer" }), moreBtn);
+  const bar = h("div", { class: "topbar", role: "group", "aria-label": "Reader", hidden: true }, controls);
+  // The bar is there in Read mode only, and only while the selected pane has controls to put in it.
+  function syncBar() {
+    bar.hidden = prefs.reading.mode !== "read" || isFocus() || controls.hidden;
+  }
 
   const el = h("div", { class: "view reader" },
     h("h1", { class: "sr-only" }, "Reader"),
@@ -132,7 +136,6 @@ export function readerView() {
     el.dataset.mode = r.mode;
     queueMicrotask(fit);
     syncMode();
-    gridBtn.hidden = gridButtonPlace(r.mode, prefs.rail) !== "toolbar";
     el.style.setProperty("--text-size", `${r.size / 100}`);
     el.dataset.font = r.font;
     el.dataset.width = r.width;
@@ -144,13 +147,13 @@ export function readerView() {
       grid.render();
     }
   }
-  // In Study mode the Aa button is there while the selected pane shows a book (Pages / Scroll, PDF zoom).
+  // In Study mode the Aa tool is there while the selected pane shows a book (Pages / Scroll, PDF zoom).
   const showsBook = () => grid.selectedView()?.markScope?.()?.kind === "item";
   const syncAa = () => syncMode();
   document.addEventListener("glossa:pane-changed", syncAa);
   // A book's pane says what it holds once the book has opened.
   document.addEventListener("glossa:book-section", syncAa);
-  // fit keeps the top bar on one line: first the section label shortens ("3 / 1070"), then the
+  // fit keeps the Read top bar on one line: first the section label shortens ("3 / 1070"), then the
   // contents and Bibles buttons move into the pane's ⋯ menu, and as a last resort the bar wraps.
   let fitting = false;
   function fit() {
@@ -168,10 +171,9 @@ export function readerView() {
     }
   }
   new ResizeObserver(() => fit()).observe(bar);
-  new MutationObserver(() => fit()).observe(controls, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ["hidden"] });
+  new MutationObserver(() => { syncBar(); fit(); }).observe(controls, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ["hidden"] });
   document.addEventListener("glossa:pane-changed", fit);
   document.addEventListener("glossa:book-section", fit);
-  findBtn.addEventListener("click", () => queueMicrotask(fit));
 
   onPrefs(applyPrefs);
   applyPrefs();

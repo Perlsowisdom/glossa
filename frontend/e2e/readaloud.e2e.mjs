@@ -7,8 +7,8 @@ import { addBooks, closeBooks, openFromLibrary } from "./book.e2e.mjs";
 
 const EPUB_TITLE = "E2E Test Book";
 const NO_ENGINE = "Reading aloud needs a speech engine; this computer's webview has none.";
-const play = (page) => page.locator(".reader-controls .speak-bar [data-speak=play]:visible").first();
-const say = (page, which) => page.locator(`.reader-controls .speak-bar [data-speak=${which}]:visible`).first();
+const play = (page) => page.locator(".speak-bar [data-speak=play]:visible").first();
+const say = (page, which) => page.locator(`.speak-bar [data-speak=${which}]:visible`).first();
 
 // installStub puts a fake speechSynthesis in the page. Nothing is ever spoken.
 async function installStub(page, { engine = true } = {}) {
@@ -47,8 +47,8 @@ const spoken = (page) => page.evaluate(() => window.__speech.spoken);
 const count = (page) => page.evaluate(() => window.__speech.spoken.length);
 const waitCount = (page, n) => page.waitForFunction((n) => window.__speech.spoken.length >= n, n, { timeout: 8000 });
 const finish = (page) => page.evaluate(() => window.__speech.finish());
-const stateOf = (page) => page.evaluate(() => document.querySelector(".reader-controls .speak-bar")?.dataset.state ?? null);
-const waitState = (page, st) => page.waitForFunction((st) => (document.querySelector(".reader-controls .speak-bar")?.dataset.state ?? null) === st, st, { timeout: 8000 });
+const stateOf = (page) => page.evaluate(() => [...document.querySelectorAll(".speak-bar")].find((e) => e.offsetParent)?.dataset.state ?? null);
+const waitState = (page, st) => page.waitForFunction((st) => ([...document.querySelectorAll(".speak-bar")].find((e) => e.offsetParent)?.dataset.state ?? null) === st, st, { timeout: 8000 });
 const nowReading = (page) => page.evaluate(() => [...document.querySelectorAll(".reading-now")].map((e) => e.textContent.replace(/\s+/g, " ").trim()));
 const norm = (s) => s.replace(/\s+/g, " ").trim();
 const scheme = async (t, which) => { await t.page.emulateMedia({ colorScheme: which }); await t.page.waitForTimeout(300); };
@@ -80,7 +80,7 @@ export default [
       await b.waitFor({ timeout: 10000 });
       t.assert.equal(await b.getAttribute("aria-label"), "Read aloud (Alt+R)");
       t.assert.equal(await b.getAttribute("aria-keyshortcuts"), "Alt+R");
-      t.assert.equal(await page.locator(".reader-controls .speak-bar [data-speak=stop]:visible").count(), 0, "stop, previous and next show only while reading");
+      t.assert.equal(await page.locator(".speak-bar [data-speak=stop]:visible").count(), 0, "stop, previous and next show only while reading");
       const vs = await verses(page);
       t.assert.ok(vs.length >= 2, `${vs.length} verses`);
 
@@ -93,7 +93,7 @@ export default [
       t.assert.equal(sp[0].voice, "Test Voice One", "a voice made on this computer is used");
       t.assert.equal(sp[0].rate, 1);
       t.assert.equal(await b.getAttribute("aria-label"), "Pause reading");
-      t.assert.equal(await page.locator(".reader-controls .speak-bar [data-speak=stop]:visible").count(), 1);
+      t.assert.equal(await page.locator(".speak-bar [data-speak=stop]:visible").count(), 1);
       t.assert.deepEqual((await nowReading(page)).map((x) => x.startsWith("Psalm")), [true], "the heading is highlighted");
       const t0 = Date.now();
       await finish(page);
@@ -242,7 +242,7 @@ export default [
       while ((await stateOf(page)) !== "idle" && guard++ < 60) {
         await finish(page);
         await page.waitForTimeout(80);
-        if ((await stateOf(page)) === "playing") await page.waitForFunction(() => window.__speech.current || document.querySelector(".speak-bar")?.dataset.state === "idle", null, { timeout: 5000 });
+        if ((await stateOf(page)) === "playing") await page.waitForFunction(() => window.__speech.current || [...document.querySelectorAll(".speak-bar")].find((e) => e.offsetParent)?.dataset.state === "idle", null, { timeout: 5000 });
       }
       t.assert.equal(await stateOf(page), "idle", "reading stops at the end of the book");
       const heads = await page.evaluate(() => [...document.querySelectorAll(".doc-bible h3.chapter")].map((e) => e.textContent + (e.offsetParent ? "" : " (hidden)")).concat(["verses:" + document.querySelectorAll(".doc-bible .verse").length, location.hash]));
@@ -280,7 +280,7 @@ export default [
       await t.showMode("Study");
       await page.locator(".grid-pane:visible .doc-bible .verse").first().waitFor({ timeout: 10000 });
       const startReading = async () => {
-        await page.locator(".reader-controls .speak-bar [data-speak=play]:visible").first().click();
+        await page.locator(".speak-bar [data-speak=play]:visible").first().click();
         await waitState(page, "playing");
       };
       // a new tab in the pane
@@ -600,7 +600,7 @@ export default [
 // waitStateOrGone: the play bar is idle, or the pane that had it is gone (its bar is no longer shown).
 async function waitStateOrGone(page, st) {
   await page.waitForFunction((st) => {
-    const b = document.querySelector(".reader-controls .speak-bar");
+    const b = document.querySelector(".speak-bar");
     return !b || b.offsetParent === null || b.dataset.state === st;
   }, st, { timeout: 8000 });
   await page.waitForFunction(() => !document.querySelector(".reading-now") && !window.__speech.current, null, { timeout: 5000 });

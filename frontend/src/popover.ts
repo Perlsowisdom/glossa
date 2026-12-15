@@ -67,7 +67,7 @@ export function openPopover(anchor0: HTMLElement, content: Node, o: PopoverOptio
     const vh = document.documentElement.clientHeight;
     let left: number;
     let top: number;
-    if ((o.side ?? "below") === "right") {
+    if ((anchor.closest(".rail") ? "right" : o.side ?? "below") === "right") {
       left = r.right + 8;
       top = Math.min(r.top, vh - ht - 8);
     } else {

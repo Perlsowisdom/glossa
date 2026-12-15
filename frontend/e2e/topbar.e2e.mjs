@@ -1,6 +1,5 @@
-// The selected pane's reader controls live in the app's top bar (after the search and Aa), not in
-// each pane's header. They follow the focused pane, hide for panes with no reader controls, and
-// overflow in steps when the bar is narrow.
+// T103: Study has no top bar (the rail holds Find, Aa, Grid presets and More); Read keeps the selected pane's reader controls
+// in a slim bar, which overflows in steps when it is narrow.
 
 import { addBooks, closeBooks, openFromLibrary } from "./book.e2e.mjs";
 import { openNoteInStudy } from "./layout.e2e.mjs";
@@ -85,7 +84,7 @@ const barState = (t) => t.page.evaluate(({ BAR, CONTROLS }) => {
 
 export default [
   {
-    row: "Top bar: two Study panes keep their reader controls in the top bar, headers hold tabs, + and the link",
+    row: "T103: Study has no top bar (only pane tabs; Find, Aa, Grid presets and More are on the rail); Read keeps the selected pane's place controls in a slim bar",
     shot: "topbar-01-two-panes.png",
     timeout: 180000,
     async run(t) {
@@ -93,25 +92,33 @@ export default [
       try {
         await size(t, 1536, 816);
         await twoPanes(t);
-        await show(t, EPUB_TITLE, "Section");
-        const s = await barState(t);
-        t.assert.ok(s.controlsShown, "controls in the top bar");
-        t.assert.ok(!s.fieldHidden && /^\d+$/.test(s.fieldValue), `the section field shows a number: ${JSON.stringify(s)}`);
-        t.assert.ok(s.fieldW >= 3 * 7, `the field is wide enough for its digits (${s.fieldW}px)`);
-        t.assert.ok(!s.scrolls && !s.overlap && !s.wraps, `top bar fits: ${JSON.stringify(s)}`);
-        t.assert.ok(await page.locator(`${CONTROLS} [aria-label='Pane menu']`).isVisible(), "pane menu in the top bar");
-        t.assert.ok(await page.locator(`${CONTROLS} .grid-contents`).isVisible(), "contents in the top bar");
-        // The headers hold only tabs, + and the link.
+        await tab(t, EPUB_TITLE).click();
+        await t.settled();
+        t.assert.equal(await page.locator(BAR).isVisible(), false, "no top bar in Study");
+        const tools = await page.locator(".rail .rail-tool:visible").evaluateAll((els) => els.map((e) => e.dataset.tool));
+        for (const id of ["find", "aa", "grid", "more"]) t.assert.ok(tools.includes(id), `${id} is on the rail: ${tools}`);
+        t.assert.equal(tools.filter((x) => /contents|passage|chapter/.test(x)).length, 0, "no Contents, Go to passage or Chapter on the rail");
         const header = await page.evaluate(() => [...document.querySelectorAll(".grid-pane .grid-bar")].map((b) => ({
-          nav: !!b.querySelector(".book-nav, .passage-box, .bibles-btn, .grid-contents, [aria-label='Pane menu']"),
+          nav: !!b.querySelector(".book-nav, .passage-box, .bibles-btn, .grid-contents"),
           plus: !!b.querySelector(".grid-plus"), link: !!b.querySelector(".grid-link"), tabs: b.querySelectorAll(".grid-tab").length,
         })));
         t.assert.ok(header.length >= 2 && header.every((x) => !x.nav && x.plus && x.tabs >= 1), JSON.stringify(header));
+        t.assert.ok(await page.locator(".grid-pane.selected .grid-bar [aria-label='Pane menu']").isVisible(), "pane menu at the end of the pane's tab bar");
+        await page.locator(".grid-pane.selected .grid-bar [aria-label='Pane menu']").click();
+        t.assert.ok(await page.locator(".menu-item:visible", { hasText: "Contents" }).count() >= 1, "Contents is in the pane menu");
+        await page.keyboard.press("Escape");
         t.assert.equal(await page.locator(".grid-pane.selected").count(), 1, "one pane is visibly selected");
         await t.shot("topbar-01-two-panes.png");
         await page.emulateMedia({ colorScheme: "dark" });
         await page.waitForTimeout(300);
         await t.shot("topbar-01-two-panes-dark.png");
+        // Read: the slim bar holds the selected pane's place controls
+        await t.showMode("Reader");
+        await page.waitForFunction(() => /^[0-9]+$/.test(document.querySelector(".reader-controls .book-where-input")?.value ?? ""), null, { timeout: 15000 });
+        const s = await barState(t);
+        t.assert.ok(s.controlsShown, "controls in the Read top bar");
+        t.assert.ok(!s.scrolls && !s.overlap && !s.wraps, `top bar fits: ${JSON.stringify(s)}`);
+        t.assert.ok(await page.locator(`${CONTROLS} [aria-label='Pane menu']`).isVisible(), "pane menu in the Read bar");
       } finally {
         await clean(t);
       }

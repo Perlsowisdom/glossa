@@ -45,7 +45,7 @@ export default [
       t.assert.equal(await pass.getAttribute("aria-expanded"), "false");
       t.assert.equal(await pass.getAttribute("aria-label"), "Change passage (John 3)");
       t.assert.match(await pass.getAttribute("title"), /Alt\+↑/, "the button's hint names the key");
-      t.assert.ok((await page.locator(".place-input:visible").count()) >= 1, "the place box stays in the pane");
+      t.assert.equal(await page.locator(".place-input:visible").count(), 0, "Study has no place box: the tab chooses the passage");
       await pass.click();
       const pop = page.locator(".popover");
       await pop.waitFor({ timeout: 5000 });
