@@ -26,6 +26,9 @@ interface Bound {
   OpenFile?(path: string): Promise<void>;
   OpenReportURL?(url: string): Promise<void>;
   OpenLogFolder?(): Promise<void>;
+  Mode?(): Promise<string>;
+  OpenInMain?(spec: string): Promise<void>;
+  OpenLibraryWindow?(): Promise<void>;
 }
 
 export function bound(): Bound | null {
