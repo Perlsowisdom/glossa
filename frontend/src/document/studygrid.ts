@@ -495,8 +495,9 @@ export function studyGrid(o: StudyGridOptions) {
   // tabContextMenu is the menu on a tab in the strip (tabmenuwords.ts).
   function tabContextMenu(e: MouseEvent, p: Pane, t: Tab) {
     const to = otherSide(panes(g).map((q) => q.id), p.id);
-    const items = tabMenuItems({ tabs: p.tabs.length, canReopen: closed.length > 0, canMove: to !== null && moveTab(g, t.id, to, "into") !== null });
+    const items = tabMenuItems({ tabs: p.tabs.length, canReopen: closed.length > 0, canMove: to !== null && moveTab(g, t.id, to, "into") !== null, duplicate: duplicateBlock(t) });
     const run: Record<string, () => void> = {
+      duplicate: () => { duplicate(t.id); },
       close: () => { setGrid(closeTab(g, t.id)); focusSelected(); },
       "close-others": () => {
         let n: Grid = g;
@@ -522,9 +523,10 @@ export function studyGrid(o: StudyGridOptions) {
     if (!p || !tab) return;
     const run: Record<string, () => void> = {
       "new-tab": () => { setGrid(openTab(g, { kind: "new" }, paneId)); focusSelected(); },
+      duplicate: () => { duplicate(tab.id); },
       close: () => { setGrid(closeTab(g, tab.id)); focusSelected(); },
     };
-    popMenuAt(e, ctxList(paneMenuItems(), run), "Pane menu");
+    popMenuAt(e, ctxList(paneMenuItems(duplicateBlock(tab)), run), "Pane menu");
   }
 
   function ctxList(items: CtxItem[], run: Record<string, () => void>): HTMLElement {

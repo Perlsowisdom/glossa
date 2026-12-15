@@ -14,11 +14,13 @@ export interface TabMenuState {
   tabs: number; // tabs in the pane
   canReopen: boolean; // a closed tab can be brought back (closedtabs.ts)
   canMove: boolean; // there is another pane to move to
+  duplicate?: string; // why the tab cannot be duplicated (duplicatetab.ts), "" when it can
 }
 
-// tabMenuItems is the menu on a tab in the strip. "Duplicate tab" is T98's: it goes between "New tab" and "Close" when it exists.
+// tabMenuItems is the menu on a tab in the strip.
 export function tabMenuItems(s: TabMenuState): CtxItem[] {
   return [
+    { id: "duplicate", label: "Duplicate tab", keys: "Ctrl+Shift+D", disabled: !!s.duplicate },
     { id: "close", label: "Close", keys: "Delete" },
     { id: "close-others", label: "Close others", disabled: s.tabs < 2 },
     { id: "reopen", label: "Reopen closed tab", keys: "Ctrl+Shift+T", disabled: !s.canReopen },
@@ -27,10 +29,10 @@ export function tabMenuItems(s: TabMenuState): CtxItem[] {
 }
 
 // paneMenuItems is the menu on a pane's page where no text is selected (a selection gets the text menu, contextmenu.ts).
-export function paneMenuItems(): CtxItem[] {
+export function paneMenuItems(duplicate = ""): CtxItem[] {
   return [
     { id: "new-tab", label: "Open in new tab", keys: "Ctrl+T" },
-    // "Duplicate tab" (T98) goes here.
+    { id: "duplicate", label: "Duplicate tab", keys: "Ctrl+Shift+D", disabled: !!duplicate },
     { id: "close", label: "Close tab", keys: "Ctrl+W" },
   ];
 }
