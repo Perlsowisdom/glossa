@@ -264,8 +264,18 @@ func TestRefreshAndList(t *testing.T) {
 
 	var res AvailableResult
 	e.must("bible.available", map[string]any{"language": "en"}, &res)
-	if res.Total != 7 { // 5 SWORD Bibles (not the dictionary) and 2 English eBible.org translations
-		t.Errorf("English items: %d, want 7", res.Total)
+	if res.Total != 6 || res.Hidden != 1 { // 5 SWORD Bibles and 2 English eBible.org translations, one of them also a SWORD Bible
+		t.Errorf("English items: %d with %d hidden, want 6 with 1", res.Total, res.Hidden)
+	}
+	e.must("bible.available", map[string]any{"language": "en", "include_duplicates": true}, &res)
+	marked := 0
+	for _, it := range res.Items {
+		if it.DuplicateOf != nil {
+			marked++
+		}
+	}
+	if res.Total != 7 || marked != 1 || res.Hidden != 1 {
+		t.Errorf("with duplicates: %d items, %d marked, %d hidden", res.Total, marked, res.Hidden)
 	}
 	if asv := e.item("crosswire", "ASV"); !asv.Supported || asv.Licence.Type != licence.PublicDomain || !asv.LicenceClear || asv.Size != 3491824 {
 		t.Errorf("ASV: %+v", asv)

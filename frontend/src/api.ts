@@ -393,6 +393,7 @@ export interface CatalogueItem {
   installed: boolean;
   module?: string;
   update_available?: boolean;
+  duplicate_of?: { source: string; source_name?: string; id: string };
 }
 
 // Collections: collection.list returns one tree of built-in groupings and the user's own.

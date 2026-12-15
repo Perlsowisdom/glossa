@@ -62,6 +62,7 @@ type Item struct {
 	Installed    bool            `json:"installed"`
 	Module       string          `json:"module,omitempty" desc:"Installed module ID"`
 	Update       bool            `json:"update_available,omitempty"`
+	DuplicateOf  *ItemRef        `json:"duplicate_of,omitempty" desc:"Set with include_duplicates: a more preferred source offers the same Bible, and this copy is normally hidden"`
 
 	conf *sword.Conf
 	base string // SWORD repository URL, eBible.org site or Free Use Bible API folder
