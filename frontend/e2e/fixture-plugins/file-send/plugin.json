@@ -1,0 +1,21 @@
+{
+  "id": "file-send",
+  "name": "File sender",
+  "version": "1.0.0",
+  "author": "Glossa tests",
+  "licence": "MIT",
+  "minGlossa": "0.7.0",
+  "apiVersion": 1,
+  "kind": "connection",
+  "main": "main.js",
+  "description": "A small plugin the tests install. It asks Glossa for a book's file and says what happened. It never sends anything: the host it names is not a real one.",
+  "permissions": ["books.file", "settings", "net:drive.example.test"],
+  "settings": {
+    "fields": [
+      { "id": "bookId", "type": "text", "label": "Book id", "help": "The book whose file to ask for." },
+      { "id": "last", "type": "text", "label": "Last answer", "hidden": true },
+      { "id": "count", "type": "text", "label": "Count", "hidden": true }
+    ],
+    "buttons": [{ "id": "send", "label": "Ask for the file" }]
+  }
+}
