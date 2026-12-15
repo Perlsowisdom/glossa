@@ -522,3 +522,26 @@ open was dropped, duplicates were merged, and the dates of the original notes ar
   The coordinator turned off the "prompt left standing for 3 s means it needs a terminal" rule by default, because Claude Code may
   show a paste-the-code line while it waits for the browser; the sign-in now ends when the tool exits, on Cancel, or after 5 minutes.
 - T96: no e2e check of the Model page; the e2e fake CLI reads stdin first, so it needs `auth` handling before one can be written.
+
+### From T97 to T102 (14 December 2026)
+
+- T97: Highlight and Add a note are not offered in sermons, notes or lists (no equivalent there); "Open in new tab" on a selected
+  list entry or link would need a new action. "Move to the other side" moves the tab into the next pane (grid.ts has no other-side
+  operation).
+- T98: a duplicated note or sermon opens a second editor on the same document, as Split right already does; block those kinds in
+  `duplicateBlock` if two editors saving over each other is a problem. There is no command palette; Duplicate tab is reached by
+  Ctrl+Shift+D, the pane menu and the right-click menus.
+- T99 (ADR 0026, Proposed): hand test by the user still to do (steps in the T99 report: open, open a book in the main window,
+  changes refresh both ways, size and place remembered, closing the main window closes it, no false "did not close properly").
+  Later: bring an existing library window forward instead of opening another; drag books between windows; multi-monitor restore.
+- T100: about 1,177 of 1,518 translations are hidden because their licence can't be mapped from the list alone (many point at an
+  eBible.org details page; 291+ look copyleft). Reading that page, as the eBible source does, would widen the list. Decide whether
+  CC BY-ND texts should stay installable (as eBible's BY-NC-ND already are). No update detection (no version in the list).
+  The installed Bible's info page doesn't show its source link; Retry-After isn't honoured; Settings still says "CrossWire,
+  eBible.org and others".
+- T101: the layout mock-up (docs/mockups/T101-layout.html) waits for the user's choices: one "More" icon or several, the
+  "1 / 21" label as a tooltip only, full-width or readable-measure text in Read, the edge trigger, the filter sidebar beside the
+  collections sidebar, docking edge and behaviour, and a Menu button versus a real menu bar. New icons needed. Docking needs OS
+  support on Windows (app bar), to be checked.
+- T102: the e2e "isn't installed" case renames the checked-in fake `codex.cmd` for a moment; a copy of the fake-cli folder per
+  run would be cleaner. Sign-in wait/cancel and Codex signed-in have no e2e coverage (Go tests cover them).
