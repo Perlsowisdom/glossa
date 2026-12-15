@@ -18,6 +18,7 @@ import {
   selectPane, selectTab, setLinked, setRef, shape, updateTab,
 } from "./grid";
 import { DRAG_TYPE, dragging, setDragging } from "./drag";
+import { duplicateBlock, duplicateTab } from "./duplicatetab";
 import { ClosedTab, closedBetween, remember, reopen } from "./closedtabs";
 import { setSelectedTab, setSelectedView } from "../gridhook";
 import { mountDoc } from "./mount";
@@ -570,6 +571,7 @@ export function studyGrid(o: StudyGridOptions) {
       contents: !!menu.contents && folded(ui?.contents),
       ink: menu.ink ? { writing: menu.ink.writing(), shown: menu.ink.shown() } : undefined,
       layout: menu.layout?.current(),
+      duplicate: duplicateBlock(tab),
       interlinear: menu.interlinear ? (({ on, why }) => ({ on, why }))(menu.interlinear()) : undefined,
     });
     const run: Record<string, () => void> = {
@@ -586,6 +588,7 @@ export function studyGrid(o: StudyGridOptions) {
       interlinear: () => menu.interlinear?.().toggle(),
       "ink-write": () => menu.ink?.toggleWriting(),
       "ink-show": () => menu.ink?.toggleShown(),
+      duplicate: () => duplicate(),
       "split-right": () => { const sp = spec(); if (sp) setGrid(insertTab(g, sp, paneId, "right")); },
       "split-down": () => { const sp = spec(); if (sp) setGrid(insertTab(g, sp, paneId, "bottom")); },
       move: later(() => moveDialog(paneId, anchor)),
@@ -594,7 +597,7 @@ export function studyGrid(o: StudyGridOptions) {
     return h("div", { class: "menu-list grouped-menu" }, groups.map((gr) => [
       h("div", { class: "menu-head", role: "presentation" }, gr.head),
       gr.items.map((it) => h("button", { type: "button", class: `menu-item${it.danger ? " danger" : ""}`, disabled: !!it.disabled, onclick: run[it.id],
-        "aria-keyshortcuts": it.keys ? it.keys.replace("Ctrl+", "Control+") : null },
+        "aria-keyshortcuts": it.keys ? it.keys.replace("Ctrl+", "Control+") : null, title: it.disabled && it.why ? it.why : null },
       h("span", {}, it.label), it.keys ? h("kbd", { class: "menu-keys" }, it.keys) : null)),
     ]));
   }
@@ -766,6 +769,27 @@ export function studyGrid(o: StudyGridOptions) {
     });
   }
 
+  // duplicate opens a copy of a tab (the selected pane's current one by default) next to it. It says why when it cannot.
+  function duplicate(tabId?: string): boolean {
+    const p = findPane(g, g.selected)?.pane;
+    const id = tabId ?? (p && activeTab(p)?.id) ?? "";
+    const why = duplicateBlock(findTab(g, id)?.tab);
+    const n = why ? null : duplicateTab(g, id);
+    if (!n) { flash(why || "That tab cannot be duplicated."); return false; }
+    setGrid(n);
+    focusSelected();
+    return true;
+  }
+
+  // Ctrl+Shift+D duplicates the current tab (Study; the Reader goes to Study first).
+  document.addEventListener("keydown", (e) => {
+    if (!(e.ctrlKey || e.metaKey) || e.altKey || !e.shiftKey || e.key.toLowerCase() !== "d" || el.offsetParent === null) return;
+    e.preventDefault();
+    if (e.repeat) return;
+    if (o.mode() !== "study") navigate("study");
+    duplicate();
+  });
+
   // Ctrl+T opens a New tab page in the selected pane, Ctrl+Shift+T brings back the last closed tab. The tabs are in Study; the
   // Reader draws none, so there they go to Study first.
   document.addEventListener("keydown", (e) => {
@@ -814,6 +838,10 @@ export function studyGrid(o: StudyGridOptions) {
       return p ? activeTab(p)?.kind : undefined;
     },
     focus: focusSelected,
+    // duplicate is Duplicate tab, for a menu (T97's tab menu) to call: with a tab id it copies that tab, else the selected pane's
+    // current one. canDuplicate gives why it cannot ("" when it can).
+    duplicate,
+    canDuplicate: (tabId: string): string => duplicateBlock(findTab(g, tabId)?.tab),
     empty: () => panes(g).length === 0,
   };
 }

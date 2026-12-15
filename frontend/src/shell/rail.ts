@@ -257,6 +257,7 @@ function helpContent(hooks: RailHooks): HTMLElement {
     ["Alt+N", "New note"],
     ["Ctrl+T", "New tab page in the selected pane (the Reader goes to Study first)"],
     ["Ctrl+Shift+T", "Reopen the last closed tab (Study)"],
+    ["Ctrl+Shift+D", "Duplicate the current tab next to it (Study)"],
     ["Esc", "Leave Focus on a note or sermon"],
     ["Ctrl+,", "Settings"],
   ];

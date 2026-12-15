@@ -183,4 +183,25 @@ export default [
       await t.shot("t77-restart.png");
     },
   },
+  {
+    row: "T98: Ctrl+Shift+D duplicates the current tab next to it, and a New tab page cannot be duplicated",
+    shot: "t98-duplicate.png",
+    async run(t) {
+      const { page } = t;
+      await fresh(t);
+      const before = await tabNames(page);
+      await page.keyboard.press("Control+Shift+D");
+      await page.waitForFunction((n) => document.querySelectorAll(".grid-pane .grid-tab-btn").length === n + 1, before.length, { timeout: 5000 });
+      const after = await tabNames(page);
+      t.assert.equal(after.length, before.length + 1, "one more tab");
+      t.assert.equal(after[1], after[0], "the copy is next to the tab and shows the same thing");
+      // a New tab page has nothing to copy: the shortcut leaves the tabs alone
+      await ctrlT(t);
+      const n = (await tabNames(page)).length;
+      await page.keyboard.press("Control+Shift+D");
+      await page.waitForTimeout(400);
+      t.assert.equal((await tabNames(page)).length, n, "no copy of a New tab page");
+      await t.shot("t98-duplicate.png");
+    },
+  },
 ];
