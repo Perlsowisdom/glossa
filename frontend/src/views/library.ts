@@ -7,7 +7,7 @@
 import { ask } from "../ask";
 import { AddResult, CollectionNode, Facet, Folder, Item, ItemSummary, Message, Vocabulary, bound, checkCloud, pick, pickFiles, run } from "../api";
 import { inLibraryWindow } from "../windowwords";
-import { chip, segmented } from "../controls";
+import { segmented } from "../controls";
 import { badge, button, clear, field, h } from "../dom";
 import { changedFields, formatTime } from "../helpers";
 import { icon } from "../icons";
@@ -16,16 +16,16 @@ import { collectionsSidebar } from "../collections";
 import { facetChooser, traditionsPanel } from "../facets";
 import { countText, facetValue, reasonText } from "../facetwords";
 import { licenceChooser, licenceLine, originText, plainName, termsText } from "../licence";
-import { FACETS, FacetId, Filters, activeCount, applyFilters, chips, countLine, coverHue, initials, options, toggle } from "../librarywords";
+import { FACETS, FacetId, Filters, activeCount, applyFilters, chips, countLine, coverHue, initials, options, toggle, visibleOptions, LONG_FACET } from "../librarywords";
 import { draggableSpec } from "../document/drag";
 import { openInStudy, readBook } from "../document/open";
 import { syncNow } from "../syncstate";
-import { closePopover, openPopover } from "../popover";
 import { loadPref, savePref } from "../state";
 
 const FETCH = 1000;
 const SHOW = 120;
 const VIEW_KEY = "glossa.library.view";
+const FILTER_KEY = "glossa.library.filter";
 const READABLE = new Set(["epub", "pdf", "docx", "html", "md", "txt"]);
 
 // fromSync says a book has no file here but sync is on, so opening it can download it.
@@ -185,8 +185,8 @@ export function libraryView() {
 function catalogue(getFolders: () => Folder[], getSide: () => ReturnType<typeof collectionsSidebar>) {
   const msg = new Message();
   const text = h("input", { type: "search", class: "work-search", placeholder: "Find a title or author", "aria-label": "Find a title or author", autocomplete: "off" });
-  const filterBtn = h("button", { type: "button", class: "filter-btn", "aria-haspopup": "dialog", "aria-expanded": "false" },
-    icon("filter"), h("span", {}, "Filter"), h("span", { class: "filter-count" }));
+  const filterBtn = h("button", { type: "button", class: "filter-btn icon-only", title: "Filter", "aria-label": "Filter", "aria-expanded": "false", "aria-controls": "lib-filter-side" },
+    icon("filter"), h("span", { class: "filter-count" }));
   const chipsRow = h("div", { class: "chips-row active-chips", "aria-label": "Active filters" });
   const count = h("span", { class: "lib-count", "aria-live": "polite" });
   let mode: "grid" | "list" = loadPref<string>(VIEW_KEY, "grid") === "list" ? "list" : "grid";
@@ -216,11 +216,17 @@ function catalogue(getFolders: () => Folder[], getSide: () => ReturnType<typeof 
   const ticked = new Set<string>();
   let seq = 0;
 
+  const filterSide = h("aside", { class: "lib-filter-side", id: "lib-filter-side", "aria-label": "Filter books", hidden: true });
+  let sideOpen = loadPref<boolean>(FILTER_KEY, false) === true;
+  const folded = new Set<FacetId>();
+  const expandedFacets = new Set<FacetId>();
+
   const el = h("section", { class: "lib-catalogue", "aria-label": "Books" },
     slot,
     h("div", { class: "work-tools lib-tools" }, text, filterBtn, chipsRow, h("div", { class: "lib-right" }, count, modeSwitch)),
     scopeRow, msg.el, selection, bulk,
-    h("div", { class: "lib-panes" }, h("div", { class: "lib-main" }, results, more), detail));
+    h("div", { class: "lib-cat-body" }, filterSide,
+      h("div", { class: "lib-panes" }, h("div", { class: "lib-main" }, results, more), detail)));
 
   // Data ------------------------------------------------------------------------------------------
 
@@ -281,6 +287,7 @@ function catalogue(getFolders: () => Folder[], getSide: () => ReturnType<typeof 
       detail.hidden = true;
     }
     renderChips();
+    drawSide();
     renderScope();
     results.dataset.mode = mode;
     if (list.length === 0) {
@@ -385,13 +392,13 @@ function catalogue(getFolders: () => Folder[], getSide: () => ReturnType<typeof 
     filterBtn.querySelector(".filter-count")!.textContent = n ? String(n) : "";
     filterBtn.classList.toggle("on", n > 0);
     filterBtn.setAttribute("aria-label", n ? `Filter, ${n} chosen` : "Filter");
+    filterBtn.title = n ? `Filter, ${n} chosen` : "Filter";
   }
 
   function setFilters(f: Filters) {
     filters = f;
     shownMax = SHOW;
     render();
-    if (pop?.isConnected) drawPopover();
   }
 
   function clearAll() {
@@ -399,50 +406,56 @@ function catalogue(getFolders: () => Folder[], getSide: () => ReturnType<typeof 
     setFilters({});
   }
 
-  let pop: HTMLElement | null = null;
-  const popBody = h("div", { class: "pop-body lib-filter-pop" });
-  const authorFind = h("input", { type: "search", placeholder: "Find an author", "aria-label": "Find an author", class: "author-find" });
-  authorFind.addEventListener("input", () => drawPopover());
-
-  function drawPopover() {
+  function drawSide() {
+    filterSide.hidden = !sideOpen;
+    filterBtn.setAttribute("aria-expanded", String(sideOpen));
+    if (!sideOpen) return;
     const base = applyFilters(all, {}, text.value);
-    const focused = document.activeElement as HTMLInputElement | null;
-    const keep = focused?.closest(".lib-filter-pop") ? focused.dataset.key : undefined;
-    clear(popBody,
-      h("div", { class: "row between pop-head" }, h("p", { class: "pop-title" }, "Filter books"),
-        activeCount(filters) ? button("Clear all", () => setFilters({}), { class: "link small" }) : null),
-      h("p", { class: "hint pop-note" }, "Any choice within a group; every group you use."),
+    const focused = document.activeElement as HTMLElement | null;
+    const keep = focused && filterSide.contains(focused) ? focused.dataset.key : undefined;
+    clear(filterSide,
+      h("div", { class: "row between side-head" }, h("h3", { class: "side-title" }, "Filter books"),
+        h("span", { class: "row" },
+          activeCount(filters) ? button("Clear all", () => setFilters({}), { class: "link small", "data-key": "clear" }) : null,
+          button("×", () => setSide(false), { class: "icon", "aria-label": "Close the filter", "data-key": "close" }))),
       FACETS.map(({ id, label }) => facetGroup(id, label, base)),
-      h("div", { class: "row pop-foot" }, h("span", { class: "hint" }, countLine(shown().length, all.length)),
-        button("Done", () => closePopover(true), { class: "primary" })));
-    if (keep) popBody.querySelector<HTMLElement>(`[data-key="${CSS.escape(keep)}"]`)?.focus();
+      h("p", { class: "hint side-foot", "aria-live": "polite" }, `${shown().length.toLocaleString("en")} of ${all.length.toLocaleString("en")} books shown`));
+    if (keep) filterSide.querySelector<HTMLElement>(`[data-key="${CSS.escape(keep)}"]`)?.focus();
+  }
+
+  function setSide(open: boolean) {
+    sideOpen = open;
+    savePref(FILTER_KEY, open);
+    drawSide();
+    if (!open) filterBtn.focus();
   }
 
   function facetGroup(id: FacetId, label: string, base: ItemSummary[]): HTMLElement | null {
     const order = id === "type" ? vocab.types : id === "tradition" ? vocab.traditions : [];
-    let opts = options(base, id, filters, order);
+    const opts = options(base, id, filters, order);
     if (opts.length === 0) return null;
-    const many = id === "author" && opts.length > 12;
-    const q = authorFind.value.trim().toLowerCase();
-    if (many && q) opts = opts.filter((o) => o.value.toLowerCase().includes(q) || filters.author?.includes(o.value));
     const chosen = new Set(filters[id] ?? []);
-    return h("fieldset", { class: "facet-group" }, h("legend", {}, label, chosen.size ? h("span", { class: "facet-chosen" }, ` · ${chosen.size} chosen`) : null),
-      many ? authorFind : null,
-      h("div", { class: "chips-row" }, opts.map((o) => {
-        const c = chip({ label: o.value, checked: chosen.has(o.value), onChange: (on) => setFilters(toggle(filters, id, o.value, on)) });
-        const input = c.querySelector("input")!;
-        input.dataset.key = `${id}:${o.value}`;
-        c.append(h("span", { class: "chip-count" }, String(o.count)));
-        if (o.count === 0 && !chosen.has(o.value)) c.classList.add("zero");
-        return c;
-      })));
+    const open = !folded.has(id);
+    const expanded = expandedFacets.has(id);
+    const list = visibleOptions(opts, chosen, expanded);
+    const toggleMore = () => { if (expanded) expandedFacets.delete(id); else expandedFacets.add(id); drawSide(); };
+    const body = h("div", { class: "facet-body", id: `lib-facet-${id}`, hidden: !open },
+      h("ul", { class: "facet-list" }, list.map((o) => {
+        const input = h("input", { type: "checkbox", checked: chosen.has(o.value), "data-key": `${id}:${o.value}` });
+        input.addEventListener("change", () => setFilters(toggle(filters, id, o.value, input.checked)));
+        return h("li", { class: o.count === 0 && !chosen.has(o.value) ? "facet-row zero" : "facet-row" },
+          h("label", {}, input, h("span", { class: "facet-name" }, o.value), h("span", { class: "facet-count" }, String(o.count))));
+      })),
+      expanded || opts.length > LONG_FACET ? button(expanded ? "Show fewer" : `Show all ${opts.length}`, toggleMore, { class: "link small", "data-key": `more:${id}` }) : null);
+    const head = h("button", { type: "button", class: "facet-head", "aria-expanded": String(open), "aria-controls": `lib-facet-${id}`, "data-key": `head:${id}` },
+      h("span", { class: "facet-caret", "aria-hidden": "true" }, open ? "▾" : "▸"), label,
+      chosen.size ? h("span", { class: "facet-chosen" }, ` · ${chosen.size} chosen`) : null);
+    head.addEventListener("click", () => { if (folded.has(id)) folded.delete(id); else folded.add(id); drawSide(); });
+    return h("section", { class: "facet-group", "aria-label": label }, head, body);
   }
 
-  filterBtn.addEventListener("click", () => {
-    if (pop?.isConnected) { closePopover(); return; }
-    drawPopover();
-    pop = openPopover(filterBtn, popBody, { label: "Filter books", className: "lib-filter", onClose: () => { pop = null; } });
-  });
+  filterBtn.addEventListener("click", () => setSide(!sideOpen));
+  drawSide();
 
   let typing = 0;
   text.addEventListener("input", () => {

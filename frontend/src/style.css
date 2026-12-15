@@ -2158,3 +2158,25 @@ button.link.danger-link { color: var(--bad); }
 /* The library window (ADR 0026): the Library alone, with no rail or sidebar. */
 .shell.lib-window { grid-template-columns: minmax(0, 1fr); }
 .shell.lib-window main { grid-column: 1; }
+
+/* Library filter sidebar (T104): a second sidebar beside the books, each facet a plain checkbox list. */
+.filter-btn.icon-only { padding: 6px 9px; }
+.filter-btn.icon-only .filter-count:not(:empty) { margin-left: 4px; font-size: .78rem; font-weight: 600; }
+.lib-cat-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 22px; align-items: start; }
+.lib-cat-body:has(> .lib-filter-side:not([hidden])) { grid-template-columns: 224px minmax(0, 1fr); }
+.lib-filter-side { position: sticky; top: 8px; max-height: calc(100vh - 120px); overflow-y: auto; padding: 4px 14px 12px 0; border-right: 1px solid var(--line); }
+.lib-filter-side .side-head { margin-bottom: 6px; }
+.lib-filter-side .side-title { margin: 0; font-size: .95rem; }
+.lib-filter-side .facet-group { margin: 0; padding: 4px 0; border: 0; border-top: 1px solid var(--line); }
+.facet-head { display: flex; align-items: center; gap: 6px; width: 100%; padding: 6px 0; border: 0; background: none; font: inherit; font-size: .74rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); cursor: pointer; text-align: left; }
+.facet-caret { width: 10px; font-size: .7rem; }
+.facet-list { list-style: none; margin: 0 0 4px; padding: 0; }
+.facet-row label { display: flex; align-items: center; gap: 8px; padding: 3px 2px; cursor: pointer; font-size: .88rem; }
+.facet-row .facet-name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.facet-row .facet-count { color: var(--muted); font-size: .78rem; font-variant-numeric: tabular-nums; }
+.facet-row.zero { opacity: .5; }
+.lib-filter-side .side-foot { margin: 10px 0 0; padding-top: 8px; border-top: 1px solid var(--line); }
+@media (max-width: 860px) {
+  .lib-cat-body:has(> .lib-filter-side:not([hidden])) { grid-template-columns: minmax(0, 1fr); }
+  .lib-filter-side { position: static; max-height: none; border-right: 0; }
+}
