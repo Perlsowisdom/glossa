@@ -107,6 +107,16 @@ export function options(books: Book[], f: FacetId, filters: Filters, order: stri
     || (f === "author" || f === "tradition" ? a.value.localeCompare(b.value) : b.count - a.count || a.value.localeCompare(b.value)));
 }
 
+// LONG_FACET is how many values a long facet shows before "Show all N".
+export const LONG_FACET = 8;
+
+// visibleOptions trims a long facet to its first LONG_FACET values; a chosen value past the cut stays
+// listed so a tick is never hidden. expanded shows them all.
+export function visibleOptions(opts: Option[], chosen: ReadonlySet<string>, expanded: boolean, limit = LONG_FACET): Option[] {
+  if (expanded || opts.length <= limit) return opts;
+  return opts.filter((o, i) => i < limit || chosen.has(o.value));
+}
+
 // toggle chooses or unchooses one value, leaving the filters it was given alone.
 export function toggle(filters: Filters, f: FacetId, value: string, on: boolean): Filters {
   const now = (filters[f] ?? []).filter((v) => v !== value);

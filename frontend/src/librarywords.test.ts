@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { Book, Filters, applyFilters, options } from "./librarywords";
+import { Book, Filters, applyFilters, options, visibleOptions } from "./librarywords";
 
 const books: Book[] = [
   { id: "1", title: "Institutes", authors: ["John Calvin"], year: 1559, type: "Theology", tradition: "Reformed", licence_name: "Public domain" },
@@ -27,3 +27,15 @@ describe("options", () => {
   });
 });
 
+
+describe("visibleOptions", () => {
+  const many = Array.from({ length: 12 }, (_, i) => ({ value: `A${i}`, count: 1 }));
+  it("cuts a long facet to 8, keeping chosen values", () => {
+    expect(visibleOptions(many, new Set(), false).map((o) => o.value)).toEqual(many.slice(0, 8).map((o) => o.value));
+    expect(visibleOptions(many, new Set(["A10"]), false).map((o) => o.value)).toContain("A10");
+  });
+  it("shows everything when expanded or short", () => {
+    expect(visibleOptions(many, new Set(), true)).toHaveLength(12);
+    expect(visibleOptions(many.slice(0, 8), new Set(), false)).toHaveLength(8);
+  });
+});
