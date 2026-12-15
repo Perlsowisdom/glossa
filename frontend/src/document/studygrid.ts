@@ -53,6 +53,7 @@ interface PaneUI {
   contents: HTMLButtonElement;
   more: HTMLButtonElement;
   speak: HTMLElement;
+  end: HTMLElement; // Study: the pane's Read aloud and pane menu, at the end of its tab bar
   body: HTMLElement;
   preview: HTMLElement;
 }
@@ -65,7 +66,8 @@ interface Mounted {
 export interface StudyGridOptions {
   mode(): "read" | "study";
   defaultTab(): TabSpec;
-  // The top bar's slot for the selected pane's reader controls (place, Bibles, contents, ⋯).
+  // Read mode's slot for the selected pane's reader controls (place, version, contents, ⋯). Study has no top bar: the tabs
+  // choose the passage and the Bible, and the rail has the rest, so the slot stays empty there.
   controls: HTMLElement;
 }
 
@@ -244,13 +246,21 @@ export function studyGrid(o: StudyGridOptions) {
     document.dispatchEvent(new Event("glossa:pane-changed"));
   }
 
-  // syncControls puts the selected pane's reader controls in the top bar. A pane whose tab has none
-  // (a note, a browser) leaves the slot empty and hidden.
+  // syncControls puts the reader controls where they go. Read mode: the selected pane's, in the top bar (a pane whose tab has
+  // none, a note or a browser, leaves the slot empty and hidden). Study: no top bar; each pane's Read aloud and pane menu sit at
+  // the end of its own tab bar.
+  function hasControls(v: DocView | null | undefined): boolean {
+    return !!(v?.placeBox || v?.menu?.contents || v?.tools || v?.speech);
+  }
   function syncControls() {
+    const study = o.mode() === "study";
+    for (const [id, u] of uis) {
+      const v = viewOf(id);
+      u.speak.toggleAttribute("hidden", !v?.speech);
+      setChildren(u.end, study && hasControls(v) ? [u.speak, u.more] : []);
+    }
     const ui = uis.get(g.selected);
-    const v = selectedView();
-    const show = !!ui && !!(v?.placeBox || v?.menu?.contents || v?.tools || v?.speech);
-    ui?.speak.toggleAttribute("hidden", !v?.speech);
+    const show = !study && !!ui && hasControls(selectedView());
     setChildren(o.controls, show && ui ? [ui.place, ui.tools, ui.speak, ui.contents, ui.more] : []);
     o.controls.hidden = !show;
   }
@@ -440,8 +450,9 @@ export function studyGrid(o: StudyGridOptions) {
     more.addEventListener("click", () => togglePopover(more, () => paneMenu(paneId, more), { label: "Pane menu", side: "below", menu: true, className: "pane-menu" }));
     // Read aloud: play, previous, stop, next, for the document this pane shows (readaloud.ts).
     const speak = speechControls(() => viewOf(paneId)?.speech ?? null);
-    // The place box, Bibles button, contents and ⋯ are drawn in the top bar for the selected pane (syncControls).
-    const bar = h("div", { class: "grid-bar" }, h("div", { class: "grid-tabstrip" }, tabs), plus, link);
+    // Read mode draws the place box, version button, contents and ⋯ in the top bar for the selected pane (syncControls).
+    const end = h("div", { class: "grid-bar-end" });
+    const bar = h("div", { class: "grid-bar" }, h("div", { class: "grid-tabstrip" }, tabs), plus, link, end);
     const body = h("div", { class: "grid-body" });
     const preview = h("div", { class: "grid-preview", hidden: true, "aria-hidden": "true" });
     const pel = h("section", { class: "grid-pane", "data-pane": paneId }, bar, body, preview);
@@ -489,7 +500,7 @@ export function studyGrid(o: StudyGridOptions) {
       endDrag();
       setGrid(d.tabId ? dropTab(g, d.tabId, paneId, zone) : insertTab(g, d.spec!, paneId, zone));
     });
-    return { el: pel, tabs, place, tools, link, contents, more, speak, body, preview };
+    return { el: pel, tabs, place, tools, link, contents, more, speak, end, body, preview };
   }
 
   // tabContextMenu is the menu on a tab in the strip (tabmenuwords.ts).
@@ -570,7 +581,7 @@ export function studyGrid(o: StudyGridOptions) {
       splitRight: !!tab && insertTab(g, spec()!, paneId, "right") !== null,
       splitDown: !!tab && insertTab(g, spec()!, paneId, "bottom") !== null,
       bibles: !!menu.bibles && folded(ui?.tools),
-      contents: !!menu.contents && folded(ui?.contents),
+      contents: !!menu.contents && (o.mode() === "study" || folded(ui?.contents)),
       ink: menu.ink ? { writing: menu.ink.writing(), shown: menu.ink.shown() } : undefined,
       layout: menu.layout?.current(),
       duplicate: duplicateBlock(tab),
@@ -790,6 +801,19 @@ export function studyGrid(o: StudyGridOptions) {
     if (e.repeat) return;
     if (o.mode() !== "study") navigate("study");
     duplicate();
+  });
+
+  // Ctrl+L in Study opens the selected Bible tab's passage chooser (Study has no passage box; the tab's passage button is the same
+  // choice). Read keeps its passage box, which main.ts focuses.
+  document.addEventListener("keydown", (e) => {
+    if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || e.key.toLowerCase() !== "l") return;
+    setTimeout(() => {
+      if (o.mode() !== "study" || el.offsetParent === null) return;
+      const p = findPane(g, g.selected)?.pane;
+      const t = p && activeTab(p);
+      const anchor = p && t && uis.get(p.id)?.tabs.querySelector<HTMLElement>(`[data-pass="${t.id}"]`);
+      if (p && t && anchor) openVersions(p, t, anchor, "passage");
+    }, 0);
   });
 
   // Ctrl+T opens a New tab page in the selected pane, Ctrl+Shift+T brings back the last closed tab. The tabs are in Study; the

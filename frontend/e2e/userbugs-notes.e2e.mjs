@@ -131,7 +131,7 @@ export default [
     },
   },
   {
-    row: "T70 R1: for a note the Reader is Focus: only the note shows, still editable, Esc leaves; a Bible keeps Read",
+    row: "T70 R1 / T103: for a note the Reader is Focus: only the note shows, still editable, the rail slides in from the left edge or Alt+0 and Esc puts it away, Esc then leaves; a Bible keeps Read",
     shot: "t70-focus.png",
     async run(t) {
       const { page, app } = t;
@@ -139,8 +139,9 @@ export default [
       const n = await app.run("note.create", { title: "Focus note", body: "Some words.", tags: [] });
       await openNoteInStudy(t, n.id, "Focus note");
       await study(t);
-      const leave = page.locator(".topbar .leave-focus");
-      t.assert.equal(await leave.isVisible(), false, "Study never focuses");
+      const railRight = () => page.evaluate(() => document.querySelector(".rail").getBoundingClientRect().right);
+      t.assert.equal(await page.locator(".leave-focus").count(), 0, "there is no Leave Focus button");
+      t.assert.equal(await page.locator(".shell[data-focus]").count(), 0, "Study never focuses");
       // a Bible in the Reader is Read: no Focus
       await page.locator(".grid-pane:visible .grid-tab-btn", { hasText: /^(?!Focus note)/ }).first().click();
       await t.showMode("Reader");
@@ -150,8 +151,11 @@ export default [
       await page.locator(".grid-pane:visible .grid-tab-btn", { hasText: "Focus note" }).click();
       await t.showMode("Reader");
       await page.waitForSelector(".shell[data-focus]");
-      t.assert.ok((await leave.getAttribute("title")).includes("Esc"));
-      for (const sel of [".rail", ".rightbar", ".right-rail"]) t.assert.equal(await page.locator(sel).first().isVisible(), false, `${sel} is hidden`);
+      t.assert.equal(await page.locator(".leave-focus").count(), 0, "no Leave Focus button in Focus");
+      for (const sel of [".rightbar", ".right-rail"]) t.assert.equal(await page.locator(sel).first().isVisible(), false, `${sel} is hidden`);
+      await page.waitForFunction(() => document.querySelector(".rail").getBoundingClientRect().right <= 0, null, { timeout: 3000 }).catch(() => {});
+      t.assert.ok((await railRight()) <= 0, "the rail is hidden, off the left edge");
+      t.assert.equal(await page.evaluate(() => document.querySelector("main").getBoundingClientRect().left), 0, "the text uses the full width");
       t.assert.equal(await page.locator(".grid-pane:visible").count(), 1);
       t.assert.equal(await page.locator(".grid-bar:visible").count(), 0);
       await t.current(".note-page");
@@ -159,13 +163,32 @@ export default [
       await t.type(" More typed in Focus.");
       t.assert.ok((await t.blocks())[0].text.endsWith("More typed in Focus."), "the note is still editable");
       await both(t, "focus", async () => {});
+      // the pointer at the left edge slides the rail in over the text; Esc puts it away and stays in Focus
+      await page.mouse.move(400, 300);
+      await page.mouse.move(2, 300);
+      await page.waitForSelector(".shell.peek");
+      await page.waitForFunction(() => document.querySelector(".rail").getBoundingClientRect().right > 40);
+      await page.keyboard.press("Escape");
+      await page.waitForFunction(() => !document.querySelector(".shell.peek"));
+      t.assert.equal(await page.locator(".shell[data-focus]").count(), 1, "Esc with the rail showing only hides it");
+      // Alt+0 brings it in too, and Esc with the keyboard on the rail hides it again
+      await page.keyboard.press("Alt+0");
+      await page.waitForSelector(".shell.peek");
+      await page.keyboard.press("Escape");
+      await page.waitForFunction(() => !document.querySelector(".shell.peek"));
+      t.assert.equal(await page.locator(".shell[data-focus]").count(), 1);
+      // Esc with the rail hidden leaves Focus, to Study
+      await page.mouse.move(400, 300);
       await page.keyboard.press("Escape");
       await page.waitForFunction(() => !document.querySelector(".shell[data-focus]"));
       t.assert.equal(await page.locator(".rail").first().isVisible(), true);
-      // so does the Leave Focus button, and it goes to Study
+      t.assert.ok((await railRight()) > 0, "the rail is back in the layout");
+      // F6 and the rail's own Study icon work from Focus too
       await t.showMode("Reader");
       await page.waitForSelector(".shell[data-focus]");
-      await leave.click();
+      await page.keyboard.press("F6");
+      await page.waitForSelector(".shell.peek");
+      await page.locator(".rail a.rail-item", { hasText: /^Study$/ }).click();
       await page.waitForFunction(() => !document.querySelector(".shell[data-focus]"));
       t.assert.equal(await page.evaluate(() => location.hash), "#study");
       await app.run("note.delete", { id: n.id });

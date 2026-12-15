@@ -1,20 +1,20 @@
-// The left rail: the places (Search, Library, Reader, Study, My work), the grid presets button in Study
-// mode, and Rail settings and Help at the bottom. Condensed shows icons with a tooltip on hover and
+// The left rail: the places (Search, Library, Reader, Study, My work), the Reader's tools under them
+// (Find, Bibles, Reading settings, Grid presets, More: views/reader.ts sets them), and Rail settings and Help at the bottom. Condensed shows icons with a tooltip on hover and
 // on keyboard focus; Expanded adds labels. With "Hide automatically" the rail slides away and comes
 // back over the page when the pointer reaches the left edge, from the "show rail" button, or from
-// Alt+0 or F6. At phone width the same element becomes a dock at the bottom (style.css).
+// Alt+0 or F6. Focus (a note or sermon in Read mode) hides the rail the same way, whatever the setting, and Esc puts it away. At phone width the same element becomes a dock at the bottom (style.css).
 
 import { chip, segmented, settingRow, toggleSwitch } from "../controls";
 import { button, h } from "../dom";
-import { openGridPresets } from "../gridhook";
 import { icon } from "../icons";
 import { closePopover, popoverOpen, togglePopover } from "../popover";
 import {
-  HIDEABLE, PLACES, PlaceId, RAIL_PLACES, ReaderMode, addRecent, gridButtonPlace, railPlaces, toggleHidden,
+  HIDEABLE, PLACES, PlaceId, RAIL_PLACES, ReaderMode, addRecent, railPlaces, toggleHidden,
 } from "../shellwords";
 import { loadPref, onPrefs, prefs, savePref, setPrefs } from "../state";
 import { onSync, syncNow } from "../syncstate";
 import { reportProblem } from "../problems";
+import { onRailTools } from "./railtools";
 import { onUpdateReady, updateReady, updateSection } from "../updates";
 import { indicator } from "../syncwords";
 
@@ -23,6 +23,25 @@ export interface RailHooks {
   search(query: string): void;
   settings(page?: string): void;
 }
+
+// A tool the Reader puts on the rail while it is shown: an icon (or the text glyph "Aa") that opens a popover or runs an action
+// beside the icon. Find and Bibles are in the first group, the rest in the second.
+export interface RailTool {
+  id: string;
+  label: string;
+  group: "find" | "layout";
+  icon?: string;
+  glyph?: string;
+  popup?: "dialog" | "menu";
+  keys?: string;
+  className?: string;
+  run(anchor: HTMLElement, onClose: () => void): void;
+}
+
+const GROUPS: { id: RailTool["group"]; label: string }[] = [
+  { id: "find", label: "Find and go" },
+  { id: "layout", label: "Reading and layout" },
+];
 
 const ICONS: Record<string, string> = { search: "search", library: "library", reader: "reader", study: "study", work: "work" };
 const RECENT_KEY = "glossa.search.recent";
@@ -38,7 +57,6 @@ function item(tag: "a" | "button", name: string, label: string, attrs: Record<st
 
 export function rail(shell: HTMLElement, hooks: RailHooks) {
   let place: PlaceId = "reader";
-  let mode: ReaderMode = prefs.reading.mode;
 
   const links = new Map<PlaceId, HTMLElement>();
   for (const p of RAIL_PLACES) {
@@ -53,8 +71,42 @@ export function rail(shell: HTMLElement, hooks: RailHooks) {
     });
     links.set(p, el);
   }
-  const grid = item("button", "grid", "Grid presets", { type: "button", "aria-haspopup": "dialog", "aria-expanded": "false", class: "rail-item rail-grid" });
-  grid.addEventListener("click", () => openGridPresets(grid));
+  // The Reader's tools (setTools). Items are kept between calls so the keyboard stays on the one that was pressed.
+  const toolsBox = h("div", { class: "rail-tools", role: "group", "aria-label": "Reader tools", hidden: true });
+  const toolEls = new Map<string, { el: HTMLElement; tool: RailTool }>();
+  let tools: RailTool[] = [];
+  let toolsSig = "";
+  function paintTools() {
+    toolsBox.hidden = !(tools.length > 0 && (place === "study" || place === "reader"));
+    const sig = JSON.stringify(tools.map((t) => [t.id, t.label, t.group, t.icon, t.glyph, t.popup, t.keys, t.className]));
+    for (const t of tools) if (toolEls.has(t.id)) toolEls.get(t.id)!.tool = t;
+    if (sig === toolsSig) return;
+    toolsSig = sig;
+    const keep = new Set(tools.map((t) => t.id));
+    for (const id of [...toolEls.keys()]) if (!keep.has(id)) toolEls.delete(id);
+    const kids: HTMLElement[] = [];
+    for (const g of GROUPS) {
+      const mine = tools.filter((t) => t.group === g.id);
+      if (mine.length === 0) continue;
+      kids.push(h("div", { class: "rail-sep", role: "separator" }), h("div", { class: "rail-cap", "aria-hidden": "true" }, g.label));
+      for (const t of mine) {
+        let e = toolEls.get(t.id);
+        if (!e) {
+          const attrs: Record<string, unknown> = { type: "button", class: `rail-item rail-tool ${t.className ?? ""}`, "data-tool": t.id };
+          if (t.popup) { attrs["aria-haspopup"] = t.popup; attrs["aria-expanded"] = "false"; }
+          if (t.keys) attrs["aria-keyshortcuts"] = t.keys;
+          const el = t.icon ? item("button", t.icon, t.label, attrs)
+            : h("button", attrs as never, h("span", { class: "rail-aa", "aria-hidden": "true" }, t.glyph ?? ""), h("span", { class: "rail-label" }, t.label));
+          e = { el, tool: t };
+          const entry = e;
+          el.addEventListener("click", () => entry.tool.run(el, afterPopover));
+          toolEls.set(t.id, e);
+        }
+        kids.push(e.el);
+      }
+    }
+    toolsBox.replaceChildren(...kids);
+  }
   const settingsBtn = item("button", "sliders", "Rail settings", { type: "button", "aria-haspopup": "dialog", "aria-expanded": "false" });
   settingsBtn.addEventListener("click", () => togglePopover(settingsBtn, () => h("div", { class: "pop-body" },
     h("h2", { class: "pop-title" }, "Rail settings"),
@@ -114,7 +166,7 @@ export function rail(shell: HTMLElement, hooks: RailHooks) {
   paintHelp();
 
   const nav = h("nav", { class: "rail", "aria-label": "Places" },
-    h("div", { class: "rail-top" }, [...links.values()], grid),
+    h("div", { class: "rail-top" }, [...links.values()], toolsBox),
     h("div", { class: "rail-bottom" }, updateBtn, syncBtn, settingsBtn, helpBtn));
   const edge = h("div", { class: "rail-edge", "aria-hidden": "true" });
   const reveal = h("button", { type: "button", class: "rail-reveal", "aria-label": "Show the rail", title: "Show the rail (Alt+0)" }, icon("rail"));
@@ -135,14 +187,17 @@ export function rail(shell: HTMLElement, hooks: RailHooks) {
   }
 
   // Auto-hide -------------------------------------------------------------------------------------
+  // The rail hides itself by the setting, and always in Focus (a note or sermon in Read mode, views/reader.ts).
+  const focusing = () => shell.hasAttribute("data-focus");
+  const hiding = () => prefs.rail.autoHide || focusing();
   function peek(on: boolean) {
-    shell.classList.toggle("peek", on && prefs.rail.autoHide);
+    shell.classList.toggle("peek", on && hiding());
   }
   function keyboardInside(): boolean {
     return nav.querySelector(":focus-visible") !== null;
   }
   function maybeHide(x?: number) {
-    if (!prefs.rail.autoHide || !shell.classList.contains("peek")) return;
+    if (!hiding() || !shell.classList.contains("peek")) return;
     if (popoverOpen() || keyboardInside()) return;
     if (x !== undefined && x <= nav.getBoundingClientRect().right + 16) return;
     peek(false);
@@ -160,6 +215,14 @@ export function rail(shell: HTMLElement, hooks: RailHooks) {
     if (!nav.contains(document.activeElement)) maybeHide(lastX);
   }, 0));
   reveal.addEventListener("click", () => focus());
+  // In Focus, Esc puts a rail that has slid in away again; only then does the next Esc leave Focus (views/reader.ts).
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape" || e.defaultPrevented || e.ctrlKey || e.altKey || e.metaKey || e.shiftKey) return;
+    if (!focusing() || !shell.classList.contains("peek") || popoverOpen() || document.querySelector("dialog[open]")) return;
+    e.preventDefault();
+    peek(false);
+    if (nav.contains(document.activeElement)) document.querySelector<HTMLElement>("main")?.focus();
+  }, true);
 
   // Search flyout ---------------------------------------------------------------------------------
   function openSearch(anchor: HTMLElement) {
@@ -194,18 +257,20 @@ export function rail(shell: HTMLElement, hooks: RailHooks) {
   function apply() {
     const r = prefs.rail;
     shell.dataset.rail = r.width;
-    shell.classList.toggle("autohide", r.autoHide);
-    if (!r.autoHide) shell.classList.remove("peek");
+    shell.classList.toggle("autohide", hiding());
+    if (!hiding()) shell.classList.remove("peek");
     const shown = railPlaces(r);
     for (const [p, el] of links) el.hidden = !shown.includes(p);
-    grid.hidden = !(place === "study" && gridButtonPlace(mode, r) === "rail");
+    paintTools();
   }
   onPrefs(apply);
+  onRailTools((list) => { tools = list; paintTools(); });
+  // Focus is set on the shell by the Reader; the rail follows it.
+  new MutationObserver(apply).observe(shell, { attributes: true, attributeFilter: ["data-focus"] });
   apply();
 
-  function setContext(p: PlaceId, m: ReaderMode) {
+  function setContext(p: PlaceId, _mode: ReaderMode) {
     place = p;
-    mode = m;
     for (const [lp, el] of links) {
       if (lp === p) el.setAttribute("aria-current", "page");
       else el.removeAttribute("aria-current");
@@ -242,13 +307,13 @@ export function railControls(): HTMLElement {
     toggleSwitch({ label: "Hide automatically", checked: r.autoHide, onChange: (autoHide) => set({ autoHide }),
       hint: "The rail comes back when you point at the left edge of the window, or press Alt+0." }),
     toggleSwitch({ label: "Grid presets on the rail", checked: r.gridOnRail, onChange: (gridOnRail) => set({ gridOnRail }),
-      hint: "In Study. When off, they are in the top bar." }));
+      hint: "In Study. When off, they are in the More menu." }));
 }
 
 function helpContent(hooks: RailHooks): HTMLElement {
   const keys: [string, string][] = [
     ["Alt+1 to Alt+5", "Search, Library, Reader, Study, My work"],
-    ["Alt+0 or F6", "Go to the rail"],
+    ["Alt+0 or F6", "Go to the rail (it slides in over a note or sermon in Focus)"],
     ["Ctrl+L", "Type a passage"],
     ["Alt+← and Alt+→", "Previous and next chapter"],
     ["Alt+↓ on a Bible tab", "Choose the Bible"],
@@ -258,7 +323,7 @@ function helpContent(hooks: RailHooks): HTMLElement {
     ["Ctrl+T", "New tab page in the selected pane (the Reader goes to Study first)"],
     ["Ctrl+Shift+T", "Reopen the last closed tab (Study)"],
     ["Ctrl+Shift+D", "Duplicate the current tab next to it (Study)"],
-    ["Esc", "Leave Focus on a note or sermon"],
+    ["Esc", "In Focus on a note or sermon: hide the rail, then leave Focus"],
     ["Ctrl+,", "Settings"],
   ];
   return h("div", { class: "pop-body help" },

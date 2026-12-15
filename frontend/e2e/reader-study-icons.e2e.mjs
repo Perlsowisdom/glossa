@@ -42,7 +42,7 @@ export default [
     async run(t) {
       const { page } = t;
       await fresh(t);
-      const names = await page.evaluate(() => [...document.querySelectorAll(".rail-top .rail-item")].filter((e) => !e.hidden).map((e) => e.textContent.trim()));
+      const names = await page.evaluate(() => [...document.querySelectorAll(".rail-top > .rail-item")].filter((e) => !e.hidden).map((e) => e.textContent.trim()));
       t.assert.deepEqual(names, ["Search", "Library", "Reader", "Study", "My work"]);
       for (const [n, key] of [["Reader", "Alt+3"], ["Study", "Alt+4"]]) {
         const a = link(page, n);
