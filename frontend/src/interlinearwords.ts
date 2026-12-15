@@ -197,6 +197,33 @@ export function whyNot(modules: ILModule[]): string {
   return modules[0].interlinear ? "" : "Interlinear needs the Hebrew (TAHOT) or Greek (TAGNT) text from Library → Get Bibles";
 }
 
+// The STEPBible texts that carry the original words, by their item name in the catalogue.
+export type OriginalItem = "TAHOT" | "TAGNT";
+export const ORIGINALS: { item: OriginalItem; what: string; testament: "old" | "new" }[] = [
+  { item: "TAHOT", what: "Hebrew", testament: "old" },
+  { item: "TAGNT", what: "Greek", testament: "new" },
+];
+
+// originalItem says which STEPBible text a module is, from where it was installed ("" for any other Bible).
+export function originalItem(m: { source?: string }): OriginalItem | "" {
+  return (/#(TAHOT|TAGNT)$/.exec(m.source ?? "")?.[1] as OriginalItem | undefined) ?? "";
+}
+
+// missingOriginals are the STEPBible texts not installed yet, in the order to offer them.
+export function missingOriginals(mods: { source?: string }[]): OriginalItem[] {
+  const have = new Set(mods.map(originalItem));
+  return ORIGINALS.map((o) => o.item).filter((i) => !have.has(i));
+}
+
+// originalFor picks the installed module to read a passage in the original: the Hebrew text for the Old Testament, the Greek
+// for the New (a module that lists its books must hold the book). It gives the module's id, or null when there is none.
+export function originalFor(mods: (ILModule & { books?: string[] })[], book: string, testament: "old" | "new"): string | null {
+  const want = ORIGINALS.find((o) => o.testament === testament)?.item;
+  const fits = mods.filter((x) => x.interlinear && originalItem(x) === want && (!x.books?.length || x.books.includes(book)));
+  // A copy in the old format (no transliteration or lemma) is the last resort: a current one is used when there is one.
+  return (fits.find((x) => x.interlinear !== "old") ?? fits[0])?.id ?? null;
+}
+
 // reinstallParams are the bible.get parameters that install a STEPBible text again, or null for any other module.
 export function reinstallParams(m: ILModule): { source: string; item: string; id: string; replace: true; accept_licence: true } | null {
   if (m.interlinear !== "old" && m.editions !== "old") return null;

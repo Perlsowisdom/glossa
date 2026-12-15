@@ -1,4 +1,55 @@
 // T38a item 1 (kept: the version and passage buttons on a Bible tab). Both checks start from Study mode.
+// T107: Bible reading: centred text, continuous scrolling through chapters.
+
+const scheme = async (t, which) => { await t.page.emulateMedia({ colorScheme: which }); await t.page.waitForTimeout(250); };
+
+// openBible starts from a clean page with the passage open in the mode asked for, and waits until it has stopped loading chapters.
+async function openBible(t, hash, mode = "Study") {
+  const { page } = t;
+  await t.reset();
+  await page.evaluate((h) => { localStorage.removeItem("glossa.grid"); location.hash = h; }, hash);
+  await page.reload();
+  await page.waitForSelector(".grid-pane", { timeout: 15000 });
+  await t.showMode(mode);
+  await page.locator(".doc-bible .verse .vt:visible").first().waitFor({ timeout: 15000 });
+  await t.settled();
+}
+
+// The pane's scrolling body (the shown Bible's), and the chapters loaded in it.
+const SCROLLER = (page) => page.evaluateHandle(() => [...document.querySelectorAll(".grid-body")].find((e) => e.offsetParent && e.querySelector(".doc-bible")));
+const chapters = (page) => page.evaluate(() => [...document.querySelectorAll(".doc-bible .bible-chunk")].filter((e) => e.offsetParent).map((e) => e.dataset.display));
+const tabPassage = (page) => page.evaluate(() => document.querySelector(".grid-tab.on .grid-tab-pass-text")?.textContent ?? "");
+// Where a chapter's top is, from the top of the pane's body.
+const chapterTop = (page, name) => page.evaluate((name) => {
+  const sc = [...document.querySelectorAll(".grid-body")].find((e) => e.offsetParent && e.querySelector(".doc-bible"));
+  const c = [...sc.querySelectorAll(".bible-chunk")].find((e) => e.dataset.display === name);
+  return c ? Math.round(c.getBoundingClientRect().top - sc.getBoundingClientRect().top) : null;
+}, name);
+// scrollToChapter puts a loaded chapter's top a little under the top of the pane, as a reader's scrolling would.
+const scrollToChapter = (page, name, under = 10) => page.evaluate(([name, under]) => {
+  const sc = [...document.querySelectorAll(".grid-body")].find((e) => e.offsetParent && e.querySelector(".doc-bible"));
+  const c = [...sc.querySelectorAll(".bible-chunk")].find((e) => e.dataset.display === name);
+  sc.scrollTop += c.getBoundingClientRect().top - sc.getBoundingClientRect().top - under;
+}, [name, under]);
+const waitPassage = (page, name) => page.waitForFunction((n) => document.querySelector(".grid-tab.on .grid-tab-pass-text")?.textContent === n, name, { timeout: 8000 });
+
+// scrollToEnd scrolls to the end of a loaded chapter, as a reader would on the way to the next one.
+const scrollToEnd = (page, name) => page.evaluate((name) => {
+  const sc = [...document.querySelectorAll(".grid-body")].find((e) => e.offsetParent && e.querySelector(".doc-bible"));
+  const c = [...sc.querySelectorAll(".bible-chunk")].find((e) => e.dataset.display === name);
+  sc.scrollTop += c.getBoundingClientRect().bottom - sc.getBoundingClientRect().bottom + sc.clientHeight * 0.4;
+}, name);
+const waitChapter = (page, name) => page.waitForFunction((n) => [...document.querySelectorAll(".doc-bible .bible-chunk")].some((e) => e.offsetParent && e.dataset.display === n), name, { timeout: 8000 });
+
+// How far the Bible text is from each side of its pane's body, past the body's padding (and past the scrollbar).
+const margins = (page) => page.evaluate(() => {
+  const sc = [...document.querySelectorAll(".grid-body")].find((e) => e.offsetParent && e.querySelector(".doc-bible"));
+  const cs = getComputedStyle(sc);
+  const l0 = sc.getBoundingClientRect().left + parseFloat(cs.paddingLeft);
+  const r0 = sc.getBoundingClientRect().left + sc.clientWidth - parseFloat(cs.paddingRight);
+  const r = sc.querySelector(".bible-text").getBoundingClientRect();
+  return { left: Math.round(r.left - l0), right: Math.round(r0 - r.right), width: Math.round(r.width), room: Math.round(r0 - l0) };
+});
 
 export default [
 
@@ -76,6 +127,158 @@ export default [
       await page.waitForFunction((n) => document.querySelector(".grid-tab.on .grid-tab-pass-text")?.textContent === n + " 1", name, { timeout: 10000 });
       t.assert.match(await page.locator(".grid-tab.on .grid-tab-btn").first().getAttribute("aria-label"), new RegExp(` · ${name} 1$`));
       t.assert.ok(await page.evaluate(() => document.activeElement?.classList.contains("grid-tab-pass")), "the keyboard goes back to the passage button");
+    },
+  },
+  // T107: the text sat against the left edge of a Study pane; it is centred in every pane and mode.
+  {
+    row: "T107: the Bible text is centred in Study and in Read, at 1536x816 and 900x700, light and dark; a wide-text setting and notes keep their place",
+    shot: "t107-centred-study-1536-light.png",
+    async run(t) {
+      const { page } = t;
+      for (const [mode, w, h] of [["Study", 1536, 816], ["Reader", 1536, 816], ["Study", 900, 700], ["Reader", 900, 700]]) {
+        await t.app.resize(w, h);
+        await openBible(t, "#passage/John.3", mode);
+        for (const sch of ["light", "dark"]) {
+          await scheme(t, sch);
+          const m = await margins(page);
+          t.assert.ok(Math.abs(m.left - m.right) <= 2, `${mode} ${w}x${h} ${sch}: equal space each side (${m.left} | ${m.right})`);
+          if (m.room > 760) t.assert.ok(m.left > 20 && m.width <= 46 * 16 + 1, `${mode} ${w}x${h}: a column in the middle (${JSON.stringify(m)})`);
+          await t.shot(`t107-centred-${mode.toLowerCase()}-${w}-${sch}.png`);
+        }
+      }
+      // The reading-width setting still lets the text fill the pane.
+      await t.app.resize(1536, 816);
+      await openBible(t, "#passage/John.3", "Study");
+      await page.evaluate(() => { document.querySelector(".reader").dataset.width = "wide"; });
+      const wide = await margins(page);
+      t.assert.ok(wide.width > 46 * 16 + 40 && wide.left <= 2, `wide text fills the pane: ${JSON.stringify(wide)}`);
+      await page.evaluate(() => { delete document.querySelector(".reader").dataset.width; });
+      // Notes: a note in a pane is a page in the middle too.
+      await page.locator(".grid-pane:visible .grid-plus").first().click();
+      await page.locator(".popover .newtab-menu-item", { hasText: /^New note$/ }).first().click();
+      await page.locator(".doc-note .doc-page").first().waitFor({ timeout: 10000 });
+      await t.settled();
+      const note = await page.evaluate(() => {
+        const sc = [...document.querySelectorAll(".grid-body")].find((e) => e.offsetParent && e.querySelector(".doc-note"));
+        const cs = getComputedStyle(sc);
+        const l0 = sc.getBoundingClientRect().left + parseFloat(cs.paddingLeft);
+        const r0 = sc.getBoundingClientRect().left + sc.clientWidth - parseFloat(cs.paddingRight);
+        const r = sc.querySelector(".doc-page").getBoundingClientRect();
+        return { left: Math.round(r.left - l0), right: Math.round(r0 - r.right) };
+      });
+      t.assert.ok(Math.abs(note.left - note.right) <= 2, `a note page is centred (${note.left} | ${note.right})`);
+      await page.locator(".grid-tab.on .grid-tab-close:visible").first().click();
+    },
+  },
+  // T107: a Bible pane reads on from chapter to chapter.
+  {
+    row: "T107: scrolling past the end of John 1 loads John 2 and back, the tab's passage follows, nothing jumps, Alt+arrows and the chooser still jump, far chapters are unloaded",
+    shot: "t107-scroll-1536.png",
+    timeout: 120000,
+    async run(t) {
+      const { page } = t;
+      await t.app.resize(1536, 816);
+      await openBible(t, "#passage/John.1", "Study");
+      // The chapter before is loaded as the pane is opened, and John 1 stays where it was asked for.
+      let have = await chapters(page);
+      t.assert.ok(have.includes("John 1") && have.includes("Luke 24"), `the chapter before John 1 is loaded: ${have}`);
+      t.assert.equal(await tabPassage(page), "John 1");
+      const top = await chapterTop(page, "John 1");
+      t.assert.ok(top >= -2 && top < 40, `John 1 is at the top of the pane though Luke 24 was added above it (${top})`);
+      t.assert.equal(await page.locator(".doc-bible .bible-text h3.chapter:visible").first().textContent(), "Luke 24", "the chapters are in order, with a heading each");
+      // Near the end of John 1 the next chapter is loaded; on into John 2 and the tab follows.
+      await scrollToEnd(page, "John 1");
+      await waitChapter(page, "John 2");
+      await t.settled();
+      await scrollToChapter(page, "John 2", 10);
+      await waitPassage(page, "John 2");
+      t.assert.equal(await page.locator(".grid-tab.on .grid-tab-btn").first().getAttribute("aria-label").then((x) => /John 2$/.test(x)), true, "the tab's label follows");
+      await t.shot("t107-scroll-1536.png");
+      // And back.
+      await scrollToChapter(page, "John 1", 10);
+      await waitPassage(page, "John 1");
+      // Nothing moves when a chapter is added above what is being read.
+      await t.settled();
+      await scrollToChapter(page, "John 2", 10);
+      await waitPassage(page, "John 2");
+      await t.settled();
+      const before = await page.evaluate(() => {
+        const sc = [...document.querySelectorAll(".grid-body")].find((e) => e.offsetParent && e.querySelector(".doc-bible"));
+        const v = [...sc.querySelectorAll(".verse")].find((e) => e.getBoundingClientRect().top > sc.getBoundingClientRect().top + 60);
+        window.__keep = v;
+        return v.getBoundingClientRect().top - sc.getBoundingClientRect().top;
+      });
+      await scrollToChapter(page, "John 2", 10);
+      await page.waitForTimeout(400);
+      const after = await page.evaluate(() => {
+        const sc = [...document.querySelectorAll(".grid-body")].find((e) => e.offsetParent && e.querySelector(".doc-bible"));
+        return window.__keep.isConnected ? window.__keep.getBoundingClientRect().top - sc.getBoundingClientRect().top : null;
+      });
+      t.assert.ok(after !== null && Math.abs(after - before) < 14, `the verse being read stayed (${before} -> ${after})`);
+      // Alt+→ and the chooser still jump, to the top of the chapter.
+      await scrollToChapter(page, "John 1", 10);
+      await waitPassage(page, "John 1");
+      await t.settled();
+      await page.locator(".doc-bible .bible-text").first().focus();
+      await page.keyboard.press("Alt+ArrowRight");
+      await waitPassage(page, "John 2");
+      await t.settled();
+      let at = await chapterTop(page, "John 2");
+      t.assert.ok(at >= -2 && at < 40, `Alt+→ went to the top of John 2 (${at})`);
+      await page.keyboard.press("Alt+ArrowLeft");
+      await waitPassage(page, "John 1");
+      await t.settled();
+      await page.locator(".grid-tab.on .grid-tab-pass:visible").click();
+      const pop = page.locator(".popover");
+      await pop.locator("input[aria-label='Type a passage']").fill("John 5");
+      await page.keyboard.press("Enter");
+      await waitPassage(page, "John 5");
+      await t.settled();
+      at = await chapterTop(page, "John 5");
+      t.assert.ok(at >= -2 && at < 40, `the chooser went to the top of John 5 (${at})`);
+      // Reading on from John 5 to John 9 by scrolling: chapters far behind are unloaded.
+      const sc = await SCROLLER(page);
+      let most = 0;
+      for (let i = 0; i < 400 && (await tabPassage(page)) !== "John 9"; i++) {
+        await sc.evaluate((e) => e.scrollBy(0, e.clientHeight * 0.7));
+        await page.waitForTimeout(70);
+        most = Math.max(most, (await chapters(page)).length);
+      }
+      t.assert.equal(await tabPassage(page), "John 9", "reading got to John 9");
+      await t.settled();
+      have = await chapters(page);
+      t.assert.ok(most <= 14, `at most ${most} chapters were loaded together`);
+      t.assert.ok(!have.includes("John 4") && !have.includes("John 5"), `chapters far behind were unloaded: ${have}`);
+      t.assert.ok(have.includes("John 9") && have.includes("John 10"), `and the ones around the reading are there: ${have}`);
+    },
+  },
+  {
+    row: "T107: highlights, verse links and the place box work in the chapters added by scrolling; Read mode follows the chapter in its place box",
+    shot: "t107-scroll-read-900.png",
+    timeout: 90000,
+    async run(t) {
+      const { page, app } = t;
+      const made = await app.run("highlight.create", { verse_start: 43002001, verse_end: 43002001, style: "green" });
+      try {
+        await t.app.resize(900, 700);
+        await openBible(t, "#passage/John.1", "Reader");
+        await scrollToEnd(page, "John 1");
+        await waitChapter(page, "John 2");
+        const mark = page.locator(`.doc-bible .verse[data-base="43002001"]`).first();
+        await mark.waitFor({ timeout: 10000 });
+        t.assert.ok(await mark.evaluate((e) => e.classList.contains("hl-green")), "the highlight on John 2:1 is drawn in the chapter that was added");
+        // The place box follows the chapter at the top.
+        await scrollToChapter(page, "John 2", 10);
+        await page.waitForFunction(() => document.querySelector(".place-input")?.value === "John 2", null, { timeout: 8000 });
+        await t.shot("t107-scroll-read-900.png");
+        // A verse number selects a verse in the added chapter.
+        await page.locator(`.doc-bible .verse[data-base="43002002"] .vnum`).first().click();
+        t.assert.ok(await page.locator(`.doc-bible .verse[data-base="43002002"].picked`).count() === 1, "a verse in the added chapter can be picked");
+        await page.keyboard.press("Escape");
+      } finally {
+        if (made?.id) await app.run("highlight.delete", { id: made.id }).catch(() => {});
+        await t.app.resize(1480, 950).catch(() => {});
+      }
     },
   },
 ];

@@ -67,7 +67,9 @@ async function fresh(t, hash = "#passage/Ps.117", opts) {
   await t.settled();
 }
 
-const verses = (page) => page.evaluate(() => [...document.querySelectorAll(".doc-bible:not([hidden]) .verse .vt")].filter((e) => e.offsetParent).map((e) => e.textContent.replace(/\s+/g, " ").trim()));
+// The chapter under test is Psalm 117. The chapters above and below it load as well (continuous scrolling), so only its own verses count.
+const PS117 = ".doc-bible:not([hidden]) .bible-chunk[data-display*=' 117'] .verse .vt";
+const verses = (page) => page.evaluate((sel) => [...document.querySelectorAll(sel)].filter((e) => e.offsetParent).map((e) => e.textContent.replace(/\s+/g, " ").trim()), PS117);
 
 export default [
   {
@@ -181,8 +183,8 @@ export default [
       const vs = await verses(page);
       // select from the second word of the second verse
       const word = vs[1].split(" ")[1];
-      await page.evaluate(([i, word]) => {
-        const vt = [...document.querySelectorAll(".doc-bible .verse .vt")].filter((e) => e.offsetParent)[i];
+      await page.evaluate(([i, word, sel]) => {
+        const vt = [...document.querySelectorAll(sel)].filter((e) => e.offsetParent)[i];
         // the start of the second word, whichever text node it is in (tagged words split the text)
         let skip = vt.textContent.indexOf(` ${word} `) + 1;
         const w = document.createTreeWalker(vt, NodeFilter.SHOW_TEXT);
@@ -195,7 +197,7 @@ export default [
         const s = getSelection();
         s.removeAllRanges();
         s.addRange(r);
-      }, [1, word]);
+      }, [1, word, PS117]);
       await play(page).click();
       await waitCount(page, 1);
       const first = (await spoken(page))[0].text;
@@ -224,7 +226,8 @@ export default [
       let n = 1;
       for (let i = 0; i < 2; i++) { await finish(page); await waitCount(page, ++n); } // the heading, then the two verses
       await finish(page); // the second verse is done: on to Psalm 118
-      await page.waitForFunction(() => /118/.test(document.querySelector(".doc-bible h3.chapter")?.textContent ?? ""), null, { timeout: 10000 });
+      // T107: Psalm 118 is added below the chapter being read (a pane reads on through chapters), not shown in its place.
+      await page.waitForFunction(() => [...document.querySelectorAll(".doc-bible h3.chapter")].some((e) => /118/.test(e.textContent)), null, { timeout: 10000 });
       await waitCount(page, n + 1);
       const sp = await spoken(page);
       t.assert.match(sp[n].text, /118/, `the next chapter's heading is read: ${sp[n].text}`);
@@ -235,7 +238,7 @@ export default [
 
       // the last chapter of the Bible: reading ends there
       await page.evaluate(() => { location.hash = "#passage/Rev.22"; });
-      await page.waitForFunction(() => /22/.test(document.querySelector(".doc-bible h3.chapter")?.textContent ?? ""), null, { timeout: 10000 });
+      await page.waitForFunction(() => [...document.querySelectorAll(".doc-bible h3.chapter")].some((e) => /22/.test(e.textContent)), null, { timeout: 10000 });
       await t.settled();
       await play(page).click();
       let guard = 0;

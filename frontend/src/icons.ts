@@ -68,6 +68,7 @@ const PATHS: Record<string, string> = {
   skipprev: '<path d="M6.5 6v12" /><path d="M18 6v12l-8.5-6z" fill="currentColor"/>',
   skipnext: '<path d="M17.5 6v12" /><path d="M6 6v12l8.5-6z" fill="currentColor"/>',
   speaker: '<path d="M4.5 9.5h3.5l5-4v13l-5-4H4.5z"/><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a7.5 7.5 0 0 1 0 11"/>',
+  interlinear: '<path d="M4.5 5.5h6M13.5 5.5h6" stroke-width="2.2"/><path d="M4.5 9.5h6M13.5 9.5h6" opacity=".6"/><path d="M4.5 14.5h6M13.5 14.5h6" stroke-width="2.2"/><path d="M4.5 18.5h6M13.5 18.5h6" opacity=".6"/>',
   unlink:'<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/><path d="M4 4l16 16"/>',
 };
 
