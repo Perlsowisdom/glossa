@@ -1,0 +1,856 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Glossa T101 layout mock-up</title>
+<!--
+  T101: clickable mock-up of the new layout. Design only: nothing here is app code, and no real library is read.
+  Colours, spacing, the rail and the icons are copied from frontend/src/style.css and frontend/src/icons.ts.
+  Icons marked "new" below do not exist in icons.ts yet and would need drawing for the app.
+-->
+<style>
+:root {
+  --bg: #fbfaf7; --panel: #f3f0ea; --fg: #1f1d1a; --muted: #625d55; --line: #ddd7cb;
+  --accent: #7a4b1e; --accent-fg: #fff; --focus: #2563eb;
+  --ok: #2f6b3a; --ok-bg: #e3f1e5; --warn: #7a5a00; --warn-bg: #f8edc9;
+  --mark: #fde68a; --reading: "Glossa Greek", Georgia, "Iowan Old Style", "Palatino Linotype", serif;
+  --rail-bg: #efebe3; --rail-hover: #e4ded2; --rail-on: #f7ecdf; --tip-bg: #2b2824; --tip-fg: #fbfaf7;
+  --fill: #d9944a; --fill-fg: #1f1d1a; --fill-soft: #f6e6d2; --fill-soft-fg: #6b3f12;
+  --track: #cfc7ba; --well: #ebe6dc; --hover: rgb(0 0 0 / .05); --shadow-sm: 0 1px 2px rgb(0 0 0 / .12);
+  --chip-bg: #f4f0e9; --chip-line: #e3dccf; --verse: #8a5418; --faint: #8b857b; --saved: #3d7a48; --quote-bg: #f7f2e9;
+  --pop-bg: #fffdf9; --pop-line: #e0d9cc; --pop-shadow: 0 12px 36px rgb(40 30 15 / .16), 0 1px 3px rgb(40 30 15 / .08);
+  --moved: #c2410c; --desk: #8fa3b8;
+  color-scheme: light;
+}
+:root[data-theme="dark"] {
+  --bg: #1b1a18; --panel: #24221f; --fg: #ece8e1; --muted: #aaa399; --line: #3a3631;
+  --accent: #e0a868; --accent-fg: #1b1a18; --focus: #7aa2ff;
+  --ok: #9fd5a8; --ok-bg: #213628; --warn: #f0cf75; --warn-bg: #3a3119; --mark: #6b5513;
+  --rail-bg: #201f1c; --rail-hover: #2e2b27; --rail-on: #3a2f22; --tip-bg: #ece8e1; --tip-fg: #1b1a18;
+  --fill: #e0a868; --fill-fg: #1b1a18; --fill-soft: #3a2f22; --fill-soft-fg: #f0c48e;
+  --track: #4a463f; --well: #2a2824; --hover: rgb(255 255 255 / .05); --shadow-sm: 0 1px 2px rgb(0 0 0 / .4);
+  --chip-bg: #25231f; --chip-line: #34312c; --verse: #f0c48e; --faint: #7d776e; --saved: #8fbf7f; --quote-bg: #221f1b;
+  --pop-bg: #24221e; --pop-line: #3d3933; --pop-shadow: 0 12px 40px rgb(0 0 0 / .5);
+  --moved: #fb923c; --desk: #3b4655;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; background: var(--panel); color: var(--fg); }
+[hidden] { display: none !important; }
+button { font: inherit; color: inherit; }
+button, input, select { border-radius: 8px; }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.icon { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+
+/* ---- Mock-up controls (not part of Glossa) ---- */
+.ctl { position: sticky; top: 0; z-index: 100; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; padding: 10px 18px;
+  background: #1f1d1a; color: #fbfaf7; font-size: .9rem; }
+.ctl b { font-size: 1rem; }
+.ctl .sub { color: #bdb5a8; }
+.parts { display: flex; gap: 4px; }
+.parts button, .vsw button { border: 1px solid #4a463f; background: #2b2824; color: #ece8e1; padding: 5px 12px; cursor: pointer; }
+.parts button[aria-selected="true"] { background: #d9944a; border-color: #d9944a; color: #1f1d1a; font-weight: 600; }
+.vsw { display: inline-flex; gap: 2px; padding: 3px; border-radius: 999px; background: #3a3631; }
+.vsw button { border: 0; border-radius: 999px; background: none; padding: 4px 16px; }
+.vsw button[aria-pressed="true"] { background: #d9944a; color: #1f1d1a; font-weight: 600; }
+.ctl label { display: inline-flex; gap: 6px; align-items: center; cursor: pointer; }
+.ctl .grow { flex: 1; }
+.wrap { max-width: 1180px; margin: 0 auto; padding: 16px 18px 40px; }
+.part { display: none; }
+.part.on { display: block; }
+.part[data-v="now"] .only-new, .part[data-v="new"] .only-now { display: none !important; }
+.cap { margin: 4px 0 12px; color: var(--muted); max-width: 70rem; }
+.cap b { color: var(--fg); }
+.tag { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: .75rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
+.tag.now { background: var(--well); color: var(--muted); }
+.tag.new { background: var(--fill-soft); color: var(--fill-soft-fg); }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 8px 0; }
+.btn { border: 1px solid var(--line); background: var(--bg); padding: 5px 12px; cursor: pointer; }
+.btn:hover { border-color: var(--fill); }
+.btn.primary { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
+.legend { margin-top: 14px; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 8px 16px 12px; }
+.legend h3 { margin: 6px 0; font-size: 1rem; }
+.legend table { border-collapse: collapse; width: 100%; font-size: .9rem; }
+.legend th, .legend td { text-align: left; padding: 4px 10px 4px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+.legend th { color: var(--muted); font-weight: 600; }
+.legend .n { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--moved); color: #fff; font-size: .72rem; font-weight: 700; }
+body:not([data-legend]) .legend { display: none; }
+.notes { margin-top: 12px; color: var(--muted); font-size: .9rem; }
+.notes li { margin: 2px 0; }
+
+/* ---- The pretend Glossa window ---- */
+.win { position: relative; height: 650px; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--bg); box-shadow: 0 6px 24px rgb(0 0 0 / .14);
+  display: flex; flex-direction: column; }
+.tbar { flex: none; height: 30px; display: flex; align-items: center; justify-content: space-between; padding: 0 10px; background: var(--rail-bg); border-bottom: 1px solid var(--line); font-size: .8rem; color: var(--muted); }
+.tbar .ttl { display: inline-flex; align-items: center; gap: 6px; }
+.tbar .logo { width: 14px; height: 14px; border-radius: 3px; background: #774a1f; display: inline-block; }
+.tbar .wb { letter-spacing: 10px; }
+.shell { flex: 1; min-height: 0; display: flex; position: relative; --rail-w: 56px; }
+.shell[data-rail="expanded"] { --rail-w: 176px; }
+.main { flex: 1; min-width: 0; overflow: auto; padding: 8px 14px 14px; position: relative; }
+
+/* Rail (style.css .rail) */
+.rail { flex: none; display: flex; flex-direction: column; justify-content: space-between; gap: 6px; background: var(--rail-bg); border-right: 1px solid var(--line);
+  padding: 8px 6px; width: var(--rail-w); z-index: 20; }
+.rail-top, .rail-bottom { display: flex; flex-direction: column; gap: 2px; }
+.rsep { height: 1px; background: var(--line); margin: 5px 6px; }
+.rcap { display: none; font-size: .68rem; text-transform: uppercase; letter-spacing: .06em; color: var(--faint); padding: 2px 12px 0; }
+.shell[data-rail="expanded"] .rcap { display: block; }
+.ri { position: relative; display: flex; align-items: center; gap: 10px; width: 100%; min-height: 34px; padding: 0 12px; border: 0; background: none;
+  color: var(--muted); cursor: pointer; text-align: left; }
+.ri.tool { min-height: 30px; }
+.ri:hover { background: var(--rail-hover); color: var(--fg); }
+.ri.cur, .ri[aria-expanded="true"] { background: var(--rail-on); color: var(--accent); }
+.ri.cur::before { content: ""; position: absolute; left: -6px; top: 7px; bottom: 7px; width: 3px; border-radius: 2px; background: var(--accent); }
+.ri .rl { white-space: nowrap; }
+.ri .aa { width: 20px; text-align: center; font-family: var(--reading); font-weight: 700; font-size: 1.02rem; flex: none; }
+.shell:not([data-rail="expanded"]) .ri { justify-content: center; padding: 0; }
+.shell:not([data-rail="expanded"]) .ri .rl { display: none; }
+.ri.pair { padding: 0; gap: 0; }
+.ri.pair .half { flex: 1; display: grid; place-items: center; height: 30px; border: 0; background: none; color: inherit; cursor: pointer; border-radius: 8px; }
+.ri.pair .half:hover { background: var(--rail-hover); color: var(--fg); }
+.ri.pair .half .icon { width: 17px; height: 17px; }
+.ri.pair .rl { display: none; }
+.shell[data-rail="expanded"] .ri.pair .rl { display: inline; padding-left: 12px; flex: 1; }
+.ri.pair::after { display: none; }
+.ri.pair .half::after { content: attr(data-tip); }
+/* Tooltips: the label of a condensed rail item, shown on hover and keyboard focus. */
+.ri::after, .tip::after { content: attr(data-tip); position: absolute; background: var(--tip-bg); color: var(--tip-fg); font-size: .8rem; padding: 3px 8px; border-radius: 6px;
+  white-space: nowrap; opacity: 0; pointer-events: none; transition: opacity .12s; z-index: 70; font-weight: 400; }
+.ri::after { left: calc(100% + 10px); top: 50%; transform: translateY(-50%); }
+.ri:hover::after, .ri:focus-visible::after { opacity: 1; }
+.ri.pair .half { position: relative; }
+.ri.pair .half::after { position: absolute; background: var(--tip-bg); color: var(--tip-fg); font-size: .8rem; padding: 3px 8px; border-radius: 6px; white-space: nowrap; left: calc(100% + 6px); top: 50%;
+  transform: translateY(-50%); opacity: 0; pointer-events: none; z-index: 70; }
+.ri.pair .half:hover::after { opacity: 1; }
+.shell[data-rail="expanded"] .ri::after { display: none; }
+.tip { position: relative; }
+.tip::after { top: calc(100% + 6px); left: 50%; transform: translateX(-50%); }
+.tip:hover::after, .tip:focus-visible::after { opacity: 1; }
+.tip.tl::after { left: 0; transform: none; }
+/* "Moved from the top bar" badges */
+.bd { display: none; position: absolute; top: 1px; right: 3px; width: 16px; height: 16px; place-items: center; border-radius: 50%; background: var(--moved); color: #fff;
+  font-size: .64rem; font-weight: 700; font-style: normal; z-index: 5; }
+.shell[data-rail="expanded"] .ri .bd { top: 50%; right: 8px; transform: translateY(-50%); }
+body[data-legend] .bd { display: grid; }
+body[data-legend] .ri:has(.bd), body[data-legend] .topbar .tb:has(.bd), body[data-legend] .pbox:has(.bd) { box-shadow: inset 0 0 0 1.5px var(--moved); }
+.ri:has(.bd) { }
+
+/* Top bar (style.css .topbar) */
+.topbar { display: flex; align-items: center; gap: 6px; padding: 4px 0 8px; margin: 0 0 8px; border-bottom: 1px solid var(--line); }
+.topbar .spacer, .spacer { flex: 1; }
+.tb { position: relative; display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 10px; border: 1px solid var(--line); background: var(--bg); color: var(--fg); cursor: pointer; }
+.tb:hover { border-color: var(--fill); }
+.tb.sq { width: 34px; padding: 0; justify-content: center; }
+.tb .aa { font-family: var(--reading); font-weight: 700; }
+.pbox { position: relative; display: flex; align-items: center; flex: 0 1 15rem; min-width: 9rem; }
+.pbox input { flex: 1; min-width: 0; height: 32px; padding: 0 10px; border: 1px solid var(--line); background: var(--bg); color: var(--fg); }
+.sect { display: inline-flex; align-items: center; gap: 2px; position: relative; padding: 0 2px; border: 1px solid var(--line); border-radius: 8px; height: 32px; background: var(--bg); }
+.sect .half { display: grid; place-items: center; width: 26px; height: 28px; border: 0; background: none; cursor: pointer; border-radius: 6px; color: var(--muted); }
+.sect .half:hover { background: var(--rail-hover); color: var(--fg); }
+.sect .half .icon { width: 16px; height: 16px; }
+.sect span { font-size: .85rem; color: var(--muted); padding: 0 2px; font-variant-numeric: tabular-nums; }
+.leave { border: 1px solid var(--line); background: var(--bg); padding: 4px 12px; cursor: pointer; }
+
+/* Study panes (document/studygrid.ts) */
+.panes { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 12px; height: 100%; min-height: 0; }
+.pane { display: flex; flex-direction: column; min-width: 0; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); overflow: hidden; }
+.pane.sel { border-color: var(--chip-line); box-shadow: 0 0 0 1px var(--fill-soft); }
+.gbar { display: flex; align-items: center; gap: 4px; padding: 4px 6px; background: var(--panel); border-bottom: 1px solid var(--line); }
+.gtabs { display: flex; flex: 1; min-width: 0; gap: 2px; }
+.gtab { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 6px; color: var(--muted); font-size: .88rem; white-space: nowrap; }
+.gtab.on { background: var(--bg); color: var(--fg); box-shadow: 0 1px 2px rgb(0 0 0 / .1); font-weight: 600; }
+.gtab small { color: var(--accent); font-weight: 600; }
+.ib { display: grid; place-items: center; width: 28px; height: 28px; border: 0; background: none; color: var(--muted); cursor: pointer; border-radius: 6px; }
+.ib:hover { background: var(--rail-hover); color: var(--fg); }
+.ib .icon { width: 16px; height: 16px; }
+.gbody { padding: 14px 20px; overflow: auto; font-family: var(--reading); font-size: 1.05rem; line-height: 1.7; min-height: 0; flex: 1; }
+.gbody h2 { font-family: system-ui, sans-serif; font-size: 1.05rem; margin: 0 0 8px; }
+.vn { font: 700 .7rem system-ui, sans-serif; color: var(--verse); vertical-align: super; margin-right: 3px; }
+.gbody.note p { margin: 0 0 8px; }
+.gbody.note blockquote { margin: 8px 0; padding: 6px 12px; border-left: 3px solid var(--fill); background: var(--quote-bg); font-size: .98rem; }
+.gbody.note .hint, .hint { color: var(--muted); font: .85rem system-ui, sans-serif; }
+
+/* Popovers (style.css .popover) */
+.pop { position: absolute; z-index: 90; min-width: 220px; max-width: 360px; max-height: 80%; overflow: auto; background: var(--pop-bg); border: 1px solid var(--pop-line);
+  border-radius: 10px; box-shadow: var(--pop-shadow); padding: 10px 14px 12px; font-size: .92rem; }
+.pop .pt { font-size: .78rem; margin: 4px 0 6px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+.pop input[type="search"], .pop input[type="text"] { width: 100%; height: 32px; padding: 0 10px; border: 1px solid var(--line); background: var(--bg); color: var(--fg); }
+.mi { display: flex; align-items: center; gap: 10px; width: 100%; padding: 6px 8px; border: 0; background: none; text-align: left; cursor: pointer; border-radius: 6px; }
+.mi:hover { background: var(--rail-hover); }
+.mi .k { margin-left: auto; color: var(--faint); font-size: .8rem; padding-left: 14px; }
+.mi .icon { width: 18px; height: 18px; color: var(--muted); }
+.mi.sub { padding-left: 38px; }
+.mi[aria-checked="true"]::before { content: "✓"; position: absolute; margin-left: -18px; }
+.msep { height: 1px; background: var(--line); margin: 5px 0; }
+.mcap { font-size: .72rem; text-transform: uppercase; letter-spacing: .05em; color: var(--faint); padding: 6px 8px 2px; }
+.seg { display: inline-flex; gap: 2px; padding: 3px; border-radius: 999px; background: var(--well); }
+.seg button { border: 0; border-radius: 999px; background: none; padding: 2px 11px; color: var(--muted); cursor: pointer; font-size: .85rem; }
+.seg button[aria-pressed="true"] { background: var(--fill); color: var(--fill-fg); font-weight: 600; box-shadow: var(--shadow-sm); }
+.srow { display: flex; align-items: center; justify-content: space-between; gap: 18px; padding: 7px 0; border-bottom: 1px solid var(--line); }
+.srow:last-child { border-bottom: 0; }
+.srow small { display: block; color: var(--muted); }
+.sw { width: 38px; height: 22px; border-radius: 999px; background: var(--track); position: relative; cursor: pointer; border: 0; flex: none; }
+.sw::after { content: ""; position: absolute; left: 3px; top: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: left .15s; }
+.sw[aria-pressed="true"] { background: var(--fill); }
+.sw[aria-pressed="true"]::after { left: 19px; }
+.toast { position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); z-index: 120; background: var(--tip-bg); color: var(--tip-fg); padding: 7px 14px; border-radius: 8px; font-size: .88rem;
+  box-shadow: var(--pop-shadow); max-width: 80%; }
+
+/* Chips and the filter (controls.ts .chip-toggle) */
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border: 1px solid var(--line); border-radius: 8px; cursor: pointer; font-size: .85rem; color: var(--muted); user-select: none; }
+.chip:hover { border-color: var(--fill); color: var(--fg); }
+.chip input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.chip:has(input:checked) { border-color: var(--fill); background: var(--fill-soft); color: var(--fill-soft-fg); }
+.chip:has(input:focus-visible) { outline: 2px solid var(--focus); outline-offset: 2px; }
+.chip small { color: var(--faint); font-size: .75rem; }
+.chip.zero { opacity: .5; }
+fieldset.fg { border: 0; padding: 0; margin: 10px 0 0; }
+fieldset.fg legend { padding: 0; font-size: .78rem; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; margin-bottom: 5px; }
+.fg .chosen { text-transform: none; letter-spacing: 0; color: var(--fill-soft-fg); }
+.lib-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 4px 0 10px; }
+.lib-tools input[type="search"] { width: 15rem; height: 34px; padding: 0 12px; border: 1px solid var(--line); background: var(--bg); color: var(--fg); }
+.filter-btn { display: inline-flex; align-items: center; gap: 6px; min-height: 34px; padding: 0 12px; border: 1px solid var(--line); background: var(--bg); cursor: pointer; position: relative; }
+.filter-btn:hover { border-color: var(--fill); }
+.filter-btn .icon { width: 16px; height: 16px; }
+.filter-btn.on, .filter-btn[aria-pressed="true"] { border-color: var(--fill); background: var(--fill-soft); color: var(--fill-soft-fg); }
+.filter-btn.iconly { width: 36px; padding: 0; justify-content: center; }
+.fcount { min-width: 18px; height: 18px; padding: 0 5px; display: inline-grid; place-items: center; border-radius: 999px; background: var(--fill); color: var(--fill-fg); font-size: .72rem; font-weight: 700; }
+.fcount:empty { display: none; }
+.filter-btn.iconly .fcount { position: absolute; top: -6px; right: -6px; }
+.achips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.achip { display: inline-flex; align-items: center; gap: 4px; padding: 2px 4px 2px 10px; border-radius: 999px; background: var(--fill-soft); color: var(--fill-soft-fg); font-size: .82rem; }
+.achip button { border: 0; background: none; cursor: pointer; color: inherit; padding: 0 4px; }
+.libcount { color: var(--muted); font-size: .85rem; margin-left: auto; }
+.place-tabs { display: flex; gap: 2px; border-bottom: 1px solid var(--line); margin-bottom: 8px; }
+.place-tabs a { padding: 6px 12px; color: var(--muted); border-bottom: 2px solid transparent; cursor: pointer; }
+.place-tabs a.on { color: var(--fg); border-bottom-color: var(--accent); font-weight: 600; }
+.cover-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(124px, 1fr)); gap: 22px 18px; }
+.cover { aspect-ratio: 3 / 4; border-radius: 4px 8px 8px 4px; padding: 10% 9%; display: flex; flex-direction: column; color: #fff; box-shadow: 0 2px 6px rgb(0 0 0 / .25), inset 3px 0 0 rgb(0 0 0 / .18); }
+.cover .ty { font-size: .5rem; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; opacity: .75; }
+.cover .ti { margin-top: 12%; font-family: var(--reading); font-weight: 600; font-size: .82rem; line-height: 1.2; }
+.cover .ru { width: 22%; height: 1px; margin: 9% 0 7%; background: currentColor; opacity: .5; }
+.cover .au { font-size: .6rem; opacity: .85; }
+.lib-list { list-style: none; margin: 0; padding: 0; }
+.lib-list li { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1.2fr) 8rem 8rem; gap: 12px; padding: 6px 4px; border-bottom: 1px solid var(--line); font-size: .9rem; }
+.lib-list li span:nth-child(n+2) { color: var(--muted); }
+.lib-wrap[data-mode="grid"] .lib-list, .lib-wrap[data-mode="list"] .cover-grid { display: none; }
+.empty { color: var(--muted); padding: 24px 4px; }
+/* The second sidebar (proposed) */
+.fside { flex: none; width: 0; overflow: hidden; background: var(--panel); border-right: 1px solid var(--line); transition: width .18s ease; }
+.fside.open { width: 272px; }
+.fside-in { width: 272px; padding: 10px 14px 14px; height: 100%; overflow: auto; }
+.fside-head { display: flex; align-items: center; gap: 6px; }
+.fside-head h3 { margin: 0; font-size: 1rem; flex: 1; }
+.link { border: 0; background: none; color: var(--accent); cursor: pointer; text-decoration: underline; font-size: .85rem; padding: 0 2px; }
+.fnote { color: var(--muted); font-size: .8rem; margin: 6px 0 0; }
+.ffoot { margin-top: 14px; padding-top: 8px; border-top: 1px solid var(--line); color: var(--muted); font-size: .85rem; }
+
+/* Read */
+.read-main { flex: 1; min-width: 0; overflow: auto; position: relative; }
+.read-text { font-family: var(--reading); font-size: 1.12rem; line-height: 1.75; }
+.read-text h1 { font-size: 1.6rem; margin: 0 0 4px; font-family: var(--reading); }
+.read-text .by { color: var(--muted); font: .88rem system-ui, sans-serif; margin-bottom: 16px; }
+.read-text p { margin: 0 0 12px; }
+.read-text .vq { font-style: italic; color: var(--verse); }
+.read-now .read-text { max-width: 40rem; margin: 0 auto; padding: 8px 20px 40px; }
+.read-new .read-text { padding: 26px clamp(26px, 7%, 110px) 50px; }
+.read-new .rail.float { position: absolute; left: 0; top: 0; bottom: 0; width: 190px; transform: translateX(-102%); transition: transform .18s ease; box-shadow: none; z-index: 40; }
+.read-new.peek .rail.float { transform: none; box-shadow: 6px 0 24px rgb(0 0 0 / .18); }
+.read-new .shell { --rail-w: 190px; }
+.read-new .rail.float .ri .rl { display: inline; }
+.read-new .rail.float .ri { justify-content: flex-start; padding: 0 12px; }
+.read-new .rail.float .ri::after { display: none; }
+.edge { position: absolute; left: 0; top: 0; bottom: 0; width: 10px; z-index: 30; }
+.edge::before { content: ""; position: absolute; left: 2px; top: 42%; height: 16%; width: 3px; border-radius: 2px; background: var(--accent); opacity: .22; transition: opacity .2s; }
+.read-new:not(.peek) .edge:hover::before { opacity: .7; }
+.hintchip { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 25; background: var(--tip-bg); color: var(--tip-fg); padding: 5px 14px; border-radius: 999px;
+  font-size: .82rem; opacity: .92; transition: opacity .4s; }
+.hintchip.gone { opacity: 0; pointer-events: none; }
+.read-new .rail.float .rcap { display: block; }
+.callout { margin: 10px 0 0; padding: 8px 12px; border-left: 3px solid var(--fill); background: var(--fill-soft); color: var(--fill-soft-fg); border-radius: 0 8px 8px 0; font-size: .9rem; }
+
+/* Docking */
+.desktop { position: relative; height: 650px; border-radius: 10px; overflow: hidden; background: linear-gradient(135deg, var(--desk), #5b6f86); border: 1px solid var(--line); }
+.otherapp { position: absolute; top: 0; bottom: 38px; left: 0; right: 0; background: #fff; color: #222; display: flex; flex-direction: column; transition: left .18s, right .18s; }
+.oa-bar { height: 30px; background: #e8e8ec; display: flex; align-items: center; padding: 0 12px; font-size: .8rem; color: #555; gap: 8px; border-bottom: 1px solid #d4d4da; }
+.oa-tool { height: 34px; background: #f4f4f7; border-bottom: 1px solid #dcdce2; display: flex; gap: 8px; align-items: center; padding: 0 12px; }
+.oa-tool i { width: 54px; height: 14px; border-radius: 4px; background: #dcdce2; }
+.oa-body { flex: 1; padding: 28px 12%; overflow: hidden; }
+.oa-body h4 { margin: 0 0 14px; font: 600 1.25rem system-ui, sans-serif; color: #333; text-transform: none; letter-spacing: 0; }
+.oa-body p { margin: 0 0 10px; height: 10px; border-radius: 5px; background: #e6e6ea; }
+.oa-body p.s { width: 70%; }
+.taskbar { position: absolute; left: 0; right: 0; bottom: 0; height: 38px; background: rgb(20 24 32 / .88); display: flex; align-items: center; gap: 8px; padding: 0 12px; }
+.taskbar i { width: 26px; height: 26px; border-radius: 6px; background: rgb(255 255 255 / .18); }
+.taskbar i.g { background: #774a1f; }
+.strip { position: absolute; top: 0; bottom: 38px; width: 340px; display: none; flex-direction: column; background: var(--bg); box-shadow: 0 0 22px rgb(0 0 0 / .35); z-index: 5; }
+.desktop[data-dock="left"] .strip { display: flex; left: 0; border-right: 1px solid var(--line); }
+.desktop[data-dock="right"] .strip { display: flex; right: 0; border-left: 1px solid var(--line); }
+.desktop[data-dock="left"][data-reserve="1"] .otherapp { left: 340px; }
+.desktop[data-dock="right"][data-reserve="1"] .otherapp { right: 340px; }
+.desktop[data-dock] .gwin { display: none; }
+.gwin { position: absolute; inset: 16px 16px 54px 16px; height: auto; }
+.sthead { display: flex; align-items: center; gap: 4px; padding: 6px 8px; background: var(--rail-bg); border-bottom: 1px solid var(--line); }
+.sthead .ttl { flex: 1; display: inline-flex; align-items: center; gap: 6px; font-weight: 600; font-size: .9rem; }
+.sthead .ttl .icon { color: var(--accent); width: 18px; height: 18px; }
+.sthead .ib[aria-pressed="true"] { background: var(--rail-on); color: var(--accent); }
+.stpick { display: flex; gap: 6px; padding: 8px; border-bottom: 1px solid var(--line); }
+.stpick select { flex: 1; height: 30px; padding: 0 8px; border: 1px solid var(--line); background: var(--bg); color: var(--fg); }
+.sttools { display: flex; gap: 2px; padding: 4px 8px; border-bottom: 1px solid var(--line); }
+.stbody { flex: 1; padding: 12px 16px; overflow: auto; font-family: var(--reading); line-height: 1.65; outline: none; }
+.stbody h2 { font: 600 1.05rem system-ui, sans-serif; margin: 0 0 8px; }
+.stbody blockquote { margin: 8px 0; padding: 6px 12px; border-left: 3px solid var(--fill); background: var(--quote-bg); font-size: .95rem; }
+.stfoot { padding: 8px; border-top: 1px solid var(--line); background: var(--panel); }
+.stfoot .r { display: flex; gap: 6px; }
+.stfoot input { flex: 1; height: 30px; padding: 0 8px; border: 1px solid var(--line); background: var(--bg); color: var(--fg); }
+.stfoot .st { display: flex; justify-content: space-between; margin-top: 6px; font-size: .78rem; color: var(--muted); }
+.stfoot .st .ok { color: var(--saved); }
+</style>
+</head>
+<body>
+
+<header class="ctl">
+  <b>Glossa T101 layout mock-up</b>
+  <span class="sub">Design only. Sample text, no real library.</span>
+  <div class="parts" role="tablist" aria-label="Part of the mock-up">
+    <button role="tab" data-part="1" aria-selected="true">1 Study</button>
+    <button role="tab" data-part="2" aria-selected="false">2 Read</button>
+    <button role="tab" data-part="3" aria-selected="false">3 Library</button>
+    <button role="tab" data-part="4" aria-selected="false">4 Dock to side</button>
+  </div>
+  <div class="vsw" role="group" aria-label="Now or Proposed">
+    <button data-v="now" aria-pressed="false">Now</button>
+    <button data-v="new" aria-pressed="true">Proposed</button>
+  </div>
+  <label id="legendSwitch"><input type="checkbox" id="legendBox"> Show where top-bar items moved</label>
+  <span class="grow"></span>
+  <button class="parts" id="themeBtn" style="all:unset;cursor:pointer;color:#ece8e1;border:1px solid #4a463f;padding:4px 12px;border-radius:8px">Dark theme</button>
+</header>
+
+<div class="wrap">
+
+<!-- ================= Part 1: Study ================= -->
+<section class="part on" id="part1" data-v="new">
+  <p class="cap"><span class="tag now only-now">Now</span><span class="tag new only-new">Proposed</span>
+    <span class="only-now"><b>Study today.</b> A top bar above the panes holds search, Aa, the passage box, Bibles, Contents, chapter arrows and the more menu. Click any of them.</span>
+    <span class="only-new"><b>Study, proposed.</b> The top bar is gone. Its items sit in grouped rail icons under the places, each with a hover tooltip. Only the pane tabs remain. Click the icons; tick “Show where top-bar items moved” above to see the numbers.</span></p>
+  <div class="row only-new">
+    <span class="hint">Rail width:</span>
+    <span class="seg" id="railWidthSeg"><button data-w="condensed" aria-pressed="true">Condensed</button><button data-w="expanded" aria-pressed="false">Expanded</button></span>
+  </div>
+  <div id="study-now" class="only-now"></div>
+  <div id="study-new" class="only-new"></div>
+  <div class="legend">
+    <h3>Moved from the top bar</h3>
+    <table>
+      <tr><th></th><th>Top-bar item today</th><th>Where it goes</th></tr>
+      <tr><td><span class="n">1</span></td><td>Search in what is open (magnifier)</td><td>Rail, Find group: “Find in this pane” (Ctrl+F). Opens the same field beside the icon.</td></tr>
+      <tr><td><span class="n">2</span></td><td>Aa, Reading settings</td><td>Rail, Reading group: Aa, same settings popover.</td></tr>
+      <tr><td><span class="n">3</span></td><td>Passage box (type a passage, Ctrl+L)</td><td>Rail, Find group: “Go to passage”. The box opens beside the icon.</td></tr>
+      <tr><td><span class="n">4</span></td><td>Bibles button</td><td>Rail, Find group: “Bibles”.</td></tr>
+      <tr><td><span class="n">5</span></td><td>Contents</td><td>Rail, Find group: “Contents”.</td></tr>
+      <tr><td><span class="n">6</span></td><td>Section arrows and the “1 / 21” label</td><td>Rail, Find group: one “Chapter” item with two halves (Alt+← and Alt+→). The position shows in its tooltip.</td></tr>
+      <tr><td><span class="n">7</span></td><td>Grid presets (top bar only when the rail one is turned off)</td><td>Rail, Layout group: stays where it is by default.</td></tr>
+      <tr><td><span class="n">8</span></td><td>⋯ More: Passage report, Notes on this passage, Print or save…, Reading plans</td><td>Rail, last tool: “More” (same four entries). Print or save also reachable from the new Menu.</td></tr>
+      <tr><td><span class="n">+</span></td><td>New: Menu button (top of the rail)</td><td>Window, view and app choices, including “Dock to side” (see part 4).</td></tr>
+    </table>
+  </div>
+</section>
+
+<!-- ================= Part 2: Read ================= -->
+<section class="part" id="part2" data-v="new">
+  <p class="cap"><span class="tag now only-now">Now</span><span class="tag new only-new">Proposed</span>
+    <span class="only-now"><b>Read (Focus) today.</b> A note or sermon in Read mode hides the rail and every sidebar. The only way out is the “Leave Focus” button at top left, or Esc, which goes to Study. Click the button.</span>
+    <span class="only-new"><b>Read, proposed.</b> No button. A rail waits at the left edge: point at the edge (or press Alt+0 or F6) and it slides in over the text, listing the other views. Move away or press Esc and it hides. The text uses the full width. Try the edge, then click Library or Study.</span></p>
+  <div class="row only-new"><button class="btn" id="peekBtn">Try the key: Alt+0</button><span class="hint">Alt+0 and F6 can be taken by the browser; the button does the same.</span></div>
+  <div id="read-now" class="only-now"></div>
+  <div id="read-new" class="only-new"></div>
+</section>
+
+<!-- ================= Part 3: Library ================= -->
+<section class="part" id="part3" data-v="new">
+  <p class="cap"><span class="tag now only-now">Now</span><span class="tag new only-new">Proposed</span>
+    <span class="only-now"><b>Library today.</b> A “Filter” button opens a popover with Type, Tradition, Author, Era and Licence. It closes over the books. Click it and tick some chips.</span>
+    <span class="only-new"><b>Library, proposed.</b> A filter icon (tooltip “Filter”) opens and closes a second sidebar beside the books, holding the same filters. The books stay visible while you filter. Click the icon.</span></p>
+  <div id="lib-now" class="only-now"></div>
+  <div id="lib-new" class="only-new"></div>
+</section>
+
+<!-- ================= Part 4: Docking ================= -->
+<section class="part" id="part4" data-v="new">
+  <p class="cap"><span class="tag now only-now">Now</span><span class="tag new only-new">Proposed</span>
+    <span class="only-now"><b>Menus today.</b> There is no menu bar. Window choices are in two rail popovers (Rail settings and Help) and the pane ⋯ menu. Nothing docks the window to a screen edge. Click the two rail icons at the bottom.</span>
+    <span class="only-new"><b>Dock to side, proposed.</b> A Menu button at the top of the rail opens a reworked menu with “Dock to side”. Choose Left or Right edge and the window becomes a narrow notes strip beside another app. Open the menu in the window below, then choose Dock to side.</span></p>
+  <div id="dock-now" class="only-now"></div>
+  <div id="dock-new" class="only-new">
+    <div class="row">
+      <button class="btn" data-dock="left">Dock left</button><button class="btn" data-dock="right">Dock right</button><button class="btn" data-dock="">Back to full window</button>
+      <label><input type="checkbox" id="reserveBox" checked> Other windows make room</label>
+      <span class="hint">Shortcuts for the demo. The real route is Menu → Dock to side.</span>
+    </div>
+    <div class="desktop" id="desktop" data-reserve="1">
+      <div class="otherapp">
+        <div class="oa-bar"><span>●</span><span>Another app: a web page, a PDF or a document</span></div>
+        <div class="oa-tool"><i></i><i></i><i></i><i></i></div>
+        <div class="oa-body"><h4>Lecture handout (another app)</h4><p></p><p></p><p class="s"></p><p></p><p></p><p class="s"></p><p></p><p></p></div>
+      </div>
+      <div class="gwin win" id="dockWin"></div>
+      <aside class="strip" id="strip" aria-label="Glossa notes strip"></aside>
+      <div class="taskbar"><i></i><i></i><i class="g"></i><i></i></div>
+    </div>
+  </div>
+  <ul class="notes only-new">
+    <li>The strip keeps the note you were writing, with a verse lookup under it. Close or Undock goes back to the full window where it was.</li>
+    <li>Left, Right and “Other windows make room” are open design questions (see the report).</li>
+  </ul>
+</section>
+
+</div>
+
+<script>
+"use strict";
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+
+/* Icons: paths copied from frontend/src/icons.ts. Marked "new" are not in icons.ts yet. */
+const IC = {
+  search: '<circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/>',
+  library: '<path d="M4 4h4v16H4zM10 4h4v16h-4z"/><path d="M15.2 5.4l3.6-1 3 15.2-3.6 1z"/>',
+  reader: '<path d="M3 5.5C5.5 4.5 9 4.5 12 6.5c3-2 6.5-2 9-1V19c-2.5-1-6-1-9 1-3-2-6.5-2-9-1z"/><path d="M12 6.5V20"/>',
+  study: '<rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M12 4.5v15M12 12h8.5"/>',
+  work: '<path d="M4 4h10l4 4v12H4z"/><path d="M14 4v4h4"/><path d="M7.5 12.5h7M7.5 16h5"/>',
+  grid: '<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 12h16M12 4v16"/>',
+  sliders: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',
+  help: '<circle cx="12" cy="12" r="8.5"/><path d="M9.6 9.5a2.5 2.5 0 1 1 3.4 2.3c-.6.3-1 .8-1 1.5v.5"/><path d="M12 16.8v.2"/>',
+  more: '<path d="M6 12h.01M12 12h.01M18 12h.01" stroke-width="3"/>',
+  prev: '<path d="M14.5 6l-6 6 6 6"/>',
+  next: '<path d="M9.5 6l6 6-6 6"/>',
+  close: '<path d="M6 6l12 12M18 6L6 18"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  link: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
+  notes: '<rect x="4.5" y="3.5" width="15" height="17" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/>',
+  sermon: '<rect x="9" y="3.5" width="6" height="9" rx="3"/><path d="M6.5 11a5.5 5.5 0 0 0 11 0M12 16.5v4M8.5 20.5h7"/>',
+  list: '<path d="M9 6.5h11M9 12h11M9 17.5h11"/><path d="M4.5 6.5h.01M4.5 12h.01M4.5 17.5h.01" stroke-width="2.6"/>',
+  plan: '<rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 9.5h17M8 3v4M16 3v4"/><path d="M8.5 14.5l2 2 4-4"/>',
+  report: '<path d="M5 20.5V10M10 20.5V4M15 20.5v-7M20 20.5H3"/>',
+  filter: '<path d="M4 5.5h16l-6 7.5v5.5l-4 1.5v-7z"/>',
+  covers: '<rect x="4" y="4" width="6.5" height="7" rx="1"/><rect x="13.5" y="4" width="6.5" height="7" rx="1"/><rect x="4" y="13.5" width="6.5" height="7" rx="1"/><rect x="13.5" y="13.5" width="6.5" height="7" rx="1"/>',
+  rows: '<path d="M4 6h16M4 12h16M4 18h16"/>',
+  contents: '<path d="M4 6h16M4 12h16M4 18h10"/>',
+  highlight: '<path d="M14.5 4.5l5 5-8.5 8.5H6v-5z"/><path d="M4 20.5h16"/>',
+  "book-plus": '<path d="M5 4.5A1.5 1.5 0 0 1 6.5 3H19v15H6.5A1.5 1.5 0 0 0 5 19.5z"/><path d="M5 19.5A1.5 1.5 0 0 0 6.5 21H19v-3"/><path d="M12 7.5v6M9 10.5h6"/>',
+  quote: '<path d="M5 17.5c0-4 1-7.5 4.5-9.5M5 17.5h4v-4H5zM14 17.5c0-4 1-7.5 4.5-9.5M14 17.5h4v-4h-4z"/>',
+  bullets: '<path d="M10 6.5h10M10 12h10M10 17.5h10"/><circle cx="5" cy="6.5" r="1.3" fill="currentColor" stroke="none"/><circle cx="5" cy="12" r="1.3" fill="currentColor" stroke="none"/><circle cx="5" cy="17.5" r="1.3" fill="currentColor" stroke="none"/>',
+  pin: '<path d="M9 4h6l-.8 5.2L17 12v1.5H7V12l2.8-2.8z"/><path d="M12 13.5V20"/>',
+  /* new: not in icons.ts yet */
+  menu: '<path d="M4 7h16M4 12h16M4 17h16"/>',
+  goto: '<path d="M4.5 12h13M12.5 6l6 6-6 6"/>',
+  print: '<path d="M7 9V4h10v5"/><rect x="4" y="9" width="16" height="8" rx="2"/><path d="M7 14h10v6H7z"/>',
+  dock: '<rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M15 4.5v15"/><path d="M15 4.5h5.5v15H15z" fill="currentColor" stroke="none" opacity=".35"/>',
+  dockL: '<rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M9 4.5v15"/><path d="M3.5 4.5H9v15H3.5z" fill="currentColor" stroke="none" opacity=".35"/>',
+  swap: '<path d="M4 8h14l-3-3M20 16H6l3 3"/>',
+  undock: '<rect x="4.5" y="7.5" width="12" height="12" rx="2"/><path d="M9 3.5h11.5V15M20.5 3.5l-8 8"/>',
+  check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+};
+const ico = (n) => `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">${IC[n] || ""}</svg>`;
+
+/* ------------------------------------------------------------------ Rails */
+const PLACES = [
+  ["search", "Search", "search", "Alt+1"], ["library", "Library", "library", "Alt+2"], ["reader", "Reader", "reader", "Alt+3"],
+  ["study", "Study", "study", "Alt+4"], ["work", "My work", "work", "Alt+5"],
+];
+function placeItems(cur) {
+  return PLACES.map(([id, label, ic, key]) =>
+    `<button class="ri${cur === id ? " cur" : ""}" data-act="go:${id}" data-tip="${label} (${key})" aria-label="${label}">${ico(ic)}<span class="rl">${label}</span></button>`).join("");
+}
+function tool(act, ic, label, tip, badge, extra = "") {
+  const glyph = ic === "Aa" ? '<span class="aa">Aa</span>' : ico(ic);
+  return `<button class="ri tool" data-act="${act}" data-tip="${tip || label}" aria-label="${label}" aria-haspopup="${/^(more|aa|find|passage|contents|bibles|grid)/.test(act) ? "dialog" : "false"}" aria-expanded="false" ${extra}>${glyph}<span class="rl">${label}</span>${badge ? `<i class="bd">${badge}</i>` : ""}</button>`;
+}
+const bottomItems = () =>
+  `<button class="ri" data-act="railset" data-tip="Rail settings" aria-haspopup="dialog" aria-expanded="false">${ico("sliders")}<span class="rl">Rail settings</span></button>
+   <button class="ri" data-act="help" data-tip="Help" aria-haspopup="dialog" aria-expanded="false">${ico("help")}<span class="rl">Help</span></button>`;
+const menuItem = () =>
+  `<button class="ri" data-act="menu" data-tip="Menu" aria-haspopup="menu" aria-expanded="false">${ico("menu")}<span class="rl">Menu</span><i class="bd" style="background:#555">+</i></button>`;
+
+function railNow(cur, grid = true) {
+  return `<nav class="rail" aria-label="Places"><div class="rail-top">${placeItems(cur)}${grid ? `<div style="margin-top:6px">${tool("grid", "grid", "Grid presets", "Grid presets", 7)}</div>` : ""}</div><div class="rail-bottom">${bottomItems()}</div></nav>`;
+}
+function railNew(cur, mode) {
+  let tools = "";
+  if (mode === "study") {
+    tools = `<div class="rsep"></div><div class="rcap">Find and go</div>
+      ${tool("find", "search", "Find in this pane", "Find in this pane (Ctrl+F)", 1)}
+      ${tool("passage", "goto", "Go to passage", "Go to passage (Ctrl+L)", 3)}
+      ${tool("bibles", "book-plus", "Bibles", "Bibles", 4)}
+      ${tool("contents", "contents", "Contents", "Contents", 5)}
+      <div class="ri tool pair" data-tip="Chapter" role="group" aria-label="Chapter"><button class="half" data-act="chap:-1" data-tip="Previous chapter (Alt+←)" aria-label="Previous chapter">${ico("prev")}</button><button class="half" data-act="chap:1" data-tip="Next chapter (Alt+→)" aria-label="Next chapter">${ico("next")}</button><span class="rl">Chapter</span><i class="bd">6</i></div>
+      <div class="rsep"></div><div class="rcap">Reading and layout</div>
+      ${tool("aa", "Aa", "Reading settings", "Reading settings", 2)}
+      ${tool("grid", "grid", "Grid presets", "Grid presets", 7)}
+      ${tool("more", "more", "More", "More: passage report, notes, print", 8)}`;
+  }
+  if (mode === "read") {
+    tools = `<div class="rsep"></div><div class="rcap">My work</div>
+      <button class="ri" data-act="work:Notes" data-tip="Notes">${ico("notes")}<span class="rl">Notes</span></button>
+      <button class="ri" data-act="work:Sermons" data-tip="Sermons">${ico("sermon")}<span class="rl">Sermons</span></button>
+      <button class="ri" data-act="work:Highlights" data-tip="Highlights">${ico("highlight")}<span class="rl">Highlights</span></button>
+      <button class="ri" data-act="work:Lists" data-tip="Lists">${ico("list")}<span class="rl">Lists</span></button>
+      <button class="ri" data-act="work:Reading plans" data-tip="Reading plans">${ico("plan")}<span class="rl">Reading plans</span></button>`;
+  }
+  return `<nav class="rail${mode === "read" ? " float" : ""}" aria-label="Places"><div class="rail-top">${menuItem()}<div class="rsep"></div>${mode === "read" ? '<div class="rcap">Views</div>' : ""}${placeItems(cur)}${tools}</div><div class="rail-bottom">${bottomItems()}</div></nav>`;
+}
+function win(inner, { rail = "condensed", cls = "", id = "" } = {}) {
+  return `<div class="win ${cls}" ${id ? `id="${id}"` : ""}><div class="tbar"><span class="ttl"><span class="logo"></span>Glossa</span><span class="wb">–▢×</span></div><div class="shell" data-rail="${rail}">${inner}</div></div>`;
+}
+
+/* ------------------------------------------------------------------ Study content */
+const BIBLE = `<h2>John 1</h2>
+<span class="vn">1</span>In the beginning was the Word, and the Word was with God, and the Word was God. <span class="vn">2</span>The same was in the beginning with God.
+<span class="vn">3</span>All things were made by him; and without him was not any thing made that was made. <span class="vn">4</span>In him was life; and the life was the light of men.
+<span class="vn">5</span>And the light shineth in darkness; and the darkness comprehended it not.`;
+const NOTE = `<p><b>Prologue notes</b></p><p>The Word is with God and is God: two things said at once. Compare verse 14.</p>
+<blockquote><span class="vn">14</span>And the Word was made flesh, and dwelt among us.</blockquote><p class="hint">Sample text for the mock-up (KJV, public domain).</p>`;
+function panes() {
+  return `<div class="panes">
+    <section class="pane sel"><div class="gbar"><div class="gtabs"><span class="gtab on"><small>KJV</small>John 1</span><span class="gtab">Psalm 119</span></div>
+      <button class="ib" aria-label="New tab" data-act="newtab">${ico("plus")}</button><button class="ib" aria-label="Linked panes" data-act="linkpane">${ico("link")}</button></div>
+      <div class="gbody">${BIBLE}</div></section>
+    <section class="pane"><div class="gbar"><div class="gtabs"><span class="gtab on">Note: Prologue</span></div>
+      <button class="ib" aria-label="New tab" data-act="newtab">${ico("plus")}</button></div>
+      <div class="gbody note">${NOTE}</div></section></div>`;
+}
+function topbarNow() {
+  return `<div class="topbar" role="group" aria-label="Reader">
+    <button class="tb sq tip tl" data-act="find" data-tip="Search in what is open" aria-label="Search in what is open" aria-haspopup="dialog" aria-expanded="false">${ico("search")}<i class="bd">1</i></button>
+    <button class="tb sq tip" data-act="aa" data-tip="Reading settings" aria-label="Reading settings" aria-haspopup="dialog" aria-expanded="false"><span class="aa">Aa</span><i class="bd">2</i></button>
+    <div class="pbox"><input type="text" value="John 1" aria-label="Passage" data-act="passage-in"><i class="bd">3</i></div>
+    <button class="tb" data-act="bibles" aria-haspopup="dialog" aria-expanded="false">${ico("book-plus")} Bibles<i class="bd">4</i></button>
+    <button class="tb sq tip" data-act="contents" data-tip="Contents: go to a book, chapter or section" aria-label="Contents" aria-haspopup="dialog" aria-expanded="false">${ico("contents")}<i class="bd">5</i></button>
+    <span class="sect"><button class="half" data-act="chap:-1" aria-label="Previous section">${ico("prev")}</button><span>1 / 21</span><button class="half" data-act="chap:1" aria-label="Next section">${ico("next")}</button><i class="bd">6</i></span>
+    <span class="spacer"></span>
+    <button class="tb sq tip" data-act="more" data-tip="More" aria-label="More" aria-haspopup="menu" aria-expanded="false">${ico("more")}<i class="bd">8</i></button></div>`;
+}
+$("#study-now").innerHTML = win(railNow("study") + `<main class="main" style="display:flex;flex-direction:column">${topbarNow()}<div style="flex:1;min-height:0">${panes()}</div></main>`);
+$("#study-new").innerHTML = win(railNew("study", "study") + `<main class="main" style="padding-top:12px">${panes()}</main>`, { id: "winStudyNew" });
+
+/* ------------------------------------------------------------------ Read */
+const SERMON = `<h1>The Word became flesh</h1><div class="by">Sermon draft · John 1:14 · autosaved</div>
+<p>There is a quiet line in the prologue that carries the whole weight of the gospel. <span class="vq">“And the Word was made flesh, and dwelt among us.”</span> The one who was with God from the beginning does not send a message; he arrives.</p>
+<p>Notice the verbs. He was made, and he dwelt. The second word is the old word for pitching a tent, the same word the Israelites would have heard in the wilderness, when God lived among his people in a tabernacle.</p>
+<p>So the question for us this morning is not only who he was, but where he lives now. If he made his dwelling among us then, he has not left. The tent has become a household, and the household is the church.</p>
+<p>Three things follow from that, and I want to take them slowly. First, that nothing about us is too ordinary for him to enter. Second, that his glory looks like grace and truth, and not like display. Third, that we are given the right to be called children, which is a different thing from being tolerated guests.</p>
+<p>Close with the invitation: come and see. It is the same invitation the first disciples heard, and it still sounds like a person rather than a programme.</p>`;
+$("#read-now").innerHTML = win(`<main class="read-main read-now" style="padding-top:10px"><div style="padding:0 16px"><div class="topbar" style="margin-bottom:0;border-bottom:0"><button class="leave" data-act="leave" title="Leave Focus and go to Study (Esc)">Leave Focus</button></div></div><div class="read-text">${SERMON}</div></main>`, { cls: "read-now" });
+$("#read-new").innerHTML = win(`${railNew("reader", "read")}<div class="edge" id="edge"></div><main class="read-main"><div class="read-text">${SERMON}</div><div class="hintchip" id="hintchip">Point at the left edge, or press Alt+0, for other views</div></main>`, { cls: "read-new", rail: "expanded", id: "winRead" });
+
+/* ------------------------------------------------------------------ Library */
+const BOOKS = [
+  ["Institutes of the Christian Religion", "John Calvin", "Theology", "Reformed", "Reformation", "Public domain"],
+  ["Commentary on Romans", "John Calvin", "Commentary", "Reformed", "Reformation", "Public domain"],
+  ["Systematic Theology", "Charles Hodge", "Theology", "Reformed", "19th century", "Public domain"],
+  ["Confessions", "Augustine", "Classic", "Catholic", "Early church", "Public domain"],
+  ["On the Incarnation", "Athanasius", "Classic", "Eastern", "Early church", "Public domain"],
+  ["Summa Theologiae", "Thomas Aquinas", "Theology", "Catholic", "Medieval", "Public domain"],
+  ["The Imitation of Christ", "Thomas à Kempis", "Devotional", "Catholic", "Medieval", "Public domain"],
+  ["The Pilgrim's Progress", "John Bunyan", "Classic", "Puritan", "Post-Reformation", "Public domain"],
+  ["Commentary on the Whole Bible", "Matthew Henry", "Commentary", "Puritan", "Post-Reformation", "Public domain"],
+  ["Notes on the New Testament", "Albert Barnes", "Commentary", "Reformed", "19th century", "Public domain"],
+  ["Expositions of Holy Scripture", "Alexander Maclaren", "Commentary", "Baptist", "19th century", "Public domain"],
+  ["Greek-English Lexicon of the New Testament", "Joseph Thayer", "Lexicon", "", "19th century", "Public domain"],
+  ["Sample sermon notes (your own)", "You", "Notes", "", "", "Your own"],
+  ["Sample study guide (licensed)", "A publisher", "Commentary", "Baptist", "", "Licensed"],
+].map(([title, author, type, trad, era, lic], i) => ({ title, author, type, trad, era, lic, i }));
+const FAC = [["type", "Type"], ["trad", "Tradition"], ["author", "Author"], ["era", "Era"], ["lic", "Licence"]];
+const filt = {};       // facet id -> Set of chosen values
+let libQ = "", libMode = "grid", sideOpen = false;
+const chosenCount = () => FAC.reduce((n, [id]) => n + (filt[id]?.size || 0), 0);
+const qOk = (b) => !libQ || (b.title + " " + b.author).toLowerCase().includes(libQ.toLowerCase());
+function facOk(b, skip) {
+  for (const [id] of FAC) { if (id === skip) continue; const s = filt[id]; if (s && s.size && !s.has(b[id])) return false; }
+  return true;
+}
+const shown = () => BOOKS.filter((b) => qOk(b) && facOk(b));
+function facetHTML() {
+  return FAC.map(([id, label]) => {
+    const base = BOOKS.filter((b) => qOk(b) && facOk(b, id));
+    const vals = [...new Set(BOOKS.map((b) => b[id]).filter(Boolean))].sort();
+    const ch = filt[id] || new Set();
+    return `<fieldset class="fg"><legend>${label}${ch.size ? `<span class="chosen"> · ${ch.size} chosen</span>` : ""}</legend><div class="chips">${vals.map((v) => {
+      const n = base.filter((b) => b[id] === v).length;
+      return `<label class="chip${n === 0 && !ch.has(v) ? " zero" : ""}"><input type="checkbox" data-fid="${id}" data-val="${v.replace(/"/g, "&quot;")}" ${ch.has(v) ? "checked" : ""}><span>${v}</span><small>${n}</small></label>`;
+    }).join("")}</div></fieldset>`;
+  }).join("");
+}
+function coverHTML(b) {
+  const hue = (b.i * 47 + 20) % 360;
+  return `<li><div class="cover" style="background:hsl(${hue} 32% 34%)"><span class="ty">${b.type}</span><span class="ti">${b.title}</span><span class="ru"></span><span class="au">${b.author}</span></div></li>`;
+}
+function libPane(kind) {
+  const tools = kind === "now"
+    ? `<button class="filter-btn" data-act="filterpop" aria-haspopup="dialog" aria-expanded="false">${ico("filter")}<span>Filter</span><span class="fcount"></span></button>`
+    : `<button class="filter-btn iconly tip tl" data-act="filtertoggle" data-tip="Filter" aria-label="Filter" aria-pressed="false">${ico("filter")}<span class="fcount"></span></button>`;
+  const main = `<main class="main lib-wrap" data-mode="grid">
+    <nav class="place-tabs" aria-label="Library"><a class="on">Your library</a><a data-act="toast:Get Bibles is not part of this mock-up">Get Bibles</a><a data-act="toast:From Logos is not part of this mock-up">From Logos</a></nav>
+    <div class="lib-tools"><input type="search" placeholder="Find a title or author" aria-label="Find a title or author" data-act="libq">${tools}<div class="achips"></div>
+      <span class="libcount"></span><span class="seg" data-seg="mode"><button data-m="grid" aria-pressed="true">${ico("covers").replace('class="icon"', 'class="icon" style="width:14px;height:14px;vertical-align:-2px"')} Covers</button><button data-m="list" aria-pressed="false">${ico("rows").replace('class="icon"', 'class="icon" style="width:14px;height:14px;vertical-align:-2px"')} List</button></span></div>
+    <ul class="cover-grid"></ul><ul class="lib-list"></ul><p class="empty" hidden>No books match. Clear a filter to see more.</p></main>`;
+  if (kind === "now") return win(railNow("library", false) + main);
+  return win(railNew("library", "lib") + `<aside class="fside" aria-label="Filter books"><div class="fside-in"><div class="fside-head"><h3>Filter books</h3><button class="link" data-act="clearall">Clear all</button>
+    <button class="ib tip" data-tip="Close the filter" data-act="filtertoggle" aria-label="Close the filter">${ico("prev")}</button></div>
+    <p class="fnote">Any choice within a group; every group you use.</p><div class="fbody"></div><div class="ffoot"></div></div></aside>` + main, { id: "winLibNew" });
+}
+$("#lib-now").innerHTML = libPane("now");
+$("#lib-new").innerHTML = libPane("new");
+function renderLib() {
+  const list = shown(), n = chosenCount();
+  $$(".lib-wrap").forEach((w) => {
+    w.dataset.mode = libMode;
+    $(".cover-grid", w).innerHTML = list.map(coverHTML).join("");
+    $(".lib-list", w).innerHTML = list.map((b) => `<li><span>${b.title}</span><span>${b.author}</span><span>${b.type}</span><span>${b.lic}</span></li>`).join("");
+    $(".empty", w).hidden = list.length > 0;
+    $(".libcount", w).textContent = `${list.length} of ${BOOKS.length} books`;
+    $$("[data-seg=mode] button", w).forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.m === libMode)));
+    $(".achips", w).innerHTML = FAC.flatMap(([id]) => [...(filt[id] || [])].map((v) => `<span class="achip">${v}<button data-rm="${id}|${v}" aria-label="Remove ${v}">×</button></span>`)).join("");
+    const inp = $("input[type=search]", w); if (document.activeElement !== inp) inp.value = libQ;
+  });
+  $$(".filter-btn .fcount").forEach((c) => (c.textContent = n ? String(n) : ""));
+  $$(".fside .fbody").forEach((b) => (b.innerHTML = facetHTML()));
+  $$(".fside .ffoot").forEach((b) => (b.textContent = `${list.length} of ${BOOKS.length} books shown`));
+  if (popEl && popEl.dataset.kind === "filter") $(".pbody", popEl).innerHTML = filterPopBody();
+}
+const filterPopBody = () => `<div style="display:flex;align-items:center"><div class="pt" style="flex:1">Filter books</div>${chosenCount() ? '<button class="link" data-act="clearall">Clear all</button>' : ""}</div>
+  <p class="hint" style="margin:0">Any choice within a group; every group you use.</p>${facetHTML()}
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-top:12px"><span class="hint">${shown().length} of ${BOOKS.length} books</span><button class="btn primary" data-act="closepop">Done</button></div>`;
+
+/* ------------------------------------------------------------------ Dock */
+function noteBody(extra = "") {
+  return `<h2>Prologue notes</h2><p>The Word is with God and is God: two things said at once.</p>${extra}<p>Compare verse 14.</p>`;
+}
+function stripHTML(side) {
+  return `<div class="sthead"><span class="ttl">${ico("notes")}Glossa notes</span>
+      <button class="ib tip" data-tip="Move to the ${side === "left" ? "right" : "left"} edge" data-act="dockswap" aria-label="Move to the other edge">${ico("swap")}</button>
+      <button class="ib tip" data-tip="Keep on top" data-act="ontop" aria-pressed="true" aria-label="Keep on top">${ico("pin")}</button>
+      <button class="ib tip" data-tip="Back to the full window" data-act="dock:" aria-label="Back to the full window">${ico("undock")}</button></div>
+    <div class="stpick"><select aria-label="Note"><option>Prologue notes</option><option>Sermon: The Word became flesh</option><option>New note…</option></select><button class="ib tip" data-tip="New note" aria-label="New note" data-act="toast:New note (not in this mock-up)">${ico("plus")}</button></div>
+    <div class="sttools"><button class="ib tip tl" data-tip="Bulleted list" aria-label="Bulleted list">${ico("bullets")}</button><button class="ib tip" data-tip="Quote" aria-label="Quote">${ico("quote")}</button><button class="ib tip" data-tip="Insert a verse" aria-label="Insert a verse">${ico("book-plus")}</button></div>
+    <div class="stbody" id="stbody" contenteditable="true" spellcheck="false" aria-label="Note text">${noteBody()}</div>
+    <div class="stfoot"><div class="r"><input type="text" id="stverse" value="John 1:14" aria-label="Verse to insert"><button class="btn" data-act="stinsert">Insert verse</button></div>
+      <div class="st"><span class="ok">${"✓"} Saved</span><span>Type in the note above</span></div></div>`;
+}
+let dock = "";
+function setDock(d) {
+  dock = d;
+  const desk = $("#desktop");
+  if (d) desk.dataset.dock = d; else desk.removeAttribute("data-dock");
+  const strip = $("#strip");
+  if (d) { const keep = $("#stbody") ? $("#stbody").innerHTML : null; strip.innerHTML = stripHTML(d); if (keep) $("#stbody").innerHTML = keep; }
+  closePop();
+}
+$("#dockWin").outerHTML = win(railNew("study", "dock") + `<main class="main" style="padding-top:12px">${panes()}</main>`, { cls: "gwin", id: "dockWin" });
+$("#desktop").dataset.reserve = "1";
+
+/* Today's Menus (part 4, now) */
+$("#dock-now").innerHTML = win(railNow("study") + `<main class="main" style="padding-top:12px">${panes()}</main>`, { id: "winDockNow" }) +
+  `<p class="callout">No menu bar and no docking. The rail’s Rail settings and Help popovers are the only window-level menus. The window is full size, or the operating system’s own resize.</p>`;
+
+/* ------------------------------------------------------------------ Popovers and menus */
+let popEl = null;
+function closePop() {
+  if (popEl) popEl.remove();
+  popEl = null;
+  $$("[aria-expanded=true]").forEach((b) => b.setAttribute("aria-expanded", "false"));
+}
+function openPop(anchor, html, side = "right", kind = "") {
+  const wasOpen = anchor.getAttribute("aria-expanded") === "true";
+  closePop();
+  if (wasOpen) return null;
+  const w = anchor.closest(".win"), wr = w.getBoundingClientRect(), ar = anchor.getBoundingClientRect();
+  const p = document.createElement("div");
+  p.className = "pop"; p.dataset.kind = kind; p.innerHTML = `<div class="pbody">${html}</div>`;
+  p.setAttribute("role", "dialog");
+  w.appendChild(p);
+  let left = side === "right" ? ar.right - wr.left + 8 : ar.left - wr.left;
+  let top = side === "right" ? ar.top - wr.top - 6 : ar.bottom - wr.top + 6;
+  left = Math.max(8, Math.min(left, wr.width - p.offsetWidth - 8));
+  top = Math.max(8, Math.min(top, wr.height - p.offsetHeight - 8));
+  p.style.left = left + "px"; p.style.top = top + "px";
+  anchor.setAttribute("aria-expanded", "true");
+  popEl = p;
+  const f = $("input", p); if (f && f.type !== "checkbox") f.focus();
+  return p;
+}
+document.addEventListener("pointerdown", (e) => {
+  if (popEl && !popEl.contains(e.target) && !e.target.closest("[aria-haspopup]")) closePop();
+});
+function toast(msg, from) {
+  const w = (from && from.closest && from.closest(".win")) || $(".part.on .win") || document.body;
+  $$(".toast", w).forEach((t) => t.remove());
+  const t = document.createElement("div"); t.className = "toast"; t.textContent = msg; t.setAttribute("role", "status");
+  w.appendChild(t); setTimeout(() => t.remove(), 2600);
+}
+const mi = (act, ic, label, key = "", extra = "") => `<button class="mi ${extra}" data-act="${act}" role="menuitem">${ic ? ico(ic) : ""}<span>${label}</span>${key ? `<span class="k">${key}</span>` : ""}</button>`;
+const POPS = {
+  find: () => `<div class="pt">Search in what is open</div><input type="search" placeholder="Search in what is open" aria-label="Search in what is open"><p class="hint" style="margin:6px 0 0">Searches the selected pane’s Bible or book. Press Enter.</p>`,
+  passage: () => `<div class="pt">Go to a passage</div><input type="text" value="John 1" aria-label="Passage"><p class="hint" style="margin:6px 0 0">For example “Rom 8:28–30”. Press Enter.</p>`,
+  bibles: () => `<div class="pt">Bibles in this pane</div>${["KJV (installed)", "WEB (installed)", "Get more Bibles…"].map((x) => mi("toast:" + x + " (sample)", "", x)).join("")}`,
+  contents: () => `<div class="pt">John</div><div class="chips" style="max-width:300px">${Array.from({ length: 21 }, (_, i) => `<button class="chip" data-act="toast:John ${i + 1}" style="background:none">${i + 1}</button>`).join("")}</div>`,
+  aa: () => `<div class="pt">Reading settings</div>
+    <div class="srow"><span>Text size</span><span class="seg"><button>A−</button><button aria-pressed="true">100%</button><button>A+</button></span></div>
+    <div class="srow"><span>Font</span><span class="seg"><button aria-pressed="true">Serif</button><button>Sans</button></span></div>
+    <div class="srow"><span>Width</span><span class="seg"><button>Narrow</button><button aria-pressed="true">Medium</button><button>Wide</button></span></div>
+    <div class="srow"><span>Spacing</span><span class="seg"><button aria-pressed="true">Normal</button><button>Roomy</button></span></div>`,
+  grid: () => `<div class="pt">Grid presets</div>${["Single", "Side by side", "Top and bottom", "Three columns", "2 × 2"].map((x) => mi("toast:" + x + " (sample)", "grid", x)).join("")}`,
+  more: () => `<div class="pt">More</div>${mi("toast:Passage report", "report", "Passage report")}${mi("toast:Notes on this passage", "notes", "Notes on this passage")}${mi("toast:Print or save…", "print", "Print or save…", "Ctrl+P")}${mi("toast:Reading plans", "plan", "Reading plans")}`,
+  railset: () => `<div class="pt">Rail settings</div>
+    <div class="srow"><span>Width<small>Icons only, or icons with their names.</small></span><span class="seg"><button aria-pressed="true">Condensed</button><button>Expanded</button></span></div>
+    <div class="srow"><span>Hide automatically<small>Back when you point at the left edge, or press Alt+0.</small></span><button class="sw" aria-pressed="false" aria-label="Hide automatically" data-act="swtoggle"></button></div>
+    <div class="srow"><span>Grid presets on the rail<small>In Study. When off, they are in the top bar.</small></span><button class="sw" aria-pressed="true" aria-label="Grid presets on the rail" data-act="swtoggle"></button></div>
+    <button class="link" style="margin-top:6px">All settings…</button>`,
+  help: () => `<div class="pt">Help</div><div class="srow"><span>Alt+1 to Alt+5</span><small>Search, Library, Reader, Study, My work</small></div><div class="srow"><span>Alt+0 or F6</span><small>Go to the rail</small></div><div class="srow"><span>Ctrl+L</span><small>Type a passage</small></div>`,
+  menu: () => `<div class="pt" style="margin:0">Menu</div>
+    <div class="mcap">Window</div>
+    <button class="mi" data-act="dockexp" role="menuitem" aria-expanded="false">${ico("dock")}<span>Dock to side</span><span class="k">▸</span></button>
+    <div class="dockexp" hidden>${mi("dock:left", "dockL", "Left edge", "", "sub")}${mi("dock:right", "dock", "Right edge", "", "sub")}</div>
+    ${mi("toast:Keep on top (sample)", "pin", "Keep on top")}${mi("toast:Full screen (sample)", "", "Full screen", "F11")}
+    <div class="msep"></div><div class="mcap">View</div>
+    ${mi("toast:Rail width (sample)", "sliders", "Rail: condensed or expanded")}${mi("toast:Hide the rail automatically (sample)", "", "Hide the rail automatically", "")}${mi("toast:Focus (sample)", "reader", "Focus on this page", "Esc leaves")}
+    <div class="msep"></div><div class="mcap">Document</div>
+    ${mi("toast:Print or save…", "print", "Print or save…", "Ctrl+P")}${mi("toast:Passage report", "report", "Passage report")}
+    <div class="msep"></div>
+    ${mi("toast:Settings (sample)", "sliders", "Settings…", "Ctrl+,")}${mi("toast:Commands (sample)", "", "Commands")}${mi("toast:Help (sample)", "help", "Help")}`,
+};
+
+/* ------------------------------------------------------------------ Part switching and legend */
+const st = { part: "1", v: { 1: "new", 2: "new", 3: "new", 4: "new" } };
+function show(part) {
+  st.part = String(part); closePop();
+  $$(".part").forEach((s) => s.classList.toggle("on", s.id === "part" + part));
+  $$(".parts [data-part]").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.part === String(part))));
+  paintV();
+  $("#legendSwitch").hidden = String(part) !== "1";
+  if (String(part) !== "1") delete document.body.dataset.legend; else if ($("#legendBox").checked) document.body.dataset.legend = "";
+  if (String(part) === "2") hint(true);
+}
+function paintV() {
+  const v = st.v[st.part];
+  $(`#part${st.part}`).dataset.v = v;
+  $$(".vsw button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.v === v)));
+}
+$$(".parts [data-part]").forEach((b) => b.addEventListener("click", () => show(b.dataset.part)));
+$$(".vsw button").forEach((b) => b.addEventListener("click", () => { st.v[st.part] = b.dataset.v; closePop(); paintV(); }));
+$("#legendBox").addEventListener("change", (e) => { if (e.target.checked) document.body.dataset.legend = ""; else delete document.body.dataset.legend; });
+$("#themeBtn").addEventListener("click", () => {
+  const dark = document.documentElement.dataset.theme !== "dark";
+  if (dark) document.documentElement.dataset.theme = "dark"; else delete document.documentElement.dataset.theme;
+  $("#themeBtn").textContent = dark ? "Light theme" : "Dark theme";
+});
+$$("#railWidthSeg button").forEach((b) => b.addEventListener("click", () => {
+  $$("#railWidthSeg button").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+  $("#winStudyNew .shell").dataset.rail = b.dataset.w;
+}));
+$$("#reserveBox").forEach((c) => c.addEventListener("change", () => ($("#desktop").dataset.reserve = c.checked ? "1" : "0")));
+
+/* Read: the hiding rail */
+const winRead = () => $("#winRead");
+let peeked = false, kbdPeek = false, hintTimer = 0;
+function peek(on, viaKey = false) {
+  peeked = on; kbdPeek = on && viaKey;
+  winRead().classList.toggle("peek", on);
+  if (on) { hint(false); if (viaKey) $(".rail.float .ri.cur, .rail.float .ri", winRead()).focus(); }
+  else { closePop(); if (winRead().contains(document.activeElement)) document.activeElement.blur(); }
+}
+function hint(on) {
+  const h = $("#hintchip"); if (!h) return;
+  clearTimeout(hintTimer); h.classList.toggle("gone", !on);
+  if (on) hintTimer = setTimeout(() => h.classList.add("gone"), 5000);
+}
+$("#edge").addEventListener("pointerenter", () => peek(true));
+winRead().addEventListener("pointermove", (e) => {
+  if (!peeked || kbdPeek || popEl) return;
+  const r = $(".rail.float", winRead()).getBoundingClientRect();
+  if (e.clientX > r.right + 16) peek(false);
+});
+winRead().addEventListener("pointerleave", () => { if (peeked && !kbdPeek && !popEl) peek(false); });
+$("#peekBtn").addEventListener("click", () => peek(!peeked, true));
+document.addEventListener("keydown", (e) => {
+  const readNew = st.part === "2" && st.v[2] === "new";
+  if (readNew && ((e.altKey && e.key === "0") || e.key === "F6")) { e.preventDefault(); peek(!peeked, true); return; }
+  if (e.key === "Escape") {
+    if (popEl) { closePop(); return; }
+    if (readNew && peeked) { peek(false); return; }
+    if (st.part === "2" && st.v[2] === "now") { e.preventDefault(); toast("Esc: leaves Focus, goes to Study"); show(1); }
+  }
+});
+
+/* ------------------------------------------------------------------ Click actions */
+function goPlace(id, from) {
+  if (id === "study") { show(1); }
+  else if (id === "reader") { show(2); }
+  else if (id === "library") { show(3); }
+  else toast(id === "work" ? "My work is not part of this mock-up" : "Search is not part of this mock-up", from);
+}
+document.addEventListener("click", (e) => {
+  const rm = e.target.closest("[data-rm]");
+  if (rm) { const [id, v] = rm.dataset.rm.split("|"); filt[id]?.delete(v); renderLib(); return; }
+  const seg = e.target.closest("[data-seg=mode] button");
+  if (seg) { libMode = seg.dataset.m; renderLib(); return; }
+  const d = e.target.closest("[data-dock]");
+  if (d && d.tagName === "BUTTON" && d.dataset.dock !== undefined && !d.dataset.act) { setDock(d.dataset.dock); return; }
+  const el = e.target.closest("[data-act]");
+  if (!el) return;
+  const act = el.dataset.act, [a, arg] = [act.split(":")[0], act.slice(act.indexOf(":") + 1)];
+  if (act === "passage-in" || act === "libq" || act === "newtab" && false) return;
+  switch (a) {
+    case "go": goPlace(arg, el); break;
+    case "work": toast(`My work → ${arg} (not part of this mock-up)`, el); break;
+    case "toast": closePop(); toast(arg, el); break;
+    case "find": case "passage": case "bibles": case "contents": case "aa": case "grid": case "more": case "railset": case "help": case "menu": {
+      const inRail = !!el.closest(".rail");
+      openPop(el, POPS[a](), inRail ? "right" : "below", a);
+      break;
+    }
+    case "chap": toast(arg === "-1" ? "Previous chapter: John 1 stays first in this sample" : "Next chapter (sample)", el); break;
+    case "leave": toast("Leave Focus: goes to Study", el); show(1); break;
+    case "newtab": toast("New tab (Ctrl+T) (sample)", el); break;
+    case "linkpane": toast("Linked panes (sample)", el); break;
+    case "filterpop": openPop(el, filterPopBody(), "below", "filter"); break;
+    case "filtertoggle": {
+      sideOpen = !sideOpen;
+      $$(".fside").forEach((s) => s.classList.toggle("open", sideOpen));
+      $$("[data-act=filtertoggle].filter-btn").forEach((b) => b.setAttribute("aria-pressed", String(sideOpen)));
+      break;
+    }
+    case "clearall": for (const k of Object.keys(filt)) delete filt[k]; renderLib(); break;
+    case "closepop": closePop(); break;
+    case "swtoggle": el.setAttribute("aria-pressed", String(el.getAttribute("aria-pressed") !== "true")); break;
+    case "dockexp": { const x = el.nextElementSibling; x.hidden = !x.hidden; el.setAttribute("aria-expanded", String(!x.hidden)); break; }
+    case "dock": setDock(arg); break;
+    case "dockswap": setDock(dock === "left" ? "right" : "left"); break;
+    case "ontop": el.setAttribute("aria-pressed", String(el.getAttribute("aria-pressed") !== "true")); break;
+    case "stinsert": {
+      const body = $("#stbody");
+      const q = document.createElement("blockquote");
+      q.innerHTML = `<span class="vn">14</span>And the Word was made flesh, and dwelt among us.`;
+      body.appendChild(q); body.scrollTop = body.scrollHeight; break;
+    }
+  }
+});
+document.addEventListener("change", (e) => {
+  const c = e.target.closest("input[data-fid]");
+  if (!c) return;
+  const id = c.dataset.fid; (filt[id] ||= new Set());
+  if (c.checked) filt[id].add(c.dataset.val); else filt[id].delete(c.dataset.val);
+  renderLib();
+});
+document.addEventListener("input", (e) => {
+  if (e.target.matches("input[data-act=libq]")) { libQ = e.target.value; renderLib(); }
+});
+renderLib();
+show(1);
+</script>
+</body>
+</html>
