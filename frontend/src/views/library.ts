@@ -5,7 +5,8 @@
 // and the licence folded away. Every action is a library.* or facet.* command.
 
 import { ask } from "../ask";
-import { AddResult, CollectionNode, Facet, Folder, Item, ItemSummary, Message, Vocabulary, checkCloud, pick, pickFiles, run } from "../api";
+import { AddResult, CollectionNode, Facet, Folder, Item, ItemSummary, Message, Vocabulary, bound, checkCloud, pick, pickFiles, run } from "../api";
+import { inLibraryWindow } from "../windowwords";
 import { chip, segmented } from "../controls";
 import { badge, button, clear, field, h } from "../dom";
 import { changedFields, formatTime } from "../helpers";
@@ -102,6 +103,14 @@ export function libraryView() {
     refreshAll();
   }
 
+  // The library in its own window (ADR 0026); the library window itself has no such button.
+  function popOut(): HTMLElement | null {
+    if (inLibraryWindow() || !bound()?.OpenLibraryWindow) return null;
+    const b = h("button", { type: "button", title: "Show the library in a second window" }, icon("library"), h("span", {}, "Open library in its own window"));
+    b.addEventListener("click", () => void addMsg.attempt(() => bound()!.OpenLibraryWindow!()));
+    return b;
+  }
+
   const foldersBox = h("details", { class: "lib-folders" },
     h("summary", {}, h("span", { class: "lib-folders-title" }, "Folders on this computer"), h("span", { class: "hint" }, " · where your books are kept")),
     h("div", { class: "row between lib-folders-head" },
@@ -118,7 +127,7 @@ export function libraryView() {
     h("div", { class: "work-head" },
       h("div", { class: "work-heading" }, h("h1", { class: "work-h1" }, "Library"),
         h("p", { class: "hint work-sub" }, "EPUB, PDF, Word, HTML, Markdown and text files. You can also drop them on the window.")),
-      menuWrap),
+      h("div", { class: "row" }, popOut(), menuWrap)),
     addMsg.el,
     h("div", { class: "lib-body" }, side.el, items.el),
     foldersBox);

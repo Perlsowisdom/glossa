@@ -29,3 +29,4 @@ Each decision is final until a later record replaces it.
 | [0023](0023-plugin-uploads.md) | A plugin can upload a file it holds a handle to (bodyBytes or multipart), to declared hosts only, up to 96 MB a request | Proposed |
 | [0024](0024-plugin-sign-in.md) | Plugin sign-in with OAuth: Glossa runs the loopback and PKCE flow, keeps the tokens, and signs a plugin's requests to named hosts; the plugin never sees a token | Proposed |
 | [0025](0025-plugin-book-file.md) | Plugins can read a book's file: a `books.file` permission, a handle for `net.fetch` only, and a whole-file licence rule (no personal copies, keeping and sharing allowed, no export limit) | Proposed |
+| [0026](0026-library-window.md) | The library in its own window: a second light Glossa process (`--window library`) on the same library, with no background services, opening books in the main window through small files in the data folder | Proposed |

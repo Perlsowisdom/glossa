@@ -34,6 +34,9 @@ import { sermonsView } from "./views/sermons";
 import { startSync } from "./syncstate";
 import { startProblems } from "./problems";
 import { startUpdates } from "./updates";
+import { bootLibraryWindow } from "./librarywindow";
+import { openInGrid } from "./document/open";
+import { parseOpen, setWindowMode } from "./windowwords";
 import { settingsView } from "./views/settings";
 import { sidebar } from "./views/sidebar";
 import { WorkSide, workSide } from "./views/work";
@@ -180,6 +183,16 @@ function boot(tries = 10) {
       button("Try again", () => boot())));
     return;
   }
+  // Glossa --window library shows only the Library (ADR 0026); the usual window goes on below.
+  const api = bound()!;
+  void (api.Mode ? api.Mode() : Promise.resolve("")).catch(() => "").then((m) => {
+    setWindowMode(m);
+    if (m === "library") bootLibraryWindow(app, libraryView);
+    else bootMain(app);
+  });
+}
+
+function bootMain(app: HTMLElement) {
   const shell = h("div", { class: "shell" });
   theRail = rail(shell, {
     go: (p) => goPlace(p),
@@ -244,6 +257,13 @@ function boot(tries = 10) {
     if (!Array.isArray(paths) || paths.length === 0) return;
     show("library");
     view("library").drop?.(paths as string[]);
+  });
+  // The library window asked for a book to be opened here (ADR 0026).
+  onEvent("window:open", (payload) => {
+    const r = parseOpen(payload);
+    if (!r) return;
+    show(r.mode === "study" ? "study" : "reader", true);
+    openInGrid(r.spec);
   });
   onEvent("library:changed", () => {
     views.get("library")?.changed?.();

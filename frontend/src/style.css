@@ -2152,3 +2152,7 @@ button.link.danger-link { color: var(--bad); }
 .newtab-link:hover { background: var(--hover); }
 .newtab-link:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; background: var(--hover); }
 .il-editions { flex: 1 1 100%; }
+
+/* The library window (ADR 0026): the Library alone, with no rail or sidebar. */
+.shell.lib-window { grid-template-columns: minmax(0, 1fr); }
+.shell.lib-window main { grid-column: 1; }

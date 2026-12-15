@@ -33,6 +33,7 @@ import (
 	"github.com/Perlsowisdom/glossa/internal/problems"
 	"github.com/Perlsowisdom/glossa/internal/store"
 	foldersync "github.com/Perlsowisdom/glossa/internal/sync"
+	"github.com/Perlsowisdom/glossa/internal/windowlink"
 )
 
 // App is bound to the interface. The interface reaches every feature through Commands and Run.
@@ -51,6 +52,9 @@ type App struct {
 	plugins *plugin.Manager
 	// api is the local API for other apps (ADR 0019); off until the person turns it on, nil in tests.
 	api *localapi.Service
+	// mode is which window this process shows; link joins the main and library windows (ADR 0026).
+	mode windowlink.Mode
+	link *windowlink.Link
 }
 
 // rescanEvery is how often library folders are rescanned. Unchanged files are skipped, so it is cheap.
@@ -83,12 +87,14 @@ func (a *App) startup(ctx context.Context) {
 			emit("sync:done", r)
 			if r.Ran && r.Result != nil && (r.Result.Pulled.Changes > 0 || r.Result.Blobs.Downloaded+r.Result.Blobs.Linked+r.Result.Blobs.Removed > 0) {
 				emit("library:changed", nil)
+				a.libraryChanged()
 			}
 		}
 	})
 	a.every(bg, rescanEvery, "library.rescan", func(res any) {
 		if r, ok := res.(library.RescanResult); ok && r.Added+r.Changed+r.Removed > 0 {
 			runtime.EventsEmit(ctx, "library:changed")
+			a.libraryChanged()
 		}
 		a.index()
 		// Libraries from before book types existed get them once, without the user asking.
@@ -99,6 +105,7 @@ func (a *App) startup(ctx context.Context) {
 		})
 	})
 	a.startUpdates(ctx, bg)
+	a.startLink(ctx, bg, emit)
 	// Files and folders dropped on the window are added to the library by the interface.
 	runtime.OnFileDrop(ctx, func(_, _ int, paths []string) { runtime.EventsEmit(ctx, "files:dropped", paths) })
 	if a.shot != "" {
@@ -116,6 +123,9 @@ func bringToFront(ctx context.Context) {
 const quitSyncLimit = 8 * time.Second
 
 func (a *App) shutdown(context.Context) {
+	if a.link != nil {
+		a.link.StopBeat() // the library window ends with the main window
+	}
 	if a.api != nil {
 		a.api.Stop()
 	}
@@ -139,7 +149,7 @@ func (a *App) shutdown(context.Context) {
 // index starts indexing new and changed books in the background; books become searchable one by
 // one. It is cheap when nothing has changed, and it rebuilds index files of an older format.
 func (a *App) index() {
-	if a.bg == nil || a.bg.Err() != nil {
+	if a.bg == nil || a.bg.Err() != nil || a.mode == windowlink.Library { // the library window never indexes
 		return
 	}
 	if _, err := a.reg.Run(a.bg, a.env, "search.index", nil); err != nil {
@@ -186,6 +196,7 @@ func (a *App) Run(id, params string) (string, error) {
 	if addsBooks(id) {
 		a.index()
 	}
+	a.afterCommand(id)
 	a.afterRun(res)
 	b, err := json.Marshal(res)
 	return string(b), err
@@ -224,6 +235,12 @@ func main() {
 		return
 	}
 	setMemoryLimit()
+	mode := windowlink.ParseMode(os.Args[1:])
+	if mode == windowlink.Library {
+		// The library window (ADR 0026): the same library, the library view only, no background services.
+		runLibraryWindow(libraryPath())
+		return
+	}
 	migrateWebViewData()
 	lib := libraryPath()
 	s, err := store.Open(lib)
@@ -243,7 +260,8 @@ func main() {
 	pl.Install()
 	slog.Info("Glossa started", "version", core.Version)
 	defer pl.Stop()
-	app := &App{reg: reg, env: &command.Env{Store: s}, shot: screenshotArg(os.Args[1:]), problems: pl, plugins: plugins, api: api}
+	app := &App{reg: reg, env: &command.Env{Store: s}, shot: screenshotArg(os.Args[1:]), problems: pl, plugins: plugins, api: api,
+		link: windowlink.New(filepath.Dir(lib))}
 
 	err = wails.Run(&options.App{
 		Title:       "Glossa",
