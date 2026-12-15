@@ -5,6 +5,7 @@ import { ListEntry, Message, SavedList, run } from "../api";
 import { button, clear, h } from "../dom";
 import { navigate } from "../state";
 import { KIND_NAME, emptyHint, entryBody } from "../views/lists";
+import { attachContextMenu } from "./contextmenu";
 import { DocHost, DocView } from "./view";
 
 export function listDoc(host: DocHost): DocView {
@@ -12,6 +13,8 @@ export function listDoc(host: DocHost): DocView {
   const body = h("div", { class: "list-doc" });
   const el = h("div", { class: "doc doc-list" }, msg.el, body);
   let alive = true;
+  // Selected text: Look up (a reference opens in this pane). Copying here is the browser's own, as before.
+  attachContextMenu(body, { go: (ref) => host.go(ref) });
 
   async function show(id: string) {
     const data = await msg.attempt(() => run<{ list: SavedList; entries: ListEntry[] }>("list.items", { id }));

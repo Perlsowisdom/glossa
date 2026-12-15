@@ -115,6 +115,29 @@ const place = (t) => ({ innerText: () => t.page.evaluate(() => [...document.quer
 
 const checks = [
   {
+    row: "Right-click on a book page opens the pane menu, and on its tab the tab menu (T97)",
+    shot: "bk-00-right-click.png",
+    async run(t) {
+      const { page } = t;
+      await addBooks(t);
+      await openFromLibrary(t, EPUB_TITLE, "Open in Study");
+      const book = visibleBook(t);
+      await book.locator(".book-text p").first().waitFor({ timeout: 15000 });
+      await page.evaluate(() => getSelection()?.removeAllRanges());
+      await book.locator(".book-text p").first().click({ button: "right" });
+      const menu = page.locator(".ctx-menu:visible");
+      await menu.waitFor({ timeout: 5000 });
+      t.assert.deepEqual((await menu.locator("button").allInnerTexts()).map((x) => x.split("\n")[0].trim()), ["Open in new tab", "Close tab"]);
+      await t.shot();
+      await page.keyboard.press("Escape");
+      await page.locator(".grid-tab-btn").filter({ hasText: EPUB_TITLE }).first().click({ button: "right" });
+      const tabMenu = page.locator(".ctx-menu:visible");
+      await tabMenu.waitFor({ timeout: 5000 });
+      t.assert.ok((await tabMenu.locator("button").allInnerTexts()).some((x) => x.startsWith("Reopen closed tab")), "the tab menu offers Reopen closed tab");
+      await page.keyboard.press("Escape");
+    },
+  },
+  {
     row: "EPUB opens in Read mode, scrolls, and its text can be selected",
     shot: "bk-01-epub-read.png",
     async run(t) {
