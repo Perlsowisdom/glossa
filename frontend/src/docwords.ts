@@ -49,6 +49,7 @@ export interface MenuItem {
   label: string;
   keys?: string;
   disabled?: boolean;
+  why?: string; // for a disabled item: the plain reason, shown as its hint
   danger?: boolean;
 }
 
@@ -68,6 +69,7 @@ export interface PaneMenuState {
   ink?: { writing: boolean; shown: boolean }; // a PDF: writing on its pages, and whether its ink is shown
   layout?: "pages" | "scroll"; // a book: how it is turned now
   interlinear?: { on: boolean; why: string }; // a Bible: interlinear is on, or why it cannot be turned on
+  duplicate?: string; // why the tab cannot be duplicated, "" when it can (duplicatetab.ts)
 }
 
 // paneMenu is the ⋯ menu of a pane, grouped: what this pane shows, then the layout.
@@ -88,6 +90,7 @@ export function paneMenu(s: PaneMenuState): MenuGroup[] {
   return [
     { head: "This pane", items: pane },
     { head: "Layout", items: [
+      { id: "duplicate", label: "Duplicate tab", keys: "Ctrl+Shift+D", disabled: !!s.duplicate, why: s.duplicate || undefined },
       { id: "split-right", label: "Split right", disabled: !s.splitRight },
       { id: "split-down", label: "Split down", disabled: !s.splitDown },
       { id: "move", label: "Move to…" },
