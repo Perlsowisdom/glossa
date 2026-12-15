@@ -8,6 +8,7 @@ import { chip, switchInput } from "../controls";
 import { badge, button, clear, field, h, select } from "../dom";
 import { licenceChooser, licenceLine, plainName, termsText } from "../licence";
 import { kindLabel } from "../markupwords";
+import { alsoInText, hiddenText, moveSource, showDuplicatesLabel, sourceMoveLabel } from "../sourceorderwords";
 
 type Tab = "get" | "installed" | "file";
 
@@ -42,6 +43,7 @@ export function biblesView() {
 interface Available {
   items: CatalogueItem[];
   total: number;
+  duplicates_hidden: number;
   languages: { code: string; name: string; count: number }[];
   enabled: boolean;
   cached: boolean;
@@ -75,6 +77,14 @@ function getBibles(changed: () => void) {
   const status = h("p", { class: "hint", role: "status" });
   const list = h("div", { class: "table-wrap" });
   const dialog = h("div");
+  const orderList = h("ol", { class: "source-order", "aria-label": "Source order" });
+  const orderBox = h("details", { class: "more source-order-box" },
+    h("summary", {}, "Source order"),
+    h("p", { class: "hint" }, "When more than one source offers the same Bible, Get Bibles lists the copy from the source nearest the top and hides the others."),
+    orderList);
+  const dupLine = h("p", { class: "hint dup-line", hidden: true });
+  let sources: { id: string; name: string }[] = [];
+  let showDuplicates = false;
   const preferred = (navigator.language || "en").split("-")[0].toLowerCase();
   let pickedLanguage = false;
   let timer = 0;
@@ -88,7 +98,7 @@ function getBibles(changed: () => void) {
 
   const el = h("section", { "aria-label": "Get Bibles" },
     h("p", { class: "hint" }, "Bibles, commentaries, cross-references and lexicons from CrossWire, eBible.org, the Free Use Bible API (bible.helloao.org), STEPBible and OpenBible.info. Pick a language, then Install."),
-    off, toolbar, status, msg.el, dialog, list);
+    off, toolbar, orderBox, status, msg.el, dialog, list, dupLine);
 
   language.addEventListener("change", () => { pickedLanguage = true; load(); });
   what.addEventListener("change", () => load());
@@ -113,11 +123,40 @@ function getBibles(changed: () => void) {
     const failed = r.sources.filter((s) => s.error);
     if (failed.length) msg.info(`Could not refresh ${failed.map((s) => s.name).join(", ")}; their cached lists are used.`);
     else msg.clear();
+    void loadOrder();
     load();
+  }
+
+  function drawOrder(focus = "") {
+    clear(orderList, ...sources.map((s, i) => h("li", {},
+      h("span", { class: "grow" }, s.name),
+      button("↑", () => moveTo(i, -1), { "aria-label": sourceMoveLabel(s.name, -1), "data-id": s.id, "data-dir": "up", disabled: i === 0 }),
+      button("↓", () => moveTo(i, 1), { "aria-label": sourceMoveLabel(s.name, 1), "data-id": s.id, "data-dir": "down", disabled: i === sources.length - 1 }))));
+    if (focus) orderList.querySelector<HTMLButtonElement>(focus)?.focus();
+  }
+
+  async function moveTo(i: number, delta: number) {
+    const order = moveSource(sources.map((s) => s.id), i, delta);
+    const r = await msg.attempt(() => run<{ sources: { id: string; name: string }[] }>("bible.sources", { order }));
+    if (!r) return;
+    sources = r.sources;
+    const next = i + delta;
+    // The moved source keeps the keyboard; at either end one of its buttons is disabled, so use the other.
+    const dir = next === 0 ? "down" : next === sources.length - 1 ? "up" : delta < 0 ? "up" : "down";
+    drawOrder(`button[data-id="${order[next]}"][data-dir="${dir}"]`);
+    void load();
+  }
+
+  async function loadOrder() {
+    const r = await run<{ sources: { id: string; name: string }[] }>("bible.sources").catch(() => null);
+    if (!r) return;
+    sources = r.sources;
+    drawOrder();
   }
 
   async function load() {
     const params: Record<string, unknown> = { limit: 500, supported: installable.checked, kind: what.value };
+    if (showDuplicates) params.include_duplicates = true;
     if (language.value) params.language = language.value;
     if (search.value.trim()) params.text = search.value.trim();
     if (licence.value) params.licence = licence.value;
@@ -134,6 +173,10 @@ function getBibles(changed: () => void) {
     if (fillLanguages(r)) return load();
     status.textContent = r.cached ? `${r.total.toLocaleString()} ${nouns[what.value] ?? "items"}${r.total > r.items.length ? `, showing ${r.items.length}` : ""}.` :
       r.enabled ? "No catalogue downloaded yet. Choose Refresh catalogues." : "";
+    dupLine.hidden = r.duplicates_hidden === 0;
+    clear(dupLine, hiddenText(r.duplicates_hidden), " · ",
+      button(showDuplicatesLabel(showDuplicates), () => { showDuplicates = !showDuplicates; void load(); },
+        { class: "link", "aria-pressed": String(showDuplicates) }));
     clear(list, r.items.length === 0 ? (r.cached ? h("p", { class: "empty" }, "Nothing matches.") : null) :
       h("table", { class: "list" },
         h("thead", {}, h("tr", {}, ["Name", "Language", "Licence", "Size", ""].map((t) => h("th", { scope: "col" }, t)))),
@@ -166,7 +209,8 @@ function getBibles(changed: () => void) {
     }
     return h("tr", {},
       h("td", {}, h("strong", {}, it.name), h("br"),
-        h("small", { class: "hint" }, `${it.abbreviation || it.id} · ${it.source_name}${it.version ? ` · version ${it.version}` : ""}`)),
+        h("small", { class: "hint" }, `${it.abbreviation || it.id} · ${it.source_name}${it.version ? ` · version ${it.version}` : ""}`),
+        it.duplicate_of ? h("small", { class: "hint dup-mark" }, " · ", alsoInText(it.duplicate_of.source_name || it.duplicate_of.source)) : null),
       h("td", {}, it.language_name),
       h("td", {}, licenceText(it.licence), it.licence_clear ? null : h("small", { class: "hint" }, " (to confirm)")),
       h("td", { class: "num" }, size(it.size)),
@@ -175,7 +219,7 @@ function getBibles(changed: () => void) {
 
   const start = (it: CatalogueItem, cell: HTMLElement) => installFlow(it, cell, { msg, dialog, done: () => { changed(); void load(); }, failed: load });
 
-  return { el, show: load };
+  return { el, show() { void loadOrder(); return load(); } };
 }
 
 // installFlow shows the size and licence first; the download runs only after the user confirms.

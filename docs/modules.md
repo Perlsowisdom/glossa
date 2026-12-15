@@ -242,6 +242,25 @@ A licence taken from a catalogue has `confirmed_by_user` true only when the user
 (`accept_licence`, which the Install button sends after showing it); one the user states is always
 confirmed.
 
+## Source order and duplicates
+
+The catalogue sources have an order, kept in the catalogue cache's `state.json` so the CLI, the local API and the app
+share it. The default is the Free Use Bible API (`helloao`), CrossWire (`crosswire`), STEPBible (`stepbible`), eBible.org
+(`ebible`), then any other source in the order it was added. `bible.sources` takes `order`, a list of source IDs, most
+preferred first: an unknown ID is refused (`bad_params`), sources left out follow in the default order, and the reply
+lists `sources` and `order` in the saved order. Get Bibles has a "Source order" section with Move up and Move down buttons
+that save through it.
+
+`bible.available` shows a translation that more than one source offers once, from the most preferred source. Two items
+are the same translation when they share their kind, base language (`en`, `eng` and `en-US` are one) and abbreviation
+with case, spaces and punctuation ignored and a leading three-letter language code of the item's language removed:
+CrossWire `KJV`, eBible.org `engkjv` (abbreviation `ENG-KJV`) and Free Use Bible API `eng_kjv` all become `en|kjv`. An item
+with no abbreviation is matched on its normalised name. Different abbreviations are never merged, even when the names
+look alike (`WEB` and eBible.org's `engwebp` stay apart). Items of one source never hide each other, and an installed
+item is never hidden. Naming a `source` lists everything that source has. The reply's `duplicates_hidden` counts the
+hidden items; `include_duplicates` lists them too, each with `duplicate_of: {source, source_name, id}`. Get Bibles shows
+"N duplicates hidden from less preferred sources" with a Show them button. Installed Bibles are not affected.
+
 ## Open datasets
 
 Besides the catalogues, Get Bibles lists a few openly licensed datasets by name (`internal/bible/repos/datasets.go`),

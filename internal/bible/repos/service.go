@@ -101,6 +101,7 @@ func New(dir string, lib *bible.Library, opts ...Option) *Service {
 type state struct {
 	Enabled bool     `json:"enabled"`
 	Sources []Source `json:"sources"`
+	Order   []string `json:"order,omitempty"` // source IDs, most preferred first
 }
 
 func (s *Service) defaults() []Source {
@@ -137,12 +138,14 @@ func (s *Service) load() (*state, error) {
 			st.Sources = append(st.Sources, d)
 		}
 	}
+	st.Order = normaliseOrder(st.Order, st.Sources)
 	s.stateCache = st
 	return st, nil
 }
 
 // save writes the state; the caller holds s.mu.
 func (s *Service) save(st *state) error {
+	st.Order = normaliseOrder(st.Order, st.Sources)
 	if err := os.MkdirAll(s.dir, 0o755); err != nil {
 		return err
 	}
