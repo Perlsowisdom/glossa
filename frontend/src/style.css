@@ -2259,3 +2259,11 @@ button.link.danger-link { color: var(--bad); }
 .source-order li::marker { color: var(--muted, inherit); }
 .source-order-box { margin: 6px 0; }
 .dup-line { margin: 8px 0; }
+
+/* Notes filter sidebar (T110): the list sits beside the same sidebar Library uses (.lib-filter-side, .facet-*). */
+.notes-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 22px; align-items: start; }
+.notes-body:has(> .lib-filter-side:not([hidden])) { grid-template-columns: 224px minmax(0, 1fr); }
+.notes-main { min-width: 0; }
+@media (max-width: 760px) {
+  .notes-body:has(> .lib-filter-side:not([hidden])) { grid-template-columns: minmax(0, 1fr); }
+}

@@ -15,8 +15,9 @@ import { cloudLines } from "../cloudwords";
 import { collectionsSidebar } from "../collections";
 import { facetChooser, traditionsPanel } from "../facets";
 import { countText, facetValue, reasonText } from "../facetwords";
+import { keepFocus, sideGroup, sideHead } from "../facetside";
 import { licenceChooser, licenceLine, originText, plainName, termsText } from "../licence";
-import { FACETS, FacetId, Filters, activeCount, applyFilters, chips, countLine, coverHue, initials, options, toggle, visibleOptions, LONG_FACET } from "../librarywords";
+import { FACETS, FacetId, Filters, activeCount, applyFilters, chips, countLine, coverHue, initials, options, toggle } from "../librarywords";
 import { draggableSpec } from "../document/drag";
 import { openInStudy, readBook } from "../document/open";
 import { syncNow } from "../syncstate";
@@ -218,8 +219,8 @@ function catalogue(getFolders: () => Folder[], getSide: () => ReturnType<typeof 
 
   const filterSide = h("aside", { class: "lib-filter-side", id: "lib-filter-side", "aria-label": "Filter books", hidden: true });
   let sideOpen = loadPref<boolean>(FILTER_KEY, false) === true;
-  const folded = new Set<FacetId>();
-  const expandedFacets = new Set<FacetId>();
+  const folded = new Set<string>();
+  const expandedFacets = new Set<string>();
 
   const el = h("section", { class: "lib-catalogue", "aria-label": "Books" },
     slot,
@@ -411,16 +412,12 @@ function catalogue(getFolders: () => Folder[], getSide: () => ReturnType<typeof 
     filterBtn.setAttribute("aria-expanded", String(sideOpen));
     if (!sideOpen) return;
     const base = applyFilters(all, {}, text.value);
-    const focused = document.activeElement as HTMLElement | null;
-    const keep = focused && filterSide.contains(focused) ? focused.dataset.key : undefined;
+    const refocus = keepFocus(filterSide);
     clear(filterSide,
-      h("div", { class: "row between side-head" }, h("h3", { class: "side-title" }, "Filter books"),
-        h("span", { class: "row" },
-          activeCount(filters) ? button("Clear all", () => setFilters({}), { class: "link small", "data-key": "clear" }) : null,
-          button("×", () => setSide(false), { class: "icon", "aria-label": "Close the filter", "data-key": "close" }))),
+      sideHead("Filter books", activeCount(filters) > 0, () => setFilters({}), () => setSide(false)),
       FACETS.map(({ id, label }) => facetGroup(id, label, base)),
       h("p", { class: "hint side-foot", "aria-live": "polite" }, `${shown().length.toLocaleString("en")} of ${all.length.toLocaleString("en")} books shown`));
-    if (keep) filterSide.querySelector<HTMLElement>(`[data-key="${CSS.escape(keep)}"]`)?.focus();
+    refocus();
   }
 
   function setSide(open: boolean) {
@@ -432,26 +429,11 @@ function catalogue(getFolders: () => Folder[], getSide: () => ReturnType<typeof 
 
   function facetGroup(id: FacetId, label: string, base: ItemSummary[]): HTMLElement | null {
     const order = id === "type" ? vocab.types : id === "tradition" ? vocab.traditions : [];
-    const opts = options(base, id, filters, order);
-    if (opts.length === 0) return null;
-    const chosen = new Set(filters[id] ?? []);
-    const open = !folded.has(id);
-    const expanded = expandedFacets.has(id);
-    const list = visibleOptions(opts, chosen, expanded);
-    const toggleMore = () => { if (expanded) expandedFacets.delete(id); else expandedFacets.add(id); drawSide(); };
-    const body = h("div", { class: "facet-body", id: `lib-facet-${id}`, hidden: !open },
-      h("ul", { class: "facet-list" }, list.map((o) => {
-        const input = h("input", { type: "checkbox", checked: chosen.has(o.value), "data-key": `${id}:${o.value}` });
-        input.addEventListener("change", () => setFilters(toggle(filters, id, o.value, input.checked)));
-        return h("li", { class: o.count === 0 && !chosen.has(o.value) ? "facet-row zero" : "facet-row" },
-          h("label", {}, input, h("span", { class: "facet-name" }, o.value), h("span", { class: "facet-count" }, String(o.count))));
-      })),
-      expanded || opts.length > LONG_FACET ? button(expanded ? "Show fewer" : `Show all ${opts.length}`, toggleMore, { class: "link small", "data-key": `more:${id}` }) : null);
-    const head = h("button", { type: "button", class: "facet-head", "aria-expanded": String(open), "aria-controls": `lib-facet-${id}`, "data-key": `head:${id}` },
-      h("span", { class: "facet-caret", "aria-hidden": "true" }, open ? "▾" : "▸"), label,
-      chosen.size ? h("span", { class: "facet-chosen" }, ` · ${chosen.size} chosen`) : null);
-    head.addEventListener("click", () => { if (folded.has(id)) folded.delete(id); else folded.add(id); drawSide(); });
-    return h("section", { class: "facet-group", "aria-label": label }, head, body);
+    return sideGroup({
+      id, label, idPrefix: "lib", options: options(base, id, filters, order).map((o) => ({ ...o, label: o.value })),
+      chosen: new Set(filters[id] ?? []), folded, expanded: expandedFacets,
+      onToggle: (v, on) => setFilters(toggle(filters, id, v, on)), redraw: drawSide,
+    });
   }
 
   filterBtn.addEventListener("click", () => setSide(!sideOpen));

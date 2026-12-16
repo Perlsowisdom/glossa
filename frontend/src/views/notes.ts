@@ -8,25 +8,23 @@ import { binned } from "../deletenotice";
 import { entriesFor, refreshConnections, signature, watchMenu } from "../connectionentries";
 import { openInStudy } from "../document/open";
 import { emptyInk, serializeInk } from "../editor/ink";
-import { button, clear, h, select } from "../dom";
+import { button, clear, h } from "../dom";
 import { icon } from "../icons";
 import { deleteNote, historyDrawer, noteName, placeOf } from "../notes";
 import { NotePage, notePage } from "../notepage";
 import { closePopover, openPopover } from "../popover";
 import { openExport } from "../printexport";
 import { passageText, untitled } from "../sermonwords";
-import { navigate } from "../state";
+import { keepFocus, sideGroup, sideHead } from "../facetside";
+import { NOTE_GROUPS, NO_NOTE_FILTER, NoteFilter, NoteGroup, NoteSources, choose, countLabel, filterCount, filterParams, isFiltered, sideOptions, withSermons } from "../noteswords";
+import { loadPref, navigate, savePref } from "../state";
 import {
   WorkItem, actionMenu, draggableItem, emptyState, folderName, loadFolders, moreButton, moveMenu, onWorkChanged, workChanged,
 } from "../work";
 import { Scope, editedText, firstLine, newChoices, preachedText, scopeHash, scopeOf } from "../workwords";
 import type { SermonDoc } from "./sermons";
 
-interface Sources {
-  bible_books: { name: string; count: number }[];
-  library_books: { item_id: string; title: string; count: number }[];
-}
-
+const FILTER_KEY = "glossa.notes.filter";
 const PAGE = 60;
 
 type Card = { kind: "note"; at: number; note: Note } | { kind: "sermon"; at: number; doc: SermonDoc };
@@ -36,19 +34,17 @@ export function notesSectionView() {
   const title = h("h1", { class: "work-h1" });
   const sub = h("p", { class: "hint work-sub", "aria-live": "polite" });
   const query = h("input", { type: "search", placeholder: "Search titles, text and tags", "aria-label": "Search", class: "work-search" });
-  const bible = select([["", "Any book of the Bible"]], "", { "aria-label": "Book of the Bible" });
-  const library = select([["", "Any library book"]], "", { "aria-label": "Library book" });
-  const on = select([["", "Attached anywhere"], ["verses", "On Bible verses"], ["books", "In library books"], ["nothing", "Not attached"]], "", { "aria-label": "Attached to" });
-  const filterBtn = h("button", { type: "button", class: "filter-btn", "aria-haspopup": "dialog", "aria-expanded": "false" }, icon("filter"), h("span", {}, "Filter"), h("span", { class: "filter-count" }));
-  const chipsRow = h("div", { class: "chips-row active-chips" });
+  const filterBtn = h("button", { type: "button", class: "filter-btn icon-only", title: "Filter", "aria-label": "Filter", "aria-expanded": "false", "aria-controls": "notes-filter-side" },
+    icon("filter"), h("span", { class: "filter-count" }));
+  const filterSide = h("aside", { class: "lib-filter-side", id: "notes-filter-side", "aria-label": "Filter notes", hidden: true });
   const newBtn = h("button", { type: "button", class: "primary new-btn", "aria-haspopup": "menu", "aria-expanded": "false", "aria-keyshortcuts": "Alt+N" }, icon("plus"), h("span", {}, "New"));
   const list = h("ul", { class: "work-cards", "aria-label": "Notes and sermons" });
   const more = h("div", { class: "row center" });
   const drawer = historyDrawer(msg, () => void refresh());
   const index = h("div", { class: "notes-index" },
     h("div", { class: "work-head" }, h("div", { class: "work-heading" }, title, sub), newBtn),
-    h("div", { class: "work-tools" }, query, filterBtn, chipsRow),
-    msg.el, list, more);
+    h("div", { class: "work-tools" }, query, filterBtn),
+    msg.el, h("div", { class: "notes-body" }, filterSide, h("div", { class: "notes-main" }, list, more)));
   const pageHost = h("div", { class: "work-page", hidden: true });
   const el = h("div", { class: "view work-view" }, index, pageHost, drawer.el);
   let page: NotePage | null = null;
@@ -60,26 +56,28 @@ export function notesSectionView() {
   let timer = 0;
   let seq = 0;
 
+  let filter: NoteFilter = NO_NOTE_FILTER;
+  let sources: NoteSources | null = null;
+  let sideOpen = loadPref<boolean>(FILTER_KEY, false) === true;
+  const folded = new Set<string>();
+  const expandedGroups = new Set<string>();
+
   const params = () => {
-    const p: Record<string, unknown> = {};
-    if (query.value.trim()) p.query = query.value.trim();
-    if (bible.value) p.book = bible.value;
-    if (library.value) p.item_id = library.value;
-    if (on.value) p.on = on.value;
+    const p: Record<string, unknown> = filterParams(filter, query.value);
     if (scope.kind === "folder") p.folder_id = scope.id;
     if (scope.kind === "tag") p.tag = scope.tag;
     return p;
   };
-  const filtered = () => !!(query.value.trim() || bible.value || library.value || on.value);
+  const filtered = () => isFiltered(filter, query.value);
 
   async function refresh() {
     const n = ++seq;
     const folder = scope.kind === "folder" ? scope.id : "";
     // Sermons sit in folders beside notes; the note-only filters leave them out.
-    const withSermons = folder && !bible.value && !library.value && !on.value;
+    const wantSermons = folder && withSermons(filter);
     const [notes, docs] = await Promise.all([
       msg.attempt(() => run<Note[]>("note.search", { ...params(), limit: limit + 1 })),
-      withSermons
+      wantSermons
         ? msg.attempt(() => run<SermonDoc[]>("document.list", { folder_id: folder, ...(query.value.trim() ? { query: query.value.trim() } : {}) }))
         : Promise.resolve([] as SermonDoc[]),
       loadFolders(),
@@ -107,15 +105,7 @@ export function notesSectionView() {
     if (scope.kind === "folder") parts.push(`${sermons} ${sermons === 1 ? "sermon" : "sermons"}`);
     sub.textContent = `${parts.join(" and ")}${filtered() ? " found" : ""}, most recently edited first`;
     query.placeholder = scope.kind === "folder" ? `Search ${scopeName()}` : scope.kind === "tag" ? `Search notes tagged ${scope.tag}` : "Search titles, text and tags";
-    const chips: [string, () => void][] = [];
-    if (bible.value) chips.push([bible.value, () => { bible.value = ""; }]);
-    if (library.value) chips.push([library.selectedOptions[0]?.textContent?.replace(/ \(\d+\)$/, "") ?? "", () => { library.value = ""; }]);
-    if (on.value) chips.push([on.selectedOptions[0]?.textContent ?? "", () => { on.value = ""; }]);
-    clear(chipsRow, chips.map(([label, off]) => h("span", { class: "chip filter-chip" }, label,
-      button("×", () => { off(); void refresh(); }, { class: "chip-x", "aria-label": `Remove the filter ${label}` }))),
-    chips.length > 1 ? button("Clear all", () => { bible.value = library.value = on.value = ""; void refresh(); }, { class: "link small" }) : null);
-    filterBtn.querySelector(".filter-count")!.textContent = chips.length ? String(chips.length) : "";
-    filterBtn.classList.toggle("on", chips.length > 0);
+    drawFilterButton();
   }
 
   function renderCards() {
@@ -306,29 +296,60 @@ export function notesSectionView() {
     });
   });
 
-  filterBtn.addEventListener("click", () => {
-    const pop = h("div", { class: "pop-body note-filters" },
-      h("p", { class: "pop-title" }, "Filter notes"),
-      h("label", { class: "field" }, h("span", { class: "field-label" }, "Book of the Bible"), bible),
-      h("label", { class: "field" }, h("span", { class: "field-label" }, "Library book"), library),
-      h("label", { class: "field" }, h("span", { class: "field-label" }, "Attached to"), on));
-    openPopover(filterBtn, pop, { label: "Filter notes", className: "filter-pop" });
-  });
+  // The filter sidebar ----------------------------------------------------------------------------------
+
+  function drawFilterButton() {
+    const n = filterCount(filter);
+    filterBtn.querySelector(".filter-count")!.textContent = n ? String(n) : "";
+    filterBtn.classList.toggle("on", n > 0);
+    filterBtn.setAttribute("aria-label", countLabel(n));
+    filterBtn.title = countLabel(n);
+  }
+
+  function setFilter(f: NoteFilter) {
+    filter = f;
+    limit = PAGE;
+    drawSide();
+    void refresh();
+  }
+
+  function drawSide() {
+    filterSide.hidden = !sideOpen;
+    filterBtn.setAttribute("aria-expanded", String(sideOpen));
+    drawFilterButton();
+    if (!sideOpen) return;
+    const refocus = keepFocus(filterSide);
+    clear(filterSide,
+      sideHead("Filter notes", filterCount(filter) > 0, () => setFilter(NO_NOTE_FILTER), () => setSide(false)),
+      NOTE_GROUPS.map(({ id, label }) => group(id, label)),
+      h("p", { class: "hint side-foot" }, "Choose one in each list. The search box filters the text."));
+    refocus();
+  }
+
+  function group(id: NoteGroup, label: string): HTMLElement | null {
+    return sideGroup({
+      id, label, idPrefix: "notes", options: sideOptions(id, sources, filter), chosen: new Set(filter[id] ? [filter[id]] : []),
+      folded, expanded: expandedGroups, onToggle: (v, on) => setFilter(choose(filter, id, v, on)), redraw: drawSide,
+    });
+  }
+
+  function setSide(open: boolean) {
+    sideOpen = open;
+    savePref(FILTER_KEY, open);
+    drawSide();
+    if (!open) filterBtn.focus();
+  }
+
+  filterBtn.addEventListener("click", () => setSide(!sideOpen));
+  drawSide();
 
   async function loadSources() {
-    const s = await msg.attempt(() => run<Sources>("note.sources"));
+    const s = await msg.attempt(() => run<NoteSources>("note.sources"));
     if (!s) return;
-    fill(bible, [["", "Any book of the Bible"], ...s.bible_books.map((b): [string, string] => [b.name, `${b.name} (${b.count})`])]);
-    fill(library, [["", "Any library book"], ...s.library_books.map((b): [string, string] => [b.item_id, `${b.title} (${b.count})`])]);
+    sources = s;
+    drawSide();
   }
 
-  function fill(sel: HTMLSelectElement, options: [string, string][]) {
-    const keep = sel.value;
-    clear(sel, options.map(([v, l]) => h("option", { value: v }, l)));
-    sel.value = options.some(([v]) => v === keep) ? keep : "";
-  }
-
-  for (const c of [bible, library, on]) c.addEventListener("change", () => void refresh());
   query.addEventListener("input", () => {
     clearTimeout(timer);
     timer = window.setTimeout(() => void refresh(), 220);
