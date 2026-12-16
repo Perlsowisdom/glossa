@@ -88,7 +88,8 @@ export default [
     async run(t) {
       const { page } = t;
       await t.app.resize(1536, 816);
-      await t.settled();
+      // Its own start: John 3 in Study (the check before it, or a run that filters it out, must not matter).
+      await openBible(t, "#passage/John.3", "Study");
       const pass = page.locator(".grid-tab.on .grid-tab-pass:visible").first();
       await pass.waitFor({ timeout: 10000 });
       t.assert.equal(await page.locator(".grid-tab button button").count(), 0, "no button inside a button");
