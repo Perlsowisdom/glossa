@@ -15,6 +15,7 @@ import { loadPref, onPrefs, prefs, savePref, setPrefs } from "../state";
 import { onSync, syncNow } from "../syncstate";
 import { reportProblem } from "../problems";
 import { onRailTools } from "./railtools";
+import { overflowName, shortcut } from "./railwords";
 import { onUpdateReady, updateReady, updateSection } from "../updates";
 import { indicator } from "../syncwords";
 
@@ -79,6 +80,7 @@ export function rail(shell: HTMLElement, hooks: RailHooks) {
   let toolsSig = "";
   function paintTools() {
     toolsBox.hidden = !(tools.length > 0 && (place === "study" || place === "reader"));
+    paintMore();
     const sig = JSON.stringify(tools.map((t) => [t.id, t.label, t.group, t.icon, t.glyph, t.popup, t.keys, t.className]));
     for (const t of tools) if (toolEls.has(t.id)) toolEls.get(t.id)!.tool = t;
     if (sig === toolsSig) return;
@@ -116,6 +118,73 @@ export function rail(shell: HTMLElement, hooks: RailHooks) {
   { label: "Rail settings", side: side(), onClose: afterPopover }));
   const helpBtn = item("button", "help", "Help", { type: "button", "aria-haspopup": "dialog", "aria-expanded": "false" });
   helpBtn.addEventListener("click", () => togglePopover(helpBtn, () => helpContent(hooks), { label: "Help", side: side(), onClose: afterPopover }));
+
+  // Phone width: the dock has no room for the tools or Help, so one button holds them (style.css shows it there only).
+  // With tools it opens a menu of them and Help, with the same icons, labels and shortcuts; without, it is Help.
+  const moreBtn = item("button", "more", "Tools", { type: "button", class: "rail-item rail-more", "aria-haspopup": "menu", "aria-expanded": "false" });
+  const shownTools = () => (place === "study" || place === "reader" ? tools : []);
+  function paintMore() {
+    const n = overflowName(shownTools().length);
+    moreBtn.setAttribute("aria-label", n.name);
+    moreBtn.setAttribute("aria-haspopup", shownTools().length > 0 ? "menu" : "dialog");
+    moreBtn.querySelector(".rail-label")!.textContent = n.label;
+    moreBtn.replaceChild(icon(shownTools().length > 0 ? "more" : "help"), moreBtn.querySelector(".icon")!);
+  }
+  // In a phone's dock a popover opens above the dock, inside the window, not beside the button.
+  function aboveDock(el: HTMLElement | null) {
+    if (!el || side() !== "below") return;
+    const put = () => {
+      const r = moreBtn.getBoundingClientRect();
+      const vw = document.documentElement.clientWidth;
+      el.style.left = "8px"; // measured from the left edge, so the width isn't squeezed by the place beside the button
+      el.style.maxWidth = `${vw - 16}px`;
+      el.style.maxHeight = `${Math.max(120, r.top - 16)}px`;
+      el.style.overflowY = "auto";
+      el.style.left = `${Math.max(8, Math.min(r.left, vw - el.offsetWidth - 8))}px`;
+      el.style.top = `${Math.max(8, r.top - el.offsetHeight - 6)}px`;
+    };
+    put();
+    // A popover that grows after it opens (Help's update line) is placed again by popover.ts: put it back above the dock.
+    const watch = new MutationObserver(() => {
+      watch.disconnect();
+      put();
+      if (el.isConnected) watch.observe(el, { attributes: true, attributeFilter: ["style"] });
+    });
+    watch.observe(el, { attributes: true, attributeFilter: ["style"] });
+  }
+  const lastPopover = () => [...document.body.querySelectorAll<HTMLElement>(":scope > .popover")].pop() ?? null;
+  function openMore() {
+    const list = shownTools();
+    if (list.length === 0) {
+      togglePopover(moreBtn, () => helpContent(hooks), { label: "Help", side: "below", onClose: afterPopover });
+      aboveDock(lastPopover());
+      return;
+    }
+    const entry = (label: string, ic: Node, keys: string | undefined, go: () => void) => {
+      const b = h("button", { type: "button", class: "menu-item rail-more-item" },
+        ic, h("span", { class: "rail-more-label" }, label), keys ? h("kbd", {}, shortcut(keys)) : []);
+      if (keys) b.setAttribute("aria-keyshortcuts", keys);
+      b.addEventListener("click", go);
+      return b;
+    };
+    togglePopover(moreBtn, () => h("div", { class: "menu-list" },
+      list.map((t) => {
+        const ic = t.icon ? icon(t.icon) : h("span", { class: "rail-aa", "aria-hidden": "true" }, t.glyph ?? "");
+        return entry(t.label, ic, t.keys, () => {
+          closePopover();
+          t.run(moreBtn, afterPopover);
+          aboveDock(lastPopover());
+        });
+      }),
+      entry("Help", icon("help"), undefined, () => {
+        closePopover();
+        togglePopover(moreBtn, () => helpContent(hooks), { label: "Help", side: "below", onClose: afterPopover });
+        aboveDock(lastPopover());
+      })), { label: "Tools", side: "below", menu: true, onClose: afterPopover });
+    aboveDock(lastPopover());
+    lastPopover()?.querySelector<HTMLElement>("[role=menuitem]")?.focus();
+  }
+  moreBtn.addEventListener("click", openMore);
 
   // The small sync status: only there once sync is set up. It says how things stand and opens Settings → Sync.
   const syncBtn = item("a", "sync", "Sync", { href: "#settings/sync", class: "rail-item rail-sync", hidden: true });
@@ -172,7 +241,7 @@ export function rail(shell: HTMLElement, hooks: RailHooks) {
   menuBtn.hidden = !hooks.menu;
 
   const nav = h("nav", { class: "rail", "aria-label": "Places" },
-    h("div", { class: "rail-top" }, menuBtn, [...links.values()], toolsBox),
+    h("div", { class: "rail-top" }, menuBtn, [...links.values()], moreBtn, toolsBox),
     h("div", { class: "rail-bottom" }, updateBtn, syncBtn, settingsBtn, helpBtn));
   const edge = h("div", { class: "rail-edge", "aria-hidden": "true" });
   const reveal = h("button", { type: "button", class: "rail-reveal", "aria-label": "Show the rail", title: "Show the rail (Alt+0)" }, icon("rail"));

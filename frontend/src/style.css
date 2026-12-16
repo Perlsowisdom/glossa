@@ -116,6 +116,11 @@ main { grid-column: 2; grid-row: 1; overflow: auto; min-width: 0; min-height: 0;
 .rail-cap { display: none; font-size: .68rem; text-transform: uppercase; letter-spacing: .06em; color: var(--faint); padding: 2px 12px 0; }
 .shell[data-rail="expanded"] .rail-cap { display: block; }
 .rail-tool { min-height: 34px; }
+/* The overflow button for phone width (shell/rail.ts): there only, in the dock. */
+.rail-more { display: none; }
+.rail-more-item { text-align: left; }
+.rail-more-item .rail-aa { width: 16px; font-size: .95rem; }
+.rail-more-item .rail-more-label { flex: 1; }
 .rail-tool .icon { width: 19px; height: 19px; }
 .rail-aa { width: 20px; text-align: center; font-family: var(--reading); font-weight: 700; font-size: 1.02rem; flex: none; }
 .rail-label { white-space: nowrap; }
@@ -737,7 +742,9 @@ mark.hl { color: inherit; border-radius: 2px; }
   .rail, .shell.autohide .rail { grid-row: 2; grid-column: 1; position: static; transform: none; width: auto; flex-direction: row; justify-content: center;
     padding: 4px 8px; border-right: 0; border-top: 1px solid var(--line); box-shadow: none; }
   .rail-top { flex-direction: row; flex: 1; justify-content: space-around; }
-  .rail-top .rail-item[hidden]:not(.rail-grid) { display: flex !important; }
+  .rail-top .rail-item[hidden]:not(.rail-grid):not(.rail-more) { display: flex !important; }
+  .rail .rail-more { display: flex; }
+  .rail .rail-more[hidden] { display: none; }
   .rail-bottom { flex-direction: row; }
   .rail-bottom .rail-item:last-child, .rail-grid, .rail-tools { display: none !important; }
   .rail .rail-item, .shell[data-rail] .rail-item { flex-direction: column; justify-content: center; gap: 0; min-height: 48px; padding: 2px 8px; width: auto; font-size: .72rem; }
@@ -749,6 +756,16 @@ mark.hl { color: inherit; border-radius: 2px; }
   .view { padding: 12px 14px 32px; }
   .place-tabs { padding: 8px 14px 0; }
   .find input { width: 10rem; }
+}
+/* A phone, or a docked window of about 360 to 420 px: the dock's eight entries share the width, and a long name is cut short. */
+@media (max-width: 480px) {
+  .rail, .shell.autohide .rail { min-width: 0; padding: 4px 2px; gap: 0; }
+  .rail-top, .rail-bottom { min-width: 0; }
+  .rail-top { justify-content: stretch; }
+  .rail .rail-item, .shell[data-rail] .rail-item { flex: 1 1 0; min-width: 0; padding: 2px 1px; }
+  .rail .rail-item .rail-label { max-width: 100%; overflow: hidden; text-overflow: ellipsis; font-size: .66rem; }
+  .right-rail { padding: 4px 2px; }
+  .rrail-toggle { min-width: 0; padding: 2px 3px; }
 }
 @media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
 
