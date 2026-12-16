@@ -147,7 +147,7 @@ export default [
       await open(t, mods.find((m) => !m.interlinear && !m.tagged)?.id ?? "netfree", "#passage/Gen.1");
       let item = await paneMenuItem(page, "Interlinear");
       t.assert.equal(await item.isDisabled(), true);
-      t.assert.match(await item.textContent(), /needs one TAHOT or TAGNT/);
+      t.assert.match(await item.textContent(), /needs one Bible with Strong's numbers/);
       await page.keyboard.press("Escape");
 
       await open(t, "tahot", "#passage/Gen.1");
