@@ -12,6 +12,15 @@ export function otherSide(s: DockSide): DockSide {
 
 export const sideLabel = (s: DockSide): string => (s === "left" ? "Left edge" : "Right edge");
 
+// dockFailText is the one line shown when the window could not be docked (or put back); the window stays as it was.
+export function dockFailText(err: unknown, undocking = false): string {
+  const raw = (err instanceof Error ? err.message : typeof err === "string" ? err : "").trim().replace(/[.\s]+$/, "");
+  const what = undocking ? "Could not go back to the full window" : "Could not dock the window";
+  return raw ? `${what}: ${raw}.` : `${what}.`;
+}
+
+export const FULL_SCREEN_WHILE_DOCKED = "Go back to the full window first";
+
 export const STRIP_TITLE = "Glossa notes";
 
 export function swapLabel(s: DockSide): string {

@@ -12,10 +12,11 @@ import { SyncRunInfo, announceRuns } from "./syncaction";
 import { applyInstalledThemes } from "./themes";
 import { button, h } from "./dom";
 import { closePopover } from "./popover";
+import { flash } from "./listpicker";
 import { closeMarking } from "./marking";
 import { keepNativeMenuForWriting } from "./spellcheck";
 import { rail } from "./shell/rail";
-import { DockSide, otherSide } from "./shell/dockwords";
+import { DockSide, FULL_SCREEN_WHILE_DOCKED, dockFailText, otherSide } from "./shell/dockwords";
 import { DockStrip, dockStrip } from "./shell/dockstrip";
 import { openMenu } from "./shell/menu";
 import { rightRail } from "./shell/rightrail";
@@ -196,6 +197,11 @@ function boot(tries = 10) {
   });
 }
 
+// The window runtime's full-screen calls (the desktop app only).
+function wailsRuntime(): { WindowFullscreen?(): void; WindowUnfullscreen?(): void } | undefined {
+  return (window as unknown as { runtime?: { WindowFullscreen?(): void; WindowUnfullscreen?(): void } }).runtime;
+}
+
 function bootMain(app: HTMLElement) {
   const shell = h("div", { class: "shell" });
   theRail = rail(shell, {
@@ -205,6 +211,7 @@ function bootMain(app: HTMLElement) {
     menu: (anchor) => openMenu(anchor, {
       dock: bound()?.Dock ? (s) => void dock(s) : undefined,
       onTop: bound()?.SetOnTop ? { get: () => onTop, set: (on) => void setOnTop(on) } : undefined,
+      fullScreen: wailsRuntime()?.WindowFullscreen ? { get: () => fullScreen, set: (on) => void setFullScreen(on), blocked: docked ? FULL_SCREEN_WHILE_DOCKED : undefined } : undefined,
       print: () => views.get(viewKey(current))?.print?.(),
       report: () => (state.parsed ? () => openReport("passage", state.parsed!.osis) : null),
       settings: () => show("settings", true),
@@ -227,6 +234,25 @@ function bootMain(app: HTMLElement) {
   let docked: DockSide | null = null;
   let onTop = false;
   let onTopBefore = false;
+  // Full screen (F11, Menu > Full screen) uses the window runtime; leaving it brings back the earlier window. It is not
+  // offered while docked, and docking from full screen leaves full screen first.
+  let fullScreen = false;
+  async function setFullScreen(on: boolean) {
+    const rt = wailsRuntime();
+    if (!rt?.WindowFullscreen) return;
+    if (on && docked) {
+      flash(FULL_SCREEN_WHILE_DOCKED + ".");
+      return;
+    }
+    try {
+      if (on) rt.WindowFullscreen();
+      else rt.WindowUnfullscreen?.();
+      fullScreen = on;
+    } catch (err) {
+      console.error("full screen:", err);
+      flash("Could not change full screen.");
+    }
+  }
   async function setOnTop(on: boolean) {
     try {
       await bound()!.SetOnTop!(on);
@@ -244,10 +270,13 @@ function bootMain(app: HTMLElement) {
     const open = first ? activeDoc() : null;
     const openId = open?.kind === "note" ? open.id() : null;
     if (first) await flushOpenDocs();
+    if (fullScreen) await setFullScreen(false);
     try {
       await api.Dock(s);
     } catch (err) {
+      // The window is as it was (app/dock.go undoes what it started); say what failed.
       console.error("dock:", err);
+      flash(dockFailText(err));
       return;
     }
     closePopover();
@@ -274,6 +303,7 @@ function bootMain(app: HTMLElement) {
       await bound()?.Undock?.();
     } catch (err) {
       console.error("undock:", err);
+      flash(dockFailText(err, true));
     }
     onTop = onTopBefore;
     void reloadOpenDocs(ids.map((id) => ({ kind: "note", item_id: id })));
@@ -299,6 +329,13 @@ function bootMain(app: HTMLElement) {
       const taken = e.defaultPrevented; // a pane that can print has already printed
       e.preventDefault();
       if (!taken) views.get(viewKey(current))?.print?.();
+      return;
+    }
+    if (e.key === "F11" && !ctrl && !e.altKey && !e.shiftKey) {
+      if (wailsRuntime()?.WindowFullscreen) {
+        e.preventDefault();
+        void setFullScreen(!fullScreen);
+      }
       return;
     }
     if (e.key === "F6" && !ctrl && !e.altKey) {
