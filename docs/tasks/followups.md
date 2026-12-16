@@ -548,3 +548,7 @@ open was dropped, duplicates were merged, and the dates of the original notes ar
 - e2e: "T59: a Bible tab has a passage button…" (bibles.e2e.mjs) fails when run together with the book and newtab checks
   (`npm run e2e -- book newtab`), waiting for `.grid-tab.on .grid-tab-pass`; it passes on its own. Same failure on the code from
   before T97 (4c25228), so it is an older order dependence, not from T97–T102.
+- T113 (15 December 2026): the T59 order failure was the e2e filter matching row text ("opens the books") and so running T59
+  without T47 before it; T59 now opens John 3 itself. In the agent's after-run (`npm run e2e -- book newtab`, machine loaded by four
+  other agents), T77 ("a restart brings the New tab page back…") and the Plugins "Forget button goes once nothing is allowed" check
+  failed; they passed in the run before the change, which touched only bibles.e2e.mjs. Probably load; check in the next full e2e run.
