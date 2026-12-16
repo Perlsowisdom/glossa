@@ -2173,6 +2173,20 @@ button.link.danger-link { color: var(--bad); }
 .il-strongs, .il-morph { font-size: .68em; color: var(--muted); font-variant-numeric: tabular-nums; }
 .il-lemma { color: var(--muted); font-family: var(--reading); font-size: .95em; }
 .il-no-translit .il-translit, .il-no-gloss .il-gloss, .il-no-strongs .il-strongs, .il-no-morph .il-morph, .il-no-lemma .il-lemma { display: none; }
+/* Reverse interlinear (ADR 0022, T108): an English Bible; each tagged word is a stack with the English on top (its only real text) and under it a
+   cell for each original, in the order of the original verse's Hebrew or Greek. A Hebrew cell and its lines run right to left. */
+.il-rev-stack { align-items: flex-start; text-align: start; max-width: none; margin: 0 .15em .55em; }
+.il-eng { font-size: 1em; line-height: 1.5; white-space: nowrap; }
+.il-cells { display: flex; gap: .7em; align-items: flex-start; }
+.il-cell { display: flex; flex-direction: column; align-items: flex-start; min-width: 1.5em; }
+.il-cell[dir="rtl"] { align-items: flex-end; }
+.il-original { font-family: var(--reading); font-size: 1.1em; line-height: 1.45; }
+.il-original::after { content: attr(data-order); font-family: system-ui, sans-serif; font-size: .6em; vertical-align: sub; margin-inline-start: .15em; color: var(--muted); }
+.il-no-order .il-original::after { display: none; }
+.il-no-original .il-original { display: none; }
+.il-blank { cursor: default; }
+.il-blank:hover { background: none; }
+.il-tagged { margin: 0 0 8px; }
 
 /* The New tab page (document/newtab.ts) and the + menu's items, which share one list (newtabwords.ts). */
 .menu-list button.newtab-menu-item { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; }

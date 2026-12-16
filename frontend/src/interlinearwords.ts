@@ -2,6 +2,7 @@
 // right-to-left rule, the lines a person has chosen, and when a module needs reinstalling to have them.
 // document/interlinear.ts draws the stacks.
 
+import type { ReverseOriginal } from "./api";
 import { MarkupNode, parseMarkup } from "./markupwords";
 
 // A Part is one piece of a Hebrew word split at its prefixes and suffixes ("in/ beginning").
@@ -93,6 +94,65 @@ export function runOf(markup: string, edition: Edition = "na"): RunItem[] {
   return out;
 }
 
+// ---- Reverse interlinear: an English Bible with the original under each tagged word ------------------------------
+
+// A ReverseItem is a word of the English verse, or the text between words. A word with Strong's numbers is tagged and has
+// originals (what bible.reverse gave, or just its numbers); the others are drawn as blanks, so the lines of every stack align.
+export type ReverseItem =
+  | { kind: "text"; text: string }
+  | { kind: "word"; text: string; strongs: string[]; originals: ReverseOriginal[]; tagged: boolean };
+
+// reverseRunOf reads an English verse's markup as words and the spaces between them. A <w> element is one word (it may be
+// several English words, "In the beginning"); the index it is looked up by counts every <w> outside notes and headings, in order,
+// as bible.reverse counts them. Untagged text is split into words, so each keeps its place in the rows.
+export function reverseRunOf(markup: string, data: Map<number, ReverseOriginal[]>): ReverseItem[] {
+  const out: ReverseItem[] = [];
+  let index = 0;
+  const own = (m: MarkupNode): string => (m.tag === "" ? m.text : m.children.map(own).join(""));
+  const blanks = (t: string) => {
+    for (const part of t.split(/(\s+)/)) {
+      if (!part) continue;
+      // Spaces and bare punctuation stay plain text (a stack of its own would leave a gap before the comma).
+      if (/^\s+$/.test(part) || !/[\p{L}\p{N}]/u.test(part)) out.push({ kind: "text", text: part });
+      else out.push({ kind: "word", text: part, strongs: [], originals: [], tagged: false });
+    }
+  };
+  const walk = (nodes: MarkupNode[]) => {
+    for (const n of nodes) {
+      if (n.tag === "") blanks(n.text);
+      else if (SKIP.has(n.tag) || n.tag === "y") continue;
+      else if (n.tag === "w") {
+        const i = index++;
+        const t = own(n);
+        const core = t.trim();
+        const strongs = strongsOf(n.attrs.s);
+        if (!core) {
+          if (t) out.push({ kind: "text", text: t });
+          continue;
+        }
+        const lead = t.slice(0, t.indexOf(core)), trail = t.slice(t.indexOf(core) + core.length);
+        if (lead) out.push({ kind: "text", text: lead });
+        if (strongs.length === 0) out.push({ kind: "word", text: core, strongs, originals: [], tagged: false });
+        else out.push({ kind: "word", text: core, strongs, originals: data.get(i) ?? strongs.map((strong) => ({ strong })), tagged: true });
+        if (trail) out.push({ kind: "text", text: trail });
+      } else walk(n.children);
+    }
+  };
+  walk(parseMarkup(markup));
+  return out;
+}
+
+// scriptOf is the language of an original word, from the number it answers to.
+export function scriptOf(o: ReverseOriginal): "he" | "grc" | "" {
+  return o.strong.startsWith("H") ? "he" : o.strong.startsWith("G") ? "grc" : "";
+}
+
+// reverseLabel is what hovering an English word shows and a screen reader says: the word, then each original with what is known of it.
+export function reverseLabel(text: string, originals: ReverseOriginal[]): string {
+  const lines = originals.map((o) => [o.text, o.translit, o.strong, o.morph, o.gloss ? `“${o.gloss}”` : "", o.order ? `(word ${o.order})` : ""].filter(Boolean).join(" · "));
+  return [text, ...lines].join("\n");
+}
+
 export function stacksOf(markup: string, edition: Edition = "na"): Stack[] {
   return runOf(markup, edition).flatMap((i) => (i.kind === "stack" ? [i.stack] : []));
 }
@@ -120,18 +180,36 @@ export function verseDirection(lang: string | undefined, stacks: Stack[]): "rtl"
 
 // ---- Lines --------------------------------------------------------------------------------------------------
 
-export const LINE_KEYS = ["translit", "gloss", "strongs", "morph", "lemma"] as const;
+export const LINE_KEYS = ["original", "order", "translit", "gloss", "strongs", "morph", "lemma"] as const;
 export type LineKey = (typeof LINE_KEYS)[number];
 export type Lines = Record<LineKey, boolean>;
 
+// Two kinds of interlinear: the original text with the English under it ("original": a STEPBible Hebrew or Greek module), and
+// an English Bible with the original under each tagged word ("reverse": a Bible with Strong's numbers, bible.reverse).
+export type ILKind = "original" | "reverse";
+
 export const LINE_LABELS: Record<LineKey, string> = {
-  translit: "Transliteration", gloss: "English", strongs: "Strong's", morph: "Grammar", lemma: "Lemma",
+  original: "Original", order: "Word order", translit: "Transliteration", gloss: "English", strongs: "Strong's", morph: "Grammar", lemma: "Lemma",
 };
 
-// The original script is always shown. In the Reader a stack is the original and its English; in a Study pane it
-// has all the main lines (the transliteration too). Strong's number, grammar and lemma are for the person to turn on.
-export function defaultLines(mode: "read" | "study"): Lines {
-  return { translit: mode === "study", gloss: true, strongs: false, morph: false, lemma: false };
+// lineKeys are the lines that make sense for the kind in view, in the order the bar offers them. The original script of a
+// STEPBible text is always shown; a reverse interlinear's original is a line like the others, and its order number is its own.
+export function lineKeys(kind: ILKind): LineKey[] {
+  return kind === "reverse"
+    ? ["original", "order", "translit", "lemma", "strongs", "morph", "gloss"]
+    : ["translit", "gloss", "strongs", "morph", "lemma"];
+}
+
+// lineLabel names a line: in a reverse interlinear the gloss is the original word's, as the English is already on top.
+export function lineLabel(key: LineKey, kind: ILKind): string {
+  return kind === "reverse" && key === "gloss" ? "Gloss" : LINE_LABELS[key];
+}
+
+// The original script is always shown in a STEPBible text. In the Reader a stack is the original and its English; in a Study pane
+// it has all the main lines (the transliteration too). Strong's number, grammar and lemma are for the person to turn on. In a
+// reverse interlinear the English is on top already, so the original and its order number are what shows, and the transliteration in Study.
+export function defaultLines(mode: "read" | "study", kind: ILKind = "original"): Lines {
+  return { original: true, order: true, translit: mode === "study", gloss: kind === "original", strongs: false, morph: false, lemma: false };
 }
 
 // savedLines reads the lines kept on this device; null when the person has not chosen yet.
@@ -148,8 +226,8 @@ export function savedLines(json: string | null | undefined): Lines | null {
 }
 
 // linesFor is what a pane shows: the chosen lines (the same in the Reader and in Study once chosen), or its mode's default.
-export function linesFor(saved: Lines | null, mode: "read" | "study"): Lines {
-  return saved ?? defaultLines(mode);
+export function linesFor(saved: Lines | null, mode: "read" | "study", kind: ILKind = "original"): Lines {
+  return saved ?? defaultLines(mode, kind);
 }
 
 // withLine turns one line on or off. The result is the whole choice, to be kept and shared by both modes.
@@ -185,16 +263,29 @@ export function readingDiffers(markup: string): boolean {
 
 export interface ILModule {
   id: string;
+  name?: string;
   source?: string;
   interlinear?: string;
   editions?: string;
+  tagged?: boolean;
 }
 
-// canInterlinear says why interlinear is not on offer for the Bibles shown ("" when it is): it needs one Bible whose
-// words carry the original, which today is the STEPBible Hebrew and Greek texts.
+// kindOf says which interlinear a Bible can show: its own original words (a STEPBible text), or the originals under its
+// English words (a Bible with Strong's numbers). "" for any other Bible.
+export function kindOf(m: ILModule | undefined): ILKind | "" {
+  return m?.interlinear ? "original" : m?.tagged ? "reverse" : "";
+}
+
+// whyNot says why interlinear is not on offer for the Bibles shown ("" when it is): it needs one Bible whose words carry the
+// original (the STEPBible Hebrew and Greek texts) or Strong's numbers (any tagged Bible).
 export function whyNot(modules: ILModule[]): string {
   if (modules.length !== 1) return "Show one Bible to use interlinear";
-  return modules[0].interlinear ? "" : "Interlinear needs the Hebrew (TAHOT) or Greek (TAGNT) text from Library → Get Bibles";
+  return kindOf(modules[0]) ? "" : "Interlinear needs a Bible with Strong's numbers, or the Hebrew (TAHOT) or Greek (TAGNT) text from Library → Get Bibles";
+}
+
+// taggedBibles lists the installed Bibles that can be shown as a reverse interlinear.
+export function taggedBibles<T extends ILModule>(mods: T[]): T[] {
+  return mods.filter((m) => m.tagged);
 }
 
 // The STEPBible texts that carry the original words, by their item name in the catalogue.

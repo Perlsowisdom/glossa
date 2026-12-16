@@ -4,7 +4,7 @@
 // looked up on Alt+click (lookup.ts). Words look like plain text unless Settings → Reading →
 // "Show tagged words" is on.
 
-import { Highlight, Message, Module, Ref, run } from "../api";
+import { Highlight, Message, Module, Ref, ReverseOriginal, ReverseResult, run } from "../api";
 import { biblesChanged, onBibles } from "../bibles";
 import { bibleBooks as bibleTypedBooks, bookRows, openAt } from "../biblebooks";
 import { farFrom, neighbourIn, readingAt } from "../biblescrollwords";
@@ -28,10 +28,10 @@ import { searchFor } from "../views/search";
 import { sidebar } from "../views/sidebar";
 import { attachContextMenu, selectedIn } from "./contextmenu";
 import { chapterGrid, contentsPopover } from "./contentspop";
-import { LINES_EVENT, chosenEdition, chosenLines, keepEdition, keepLines, runNodes, showLines } from "./interlinear";
+import { LINES_EVENT, chosenEdition, chosenLines, keepEdition, keepLines, reverseNodes, runNodes, showLines } from "./interlinear";
 import {
-  EDITION_LABELS, Edition, LINE_KEYS, LINE_LABELS, LineKey, ORIGINALS, OriginalItem, editionFor, lineAvailable, linesFor, missingOriginals, originalFor, readingDiffers, reinstallParams,
-  scriptLang, spokenGloss, whyNot, withLine,
+  EDITION_LABELS, Edition, ILKind, LineKey, ORIGINALS, OriginalItem, editionFor, kindOf, lineAvailable, lineKeys, lineLabel, linesFor, missingOriginals, originalFor, readingDiffers,
+  reinstallParams, scriptLang, spokenGloss, taggedBibles, whyNot, withLine,
 } from "../interlinearwords";
 import { DocHost, DocView, bibleBooks, bibleModules } from "./view";
 import { SpeechSource, SpeechUnit, speaking, speechRedrawn, stopIf, textOfElement } from "../readaloud";
@@ -176,6 +176,11 @@ export function bibleDoc(host: DocHost): DocView {
     await loadHighlights([whole && chapter ? chapter.ref : p.osis]);
     const r = await msg.attempt(() => run<{ ref: string; columns: Column[] }>("bible.parallel", { modules: ids, ref: expanded && chapter ? chapter.ref : p.osis, markup: true }));
     if (!r || n !== seq || !alive) return;
+    reverseData.clear();
+    if (ids.length === 1) {
+      await fetchReverse(ids[0], expanded && chapter ? chapter.ref : p.osis);
+      if (n !== seq || !alive) return;
+    }
     const fresh = p.display !== drawnFor;
     drawnFor = p.display;
     if (ids.length === 1) renderSingle(r.columns[0], whole);
@@ -331,7 +336,7 @@ export function bibleDoc(host: DocHost): DocView {
 
   // interlinearVerseEl is a verse as word stacks: the verse's run takes the direction of the original (dir), so
   // Hebrew stacks start at the right and wrap leftward, while the lines inside a stack stay left to right.
-  function interlinearVerseEl(v: Verse, module: string, lang: string, edition: Edition) {
+  function interlinearVerseEl(v: Verse, module: string, lang: string, edition: Edition, kind: ILKind) {
     const n = verseParts(v.id).verse;
     const end = v.end && v.end !== v.id ? `–${verseParts(v.end).verse}` : "";
     const base = v.base_id || v.id;
@@ -345,6 +350,11 @@ export function bibleDoc(host: DocHost): DocView {
       e.dataTransfer.setData("text/plain", v.ref);
       e.dataTransfer.effectAllowed = "copy";
     });
+    if (kind === "reverse") {
+      // An English verse: it stays left to right, and the English words are its only text.
+      return h("div", { class: "verse il-verse il-rev", "data-verse": v.id, "data-base": base, dir: "ltr", lang: lang || null },
+        num, " ", verseText(base, module, reverseNodes(v.markup ?? "", reverseData.get(module + ":" + v.id) ?? new Map())), " ");
+    }
     const words = runNodes(v.markup ?? "", lang, edition);
     // The stored text is the Nestle-Aland one: where the SBL reading differs, exact-word highlights would count other characters.
     const differs = edition === "sbl" && readingDiffers(v.markup ?? "");
@@ -353,7 +363,18 @@ export function bibleDoc(host: DocHost): DocView {
   }
 
   // The lines shown now: the person's choice, or the default of this pane's mode (Reader or Study).
-  const currentLines = () => linesFor(chosenLines(), host.mode());
+  const ilKind = (): ILKind => kindOf(ilModules()[0]) || "original";
+  const currentLines = () => linesFor(chosenLines(), host.mode(), ilKind());
+  // The originals behind each tagged English word of the verses drawn (bible.reverse), by module and verse, then by the word's index.
+  const reverseData = new Map<string, Map<number, ReverseOriginal[]>>();
+  let shownKind: ILKind = "original";
+  // fetchReverse asks for the originals of a passage of the Bible shown. A failure is not fatal: the words show their numbers.
+  async function fetchReverse(module: string, ref: string) {
+    if (!(ilActive() && ilKind() === "reverse")) return;
+    const r = await run<ReverseResult>("bible.reverse", { module, ref }).catch(() => null);
+    if (!r) return;
+    for (const v of r.verses) reverseData.set(module + ":" + v.id, new Map(v.words.map((w) => [w.index, w.originals])));
+  }
   const ilModules = () => chosen().map((id) => modules.find((m) => m.id === id)).filter((m): m is Module => !!m);
   const ilWhyNot = () => whyNot(ilModules());
   const ilActive = () => host.tab().interlinear === true && ilWhyNot() === "";
@@ -369,13 +390,17 @@ export function bibleDoc(host: DocHost): DocView {
     ilBar.hidden = !ilActive();
     if (ilBar.hidden || !m) return void clear(ilBar);
     const lines = currentLines();
+    const kind = ilKind();
     const set = (k: LineKey, on: boolean) => keepLines(withLine(currentLines(), k, on));
-    const opts = LINE_KEYS.map((k) => {
-      const input = h("input", { type: "checkbox", checked: lines[k] && lineAvailable(k, m.interlinear), disabled: !lineAvailable(k, m.interlinear), "data-line": k });
+    // Only the lines that make sense for the kind in view: a reverse interlinear's lines are the original's; a STEPBible text's, the English's.
+    const opts = lineKeys(kind).map((k) => {
+      const ok = kind === "reverse" || lineAvailable(k, m.interlinear);
+      const input = h("input", { type: "checkbox", checked: lines[k] && ok, disabled: !ok, "data-line": k });
       input.addEventListener("change", () => set(k, input.checked));
-      return h("label", { class: "il-opt" }, input, " ", LINE_LABELS[k]);
+      return h("label", { class: "il-opt" }, input, " ", lineLabel(k, kind));
     });
-    const re = reinstallParams(m);
+    const re = kind === "original" ? reinstallParams(m) : null;
+    const none = kind === "reverse" && !hasOriginal(m);
     // Which words a Greek text shows. Only a text that records the SBL edition offers the choice.
     const edition = currentEdition(m);
     const readings = m.editions === "ready" ? h("span", { class: "il-opts il-editions", role: "radiogroup", "aria-label": "Greek words" },
@@ -395,7 +420,9 @@ export function bibleDoc(host: DocHost): DocView {
           : "This copy of the Greek text was installed before the SBL edition was recorded, so only the Nestle-Aland text is offered. ",
         button(reinstalling ? "Reinstalling…" : m.interlinear === "old" ? "Reinstall to get interlinear lines" : "Reinstall to choose the SBL edition",
           () => void reinstall(m.id), { class: "il-reinstall", disabled: reinstalling }),
-        " It downloads the text again from STEPBible.") : null);
+        " It downloads the text again from STEPBible.") : null,
+      none ? h("p", { class: "il-old", role: "status" }, "No Hebrew or Greek text is installed for this book, so the original words come from a Strong's dictionary, with no word order or grammar. ",
+        button("Get the Hebrew and Greek for word order and grammar", () => showOffer(testamentHere(), true), { class: "il-reverse-get" })) : null);
   }
 
   async function reinstall(id: string) {
@@ -425,20 +452,29 @@ export function bibleDoc(host: DocHost): DocView {
   // when that is installed, and when it is not, says so in one line and offers to get it from STEPBible.
 
   const OT_BOOKS = 39; // book numbers up to Malachi (helpers.ts verseParts)
+  // bookHere is the book of the passage, and which testament it is in.
+  function bookHere() {
+    const at = parsed ? verseParts(parsed.start).book : 0;
+    return { at, osis: books.find((b) => b.number === at)?.osis ?? "", testament: (at <= OT_BOOKS ? "old" : "new") as "old" | "new" };
+  }
+  function testamentHere() { return bookHere().testament; }
+  // The Hebrew or Greek text installed for the book of this passage, or null.
+  function originalHere() { const b = bookHere(); return b.at > 0 ? originalFor(modules, b.osis, b.testament) : null; }
+  function hasOriginal(_m: Module) { return originalHere() !== null; }
+
   function askInterlinear() {
     if (host.tab().interlinear === true || ilWhyNot() === "") {
       closeOffer();
       return setInterlinear(host.tab().interlinear !== true);
     }
     if (!offer.hidden) return closeOffer();
-    const at = parsed ? verseParts(parsed.start).book : 0;
-    const book = books.find((b) => b.number === at)?.osis ?? "";
-    const id = at > 0 ? originalFor(modules, book, at <= OT_BOOKS ? "old" : "new") : null;
-    if (id) return useOriginal(id);
-    showOffer(at > 0 && at <= OT_BOOKS ? "old" : "new");
+    const id = originalHere();
+    // A Bible with no Strong's numbers: with none to switch to, the Hebrew or Greek text opens at once when it is installed.
+    if (id && taggedBibles(modules).length === 0) return useOriginal(id);
+    showOffer(testamentHere());
   }
 
-  // useOriginal shows this passage in the Hebrew or Greek text, in interlinear.
+  // useOriginal shows this passage in another Bible (the Hebrew or Greek text, or a Bible with Strong's numbers), in interlinear.
   function useOriginal(id: string) {
     closeOffer();
     host.update({ modules: [id], interlinear: true });
@@ -451,25 +487,38 @@ export function bibleDoc(host: DocHost): DocView {
     clear(offer);
   }
 
-  // showOffer says what is missing and offers the STEPBible texts that are not installed.
-  function showOffer(testament: "old" | "new") {
+  // showOffer says what is missing and offers what to do. On a Bible without Strong's numbers: the Bibles that have them, to switch to,
+  // and the STEPBible texts (opened when installed, else offered). With stay, the Bible read is a tagged one and only the texts that give
+  // word order and grammar are offered, and it stays the Bible read once they are installed.
+  function showOffer(testament: "old" | "new", stay = false) {
     const missing = missingOriginals(modules);
     const here = ORIGINALS.find((o) => o.testament === testament)!;
     const items = missing.length ? missing : [here.item];
     const what = items.length === ORIGINALS.length ? "Hebrew and Greek" : ORIGINALS.find((o) => o.item === items[0])!.what;
-    const why = modules.some((m) => m.interlinear) && !missing.includes(here.item)
-      ? `Interlinear needs a ${here.what} text with the original words, and none installed has this book.`
-      : items.length === ORIGINALS.length ? "Interlinear shows the Hebrew or Greek words with the English under each, and it needs the STEPBible texts, which are not installed."
-        : `Interlinear for this passage needs the ${here.what} text from STEPBible, which is not installed.`;
+    const installed = originalHere();
+    const tagged = stay ? [] : taggedBibles(modules);
+    const current = stay ? undefined : ilModules()[0];
+    const lead = current ? `${current.name} has no Strong's numbers, so it cannot show the original words under its English. ` : "";
+    const why = stay ? `Word order and grammar come from the STEPBible Hebrew and Greek texts, and none installed has this book.`
+      : modules.some((m) => m.interlinear) && !missing.includes(here.item)
+        ? `Interlinear needs a ${here.what} text with the original words, and none installed has this book.`
+        : items.length === ORIGINALS.length ? "Interlinear shows the Hebrew or Greek words with the English under each, and it needs the STEPBible texts, which are not installed."
+          : `Interlinear for this passage needs the ${here.what} text from STEPBible, which is not installed.`;
     const dialog = h("div", { class: "il-offer-dialog" });
     const cell = h("div", { class: "il-offer-cell", "aria-live": "polite" });
-    const get = button(`Get the ${what} interlinear data (STEPBible, CC BY 4.0)`, () => void getOriginals(items, get, dialog, cell), { class: "primary il-get" });
+    const get = button(stay ? "Get the Hebrew and Greek for word order and grammar (STEPBible, CC BY 4.0)" : `Get the ${what} interlinear data (STEPBible, CC BY 4.0)`,
+      () => void getOriginals(items, get, dialog, cell, stay), { class: "primary il-get" });
+    const pick = tagged.length ? h("div", { class: "row il-tagged" },
+      tagged.map((m) => button(`Read ${m.abbreviation || m.name}`, () => useOriginal(m.id), { class: "il-tagged-pick", "data-m": m.id, title: `${m.name}: its words carry Strong's numbers` }))) : null;
+    const open = installed && !stay ? button(`Show the ${here.what} text instead`, () => useOriginal(installed), { class: "il-use-original" }) : null;
     clear(offer,
-      h("p", { class: "il-offer-line", role: "status" }, why),
-      h("div", { class: "row" }, get, button("Not now", closeOffer, { class: "il-offer-close" })),
+      h("p", { class: "il-offer-line", role: "status" }, lead, tagged.length ? "Switch to a Bible that has them:" : why),
+      pick,
+      tagged.length && !installed ? h("p", { class: "il-offer-line" }, why) : null,
+      h("div", { class: "row" }, installed && !stay ? open : get, button("Not now", closeOffer, { class: "il-offer-close" })),
       dialog, cell);
     offer.hidden = false;
-    get.focus();
+    (tagged.length ? offer.querySelector<HTMLElement>(".il-tagged-pick") ?? get : installed && !stay ? open ?? get : get).focus();
   }
 
   // installOne runs the Get Bibles install flow for one text: it shows the size and licence, and downloads only after the
@@ -498,7 +547,7 @@ export function bibleDoc(host: DocHost): DocView {
     });
   }
 
-  async function getOriginals(items: OriginalItem[], get: HTMLButtonElement, dialog: HTMLElement, cell: HTMLElement) {
+  async function getOriginals(items: OriginalItem[], get: HTMLButtonElement, dialog: HTMLElement, cell: HTMLElement, stay = false) {
     get.disabled = true;
     for (const item of items) {
       if (!alive || !(await installOne(item, dialog, cell))) {
@@ -508,9 +557,9 @@ export function bibleDoc(host: DocHost): DocView {
     }
     if (!alive) return;
     modules = await biblesChanged();
-    const at = parsed ? verseParts(parsed.start).book : 0;
-    const id = originalFor(modules, books.find((b) => b.number === at)?.osis ?? "", at <= OT_BOOKS ? "old" : "new");
+    const id = originalHere();
     closeOffer();
+    if (stay) return void read(host.ref()); // a tagged Bible stays the one read; the original words now have order and grammar
     if (id) useOriginal(id);
     else msg.ok("Installed. Open a Bible book it covers to read it in interlinear.");
   }
@@ -534,7 +583,7 @@ export function bibleDoc(host: DocHost): DocView {
     const m = modules.find((x) => x.id === c.module);
     const il = ilActive();
     return h("section", { class: "bible-chunk", "data-start": span.start, "data-end": span.end, "data-display": span.display, "data-osis": span.osis },
-      c.verses.map((v) => [heading(v, last), il ? interlinearVerseEl(v, c.module, m?.language ?? "", shownEdition) : verseEl(v, c.module)]));
+      c.verses.map((v) => [heading(v, last), il ? interlinearVerseEl(v, c.module, m?.language ?? "", shownEdition, shownKind) : verseEl(v, c.module)]));
   }
 
   const chunkList = () => (chunksEl ? [...chunksEl.children] as HTMLElement[] : []);
@@ -547,6 +596,7 @@ export function bibleDoc(host: DocHost): DocView {
   function renderSingle(c: Column, whole: boolean) {
     const m = modules.find((x) => x.id === c.module);
     const il = ilActive();
+    shownKind = ilKind();
     shownEdition = currentEdition(m);
     text.classList.toggle("il", il);
     const span = whole && chapter
@@ -664,6 +714,7 @@ export function bibleDoc(host: DocHost): DocView {
     const p = await run<Ref>("verse.parse", { ref });
     const r = await run<{ columns: Column[] }>("bible.parallel", { modules: [mod], ref: p.osis, markup: true });
     const marks = await run<Highlight[]>("highlight.list", { ref: p.osis, on: "verses" }).catch(() => [] as Highlight[]);
+    await fetchReverse(mod, p.osis);
     if (mine !== seq || !alive || !scrolling || !chunksEl || !edge.isConnected) return false;
     const c = r.columns[0];
     if (!c || c.verses.length === 0) return !(ends[key] = true);
@@ -744,7 +795,7 @@ export function bibleDoc(host: DocHost): DocView {
     el,
     label: "this chapter",
     // In interlinear mode the English line is read, in English; the original words are not.
-    lang: () => (ilActive() ? "en" : modules.find((m) => m.id === chosen()[0])?.language ?? ""),
+    lang: () => (ilActive() && ilKind() === "original" ? "en" : modules.find((m) => m.id === chosen()[0])?.language ?? ""),
     units() {
       const out: SpeechUnit[] = [];
       for (const e of text.querySelectorAll<HTMLElement>("h3.chapter, .verse, tr[data-base]")) {
@@ -754,7 +805,7 @@ export function bibleDoc(host: DocHost): DocView {
           continue;
         }
         const vt = e.querySelector(".vt");
-        const t = vt ? (e.classList.contains("il-verse") ? glossOf(vt) : textOfElement(vt)) : "";
+        const t = vt ? (e.classList.contains("il-verse") && !e.classList.contains("il-rev") ? glossOf(vt) : textOfElement(vt)) : "";
         if (t) out.push({ el: e, key: Number(e.dataset.base), kind: "verse", text: t });
       }
       return out;

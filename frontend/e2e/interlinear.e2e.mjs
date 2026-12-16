@@ -77,7 +77,9 @@ export default [
       const mods = await t.app.run("bible.modules");
       t.assert.equal(mods.some((m) => m.interlinear), false, "this check needs a library without the STEPBible texts");
       await t.app.resize(1536, 816);
-      await open(t, mods[0].id, "#passage/John.1");
+      // T108: a Bible with Strong's numbers (engnet here) now has interlinear of its own, so the check uses one without.
+      const plainId = mods.find((m) => !m.tagged && !m.interlinear).id;
+      await open(t, plainId, "#passage/John.1");
       const btn = () => page.locator(".grid-tab.on .grid-tab-il:visible").first();
       t.assert.equal(await btn().getAttribute("aria-pressed"), "false");
       t.assert.match(await btn().getAttribute("title"), /Interlinear.*\(Alt\+I\)/, "the button says what it is and its key");
@@ -94,10 +96,12 @@ export default [
       await btn().click();
       const offer = page.locator(".il-offer:visible");
       await offer.waitFor({ timeout: 5000 });
-      t.assert.match(await offer.locator(".il-offer-line").textContent(), /needs the STEPBible texts, which are not installed/);
+      t.assert.match((await offer.locator(".il-offer-line").allTextContents()).join(" "), /needs the STEPBible texts, which are not installed/);
+      t.assert.match(await offer.locator(".il-offer-line").first().textContent(), /has no Strong's numbers/);
+      t.assert.ok(await offer.locator(".il-tagged-pick").count() > 0, "the installed Bibles with Strong's numbers are listed");
+      t.assert.ok(await page.evaluate(() => document.activeElement?.classList.contains("il-tagged-pick")), "the offer has the keyboard");
       const get = offer.locator(".il-get");
       t.assert.equal((await get.textContent()).trim(), "Get the Hebrew and Greek interlinear data (STEPBible, CC BY 4.0)");
-      t.assert.ok(await page.evaluate(() => document.activeElement?.classList.contains("il-get")), "the offer has the keyboard");
       await t.shot();
       // The offer goes to the install flow of Get Bibles, which asks for the size and licence first.
       await get.click();
@@ -138,7 +142,7 @@ export default [
       t.assert.equal(by.engnet ?? by.netfree ?? "", "", "an ordinary Bible has no interlinear");
 
       // A Bible without the original: the menu item is there and says what it needs.
-      await open(t, mods.find((m) => !m.interlinear)?.id ?? "netfree", "#passage/Gen.1");
+      await open(t, mods.find((m) => !m.interlinear && !m.tagged)?.id ?? "netfree", "#passage/Gen.1");
       let item = await paneMenuItem(page, "Interlinear");
       t.assert.equal(await item.isDisabled(), true);
       t.assert.match(await item.textContent(), /needs one TAHOT or TAGNT/);
@@ -467,7 +471,7 @@ export default [
       const { page } = t.app;
       writeModules(t);
       const mods = await t.app.run("bible.modules");
-      const plain = mods.find((m) => !m.interlinear && !["tahot", "tagnt", "stepold"].includes(m.id)).id;
+      const plain = mods.find((m) => !m.interlinear && !m.tagged && !["tahot", "tagnt", "stepold"].includes(m.id)).id;
       await t.app.resize(1536, 816);
       await open(t, "tahot", "#passage/Gen.1", "Study");
       const btn = () => page.locator(".grid-tab.on .grid-tab-il:visible").first();
@@ -506,6 +510,8 @@ export default [
       await t.app.resize(1536, 816);
       await open(t, plain, "#passage/John.1", "Study");
       await btn().click();
+      // T108: with Bibles that have Strong's numbers installed, the button lists them beside the original text.
+      await page.locator(".il-offer:visible .il-use-original").click();
       await page.locator(`.doc-bible .il-verse:visible`).first().waitFor({ timeout: 10000 });
       const seen = await page.evaluate(() => [...document.querySelectorAll(".doc-bible .vt")].map((e) => e.dataset.module + "@" + !!e.offsetParent));
       t.assert.equal(await page.locator(`.doc-bible .vt[data-module="tagnt"]:visible`).count() > 0, true, "the Greek text is the one shown: " + seen.join(","));
@@ -513,6 +519,7 @@ export default [
       t.assert.equal(await btn().getAttribute("aria-pressed"), "true");
       await open(t, plain, "#passage/Gen.1", "Study");
       await btn().click();
+      await page.locator(".il-offer:visible .il-use-original").click();
       await page.locator('.doc-bible .il-verse:visible').first().waitFor({ timeout: 10000 });
       t.assert.equal(await page.locator('.doc-bible .vt[data-module="tahot"]:visible').count() > 0, true, "the Hebrew text for the Old Testament");
       // Choosing an ordinary Bible again takes the tab out of interlinear.

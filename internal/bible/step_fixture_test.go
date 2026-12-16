@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/Perlsowisdom/glossa/internal/licence"
+	"github.com/Perlsowisdom/glossa/internal/verse"
 )
 
 // TestWriteSTEPFixture builds the small modules the interlinear e2e file (frontend/e2e/interlinear.e2e.mjs) opens, from
@@ -39,6 +40,27 @@ func TestWriteSTEPFixture(t *testing.T) {
 	}
 	install("tahot", "Hebrew Old Testament (test fixture)", "TAHOT", "hbo", "TAHOT", fixtureHebrew())
 	install("tagnt", "Greek New Testament (test fixture)", "TAGNT", "grc", "TAGNT", fixtureGreek())
+
+	// A tagged English Bible (KJV-style words with Strong's numbers) for the reverse interlinear: Genesis 1:1-3 and John 1:1-3.
+	var eng []Entry
+	for v := 1; v <= 3; v++ {
+		eng = append(eng,
+			Entry{ID: verse.ID(1001000 + v), Markup: `<w lemma="strong:H07225">In the beginning</w> <w lemma="strong:H0430">God</w> <w lemma="strong:H01254">created</w> ` +
+				`<w lemma="strong:H0853">the</w> <w lemma="strong:H08064">heaven</w> and <w lemma="strong:H0853">the</w> <w lemma="strong:H0776">earth</w>.`},
+			Entry{ID: verse.ID(43001000 + v), Markup: `<w lemma="strong:G1722">In</w> <w lemma="strong:G0746">the beginning</w> <w lemma="strong:G1510">was</w> ` +
+				`<w lemma="strong:G3588">the</w> <w lemma="strong:G3056">Word</w>, and the Word was with <w lemma="strong:G2316">God</w>.`})
+	}
+	if _, _, err := lib.InstallEntries(ctx, InstallOptions{ID: "kjvs", Name: "King James Version with Strong's (test fixture)", Abbreviation: "KJVS", Language: "en",
+		Licence: MustLicence(licence.PublicDomain, ""), Replace: true}, "osis", func(emit func(Entry) error) error {
+		for _, e := range eng {
+			if err := emit(e); err != nil {
+				return err
+			}
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
 
 	// The same Greek text as the importer made it before the interlinear change: no version, and no t, l, u, p, e or SBL-only words.
 	install("stepold", "Greek New Testament, old copy (test fixture)", "TAGNT-old", "grc", "TAGNT", fixtureGreek())

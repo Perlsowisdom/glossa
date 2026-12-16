@@ -88,3 +88,37 @@ transliteration and lemma lines (`Meta.Interlinear` is `ready` for both).
   STEPBible marks them, in NA28 spelling"; it is not the SBLGNT text. The choice is kept on this device (`glossa.interlinear.edition`,
   beside `glossa.interlinear.lines`) and shared by the Reader and Study. `Meta.Editions` (not stored) is `ready` for a `step-3` TAGNT, `old`
   for an older one, which hides the choice and offers "Reinstall to choose the SBL edition".
+
+## Addendum, 15 December 2026 (T108): reverse interlinear
+
+Status: **Proposed** (this addendum only; the ADR's own status is unchanged). The user, after trying the original-spine interlinear, asked
+for it to be closer to the reverse interlinear of other Bible software: read your own English Bible, with the original words under each
+English word. Only the feature (what a reverse interlinear is) was taken from the public help of such software; none of its data, files or
+formats is used (ADR 0007).
+
+- **No new data source.** The English words come from an installed Bible whose words already carry Strong's numbers (`<w s="…">`, for example
+  the KJV with Strong's from CrossWire). The original words come from the installed STEPBible TAHOT and TAGNT of this ADR. Nothing is downloaded
+  or bundled beyond what is there today.
+- **Which Bibles.** `Meta.Tagged` (not stored; in the JSON of `bible.modules`) is true for a Bible with rows in its `strongs` table that is not
+  itself a STEPBible TAHOT or TAGNT. It is worked out when the module is opened, so existing modules need no reinstall.
+- **The match, by a new command `bible.reverse`.** For a tagged Bible and a passage, each English `<w>` word gets the original words behind it.
+  The English verse is mapped to the TAHOT or TAGNT verse through the versification map; the nth use of a Strong's number in the English
+  verse is paired with the nth use in the original (a Hebrew word's prefix numbers count too, so "In the beginning" finds the word with the
+  prefix); a word with several numbers gets several originals. Each original gives its surface form, transliteration, lemma, grammar, the
+  source's gloss and its 1-based place in the original verse (the Nestle-Aland reading; SBL-only words are not counted). Where no original text
+  is installed for the book, or nothing matches, an installed Strong's lexicon gives the lemma, transliteration and gloss; failing that the
+  number alone. English words with no number (supplied words, "and" folded into a Hebrew prefix) get nothing. One query reads the originals
+  of a chapter. This is a number-for-number pairing, not a word alignment: it is exact for a one-to-one use of a number and a guess, in order,
+  when a number is used several times in a verse or translated differently from the source; the person can see the order numbers and judge.
+- **The view.** On a tagged Bible, interlinear draws each tagged English word, or the run one `<w>` covers, as a stack: the English on top in
+  the verse's order (it is the stack's only real text, so copying, highlights and read aloud work on the English alone), and under it one
+  cell for each original, drawn with CSS from `data-text` as the original-spine view is. A cell has the original (with its order number as a small
+  subscript, a line of its own that can be turned off), then transliteration, lemma, Strong's number, grammar and the original's gloss, each a
+  line the person can turn on or off (the choice is the one kept in `glossa.interlinear.lines`, which gains `original` and `order`; a
+  saved choice without them reads as before). A Hebrew cell and its lines run right to left; the verse stays left to right. Words with no data
+  keep their place with empty lines, so lines align. A click on a stack opens the Word tool. The lines bar shows only the lines that make
+  sense for the kind in view.
+- **The button.** The Interlinear button works on one tagged Bible as well as on a STEPBible original. With no original text installed for the
+  book it still turns on (lexicon data) and offers "Get the Hebrew and Greek for word order and grammar". On a Bible without Strong's numbers it
+  says so in one line and lists the installed tagged Bibles to switch to, and offers the STEPBible originals as before.
+- **Not decided here.** A bottom pane of rows, a reader's edition that hides the helps for known words, and word actions (T109).
