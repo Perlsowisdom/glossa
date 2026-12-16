@@ -7,7 +7,10 @@
 // A stack is also a button: a click looks the word up in the Word tool (bible.ts).
 
 import type { ReverseOriginal } from "../api";
-import { h } from "../dom";
+import { button, h } from "../dom";
+import { Known, ListedWords, WordRef, isKnown, listParams, mainStrong, savedKnown } from "../ilwords";
+import { closePopover } from "../popover";
+import { popMenuAt } from "./contextmenu";
 import { Edition, RunItem, Stack, isRtl, runOf, scriptLang, stackLabel, verseDirection } from "../interlinearwords";
 import { Lines, ReverseItem, reverseLabel, reverseRunOf, savedEdition, savedLines, scriptOf } from "../interlinearwords";
 
@@ -34,6 +37,7 @@ export function stackEl(s: Stack, lang: string): HTMLElement {
     const own = cls === "il-lemma";
     el.append(h("span", { class: `il-line ${cls}`, "data-text": t, dir: own && rtlWord ? "rtl" : "ltr", lang: own ? lang || null : null, "aria-hidden": "true" }));
   }
+  WORDS.set(el, [{ text: s.text, strongs: s.strongs, lemma: s.lemma, gloss: s.gloss, morph: s.morph }]);
   return el;
 }
 
@@ -81,6 +85,8 @@ export function reverseStackEl(it: Extract<ReverseItem, { kind: "word" }>): HTML
     "data-strongs": it.strongs.join(" ") || null, "data-gloss": it.originals.map((o) => o.gloss).filter(Boolean).join("; ") || null,
     title: label || null, "aria-label": label ? label.replace(/\n/g, "; ") : null,
   }, h("span", { class: "il-eng" }, it.text), h("span", { class: "il-cells", dir: hebrew ? "rtl" : "ltr", "aria-hidden": "true" }, cells));
+  WORDS.set(el, it.tagged ? (it.originals.length ? it.originals : it.strongs.map((strong): ReverseOriginal => ({ strong }))).map((o) => ({
+    text: o.text || it.text, strongs: [o.strong], lemma: o.lemma ?? "", gloss: o.gloss ?? "", morph: o.morph ?? "" })) : []);
   return el;
 }
 
@@ -133,4 +139,74 @@ export function keepEdition(e: Edition): void {
     /* a convenience only */
   }
   document.dispatchEvent(new Event(LINES_EVENT));
+}
+
+// ---- Reader's Edition: hide the lines under the words a person knows --------------------------------------------------------
+
+// The words a stack stands for, to count, list and act on: one for a STEPBible stack, one for each original of a reverse stack.
+const WORDS = new WeakMap<Element, WordRef[]>();
+export const wordsOfStack = (el: Element | null): WordRef[] => (el ? WORDS.get(el) ?? [] : []);
+
+const KNOWN_KEY = "glossa.interlinear.known";
+
+export function chosenKnown(): Known {
+  try {
+    return savedKnown(localStorage.getItem(KNOWN_KEY));
+  } catch {
+    return savedKnown(null);
+  }
+}
+
+export function keepKnown(k: Known): void {
+  try {
+    localStorage.setItem(KNOWN_KEY, JSON.stringify(k));
+  } catch {
+    /* a convenience only */
+  }
+  document.dispatchEvent(new Event(LINES_EVENT));
+}
+
+// What decides a word is known: the choice, the counts of each book (by book number) and the person's word lists.
+export interface KnownCtx {
+  known: Known;
+  counts(book: number): Map<string, number> | undefined;
+  listed: ListedWords;
+}
+
+// applyKnown marks the stacks of root the person knows (CSS hides the lines under them, so the verse's text and the layout are
+// unchanged). bookOf says which book a stack is in.
+export function applyKnown(root: HTMLElement, ctx: KnownCtx, bookOf: (el: Element) => number): void {
+  for (const el of root.querySelectorAll<HTMLElement>(".il-stack:not(.il-blank)")) {
+    const ws = wordsOfStack(el);
+    const on = ws.length > 0 && isKnown(ws.flatMap((w) => w.strongs), ws.map((w) => w.lemma), ctx.known, ctx.counts(bookOf(el)), ctx.listed);
+    el.classList.toggle("il-known", on);
+  }
+}
+
+// ---- Word actions -----------------------------------------------------------------------------------------------------------
+
+export interface WordActions {
+  lookUp(w: WordRef): void; // the Word tool
+  search(strong: string): void; // this Bible, for a Strong's number
+  addToList(w: WordRef, params: Record<string, unknown>): void;
+  copy(text: string): void;
+}
+
+// wordMenu opens the actions of a word at the pointer (or beside the element, for the menu key). Several words (a stack with
+// more than one original) each get their own items, named by their number.
+export function wordMenu(e: MouseEvent, ws: WordRef[], a: WordActions): void {
+  if (ws.length === 0) return;
+  const run = (fn: () => void) => () => { closePopover(); setTimeout(fn, 0); };
+  const items: HTMLElement[] = [];
+  for (const w of ws) {
+    const strong = mainStrong(w);
+    const tag = ws.length > 1 && strong ? ` ${strong}` : "";
+    const short = w.text.length > 24 ? `${w.text.slice(0, 24)}…` : w.text;
+    items.push(button(`Look up “${short}”`, run(() => a.lookUp(w)), { class: "il-act-lookup" }));
+    if (strong) items.push(button(`Search this Bible for ${strong}`, run(() => a.search(strong)), { class: "il-act-search" }));
+    items.push(button(`Add${tag} to a word list…`, run(() => a.addToList(w, listParams(w))), { class: "il-act-list" }));
+    if (w.text) items.push(button(`Copy the word${tag}`, run(() => a.copy(w.text)), { class: "il-act-copy" }));
+    if (w.lemma) items.push(button(`Copy the lemma${tag}`, run(() => a.copy(w.lemma)), { class: "il-act-lemma" }));
+  }
+  popMenuAt(e, h("div", {}, items), "Word");
 }

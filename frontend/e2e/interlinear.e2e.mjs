@@ -11,6 +11,8 @@ import { repo } from "./app.mjs";
 
 const PANE_MENU = "[aria-label='Pane menu']";
 const scheme = async (t, which) => { await t.app.page.emulateMedia({ colorScheme: which }); await t.app.page.waitForTimeout(300); };
+// The Interlinear button of a Bible that can show interlinear opens a small menu: Off, Inline, Pane (T109).
+const chooseMode = async (page, button, mode) => { await button.click(); await page.locator(".popover .il-mode", { hasText: mode }).click(); };
 const norm = (s) => s.replace(/\s+/g, " ").trim();
 
 // writeModules builds the three test modules into the app's modules folder (the library copy this run owns), once per
@@ -476,15 +478,15 @@ export default [
       await open(t, "tahot", "#passage/Gen.1", "Study");
       const btn = () => page.locator(".grid-tab.on .grid-tab-il:visible").first();
       t.assert.equal(await btn().getAttribute("aria-pressed"), "false");
-      await btn().click();
+      await chooseMode(page, btn(), /^Inline/);
       await page.locator(".doc-bible .il-verse:visible").first().waitFor({ timeout: 10000 });
       t.assert.equal(await btn().getAttribute("aria-pressed"), "true");
-      t.assert.match(await btn().getAttribute("title"), /Turn off interlinear/);
+      t.assert.match(await btn().getAttribute("title"), /Interlinear: off, inline or pane/);
       await t.shot("t107-il-on-1536-light.png");
       await scheme(t, "dark");
       await t.shot("t107-il-on-1536-dark.png");
       await scheme(t, "light");
-      await btn().click();
+      await chooseMode(page, btn(), /^Off/);
       await page.waitForFunction(() => ![...document.querySelectorAll(".doc-bible .il-verse")].some((e) => e.offsetParent));
       t.assert.equal(await btn().getAttribute("aria-pressed"), "false");
       // Alt+I from the text
@@ -497,14 +499,14 @@ export default [
       await t.app.resize(900, 700);
       await t.showMode("Reader");
       const bar = page.locator(".reader-controls .grid-tab-il:visible");
-      await bar.click();
+      await chooseMode(page, bar, /^Inline/);
       await page.locator(".doc-bible .il-verse:visible").first().waitFor({ timeout: 10000 });
       t.assert.equal(await bar.getAttribute("aria-pressed"), "true");
       await t.shot("t107-il-on-read-900-light.png");
       await scheme(t, "dark");
       await t.shot("t107-il-on-read-900-dark.png");
       await scheme(t, "light");
-      await bar.click();
+      await chooseMode(page, bar, /^Off/);
       await page.waitForFunction(() => ![...document.querySelectorAll(".doc-bible .il-verse")].some((e) => e.offsetParent));
       // An ordinary Bible: the button opens the Greek text for a New Testament passage, the Hebrew for an Old Testament one.
       await t.app.resize(1536, 816);

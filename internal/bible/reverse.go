@@ -19,6 +19,8 @@ func registerReverse(r *command.Registry, c cmds) {
 	r.Add(command.Define("bible.reverse", "For a Strong's-tagged Bible and a passage, give each tagged word's original-language "+
 		"words (surface form, transliteration, lemma, grammar, gloss and word order), from the installed STEPBible Hebrew or Greek text, "+
 		"or from a Strong's dictionary where that has nothing.", false, c.reverse))
+	r.Add(command.Define("bible.strongcounts", "For a Bible with Strong's numbers (an English one, or the STEPBible Hebrew or Greek text) and one book, "+
+		"how many times each Strong's number is used in the book. The interlinear's Reader's Edition uses it to hide helps for frequent words.", false, c.strongCounts))
 }
 
 type ReverseParams struct {
@@ -320,4 +322,52 @@ func (d *dictCache) get(n string) Original {
 		}
 	}
 	return *o
+}
+
+type StrongCountsParams struct {
+	Module string `json:"module" required:"true" desc:"A Bible with Strong's numbers, or the STEPBible Hebrew or Greek text"`
+	Book   string `json:"book" required:"true" desc:"A book, e.g. \"Gen\" or \"John\""`
+
+	Versification string `json:"versification,omitempty" desc:"Numbering of book: english (default) or hebrew"`
+}
+
+type StrongCountsResult struct {
+	Module string         `json:"module"`
+	Book   string         `json:"book"`
+	Counts map[string]int `json:"counts" desc:"Strong's number (without a letter suffix) to the number of words of the book tagged with it"`
+}
+
+// strongCounts counts the uses of each Strong's number in one book: every word counts once for each different number it
+// carries (a Hebrew word counts for its own number and for each of its prefix and suffix parts).
+func (c cmds) strongCounts(ctx context.Context, _ *command.Env, p StrongCountsParams) (StrongCountsResult, error) {
+	m, err := c.module(p.Module)
+	if err != nil {
+		return StrongCountsResult{}, err
+	}
+	r, err := parseRef(p.Book)
+	if err != nil {
+		return StrongCountsResult{}, err
+	}
+	vs, err := m.Read(ctx, m.ToModuleRange(ctx, r, system(p.Versification)))
+	if err != nil {
+		return StrongCountsResult{}, err
+	}
+	out := StrongCountsResult{Module: m.ID, Book: r.String(), Counts: map[string]int{}}
+	for _, v := range vs {
+		for _, w := range wordsOf(v.Markup) {
+			seen := map[string]bool{}
+			for _, n := range strongsIn(w.attrs["s"]) {
+				seen[baseStrong(n)] = true
+			}
+			for _, n := range strings.Split(w.attrs["p"], "/") {
+				if k := baseStrong(normStrong(n)); k != "" {
+					seen[k] = true
+				}
+			}
+			for k := range seen {
+				out.Counts[k]++
+			}
+		}
+	}
+	return out, nil
 }

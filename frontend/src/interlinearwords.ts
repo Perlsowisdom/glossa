@@ -100,7 +100,7 @@ export function runOf(markup: string, edition: Edition = "na"): RunItem[] {
 // originals (what bible.reverse gave, or just its numbers); the others are drawn as blanks, so the lines of every stack align.
 export type ReverseItem =
   | { kind: "text"; text: string }
-  | { kind: "word"; text: string; strongs: string[]; originals: ReverseOriginal[]; tagged: boolean };
+  | { kind: "word"; text: string; strongs: string[]; originals: ReverseOriginal[]; tagged: boolean; index?: number }; // index: which <w> of the verse it is
 
 // reverseRunOf reads an English verse's markup as words and the spaces between them. A <w> element is one word (it may be
 // several English words, "In the beginning"); the index it is looked up by counts every <w> outside notes and headings, in order,
@@ -132,8 +132,8 @@ export function reverseRunOf(markup: string, data: Map<number, ReverseOriginal[]
         }
         const lead = t.slice(0, t.indexOf(core)), trail = t.slice(t.indexOf(core) + core.length);
         if (lead) out.push({ kind: "text", text: lead });
-        if (strongs.length === 0) out.push({ kind: "word", text: core, strongs, originals: [], tagged: false });
-        else out.push({ kind: "word", text: core, strongs, originals: data.get(i) ?? strongs.map((strong) => ({ strong })), tagged: true });
+        if (strongs.length === 0) out.push({ kind: "word", text: core, strongs, originals: [], tagged: false, index: i });
+        else out.push({ kind: "word", text: core, strongs, originals: data.get(i) ?? strongs.map((strong) => ({ strong })), tagged: true, index: i });
         if (trail) out.push({ kind: "text", text: trail });
       } else walk(n.children);
     }
