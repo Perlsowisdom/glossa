@@ -84,7 +84,7 @@ export function paneMenu(s: PaneMenuState): MenuGroup[] {
   if (s.layout) pane.push({ id: "layout-scroll", label: "Scroll through the book", disabled: s.layout === "scroll" }, { id: "layout-pages", label: "Page by page", disabled: s.layout === "pages" });
   if (s.interlinear) {
     const i = s.interlinear;
-    pane.push({ id: "interlinear", label: i.on ? "Turn off interlinear" : i.why ? "Interlinear (needs one TAHOT or TAGNT Bible)" : "Interlinear", disabled: !i.on && !!i.why });
+    pane.push({ id: "interlinear", label: i.on ? "Turn off interlinear" : i.why ? "Interlinear (needs one Bible with Strong's numbers, or the Hebrew or Greek text)" : "Interlinear", disabled: !i.on && !!i.why });
   }
   if (s.ink) pane.push({ id: "ink-write", label: s.ink.writing ? "Stop writing" : "Write on this PDF" }, { id: "ink-show", label: s.ink.shown ? "Hide ink" : "Show ink" });
   return [
