@@ -211,6 +211,32 @@ export interface Module {
   source: string;
   editions?: string; // "ready" for a STEPBible Greek text that records the SBL edition, "old" for one installed before it
   interlinear?: string; // "ready" for a STEPBible text with transliteration and lemma, "old" for one installed before them
+  tagged?: boolean; // a Bible whose words carry Strong's numbers: it can be shown as a reverse interlinear (bible.reverse)
+}
+
+// bible.reverse: for each tagged English word of a verse, the original words behind it (internal/bible/reverse.go).
+export interface ReverseOriginal {
+  strong: string;
+  text?: string; // the original word as written; empty when only a dictionary entry or the number is known
+  translit?: string;
+  lemma?: string;
+  morph?: string;
+  gloss?: string;
+  order?: number; // 1-based place in the original verse; absent when there is no original text
+}
+export interface ReverseWord {
+  index: number; // which <w> of the verse's markup (every <w>, outside notes and headings, counting from 0)
+  originals: ReverseOriginal[];
+}
+export interface ReverseVerse {
+  id: number;
+  original?: string; // the module the original words come from; absent when none has this verse
+  words: ReverseWord[];
+}
+export interface ReverseResult {
+  module: string;
+  ref: string;
+  verses: ReverseVerse[];
 }
 
 export interface Ref {

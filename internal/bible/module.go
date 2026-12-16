@@ -94,6 +94,9 @@ type Meta struct {
 	// Editions says whether a STEPBible Greek text records which words the SBL edition has: "ready" for one installed
 	// as step-3, "old" for one installed before (reinstall it to choose the SBL reading), empty for any other module.
 	Editions string `json:"editions,omitempty" desc:"ready for a STEPBible Greek text that has the SBL edition reading, old for one installed before it; empty otherwise"`
+	// Tagged is worked out when a module is opened, never stored: true for a Bible (other than the STEPBible Hebrew and Greek
+	// texts) whose words carry Strong's numbers, which can be shown as a reverse interlinear (bible.reverse).
+	Tagged bool `json:"tagged,omitempty" desc:"true for a Bible whose words carry Strong's numbers (not the STEPBible Hebrew and Greek texts themselves)"`
 }
 
 // editionsState says whether a module can show the SBL edition reading (see StepVersion).
@@ -270,6 +273,10 @@ func (m *Module) load() error {
 	m.Books = strings.Fields(books)
 	m.Interlinear = interlinearState(m.Meta)
 	m.Editions = editionsState(m.Meta)
+	if m.Kind == KindBible && !strings.HasSuffix(m.Source, "#TAHOT") && !strings.HasSuffix(m.Source, "#TAGNT") {
+		var one int
+		m.Tagged = m.db.QueryRow(`SELECT 1 FROM strongs LIMIT 1`).Scan(&one) == nil
+	}
 	if err := json.Unmarshal([]byte(lic), &m.Licence); err != nil {
 		return err
 	}

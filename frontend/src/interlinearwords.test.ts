@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { parseMarkup, plainText } from "./markupwords";
 import {
-  defaultLines, editionFor, glossText, isRtl, lineAvailable, linesFor, partsOf, readingDiffers, reinstallParams, runOf, savedEdition, savedLines, spokenGloss, stackLabel, stacksOf,
+  defaultLines, editionFor, glossText, isRtl, kindOf, lineAvailable, lineKeys, lineLabel, linesFor, partsOf, reverseLabel, reverseRunOf, taggedBibles, readingDiffers, reinstallParams, runOf, savedEdition, savedLines, spokenGloss, stackLabel, stacksOf,
   missingOriginals, originalFor, originalItem, verseDirection, whyNot, withLine,
 } from "./interlinearwords";
 
@@ -70,8 +70,8 @@ describe("right to left", () => {
 
 describe("the lines", () => {
   it("shows the original and English in the Reader, the main lines in Study", () => {
-    expect(defaultLines("read")).toEqual({ translit: false, gloss: true, strongs: false, morph: false, lemma: false });
-    expect(defaultLines("study")).toEqual({ translit: true, gloss: true, strongs: false, morph: false, lemma: false });
+    expect(defaultLines("read")).toEqual({ original: true, order: true, translit: false, gloss: true, strongs: false, morph: false, lemma: false });
+    expect(defaultLines("study")).toEqual({ original: true, order: true, translit: true, gloss: true, strongs: false, morph: false, lemma: false });
   });
 
   it("uses the mode's default until a choice is made, then the same choice in both", () => {
@@ -88,7 +88,7 @@ describe("the lines", () => {
     expect(savedLines(null)).toBeNull();
     expect(savedLines("not json")).toBeNull();
     expect(savedLines("[1]")?.gloss).toBe(true);
-    expect(savedLines('{"translit":true,"gloss":false,"morph":"yes"}')).toEqual({ translit: true, gloss: false, strongs: false, morph: false, lemma: false });
+    expect(savedLines('{"translit":true,"gloss":false,"morph":"yes"}')).toEqual({ original: true, order: true, translit: true, gloss: false, strongs: false, morph: false, lemma: false });
   });
 
   it("offers transliteration and lemma only where the module has them", () => {
@@ -105,6 +105,7 @@ describe("which Bibles", () => {
     expect(whyNot([{ id: "tahot", interlinear: "ready" }])).toBe("");
     expect(whyNot([{ id: "tagnt", interlinear: "old" }])).toBe("");
     expect(whyNot([{ id: "kjv" }])).toMatch(/TAHOT/);
+    expect(whyNot([{ id: "kjvs", tagged: true }])).toBe("");
     expect(whyNot([{ id: "a", interlinear: "ready" }, { id: "b", interlinear: "ready" }])).toMatch(/one Bible/);
     expect(whyNot([])).toMatch(/one Bible/);
   });
@@ -185,5 +186,59 @@ describe("the STEPBible texts", () => {
     expect(originalFor([{ id: "web", source: "x" }], "John", "new")).toBeNull();
     expect(originalFor([{ ...tagnt, id: "old", interlinear: "old" }, tagnt], "John", "new")).toBe("tagnt");
     expect(originalFor([{ ...tagnt, id: "old", interlinear: "old" }], "John", "new")).toBe("old");
+  });
+});
+
+describe("the reverse interlinear", () => {
+  // Gen 1:1 of an English Bible with Strong's numbers: a note, a word with two numbers, an untagged word and a tagged one with no number.
+  const english = '<h>The Creation</h><w s="H7225">In the beginning</w> <w s="H430 H1254">God created</w><f>a <w s="H9999">note</w></f> the <w m="x">heaven</w>.';
+
+  it("knows which kind of interlinear a Bible can show", () => {
+    expect(kindOf({ id: "tahot", interlinear: "ready" })).toBe("original");
+    expect(kindOf({ id: "kjvs", tagged: true })).toBe("reverse");
+    expect(kindOf({ id: "web" })).toBe("");
+    expect(taggedBibles([{ id: "a" }, { id: "b", tagged: true }]).map((m) => m.id)).toEqual(["b"]);
+  });
+
+  it("offers the lines that make sense for the kind, and names the gloss for what it is", () => {
+    expect(lineKeys("reverse")).toEqual(["original", "order", "translit", "lemma", "strongs", "morph", "gloss"]);
+    expect(lineKeys("original")).toEqual(["translit", "gloss", "strongs", "morph", "lemma"]);
+    expect(lineLabel("gloss", "reverse")).toBe("Gloss");
+    expect(lineLabel("gloss", "original")).toBe("English");
+    expect(lineLabel("order", "reverse")).toBe("Word order");
+    // The English is on top already, so a reverse interlinear starts without a gloss line
+    expect(defaultLines("read", "reverse")).toMatchObject({ original: true, order: true, gloss: false });
+    expect(linesFor(null, "study", "reverse")).toMatchObject({ translit: true, gloss: false });
+    // an older saved choice (before original and order existed) still reads
+    expect(savedLines('{"translit":false,"gloss":true,"strongs":true,"morph":false,"lemma":false}')).toEqual(
+      { original: true, order: true, translit: false, gloss: true, strongs: true, morph: false, lemma: false });
+  });
+
+  it("reads an English verse as words, keeping the text between them", () => {
+    const data = new Map([[0, [{ strong: "H7225", text: "בְּרֵאשִׁית", order: 1 }]], [1, [{ strong: "H1254", order: 2 }, { strong: "H430", order: 3 }]]]);
+    const run = reverseRunOf(english, data);
+    const words = run.flatMap((i) => (i.kind === "word" ? [i] : []));
+    expect(run.map((i) => (i.kind === "text" ? i.text : i.text)).join("")).toBe("In the beginning God created the heaven.");
+    expect(words.map((w) => [w.text, w.tagged])).toEqual([["In the beginning", true], ["God created", true], ["the", false], ["heaven", false]]);
+    expect(words[0].originals).toEqual([{ strong: "H7225", text: "בְּרֵאשִׁית", order: 1 }]);
+    expect(words[1].originals.map((o) => o.order)).toEqual([2, 3]);
+    expect(words[2].originals).toEqual([]);
+  });
+
+  it("counts every <w> outside notes, so its index is the one the command gives", () => {
+    const m = '<w s="H1">a</w> <f><w s="H2">n</w></f><w s="H3">b</w><w m="x">c</w><w s="H4">d</w>';
+    const data = new Map([[0, [{ strong: "H1", order: 1 }]], [1, [{ strong: "H3", order: 3 }]], [3, [{ strong: "H4", order: 4 }]]]);
+    const words = reverseRunOf(m, data).flatMap((i) => (i.kind === "word" ? [i] : []));
+    expect(words.map((w) => [w.text, w.originals[0]?.order])).toEqual([["a", 1], ["b", 3], ["c", undefined], ["d", 4]]);
+  });
+
+  it("falls back to the numbers alone when the command gave nothing", () => {
+    const [w] = reverseRunOf('<w s="G25 G26">loved</w>', new Map()).flatMap((i) => (i.kind === "word" ? [i] : []));
+    expect(w.originals).toEqual([{ strong: "G25" }, { strong: "G26" }]);
+  });
+
+  it("describes a word for hover and a screen reader", () => {
+    expect(reverseLabel("In the beginning", [{ strong: "H7225", text: "בְּרֵאשִׁית", translit: "be.re.Shit", morph: "HR/Ncfsa", gloss: "in/ beginning", order: 1 }]))
+      .toBe("In the beginning\nבְּרֵאשִׁית · be.re.Shit · H7225 · HR/Ncfsa · “in/ beginning” · (word 1)");
   });
 });

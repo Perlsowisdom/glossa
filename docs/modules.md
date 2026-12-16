@@ -110,6 +110,16 @@ USFM headings are placed before the next verse. Introduction and title material 
 of them writes `library.db`. `bible.parallel` and `bible.search` take references in a stated numbering
 (`versification`, default `english`) and convert them for each module.
 
+`bible.reverse` is the reverse interlinear (docs/adr/0022, addendum): for a Bible whose words carry Strong's numbers (`tagged` in
+`bible.modules`, computed when a module is opened, true for any Bible with rows in `strongs` that is not itself a STEPBible TAHOT or TAGNT
+text) and a passage (`module`, `ref`, `versification` as for `bible.parallel`), it gives each tagged `<w>` word's originals. Words are
+named by `index`, the position of the `<w>` among all `<w>` elements of the verse's markup outside notes and headings, counting from 0.
+The nth use of a number in the English verse is paired with the nth use in the same verse of the installed TAHOT or TAGNT (by the
+versification map, matching a Hebrew word's prefix numbers too), giving the original's surface form, transliteration, lemma, grammar, gloss
+and its 1-based `order` in the original verse (Nestle-Aland reading). Where no original text is installed or nothing matches, an installed
+Strong's lexicon or dictionary gives lemma, transliteration and gloss (`order` 0), and failing that the number alone. Words without a number
+get no entry. One query reads the originals for the whole passage.
+
 `bible.modules` lists Bibles by default; `kind` lists another kind, or `all`. `bible.search` searches
 Bibles only unless given modules.
 

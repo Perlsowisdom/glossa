@@ -29,6 +29,7 @@ func RegisterLibrary(r *command.Registry, l *Library) {
 		command.Define("bible.search", "Search the text of one or more Bibles, best matches first.", false, c.search),
 	)
 	registerReference(r, c)
+	registerReverse(r, c)
 }
 
 type cmds struct{ l *Library }
