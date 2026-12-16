@@ -1,36 +1,52 @@
 package main
 
-import "testing"
+import (
+	"errors"
+	"testing"
+)
 
 func TestDockRect(t *testing.T) {
-	scr := screenInfo{W: 1920, H: 1080}
-	bar := insets{Bottom: 40}
 	cases := []struct {
 		name  string
-		scr   screenInfo
-		in    insets
+		area  box
+		scale float64
 		side  string
 		width int
 		want  box
 	}{
-		{"left", scr, bar, "left", 360, box{0, 0, 360, 1040}},
-		{"right", scr, bar, "right", 360, box{1560, 0, 360, 1040}},
-		{"taskbar on the left", scr, insets{Left: 60}, "left", 360, box{60, 0, 360, 1080}},
-		{"taskbar on the right", scr, insets{Right: 60}, "right", 360, box{1500, 0, 360, 1080}},
-		{"taskbar on top", scr, insets{Top: 40}, "right", 360, box{1560, 40, 360, 1040}},
-		{"narrow screen", screenInfo{W: 300, H: 500}, insets{}, "right", 360, box{0, 0, 300, 500}},
+		{"left, taskbar at the bottom", box{0, 0, 1920, 1040}, 1, "left", 360, box{0, 0, 360, 1040}},
+		{"right, taskbar at the bottom", box{0, 0, 1920, 1040}, 1, "right", 360, box{1560, 0, 360, 1040}},
+		{"taskbar on the left", box{60, 0, 1860, 1080}, 1, "left", 360, box{60, 0, 360, 1080}},
+		{"taskbar on the right", box{0, 0, 1860, 1080}, 1, "right", 360, box{1500, 0, 360, 1080}},
+		{"taskbar on top", box{0, 40, 1920, 1040}, 1, "right", 360, box{1560, 40, 360, 1040}},
+		{"narrow screen", box{0, 0, 300, 500}, 1, "right", 360, box{0, 0, 300, 500}},
+		{"125 percent", box{0, 0, 2400, 1300}, 1.25, "right", 360, box{1950, 0, 450, 1300}},
+		{"150 percent", box{0, 0, 2880, 1560}, 1.5, "left", 360, box{0, 0, 540, 1560}},
+		{"second monitor to the right", box{1920, 0, 2560, 1400}, 1, "left", 360, box{1920, 0, 360, 1400}},
+		{"second monitor to the left, right edge", box{-2560, 0, 2560, 1400}, 1, "right", 360, box{-360, 0, 360, 1400}},
+		{"monitor above, scaled", box{-300, -1500, 2880, 1460}, 1.5, "right", 360, box{2040, -1500, 540, 1460}},
+		{"no scale given counts as 1", box{0, 0, 1000, 800}, 0, "left", 360, box{0, 0, 360, 800}},
 	}
 	for _, c := range cases {
-		got, err := dockRect(c.scr, c.in, c.side, c.width)
+		got, err := dockRect(c.area, c.scale, c.side, c.width)
 		if err != nil || got != c.want {
 			t.Errorf("%s: got %+v, %v; want %+v", c.name, got, err, c.want)
 		}
 	}
-	if _, err := dockRect(scr, insets{}, "top", 360); err == nil {
+	if _, err := dockRect(box{0, 0, 1920, 1080}, 1, "top", 360); err == nil {
 		t.Error("a side other than left or right should fail")
 	}
-	if _, err := dockRect(scr, insets{Left: 1000, Right: 920}, "left", 360); err == nil {
+	if _, err := dockRect(box{0, 0, 0, 1080}, 1, "left", 360); err == nil {
 		t.Error("a screen with no work area should fail")
+	}
+}
+
+func TestGrowForBorders(t *testing.T) {
+	if got := growForBorders(box{100, 0, 360, 1040}, 7, 0, 7, 7); got != (box{93, 0, 374, 1047}) {
+		t.Errorf("got %+v", got)
+	}
+	if got := growForBorders(box{1, 2, 3, 4}, -1, 0, 0, 0); got != (box{1, 2, 3, 4}) {
+		t.Errorf("odd borders should leave the box alone: %+v", got)
 	}
 }
 
@@ -51,32 +67,40 @@ func TestPickScreen(t *testing.T) {
 }
 
 type fakeWin struct {
-	screens        []screenInfo
+	area           box // the work area of the monitor the window is on
+	scale          float64
+	noArea         bool
+	placeErr       error
 	x, y, w, h     int
 	minW, minH     int
 	onTop, maximed bool
 	calls          []string
 }
 
-func (f *fakeWin) Screens() ([]screenInfo, error) { return f.screens, nil }
-func (f *fakeWin) Position() (int, int)           { return f.x, f.y }
-func (f *fakeWin) Size() (int, int)               { return f.w, f.h }
-func (f *fakeWin) SetPosition(x, y int)           { f.x, f.y = x, y }
-func (f *fakeWin) SetSize(w, h int)               { f.w, f.h = w, h }
-func (f *fakeWin) SetMinSize(w, h int)            { f.minW, f.minH = w, h }
-func (f *fakeWin) SetOnTop(on bool)               { f.onTop = on }
-func (f *fakeWin) Maximised() bool                { return f.maximed }
-func (f *fakeWin) Maximise()                      { f.maximed = true; f.calls = append(f.calls, "max") }
-func (f *fakeWin) Unmaximise()                    { f.maximed = false; f.calls = append(f.calls, "unmax") }
-
-func newTestDock(f *fakeWin) *dockState {
-	d := newDockState(f)
-	d.work = func(screenInfo) insets { return insets{Bottom: 40} }
-	return d
+func (f *fakeWin) WorkArea() (box, float64, error) {
+	if f.noArea {
+		return box{}, 1, errors.New("no screen found")
+	}
+	return f.area, f.scale, nil
 }
+func (f *fakeWin) Bounds() box { return box{f.x, f.y, f.w, f.h} }
+func (f *fakeWin) Place(b box) error {
+	if f.placeErr != nil {
+		return f.placeErr
+	}
+	f.x, f.y, f.w, f.h = b.X, b.Y, b.W, b.H
+	return nil
+}
+func (f *fakeWin) SetMinSize(w, h int) { f.minW, f.minH = w, h }
+func (f *fakeWin) SetOnTop(on bool)    { f.onTop = on }
+func (f *fakeWin) Maximised() bool     { return f.maximed }
+func (f *fakeWin) Maximise()           { f.maximed = true; f.calls = append(f.calls, "max") }
+func (f *fakeWin) Unmaximise()         { f.maximed = false; f.calls = append(f.calls, "unmax") }
+
+func newTestDock(f *fakeWin) *dockState { return newDockState(f) }
 
 func TestDockAndRestore(t *testing.T) {
-	f := &fakeWin{screens: []screenInfo{{Current: true, W: 1920, H: 1080}}, x: 100, y: 50, w: 1200, h: 800, minW: 420, minH: 360}
+	f := &fakeWin{area: box{0, 0, 1920, 1040}, scale: 1, x: 100, y: 50, w: 1200, h: 800, minW: 420, minH: 360}
 	d := newTestDock(f)
 	if err := d.dock("right"); err != nil {
 		t.Fatal(err)
@@ -99,7 +123,7 @@ func TestDockAndRestore(t *testing.T) {
 }
 
 func TestDockRestoresMaximisedAndOnTop(t *testing.T) {
-	f := &fakeWin{screens: []screenInfo{{Primary: true, W: 1600, H: 900}}, x: 10, y: 20, w: 1000, h: 700, maximed: true, onTop: true}
+	f := &fakeWin{area: box{0, 0, 1600, 860}, scale: 1, x: 10, y: 20, w: 1000, h: 700, maximed: true, onTop: true}
 	d := newTestDock(f)
 	d.onTop = true
 	if err := d.dock("left"); err != nil {
@@ -119,11 +143,39 @@ func TestDockRestoresMaximisedAndOnTop(t *testing.T) {
 }
 
 func TestDockNoScreen(t *testing.T) {
-	d := newTestDock(&fakeWin{})
+	d := newTestDock(&fakeWin{noArea: true})
 	if err := d.dock("left"); err == nil {
-		t.Error("no screens should fail")
+		t.Error("no screen should fail")
 	}
 	if d.docked() != "" {
 		t.Error("a failed dock must not count as docked")
+	}
+}
+
+func TestDockOnSecondScaledMonitor(t *testing.T) {
+	f := &fakeWin{area: box{2560, -200, 2880, 1560}, scale: 1.5, x: 2700, y: 100, w: 1800, h: 1200}
+	d := newTestDock(f)
+	if err := d.dock("right"); err != nil {
+		t.Fatal(err)
+	}
+	if f.x != 2560+2880-540 || f.y != -200 || f.w != 540 || f.h != 1560 {
+		t.Errorf("docked on the second monitor wrong: %+v", f)
+	}
+	d.undock()
+	if f.x != 2700 || f.y != 100 || f.w != 1800 || f.h != 1200 {
+		t.Errorf("restored on the second monitor wrong: %+v", f)
+	}
+}
+
+func TestDockFailureLeavesWindowAsItWas(t *testing.T) {
+	f := &fakeWin{area: box{0, 0, 1600, 860}, scale: 1, x: 10, y: 20, w: 1000, h: 700, maximed: true, minW: fullMinWidth, minH: fullMinHeight}
+	f.placeErr = errors.New("denied")
+	d := newTestDock(f)
+	err := d.dock("left")
+	if err == nil {
+		t.Fatal("a failed move must be reported")
+	}
+	if d.docked() != "" || f.onTop || !f.maximed || f.minW != fullMinWidth || f.x != 10 || f.w != 1000 {
+		t.Errorf("window not left as it was: %+v", f)
 	}
 }

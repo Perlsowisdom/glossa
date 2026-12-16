@@ -3,36 +3,101 @@
 package main
 
 import (
+	"errors"
 	"unsafe"
 
 	"golang.org/x/sys/windows"
 )
 
-const spiGetWorkArea = 0x0030
+// On Windows the window is placed with Win32 directly, in physical pixels on the whole desktop. Wails' own
+// WindowSetPosition adds the work area's corner and takes physical pixels while WindowSetSize takes logical ones, which
+// is wrong on the taskbar's side, on a second monitor and when the screen is scaled.
+
+const (
+	monitorDefaultToNearest = 2
+	swpNoZOrder             = 0x0004
+	swpNoActivate           = 0x0010
+	dwmwaExtendedFrameBound = 9
+)
+
+var (
+	dwmapi                 = windows.NewLazySystemDLL("dwmapi.dll")
+	procMonitorFromWindow  = user32.NewProc("MonitorFromWindow")
+	procGetMonitorInfo     = user32.NewProc("GetMonitorInfoW")
+	procGetWindowRect      = user32.NewProc("GetWindowRect")
+	procSetWindowPos       = user32.NewProc("SetWindowPos")
+	procGetDpiForWindow    = user32.NewProc("GetDpiForWindow")
+	procDwmGetWindowAttrib = dwmapi.NewProc("DwmGetWindowAttribute")
+)
 
 type winRect struct{ Left, Top, Right, Bottom int32 }
 
-// workInsets is the taskbar's share of the primary screen: the difference between the screen and the system's work
-// area (SPI_GETWORKAREA, in physical pixels), turned into logical pixels. Other screens have none counted: the call
-// only describes the primary one.
-func workInsets(s screenInfo) insets {
-	if !s.Primary || s.PhysW <= 0 || s.PhysH <= 0 || s.W <= 0 || s.H <= 0 {
-		return insets{}
+type monitorInfo struct {
+	Size    uint32
+	Monitor winRect
+	Work    winRect
+	Flags   uint32
+}
+
+func (r winRect) box() box {
+	return box{int(r.Left), int(r.Top), int(r.Right - r.Left), int(r.Bottom - r.Top)}
+}
+
+// WorkArea is the work area (the monitor without the taskbar) of the monitor the window is on, in physical pixels on
+// the desktop, and that monitor's scale (its DPI over 96).
+func (w wailsWindow) WorkArea() (box, float64, error) {
+	h, err := ownWindow() // screenshot_windows.go: the largest visible window of this process
+	if err != nil {
+		return box{}, 1, err
 	}
-	var wa winRect
-	proc := windows.NewLazySystemDLL("user32.dll").NewProc("SystemParametersInfoW")
-	if ok, _, _ := proc.Call(spiGetWorkArea, 0, uintptr(unsafe.Pointer(&wa)), 0); ok == 0 {
-		return insets{}
+	mon, _, _ := procMonitorFromWindow.Call(h, monitorDefaultToNearest)
+	if mon == 0 {
+		return box{}, 1, errors.New("the window's monitor was not found")
 	}
-	sx, sy := float64(s.PhysW)/float64(s.W), float64(s.PhysH)/float64(s.H)
-	in := insets{
-		Left:   int(float64(wa.Left)/sx + 0.5),
-		Top:    int(float64(wa.Top)/sy + 0.5),
-		Right:  int(float64(int32(s.PhysW)-wa.Right)/sx + 0.5),
-		Bottom: int(float64(int32(s.PhysH)-wa.Bottom)/sy + 0.5),
+	info := monitorInfo{Size: uint32(unsafe.Sizeof(monitorInfo{}))}
+	if ok, _, _ := procGetMonitorInfo.Call(mon, uintptr(unsafe.Pointer(&info))); ok == 0 {
+		return box{}, 1, errors.New("the monitor's size could not be read")
 	}
-	if in.Left < 0 || in.Top < 0 || in.Right < 0 || in.Bottom < 0 {
-		return insets{}
+	scale := 1.0
+	if procGetDpiForWindow.Find() == nil {
+		if dpi, _, _ := procGetDpiForWindow.Call(h); dpi != 0 {
+			scale = float64(dpi) / 96
+		}
 	}
-	return in
+	return info.Work.box(), scale, nil
+}
+
+// borders is how far the window rectangle reaches past the visible frame on each side (the invisible resize borders).
+func borders(h uintptr) (outer winRect, l, t, r, b int) {
+	procGetWindowRect.Call(h, uintptr(unsafe.Pointer(&outer)))
+	var frame winRect
+	if hr, _, _ := procDwmGetWindowAttrib.Call(h, dwmwaExtendedFrameBound, uintptr(unsafe.Pointer(&frame)), unsafe.Sizeof(frame)); hr == 0 {
+		l, t, r, b = int(frame.Left-outer.Left), int(frame.Top-outer.Top), int(outer.Right-frame.Right), int(outer.Bottom-frame.Bottom)
+	}
+	return
+}
+
+// Bounds is the window's visible frame (what Place takes back), so a window put back where it was does not drift.
+func (w wailsWindow) Bounds() box {
+	h, err := ownWindow() // screenshot_windows.go: the largest visible window of this process
+	if err != nil {
+		return box{}
+	}
+	outer, l, t, r, b := borders(h)
+	o := outer.box()
+	return box{o.X + l, o.Y + t, o.W - l - r, o.H - t - b}
+}
+
+// Place puts the window's visible frame on b (the invisible resize borders reach outside it).
+func (w wailsWindow) Place(b box) error {
+	h, err := ownWindow() // screenshot_windows.go: the largest visible window of this process
+	if err != nil {
+		return err
+	}
+	_, l, t, r, bt := borders(h)
+	target := growForBorders(b, l, t, r, bt)
+	if ok, _, e := procSetWindowPos.Call(h, 0, uintptr(target.X), uintptr(target.Y), uintptr(target.W), uintptr(target.H), swpNoZOrder|swpNoActivate); ok == 0 {
+		return e
+	}
+	return nil
 }

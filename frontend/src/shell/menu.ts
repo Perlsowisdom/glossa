@@ -12,6 +12,8 @@ export interface MenuHooks {
   // Dock to side is offered only where the window can be docked (the desktop app's main window).
   dock?(side: DockSide): void;
   onTop?: { get(): boolean; set(on: boolean): void };
+  // Full screen (F11); offered in the desktop app. blocked says why it cannot be used now (while docked).
+  fullScreen?: { get(): boolean; set(on: boolean): void; blocked?: string };
   print(): void;
   // The Passage report is for the passage the Reader shows; null when there is none.
   report(): (() => void) | null;
@@ -80,6 +82,11 @@ export function openMenu(anchor: HTMLElement, hooks: MenuHooks): void {
   if (hooks.onTop) {
     const t = hooks.onTop;
     items.push(entry("Keep on top", () => t.set(!t.get()), { icon: "pin", on: t.get() }));
+  }
+
+  if (hooks.fullScreen) {
+    const f = hooks.fullScreen;
+    items.push(entry("Full screen", () => f.set(!f.get()), { key: "F11", on: f.get(), disabled: !!f.blocked, title: f.blocked }));
   }
 
   items.push(sep(), caption("View"),

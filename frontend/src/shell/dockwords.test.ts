@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { onTopLabel, otherSide, parseSide, pickerNotes, sideLabel, swapLabel, untitled } from "./dockwords";
+import { dockFailText, onTopLabel, otherSide, parseSide, pickerNotes, sideLabel, swapLabel, untitled } from "./dockwords";
 
 describe("dock words", () => {
   it("knows the sides", () => {
@@ -29,5 +29,12 @@ describe("dock words", () => {
     expect(pickerNotes(recent, { id: "c", title: "C" }).map((n) => n.id)).toEqual(["c", "b", "a"]);
     expect(pickerNotes(recent, { id: "z", title: "Z" }).map((n) => n.id)).toEqual(["z", "b", "c", "a"]);
     expect(pickerNotes(recent, null, 2).map((n) => n.id)).toEqual(["b", "c"]);
+  });
+
+  it("says in one line what failed", () => {
+    expect(dockFailText(new Error("could not move the window: denied"))).toBe("Could not dock the window: could not move the window: denied.");
+    expect(dockFailText("the screen has no room to dock to.")).toBe("Could not dock the window: the screen has no room to dock to.");
+    expect(dockFailText(undefined)).toBe("Could not dock the window.");
+    expect(dockFailText(null, true)).toBe("Could not go back to the full window.");
   });
 });
