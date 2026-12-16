@@ -120,6 +120,10 @@ and its 1-based `order` in the original verse (Nestle-Aland reading). Where no o
 Strong's lexicon or dictionary gives lemma, transliteration and gloss (`order` 0), and failing that the number alone. Words without a number
 get no entry. One query reads the originals for the whole passage.
 
+`bible.strongcounts` (`module`, `book`) gives, for a Bible with Strong's numbers or a STEPBible Hebrew or Greek text, how many words of one book
+carry each Strong's number (letter suffixes dropped; a Hebrew word also counts for its prefix parts). The interlinear's Reader's Edition
+("hide helps for words I know") uses it, and the frontend keeps the answer for each module and book.
+
 `bible.modules` lists Bibles by default; `kind` lists another kind, or `all`. `bible.search` searches
 Bibles only unless given modules.
 

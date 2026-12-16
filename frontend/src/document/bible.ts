@@ -4,7 +4,7 @@
 // looked up on Alt+click (lookup.ts). Words look like plain text unless Settings → Reading →
 // "Show tagged words" is on.
 
-import { Highlight, Message, Module, Ref, ReverseOriginal, ReverseResult, run } from "../api";
+import { Highlight, ListEntry, Message, Module, Ref, ReverseOriginal, ReverseResult, SavedList, run } from "../api";
 import { biblesChanged, onBibles } from "../bibles";
 import { bibleBooks as bibleTypedBooks, bookRows, openAt } from "../biblebooks";
 import { farFrom, neighbourIn, readingAt } from "../biblescrollwords";
@@ -28,10 +28,14 @@ import { searchFor } from "../views/search";
 import { sidebar } from "../views/sidebar";
 import { attachContextMenu, selectedIn } from "./contextmenu";
 import { chapterGrid, contentsPopover } from "./contentspop";
-import { LINES_EVENT, chosenEdition, chosenLines, keepEdition, keepLines, reverseNodes, runNodes, showLines } from "./interlinear";
+import { ILMode, KNOWN_OVERS, ListedWords, columnsOf, listedOf, modeOf, noListed, tabFor } from "../ilwords";
+import { ilPane } from "./ilpane";
+import {
+  LINES_EVENT, WordActions, applyKnown, chosenEdition, chosenKnown, chosenLines, keepEdition, keepKnown, keepLines, reverseNodes, runNodes, showLines, wordMenu, wordsOfStack,
+} from "./interlinear";
 import {
   EDITION_LABELS, Edition, ILKind, LineKey, ORIGINALS, OriginalItem, editionFor, kindOf, lineAvailable, lineKeys, lineLabel, linesFor, missingOriginals, originalFor, readingDiffers,
-  reinstallParams, scriptLang, spokenGloss, taggedBibles, whyNot, withLine,
+  isRtl, reinstallParams, scriptLang, spokenGloss, taggedBibles, whyNot, withLine,
 } from "../interlinearwords";
 import { DocHost, DocView, bibleBooks, bibleModules } from "./view";
 import { SpeechSource, SpeechUnit, speaking, speechRedrawn, stopIf, textOfElement } from "../readaloud";
@@ -177,6 +181,7 @@ export function bibleDoc(host: DocHost): DocView {
     const r = await msg.attempt(() => run<{ ref: string; columns: Column[] }>("bible.parallel", { modules: ids, ref: expanded && chapter ? chapter.ref : p.osis, markup: true }));
     if (!r || n !== seq || !alive) return;
     reverseData.clear();
+    listedLoaded = false;
     if (ids.length === 1) {
       await fetchReverse(ids[0], expanded && chapter ? chapter.ref : p.osis);
       if (n !== seq || !alive) return;
@@ -270,8 +275,20 @@ export function bibleDoc(host: DocHost): DocView {
     if (!w || !document.getSelection()?.isCollapsed) return;
     // A stack of the interlinear opens the word study; it needs no setting.
     if (w.classList.contains("il-stack")) return openStack(w);
+    // With the interlinear pane, a word of the text is found in the pane.
+    if (ilPaneOn()) return pickWord(w);
     if (!prefs.reading.taggedWords) return;
     lookUp(w.textContent ?? "", w, w.getBoundingClientRect());
+  });
+  // Right-click (or the menu key) on a word stack: look it up, search for it, list it, copy it.
+  text.addEventListener("contextmenu", (e) => {
+    const stack = (e.target as Element).closest<HTMLElement>(".il-stack");
+    if (!stack || stack.classList.contains("il-blank") || selectedIn(text)) return;
+    const ws = wordsOfStack(stack);
+    if (ws.length === 0) return;
+    e.preventDefault();
+    actionAnchor = stack;
+    wordMenu(e, ws, wordActions);
   });
   function openStack(w: Element) {
     const info = wordInfo(w, w.textContent ?? "");
@@ -285,7 +302,7 @@ export function bibleDoc(host: DocHost): DocView {
     const all = taggedWords();
     const keep = all.find((w) => w.tabIndex === 0) ?? all[0];
     for (const w of all) {
-      const on = prefs.reading.taggedWords || w.classList.contains("il-stack");
+      const on = prefs.reading.taggedWords || w.classList.contains("il-stack") || ilPaneOn();
       if (on) { w.setAttribute("role", "button"); w.tabIndex = w === keep ? 0 : -1; }
       else { w.removeAttribute("role"); w.removeAttribute("tabindex"); }
     }
@@ -294,10 +311,11 @@ export function bibleDoc(host: DocHost): DocView {
   text.addEventListener("keydown", (e) => {
     const w = (e.target as Element).closest<HTMLElement>(".w");
     const stack = !!w?.classList.contains("il-stack");
-    if (!w || !(prefs.reading.taggedWords || stack) || e.ctrlKey || e.altKey || e.metaKey) return;
+    if (!w || !(prefs.reading.taggedWords || stack || ilPaneOn()) || e.ctrlKey || e.altKey || e.metaKey) return;
     if (e.key === "Enter" || e.key === " ") {
       e.preventDefault();
       if (stack) openStack(w);
+      else if (ilPaneOn()) pickWord(w);
       else lookUp(w.textContent ?? "", w, w.getBoundingClientRect());
       return;
     }
@@ -378,9 +396,170 @@ export function bibleDoc(host: DocHost): DocView {
   const ilModules = () => chosen().map((id) => modules.find((m) => m.id === id)).filter((m): m is Module => !!m);
   const ilWhyNot = () => whyNot(ilModules());
   const ilActive = () => host.tab().interlinear === true && ilWhyNot() === "";
+  // Interlinear is drawn in one of two ways: lines under each word (inline), or rows in a pane under the Bible text.
+  const ilPaneOn = () => ilActive() && host.tab().ilpane === true;
+  const ilInline = () => ilActive() && !ilPaneOn();
   // The reading of a Greek text: the person's choice where the module records the SBL edition, else Nestle-Aland.
   const currentEdition = (m: Module | undefined): Edition => editionFor(chosenEdition(), m?.editions);
   let shownEdition: Edition = "na";
+
+  // Word actions: look a word up, search this Bible for its number, add it to a word list, copy it ---------------------
+  let actionAnchor: HTMLElement = text;
+  const wordActions: WordActions = {
+    lookUp: (w) => side.showWord({ text: w.text, strongs: w.strongs, morph: w.morph || undefined, gloss: w.gloss || undefined }),
+    search: (strong) => void searchStrong(strong, actionAnchor),
+    addToList: (_w, params) => addToList("words", "this word", params, () => { listedLoaded = false; refreshKnown(); }),
+    copy: (t) => {
+      if (!navigator.clipboard) return msg.info("The clipboard is not available here.");
+      void navigator.clipboard.writeText(t).then(() => msg.ok(`Copied “${t}”.`), () => msg.info("The clipboard is not available here."));
+    },
+  };
+  async function searchStrong(strong: string, anchor: HTMLElement) {
+    const ids = chosen();
+    const hits = await msg.attempt(() => run<Hit[]>("bible.search", { strong, limit: FIND_LIMIT, ...(ids.length ? { modules: ids } : {}) }));
+    if (hits) showHits(hits, ids, anchor, undefined, strong);
+  }
+
+  // Reader's Edition: hide the lines under the words the person knows -----------------------------------------------------
+  const counts = new Map<string, Map<number, Map<string, number>>>(); // module, then book, then number: its uses in the book
+  const asked = new Set<string>();
+  let listed: ListedWords = noListed();
+  let listedLoaded = false;
+  let loadingListed = false;
+  const bookOfBase = (base: number) => verseParts(base).book;
+  const bookOfEl = (e: Element) => bookOfBase(Number(e.closest<HTMLElement>("[data-base]")?.dataset.base ?? 0));
+  const countsFor = (book: number) => counts.get(ilModules()[0]?.id ?? "")?.get(book);
+  async function ensureCounts(module: string, book: number) {
+    const key = `${module}:${book}`;
+    const osis = books.find((b) => b.number === book)?.osis;
+    if (asked.has(key) || !osis) return;
+    asked.add(key);
+    const r = await run<{ counts: Record<string, number> }>("bible.strongcounts", { module, book: osis }).catch(() => null);
+    if (!r) return void asked.delete(key);
+    if (!counts.has(module)) counts.set(module, new Map());
+    counts.get(module)!.set(book, new Map(Object.entries(r.counts)));
+    if (alive) { paintKnown(); pane.refresh(); }
+  }
+  async function loadListed() {
+    if (loadingListed) return;
+    loadingListed = true;
+    const lists = await run<SavedList[]>("list.list", { kind: "words" }).catch(() => [] as SavedList[]);
+    const entries: ListEntry[] = [];
+    for (const l of lists) {
+      const r = await run<{ entries: ListEntry[] }>("list.items", { id: l.id }).catch(() => null);
+      if (r) entries.push(...r.entries);
+    }
+    listed = listedOf(entries);
+    listedLoaded = true;
+    loadingListed = false;
+    if (alive) { paintKnown(); pane.refresh(); }
+  }
+  function paintKnown() {
+    if (!alive || !ilInline()) return;
+    applyKnown(text, { known: chosenKnown(), counts: countsFor, listed }, bookOfEl);
+  }
+  // refreshKnown asks for what the choice needs (the counts of the books shown, the word lists), then marks the words.
+  function refreshKnown() {
+    if (!alive || !ilActive()) return;
+    const k = chosenKnown();
+    const m = ilModules()[0];
+    if (k.over > 0 && m) {
+      for (const b of new Set([...text.querySelectorAll<HTMLElement>("[data-base]")].map((e) => bookOfBase(Number(e.dataset.base))))) if (!countsFor(b)) void ensureCounts(m.id, b);
+    }
+    if (k.lists && !listedLoaded) void loadListed();
+    paintKnown();
+  }
+
+  // The interlinear pane ----------------------------------------------------------------------------------------------------
+  const verseIndex = new Map<number, { module: string; v: Verse; lang: string }>();
+  let paneBase = 0; // the verse the pane lists
+  const pane = ilPane({
+    kind: ilKind,
+    lines: currentLines,
+    setLine: (k, on) => keepLines(withLine(currentLines(), k, on)),
+    known: () => ({ known: chosenKnown(), counts: countsFor(bookOfBase(paneBase)), listed }),
+    actions: wordActions,
+    picked: (tix, refs) => {
+      if (tix >= 0) markTextWord(tix, true);
+      actionAnchor = pane.el;
+      if (refs.length) side.showWord({ text: refs[0].text, strongs: refs.flatMap((r) => r.strongs), morph: refs[0].morph || undefined, gloss: refs[0].gloss || undefined });
+    },
+  });
+  el.append(pane.el);
+  const verseOf = (base: number) => text.querySelector<HTMLElement>(`.verse[data-base="${base}"]`);
+  function showPane(base: number) {
+    const e = verseIndex.get(base);
+    if (!e || !ilPaneOn()) return void pane.show(null);
+    paneBase = base;
+    const kind = ilKind();
+    const cols = columnsOf(kind, e.v.markup ?? "", "na", reverseData.get(e.module + ":" + e.v.id) ?? new Map(), e.lang);
+    const rtl = kind === "original" && (isRtl(e.lang) || (cols.length > 0 && cols.every((c) => c.script === "he")));
+    pane.show({ label: `${chapterName(base)}:${verseParts(base).verse}`, cols, rtl, lang: e.lang });
+    clearTextWord();
+  }
+  function clearTextWord() { for (const w of text.querySelectorAll(".il-w-sel")) w.classList.remove("il-w-sel"); }
+  // markTextWord marks the word of the pane's verse that the column is of, and brings it into view above the pane.
+  function markTextWord(tix: number, reveal: boolean) {
+    clearTextWord();
+    const w = verseOf(paneBase)?.querySelectorAll<HTMLElement>(".w")[tix];
+    if (!w) return;
+    w.classList.add("il-w-sel");
+    const sc = el.closest<HTMLElement>(".grid-body");
+    if (!reveal || !sc) return;
+    const r = w.getBoundingClientRect(), box = sc.getBoundingClientRect(), under = pane.el.getBoundingClientRect().top;
+    if (r.bottom > under - 6 || r.top < box.top) {
+      quiet = Date.now() + 600;
+      sc.scrollTop += r.top - (box.top + Math.min(box.height * 0.25, 80));
+    }
+  }
+  // pickWord: a word of the text was clicked: its verse is listed in the pane, and its columns are marked.
+  function pickWord(w: Element) {
+    const v = w.closest<HTMLElement>(".verse[data-base]");
+    if (!v) return;
+    const base = Number(v.dataset.base);
+    const tix = [...v.querySelectorAll(".w")].indexOf(w);
+    if (base !== paneBase || !pane.el.querySelector("td")) showPane(base);
+    markTextWord(tix, false);
+    pane.select(tix);
+  }
+  // The verse at the top of the view is the one the pane lists; it follows the scroll.
+  let paneSc: HTMLElement | null = null;
+  let paneFrame = 0;
+  let quiet = 0;
+  function topBase(): number {
+    const vs = [...text.querySelectorAll<HTMLElement>(".verse[data-base]")];
+    const sc = el.closest<HTMLElement>(".grid-body");
+    if (!vs.length) return 0;
+    const line = sc ? readingLine(sc) : 0;
+    return Number((vs.find((v) => v.getBoundingClientRect().bottom > line) ?? vs[vs.length - 1]).dataset.base);
+  }
+  const onPaneScroll = () => {
+    if (Date.now() < quiet) return;
+    cancelAnimationFrame(paneFrame);
+    paneFrame = requestAnimationFrame(() => {
+      if (!alive || !ilPaneOn()) return;
+      const b = topBase();
+      if (b && b !== paneBase) showPane(b);
+    });
+  };
+  function bindPane(on: boolean) {
+    const sc = on ? el.closest<HTMLElement>(".grid-body") : null;
+    if (sc === paneSc) return;
+    paneSc?.removeEventListener("scroll", onPaneScroll);
+    paneSc = sc;
+    sc?.addEventListener("scroll", onPaneScroll, { passive: true });
+  }
+  // refreshPane shows or hides the pane after the text is drawn, and lists the verse it was on, or else the top one.
+  function refreshPane() {
+    const on = ilPaneOn();
+    pane.el.hidden = !on;
+    text.classList.toggle("il-pane-on", on);
+    el.classList.toggle("has-il-pane", on);
+    bindPane(on);
+    if (!on) return;
+    reachWords();
+    showPane(paneBase && verseOf(paneBase) ? paneBase : topBase());
+  }
 
   // drawBar fills the interlinear bar: a switch for each line, and for a STEPBible text installed before the
   // transliteration and lemma were kept, the offer to install it again.
@@ -403,15 +582,25 @@ export function bibleDoc(host: DocHost): DocView {
     const none = kind === "reverse" && !hasOriginal(m);
     // Which words a Greek text shows. Only a text that records the SBL edition offers the choice.
     const edition = currentEdition(m);
-    const readings = m.editions === "ready" ? h("span", { class: "il-opts il-editions", role: "radiogroup", "aria-label": "Greek words" },
+    const readings = m.editions === "ready" && ilInline() ? h("span", { class: "il-opts il-editions", role: "radiogroup", "aria-label": "Greek words" },
       (["na", "sbl"] as Edition[]).map((k) => {
         const input = h("input", { type: "radio", name: "il-edition", value: k, checked: edition === k, "data-edition": k });
         input.addEventListener("change", () => { if (input.checked) keepEdition(k); });
         return h("label", { class: "il-opt" }, input, " ", EDITION_LABELS[k]);
       })) : null;
+    const kn = chosenKnown();
+    const over = h("select", { "data-known": "over", "aria-label": "Hide helps for words used more than this many times in the book" },
+      [0, ...KNOWN_OVERS].map((n) => h("option", { value: String(n), selected: n === kn.over }, n === 0 ? "Off" : String(n))));
+    over.addEventListener("change", () => keepKnown({ ...chosenKnown(), over: Number(over.value) }));
+    const listsBox = h("input", { type: "checkbox", checked: kn.lists, "data-known": "lists" });
+    listsBox.addEventListener("change", () => keepKnown({ ...chosenKnown(), lists: listsBox.checked }));
+    const known = h("span", { class: "il-opts il-known-opts", role: "group", "aria-label": "Reader's Edition: hide helps for words I know" },
+      h("label", { class: "il-opt" }, "Hide helps for words used more than ", over, " times in this book"),
+      h("label", { class: "il-opt" }, listsBox, " and words in my word lists"));
     clear(ilBar,
       h("span", { class: "il-title" }, "Interlinear"),
       h("span", { class: "il-opts" }, opts),
+      known,
       button("Turn off", () => setInterlinear(false), { class: "il-off" }),
       readings,
       re ? h("p", { class: "il-old", role: "status" },
@@ -442,10 +631,17 @@ export function bibleDoc(host: DocHost): DocView {
   }
 
   function setInterlinear(on: boolean) {
-    host.update({ interlinear: on || undefined });
+    setMode(on ? "inline" : "off");
+  }
+  // setMode is the tab's choice: off, lines under each word, or the pane.
+  function setMode(mode: ILMode) {
+    host.update(tabFor(mode));
     drawBar();
     void read(host.ref());
   }
+  // The mode the tab has, when interlinear can be drawn for its Bible.
+  const ilMode = (): ILMode => (ilActive() ? modeOf(host.tab()) : "off");
+  let offerMode: "inline" | "pane" = "inline"; // what the Interlinear button asked for, if an offer stands between it and the Bible
 
   // The Interlinear button (on the tab, and in Read mode's top bar; Alt+I) ------------------------------------------
   // On a Hebrew or Greek text it turns the stacks on or off. On another Bible it opens the Hebrew or Greek text for this passage
@@ -462,12 +658,13 @@ export function bibleDoc(host: DocHost): DocView {
   function originalHere() { const b = bookHere(); return b.at > 0 ? originalFor(modules, b.osis, b.testament) : null; }
   function hasOriginal(_m: Module) { return originalHere() !== null; }
 
-  function askInterlinear() {
+  function askInterlinear(which: "inline" | "pane" = "inline") {
     if (host.tab().interlinear === true || ilWhyNot() === "") {
       closeOffer();
-      return setInterlinear(host.tab().interlinear !== true);
+      return setMode(modeOf(host.tab()) === which ? "off" : which);
     }
     if (!offer.hidden) return closeOffer();
+    offerMode = which;
     const id = originalHere();
     // A Bible with no Strong's numbers: with none to switch to, the Hebrew or Greek text opens at once when it is installed.
     if (id && taggedBibles(modules).length === 0) return useOriginal(id);
@@ -477,7 +674,7 @@ export function bibleDoc(host: DocHost): DocView {
   // useOriginal shows this passage in another Bible (the Hebrew or Greek text, or a Bible with Strong's numbers), in interlinear.
   function useOriginal(id: string) {
     closeOffer();
-    host.update({ modules: [id], interlinear: true });
+    host.update({ modules: [id], ...tabFor(offerMode) });
     renderPicker(); // the list of Bibles shows the one now read, or a click on the Bible read before would do nothing
     void read(host.ref());
   }
@@ -566,7 +763,10 @@ export function bibleDoc(host: DocHost): DocView {
 
   function applyLines() {
     showLines(text, currentLines());
-    if (alive) drawBar();
+    if (!alive) return;
+    drawBar();
+    refreshPane();
+    refreshKnown();
   }
   // A change of line only shows or hides lines (CSS); a change of reading draws the verses again.
   const onLines = () => {
@@ -581,7 +781,8 @@ export function bibleDoc(host: DocHost): DocView {
   function chunkEl(c: Column, span: { start: number; end: number; display: string; osis: string }): HTMLElement {
     const last = { chapter: -1 };
     const m = modules.find((x) => x.id === c.module);
-    const il = ilActive();
+    const il = ilInline();
+    for (const v of c.verses) verseIndex.set(v.base_id || v.id, { module: c.module, v, lang: m?.language ?? "" });
     return h("section", { class: "bible-chunk", "data-start": span.start, "data-end": span.end, "data-display": span.display, "data-osis": span.osis },
       c.verses.map((v) => [heading(v, last), il ? interlinearVerseEl(v, c.module, m?.language ?? "", shownEdition, shownKind) : verseEl(v, c.module)]));
   }
@@ -595,10 +796,11 @@ export function bibleDoc(host: DocHost): DocView {
 
   function renderSingle(c: Column, whole: boolean) {
     const m = modules.find((x) => x.id === c.module);
-    const il = ilActive();
+    const il = ilInline();
     shownKind = ilKind();
     shownEdition = currentEdition(m);
     text.classList.toggle("il", il);
+    text.classList.toggle("il-pane-on", ilPaneOn());
     const span = whole && chapter
       ? { start: chapter.start, end: chapter.end, display: chapterName(chapter.start), osis: chapter.ref }
       : { start: parsed?.start ?? 0, end: parsed?.end ?? 0, display: parsed?.display ?? "", osis: parsed?.osis ?? "" };
@@ -795,7 +997,7 @@ export function bibleDoc(host: DocHost): DocView {
     el,
     label: "this chapter",
     // In interlinear mode the English line is read, in English; the original words are not.
-    lang: () => (ilActive() && ilKind() === "original" ? "en" : modules.find((m) => m.id === chosen()[0])?.language ?? ""),
+    lang: () => (ilInline() && ilKind() === "original" ? "en" : modules.find((m) => m.id === chosen()[0])?.language ?? ""),
     units() {
       const out: SpeechUnit[] = [];
       for (const e of text.querySelectorAll<HTMLElement>("h3.chapter, .verse, tr[data-base]")) {
@@ -1029,7 +1231,7 @@ export function bibleDoc(host: DocHost): DocView {
     setModules(ids);
     // Interlinear belongs to the Hebrew and Greek texts: another Bible takes the tab out of it.
     const stale = host.tab().interlinear === true && whyNot(ids.map((id) => modules.find((m) => m.id === id)).filter((m): m is Module => !!m)) !== "";
-    host.update({ modules: ids, ...(stale ? { interlinear: undefined } : {}) });
+    host.update({ modules: ids, ...(stale ? { interlinear: undefined, ilpane: undefined } : {}) });
     renderPicker();
     void read(host.ref());
   }
@@ -1134,16 +1336,20 @@ export function bibleDoc(host: DocHost): DocView {
     if (!q) return;
     const ids = chosen();
     const hits = await msg.attempt(() => run<Hit[]>("bible.search", { query: q, mode: "all", limit: FIND_LIMIT, ...(ids.length ? { modules: ids } : {}) }));
-    if (!hits) return;
+    if (hits) showHits(hits, ids, anchor, q);
+  }
+
+  // showHits lists the verses a search found in a popover: for words (q) or for a Strong's number.
+  function showHits(hits: Hit[], ids: string[], anchor: HTMLElement, q?: string, strong?: string) {
     const names = ids.map((id) => modules.find((m) => m.id === id)?.abbreviation || id).join(", ") || "your Bibles";
     closePopover();
     togglePopover(anchor, () => h("div", { class: "pop-body find-results" },
-      h("p", { class: "hint", role: "status" }, hits.length === 0 ? `No matches in ${names}.`
-        : `${hits.length === FIND_LIMIT ? `The first ${FIND_LIMIT} matches` : `${hits.length} ${hits.length === 1 ? "match" : "matches"}`} in ${names}`),
+      h("p", { class: "hint", role: "status" }, hits.length === 0 ? `No matches${strong ? ` for ${strong}` : ""} in ${names}.`
+        : `${hits.length === FIND_LIMIT ? `The first ${FIND_LIMIT} matches` : `${hits.length} ${hits.length === 1 ? "match" : "matches"}`}${strong ? ` for ${strong}` : ""} in ${names}`),
       h("ol", { class: "results" }, hits.map((hit) => h("li", {},
         button(hit.ref, () => { closePopover(); void go(hit.ref); }, { class: "link" }),
         h("p", {}, markSegments(hit.snippet || hit.text).map((s) => (s.mark ? h("mark", {}, s.text) : s.text)))))),
-      button("Search with more options…", () => { closePopover(); searchFor(q); }, { class: "link" })),
+      q ? button("Search with more options…", () => { closePopover(); searchFor(q); }, { class: "link" }) : null),
     { label: "Matches", side: "below" });
   }
 
@@ -1238,6 +1444,7 @@ export function bibleDoc(host: DocHost): DocView {
     // Interlinear: a mode of this tab, for a Bible whose words carry the original (the STEPBible Hebrew and Greek texts).
     interlinear: () => ({ on: host.tab().interlinear === true && ilWhyNot() === "", why: ilWhyNot(), toggle: () => setInterlinear(host.tab().interlinear !== true) }),
     interlinearButton: askInterlinear,
+    interlinearModes: () => ({ mode: ilMode(), can: ilWhyNot() === "", set: setMode }),
     link: () => (parsed ? `#passage/${parsed.osis}` : null),
     print() {
       const ids = chosen();
@@ -1281,6 +1488,8 @@ export function bibleDoc(host: DocHost): DocView {
       alive = false;
       seq++;
       unbind();
+      bindPane(false);
+      cancelAnimationFrame(paneFrame);
       stopIf(speech);
       stopBibles();
       marking.close();

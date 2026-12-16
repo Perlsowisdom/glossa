@@ -8,6 +8,7 @@
 import { Ref, run } from "../api";
 import { segmented, segmentedValue } from "../controls";
 import { button, clear, h } from "../dom";
+import { MODES } from "../ilwords";
 import { icon } from "../icons";
 import { closePopover, openPopover, reanchorPopover, togglePopover } from "../popover";
 import { passageLabel, splitBibleTitle, versionLabel } from "../bibletabwords";
@@ -374,12 +375,17 @@ export function studyGrid(o: StudyGridOptions) {
     const on = t.interlinear === true;
     const label = on ? "Turn off interlinear" : "Interlinear";
     const b = h("button", { type: "button", class: `icon-btn grid-tab-il${where === "bar" ? " in-bar" : ""}`, "aria-pressed": String(on), "aria-label": label,
-      title: on ? "Turn off interlinear (Alt+I)" : "Interlinear: the Hebrew or Greek with English under each word (Alt+I)", "aria-keyshortcuts": "Alt+I", "data-il": t.id },
+      title: on ? "Interlinear: off, inline or pane (Alt+I)" : "Interlinear: the original words with the English, under each word or in a pane (Alt+I)", "aria-keyshortcuts": "Alt+I Alt+Shift+I", "data-il": t.id },
     icon("interlinear"));
     b.addEventListener("click", (e) => {
       e.stopPropagation();
       if (t.id !== p.active) setGrid(selectTab(g, t.id)); // a tab not shown yet is selected first, which mounts its view
-      mounted.get(t.id)?.view.menu?.interlinearButton?.();
+      const menu = mounted.get(t.id)?.view.menu;
+      const modes = menu?.interlinearModes?.();
+      // A Bible that can show interlinear offers the three ways; any other says what it needs (the Bible's own offer).
+      if (!modes?.can) return menu?.interlinearButton?.();
+      togglePopover(b, () => h("div", { class: "menu-list il-modes" }, MODES.map((m) => button(m.label, () => { closePopover(true); modes.set(m.mode); },
+        { class: "menu-item il-mode", "data-mode": m.mode, role: "menuitemradio", "aria-checked": String(modes.mode === m.mode) }))), { label: "Interlinear", side: "below", menu: true });
     });
     return b;
   }
@@ -835,14 +841,14 @@ export function studyGrid(o: StudyGridOptions) {
     }, 0);
   });
 
-  // Alt+I turns interlinear on or off for the selected pane's Bible (the Interlinear button on its tab).
+  // Alt+I turns interlinear (lines under each word) on or off for the selected pane's Bible; Alt+Shift+I does the same for the pane (the Interlinear button on its tab).
   document.addEventListener("keydown", (e) => {
-    if (!e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || e.key.toLowerCase() !== "i" || el.offsetParent === null) return;
+    if (!e.altKey || e.ctrlKey || e.metaKey || e.key.toLowerCase() !== "i" || el.offsetParent === null) return;
     if ((e.target as Element | null)?.closest?.("textarea, [contenteditable=''], [contenteditable='true']")) return;
     const ask = selectedView()?.menu?.interlinearButton;
     if (!ask) return;
     e.preventDefault();
-    if (!e.repeat) ask();
+    if (!e.repeat) ask(e.shiftKey ? "pane" : "inline"); // Alt+I: lines under each word; Alt+Shift+I: the pane
   });
 
   // Ctrl+T opens a New tab page in the selected pane, Ctrl+Shift+T brings back the last closed tab. The tabs are in Study; the

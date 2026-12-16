@@ -135,3 +135,27 @@ func TestReverseNeedsTags(t *testing.T) {
 		t.Errorf("an untagged module: %v", err)
 	}
 }
+
+func TestStrongCounts(t *testing.T) {
+	e := reverseEnv(t)
+	var r StrongCountsResult
+	e.must("bible.strongcounts", map[string]any{"module": "kjvs", "book": "Gen"}, &r)
+	// Genesis 1:1 of the fixture uses H853 twice and each other number once.
+	if r.Counts["H853"] != 2 || r.Counts["H430"] != 1 || r.Counts["H7225"] != 1 || r.Counts["G1722"] != 0 {
+		t.Errorf("counts = %v", r.Counts)
+	}
+	r = StrongCountsResult{}
+	e.must("bible.strongcounts", map[string]any{"module": "kjvs", "book": "John"}, &r)
+	if r.Counts["G3056"] != 1 || r.Counts["G25"] != 1 || r.Counts["H853"] != 0 {
+		t.Errorf("john = %v", r.Counts)
+	}
+	// The Hebrew text counts a word's prefix parts as well.
+	r = StrongCountsResult{}
+	e.must("bible.strongcounts", map[string]any{"module": "tahot", "book": "Gen"}, &r)
+	if r.Counts["H7225"] < 1 {
+		t.Errorf("tahot = %v", r.Counts)
+	}
+	if err := e.run("bible.strongcounts", map[string]any{"module": "kjvs", "book": "Nowhere"}, nil); err == nil {
+		t.Error("an unknown book should fail")
+	}
+}
