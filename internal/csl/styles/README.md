@@ -10,7 +10,7 @@ licence (CC BY-SA 3.0); each file says so in its `<rights>` element. The full le
 `LICENSE-CC-BY-SA-3.0.txt`. The files are unmodified copies of the upstream files. If you change
 one, the changed file must stay under CC BY-SA 3.0 and keep its attribution.
 
-The Go code of Glossa (MIT OR Apache-2.0) does not link these files into a combined work: it
+The Go code of Glossa (AGPL-3.0-only) does not link these files into a combined work: it
 reads them as data, the same way it reads any style a user downloads.
 
 ## Attribution

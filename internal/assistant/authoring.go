@@ -87,7 +87,7 @@ const draftFormat = `## How to hand over the draft
 
 Files: plugin.json, and main.js for a plugin or theme.css for a theme. A README.md is welcome. Paths are plain names inside the folder, with no "..", no drive letter and no leading slash. A theme has no code and asks for nothing.
 
-Write plain words in plugin.json (name, description, menu labels): no code names, no markup. Use a new id of lowercase letters, digits and dashes. Licence "MIT OR Apache-2.0" unless the person says otherwise.`
+Write plain words in plugin.json (name, description, menu labels): no code names, no markup. Use a new id of lowercase letters, digits and dashes. Licence "Apache-2.0" unless the person says otherwise.`
 
 // permissionList lists every permission a plugin.json may declare, in the words the install screen uses. It is
 // built from the host's own constants and wording.

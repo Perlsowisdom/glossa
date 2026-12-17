@@ -849,7 +849,7 @@ function aboutPage(): PageView {
       settingRow("Version", undefined, text(a.version)),
       settingRow("Library schema", undefined, text(String(a.schema_version))),
       settingRow("This device", "The name this computer goes by in sync and in history.", text(h("code", {}, a.device))),
-      settingRow("Licence", undefined, text("MIT OR Apache-2.0")));
+      settingRow("Licence", undefined, text("AGPL-3.0-only, with a plugin exception")));
     clear(problems,
       toggleSwitch({
         label: "Keep a problem log on this computer", checked: !!log?.enabled,

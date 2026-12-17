@@ -38,7 +38,7 @@ echo "OK: glossa $debver, amd64, depends on $deps"
 # ---- file list ----
 list="$(dpkg-deb -c "$deb")"
 for f in ./usr/bin/glossa ./usr/share/applications/$appid.desktop ./usr/share/doc/glossa/copyright \
-  ./usr/share/doc/glossa/LICENSE-MIT ./usr/share/doc/glossa/LICENSE-APACHE \
+  ./usr/share/doc/glossa/LICENSE ./usr/share/doc/glossa/LICENSE-EXCEPTION.md ./usr/share/doc/glossa/NOTICE ./usr/share/doc/glossa/THIRD-PARTY-NOTICES.md ./usr/share/doc/glossa/LICENSE-PLUGINS-APACHE-2.0 \
   ./usr/share/icons/hicolor/16x16/apps/$appid.png ./usr/share/icons/hicolor/48x48/apps/$appid.png \
   ./usr/share/icons/hicolor/256x256/apps/$appid.png ./usr/share/icons/hicolor/512x512/apps/$appid.png; do
   echo "$list" | awk '{print $6}' | grep -qxF "$f" || fail "the package has no $f"

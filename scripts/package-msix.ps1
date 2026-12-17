@@ -57,7 +57,8 @@ if ($ManifestOnly) { Write-Host "Manifest OK: $Layout\AppxManifest.xml (version 
 Push-Location $root
 try {
   & "$PSScriptRoot\build.ps1" -Version $Version -Store -Out "$Layout\Glossa.exe"
-  Copy-Item "$root\LICENSE-MIT", "$root\LICENSE-APACHE" $Layout
+  Copy-Item "$root\LICENSE", "$root\LICENSE-EXCEPTION.md", "$root\NOTICE", "$root\THIRD-PARTY-NOTICES.md" $Layout
+  Copy-Item "$root\plugins\LICENSE" (Join-Path $Layout "LICENSE-PLUGINS-APACHE-2.0")
   $out = "$root\build\bin\Glossa-$Version-windows-x64.msix"
   New-Item -ItemType Directory -Force (Split-Path $out) | Out-Null
   & (Find-MakeAppx) pack /d $Layout /p $out /o

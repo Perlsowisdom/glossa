@@ -39,7 +39,7 @@ What you can do:
   fetched only when you open it).
 - Back up and export everything in open formats.
 
-Glossa is free software under the MIT or Apache-2.0 licence. The source code is on GitHub.
+Glossa is free software under the GNU Affero General Public License (AGPL-3.0-only), with an exception that lets plugins use any licence. The source code is on GitHub.
 
 ## Search terms (up to 7)
 

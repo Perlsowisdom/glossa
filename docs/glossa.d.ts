@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 // Types for the glossa object that Glossa gives to a plugin (plugin API version 1).
 // Keep this file in step with internal/plugin: a test checks that every function on the glossa object is
 // listed here, and the other way round.

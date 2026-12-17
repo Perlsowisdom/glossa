@@ -114,6 +114,6 @@ jobs:
         run: |
           tar -tzf build/bin/Glossa-0.0.0-ci-linux-amd64.tar.gz | sort > files.txt
           cat files.txt
-          for f in glossa glossa.png README-linux.txt LICENSE-MIT LICENSE-APACHE io.github.perlsowisdom.glossa.desktop; do
+          for f in glossa glossa.png README-linux.txt LICENSE LICENSE-EXCEPTION.md NOTICE THIRD-PARTY-NOTICES.md LICENSE-PLUGINS-APACHE-2.0 io.github.perlsowisdom.glossa.desktop; do
             grep -qx "Glossa-0.0.0-ci-linux-amd64/$f" files.txt
           done

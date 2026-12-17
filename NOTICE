@@ -1,0 +1,26 @@
+Glossa
+Copyright (C) 2026 Jesse Perl
+
+Glossa is free software, licensed under the GNU Affero General Public License,
+version 3 only (AGPL-3.0-only). The full text is in the file LICENSE.
+
+Plugin exception: a plugin that talks to Glossa only through the documented
+plugin interface is not a work based on Glossa, and its author may license it
+as they like. The exact wording is in the file LICENSE-EXCEPTION.md.
+
+Parts licensed under the Apache License 2.0 (Apache-2.0), so that plugin authors
+can copy them freely. The full text is in plugins/LICENSE:
+
+  plugins/                  the built-in plugins and their build script
+  internal/plugin/builtin/  the built output of those plugins (copied from plugins/)
+  docs/glossa.d.ts          the plugin API type declarations
+  internal/assistant/authoring/example-tool/   an example plugin (a tool)
+  internal/assistant/authoring/example-theme/  an example plugin (a theme)
+
+Contributions are accepted under the Contributor License Agreement in CLA.md.
+
+Earlier releases (0.4.0-alpha to 0.12.0-alpha) were published under
+MIT OR Apache-2.0 and remain available under those terms.
+
+Third-party software built into Glossa, and the licences it comes under, is
+listed in THIRD-PARTY-NOTICES.md.

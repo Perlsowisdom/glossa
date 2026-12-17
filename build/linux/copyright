@@ -3,8 +3,16 @@ Upstream-Name: Glossa
 Source: https://github.com/Perlsowisdom/glossa
 
 Files: *
-Copyright: the Glossa contributors
-License: MIT or Apache-2.0
- Glossa is licensed under either of the MIT licence or the Apache licence,
- version 2.0, at your option. The full texts are in the files LICENSE-MIT and
- LICENSE-APACHE in this folder.
+Copyright: 2026 Jesse Perl
+License: AGPL-3.0-only
+ Glossa is licensed under the GNU Affero General Public License, version 3
+ only, with an additional permission for plugins (section 7). The full text
+ is in the file LICENSE and the permission is in LICENSE-EXCEPTION.md in this
+ folder, and on Debian systems the AGPL is also in
+ /usr/share/common-licenses/AGPL-3.
+
+Files: plugins/* docs/glossa.d.ts internal/plugin/builtin/*
+Copyright: 2026 Jesse Perl
+License: Apache-2.0
+ These files are licensed under the Apache License, version 2.0. The full text
+ is in the file LICENSE-PLUGINS-APACHE-2.0 in this folder.

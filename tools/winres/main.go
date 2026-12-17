@@ -53,7 +53,7 @@ func main() {
 	const lang = 0x409
 	vi.Set(lang, version.ProductName, "Glossa")
 	vi.Set(lang, version.FileDescription, "Glossa Bible study")
-	vi.Set(lang, version.LegalCopyright, "MIT OR Apache-2.0")
+	vi.Set(lang, version.LegalCopyright, "Copyright (C) 2026 Jesse Perl. AGPL-3.0-only with plugin exception.")
 	vi.Set(lang, version.OriginalFilename, "Glossa.exe")
 	vi.Set(lang, version.ProductVersion, ver)
 	rs.SetVersionInfo(vi)

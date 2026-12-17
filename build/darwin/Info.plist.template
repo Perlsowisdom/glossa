@@ -35,6 +35,6 @@
     <key>NSSupportsAutomaticGraphicsSwitching</key>
     <true/>
     <key>NSHumanReadableCopyright</key>
-    <string>Glossa is free software, MIT OR Apache-2.0.</string>
+    <string>Copyright (C) 2026 Jesse Perl. Glossa is free software, AGPL-3.0-only with a plugin exception.</string>
   </dict>
 </plist>

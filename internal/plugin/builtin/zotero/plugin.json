@@ -3,7 +3,7 @@
   "name": "Zotero",
   "version": "1.0.0",
   "author": "Glossa",
-  "licence": "MIT OR Apache-2.0",
+  "licence": "Apache-2.0",
   "minGlossa": "0.7.0",
   "apiVersion": 1,
   "kind": "connection",
