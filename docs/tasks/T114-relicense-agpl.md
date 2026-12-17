@@ -74,7 +74,7 @@ List every bundled dependency (Go modules that end up in the binary, and fronten
 
 ### 6. ADR
 
-Add `docs/adr/0027-licence-agpl.md`, **Status: Proposed**, recording:
+Add `docs/adr/0027-licence-agpl.md`, **Status: Accepted (17 December 2026)**, quoting the user's decision ("I want plugins to be under Apache, but otherwise AGPL sounds great with the contributor agreement required.") and recording:
 
 - the decision and the reasons (keep it open, stop closed products absorbing it);
 - the plugin exception;
