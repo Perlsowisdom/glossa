@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 // A small tool: one menu entry that reads the open note or sermon and says how many words it has.
 glossa.register({
   async menu(call) {

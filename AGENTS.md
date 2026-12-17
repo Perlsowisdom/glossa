@@ -35,7 +35,8 @@ Glossa is designed from public sources and open data only.
 
 ## Licence rules
 
-- Glossa is licensed MIT OR Apache-2.0.
+- Glossa is licensed AGPL-3.0-only, with a plugin exception (`LICENSE-EXCEPTION.md`). `plugins/`, `docs/glossa.d.ts` and the example plugins are Apache-2.0 (see `NOTICE`).
+- Contributors must sign the CLA (`CLA.md`); the CLA check on a pull request does it.
 - Dependencies must use a permissive licence: MIT, Apache-2.0, BSD-2/3-Clause, ISC, zlib or similar.
 - No GPL, LGPL, AGPL, SSPL or "source available" code, including as a linked library. This rules out
   MuPDF, libsword and anytype-heart. Ask the coordinator if unsure.

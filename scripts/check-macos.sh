@@ -12,7 +12,7 @@ lib="$(mktemp -d "${TMPDIR:-/tmp}/glossa-lib.XXXXXX")"
 cleanup() { hdiutil detach "$mnt" -force >/dev/null 2>&1 || true; rm -rf "$mnt" "$lib"; }
 trap cleanup EXIT
 hdiutil attach "$dmg" -readonly -nobrowse -noverify -mountpoint "$mnt" >/dev/null
-for f in Glossa.app/Contents/MacOS/Glossa Glossa.app/Contents/Resources/icon.icns Glossa.app/Contents/Info.plist LICENSE-MIT LICENSE-APACHE "How to open Glossa.txt"; do
+for f in Glossa.app/Contents/MacOS/Glossa Glossa.app/Contents/Resources/icon.icns Glossa.app/Contents/Info.plist LICENSE LICENSE-EXCEPTION.md NOTICE THIRD-PARTY-NOTICES.md LICENSE-PLUGINS-APACHE-2.0 "How to open Glossa.txt"; do
   [ -e "$mnt/$f" ] || { echo "the disk image has no $f" >&2; exit 1; }
 done
 [ -L "$mnt/Applications" ] || { echo "the disk image has no Applications link" >&2; exit 1; }

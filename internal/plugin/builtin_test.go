@@ -26,7 +26,7 @@ func TestEveryShippedPluginPassesItsOwnCheck(t *testing.T) {
 		if !rep.OK() {
 			t.Errorf("%s: %v", m.ID, rep.Problems)
 		}
-		if m.Licence == "" || !strings.Contains(m.Licence, "MIT") {
+		if m.Licence != "Apache-2.0" {
 			t.Errorf("%s: licence %q", m.ID, m.Licence)
 		}
 	}

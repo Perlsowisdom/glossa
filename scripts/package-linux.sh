@@ -71,7 +71,8 @@ for s in $icon_sizes; do
   install -m 644 "$(icon "$s")" "$pkg/usr/share/icons/hicolor/${s}x${s}/apps/$appid.png"
 done
 install -m 644 "$root/build/linux/copyright" "$pkg/usr/share/doc/glossa/copyright"
-install -m 644 "$root/LICENSE-MIT" "$root/LICENSE-APACHE" "$pkg/usr/share/doc/glossa/"
+install -m 644 "$root/LICENSE" "$root/LICENSE-EXCEPTION.md" "$root/NOTICE" "$root/THIRD-PARTY-NOTICES.md" "$pkg/usr/share/doc/glossa/"
+install -m 644 "$root/plugins/LICENSE" "$pkg/usr/share/doc/glossa/LICENSE-PLUGINS-APACHE-2.0"
 # The icon cache and the application menu refresh themselves when the package is installed or removed.
 for s in postinst postrm; do
   cat > "$pkg/DEBIAN/$s" <<'SH'
@@ -115,7 +116,8 @@ install -d -m 755 "$stage"
 install -m 755 "$bin" "$stage/glossa"
 install -m 644 "$root/build/linux/$appid.desktop" "$stage/$appid.desktop"
 install -m 644 "$(icon 512)" "$stage/glossa.png"
-install -m 644 "$root/build/linux/README-linux.txt" "$root/LICENSE-MIT" "$root/LICENSE-APACHE" "$stage/"
+install -m 644 "$root/build/linux/README-linux.txt" "$root/LICENSE" "$root/LICENSE-EXCEPTION.md" "$root/NOTICE" "$root/THIRD-PARTY-NOTICES.md" "$stage/"
+install -m 644 "$root/plugins/LICENSE" "$stage/LICENSE-PLUGINS-APACHE-2.0"
 touch_all "$work/tar"
 rm -f "$tarball"
 tar -C "$work/tar" --sort=name --owner=0 --group=0 --numeric-owner -cf - "$name" | gzip -9n > "$tarball"

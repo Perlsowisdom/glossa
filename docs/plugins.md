@@ -109,7 +109,7 @@ Glossa opens and when a book's position or reading time changes, at most once a 
 | `id` | Lowercase letters, digits and single dashes, up to 40 characters. Not the id of a plugin that comes with Glossa (`any`, `readwise`, `obsidian`, `zotero`, `calibre`, `bookfusion`, `sync`, `foldersync`). |
 | `name`, `author`, `description` | Plain words. No code or markup. |
 | `version` | A version number such as `1.2.0`. |
-| `licence` | An SPDX name such as `MIT` or `Apache-2.0`. |
+| `licence` | An SPDX name such as `MIT` or `Apache-2.0`. The plugins that come with Glossa are Apache-2.0, and a plugin that uses only the plugin interface may use any licence (see `LICENSE-EXCEPTION.md`). |
 | `minGlossa` | The oldest Glossa it works with. A newer requirement than the running Glossa is refused. |
 | `apiVersion` | `1`. |
 | `kind` | `connection` (links to something outside Glossa), `tool` (anything else), `sync` (a place to keep Glossa's encrypted sync files: see "A sync plugin" below), or `theme`. |

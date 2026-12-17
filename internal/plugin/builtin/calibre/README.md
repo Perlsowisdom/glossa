@@ -45,4 +45,4 @@ The content server's OPDS catalogue (`/opds`, as OPDS 2 JSON), the search link t
 
 Reads and adds books (`books.add`), reads your notes and highlights and adds highlights (`items.read`, `items.write`), remembers which book is which (`links`), keeps its settings and the optional sign-in (`settings`, `secret`), syncs (`sync`), reads one folder you choose (`folder:read`), and talks to this computer only on port 8080 or the one you type (`net:loopback`).
 
-Licence: MIT OR Apache-2.0. Calibre is GPL software; this plugin only uses its documented web pages and file layout and contains none of its code.
+Licence: Apache-2.0. Calibre is GPL software; this plugin only uses its documented web pages and file layout and contains none of its code.

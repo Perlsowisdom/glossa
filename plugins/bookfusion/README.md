@@ -25,4 +25,4 @@ BookFusion's notes don't say everything. These are guesses, listed so they can b
 
 `net:www.bookfusion.com`, `secret`, `settings`, `links`, `items.write`, `highlights.edit`, `books.add`, `reading`, `sync`.
 
-Licence: MIT OR Apache-2.0. Nothing here is copied from BookFusion's own (AGPL) KOReader plugin.
+Licence: Apache-2.0. Nothing here is copied from BookFusion's own (AGPL) KOReader plugin.

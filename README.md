@@ -78,11 +78,10 @@ Read [CONTRIBUTING.md](CONTRIBUTING.md) and [AGENTS.md](AGENTS.md) first. Glossa
 
 ## Licence
 
-Licensed under either of
+Glossa is licensed under the GNU Affero General Public License, version 3 only (AGPL-3.0-only): see [LICENSE](LICENSE). Plugins that talk to Glossa only through the documented plugin interface are not covered by the AGPL and may use any licence: see [LICENSE-EXCEPTION.md](LICENSE-EXCEPTION.md).
 
-- Apache License, Version 2.0 ([LICENSE-APACHE](LICENSE-APACHE))
-- MIT License ([LICENSE-MIT](LICENSE-MIT))
+These parts are licensed under Apache-2.0, so plugin authors can copy them freely: the built-in plugins in `plugins/` ([plugins/LICENSE](plugins/LICENSE)), `docs/glossa.d.ts`, and the example plugins. [NOTICE](NOTICE) lists them, and [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) lists the software built into Glossa and its licences.
 
-at your option.
+Versions 0.4.0-alpha to 0.12.0-alpha were released under MIT OR Apache-2.0 and stay available under those terms. The new licence applies from the next release.
 
-Unless you explicitly state otherwise, any contribution intentionally submitted for inclusion in this work, as defined in the Apache-2.0 licence, shall be dual-licensed as above, without any additional terms or conditions.
+Contributions need a signed contributor agreement: see [CLA.md](CLA.md) and [CONTRIBUTING.md](CONTRIBUTING.md).

@@ -62,7 +62,8 @@ stage="$work/dmg"
 mkdir -p "$stage"
 cp -R "$app" "$stage/Glossa.app"
 ln -s /Applications "$stage/Applications"
-cp LICENSE-MIT LICENSE-APACHE "$stage/"
+cp LICENSE LICENSE-EXCEPTION.md NOTICE THIRD-PARTY-NOTICES.md "$stage/"
+cp plugins/LICENSE "$stage/LICENSE-PLUGINS-APACHE-2.0"
 cat > "$stage/How to open Glossa.txt" <<'TXT'
 Drag Glossa onto Applications.
 

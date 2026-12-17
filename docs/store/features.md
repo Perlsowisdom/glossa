@@ -13,4 +13,4 @@
 - Plugins and themes: one switch turns them all off, and a reviewed list to browse and install from (fetched only when opened)
 - Backups and exports in open formats: your data is never locked in
 - No accounts, no tracking, no usage statistics
-- Free and open source, MIT or Apache-2.0
+- Free and open source (AGPL-3.0-only; plugins may use any licence)

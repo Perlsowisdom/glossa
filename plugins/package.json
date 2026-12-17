@@ -2,7 +2,7 @@
   "name": "glossa-plugins",
   "private": true,
   "version": "0.1.0",
-  "license": "MIT OR Apache-2.0",
+  "license": "Apache-2.0",
   "type": "module",
   "description": "Builds the plugins that ship with Glossa from TypeScript to the one JavaScript file each plugin folder holds.",
   "scripts": {

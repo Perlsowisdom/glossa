@@ -30,3 +30,4 @@ Each decision is final until a later record replaces it.
 | [0024](0024-plugin-sign-in.md) | Plugin sign-in with OAuth: Glossa runs the loopback and PKCE flow, keeps the tokens, and signs a plugin's requests to named hosts; the plugin never sees a token | Proposed |
 | [0025](0025-plugin-book-file.md) | Plugins can read a book's file: a `books.file` permission, a handle for `net.fetch` only, and a whole-file licence rule (no personal copies, keeping and sharing allowed, no export limit) | Proposed |
 | [0026](0026-library-window.md) | The library in its own window: a second light Glossa process (`--window library`) on the same library, with no background services, opening books in the main window through small files in the data folder | Proposed |
+| [0027](0027-licence-agpl.md) | Licence: AGPL-3.0-only with a plugin exception, Apache-2.0 for plugins, their examples and the plugin type file, and a required CLA; earlier releases stay MIT OR Apache-2.0 | Accepted |
