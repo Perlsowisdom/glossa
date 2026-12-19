@@ -1217,3 +1217,9 @@ These files are bundled as data that Glossa reads; they are not part of Glossa's
 - `apa.csl`
 - `locales-en-US.xml`
 - `locales-en-GB.xml`
+
+## Search-by-meaning model (data, downloaded only when you choose it)
+
+Not bundled: Settings → Search downloads it from Glossa's `models-1` release when you choose Quick (ADR 0030). It is a model file that Glossa reads; it is not part of Glossa's code and keeps its own licence.
+
+- `potion-base-8M.glsm`: minishlab/potion-base-8M (revision bf8b056651a2c21b8d2565580b8569da283cab23), MIT licence, by Minish Lab; its word list comes from BAAI/bge-base-en-v1.5 (MIT). Converted to 8 bits by `cmd/glossa-models`; the numbers are otherwise unchanged. The MIT licence text is published with the file in the release.

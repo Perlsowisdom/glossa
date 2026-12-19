@@ -24,6 +24,7 @@ func applyPolicy(r *command.Registry) {
 		"plugin.add_back", "plugin.all_off", "plugin.clear_secret", "plugin.disable", "plugin.enable",
 		"plugin.install", "plugin.invoke", "plugin.set_secret", "plugin.set_setting",
 		"problems.dismiss", "problems.log", "problems.save", "problems.settings",
+		"meaning.set_level",
 		"search.index", "search.rebuild",
 		"store.install",
 		"sync.automatic", "sync.books", "sync.compact", "sync.conflicts.dismiss", "sync.fetch",
@@ -66,7 +67,7 @@ func applyPolicy(r *command.Registry) {
 	// added later that returns such text is listed here; the test in policy_test.go checks it has a gate.
 	r.MarkText(
 		"book.section", "book.excerpt",
-		"search.query", "search.refs",
+		"search.query", "search.refs", "search.meaning",
 		"highlight.list", "highlight.export", // highlight.export: the file's text is never sent, only where it went
 		"bible.read", "bible.parallel", "bible.search",
 		"lexicon.lookup", "word.study", "reference.for_passage",
