@@ -20,6 +20,10 @@ describe("neighbourChapters", () => {
     expect(neighbourChapters(1001001, books).prev).toBeNull();
     expect(neighbourChapters(2040001, books).next).toBeNull();
   });
+  it("names a one-chapter book by its verses, since \"Phlm 1\" reads as verse 1", () => {
+    const nt = [{ number: 56, osis: "Titus", name: "Titus", chapters: 3 }, { number: 57, osis: "Phlm", name: "Philemon", chapters: 1 }];
+    expect(neighbourChapters(56003001, nt).next).toBe("Phlm 1:1-999");
+  });
 });
 
 it("alignColumns matches verses by base ID", () => {

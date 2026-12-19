@@ -183,7 +183,10 @@ func (c Config) Download(ctx context.Context, m Manifest) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	name := path.Base(m.URL)
+	name := "."
+	if u, err := url.Parse(m.URL); err == nil {
+		name = path.Base(u.Path) // not the whole URL, so a ?query never ends up in the file name
+	}
 	if name == "." || name == "/" || filepath.Base(name) != name {
 		name = "glossa-setup.exe"
 	}

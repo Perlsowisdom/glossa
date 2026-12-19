@@ -503,3 +503,17 @@ func TestInkOnPdfPagesRoundTrips(t *testing.T) {
 		t.Fatalf("ink strokes after import: %d %v", n, err)
 	}
 }
+
+// A stored keep of 0 (from an import or a hand edit) must not make pruning delete every copy.
+func TestStoredKeepOutOfRangeFallsBackToDefault(t *testing.T) {
+	s, _ := openStore(t)
+	ctx := context.Background()
+	if err := s.Write(ctx, "test", func(tx *store.Tx) error {
+		return tx.Create("settings", store.Row{"key": scheduleKey, "value_json": `{"every":"daily","keep":0}`})
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if sc, err := loadSchedule(ctx, s); err != nil || sc.Keep != defaultSchedule.Keep {
+		t.Fatalf("loaded %+v, %v", sc, err)
+	}
+}

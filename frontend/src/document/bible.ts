@@ -10,7 +10,7 @@ import { bibleBooks as bibleTypedBooks, bookRows, openAt } from "../biblebooks";
 import { farFrom, neighbourIn, readingAt } from "../biblescrollwords";
 import { button, clear, h } from "../dom";
 import {
-  Book, Column, Verse, alignColumns, markSegments, neighbourChapters, selectionRuns, verseParts, verseRangeText,
+  Book, Column, Verse, alignColumns, chapterRef, markSegments, neighbourChapters, selectionRuns, verseParts, verseRangeText,
 } from "../helpers";
 import { icon } from "../icons";
 import { addToList } from "../listpicker";
@@ -1402,7 +1402,7 @@ export function bibleDoc(host: DocHost): DocView {
       const showChapters = (b: Book) => {
         picked = b;
         const back = button("‹ Books", () => { showBooks(input.value.trim()); body.querySelector<HTMLElement>(`[data-osis="${b.osis}"]`)?.focus(); }, { class: "link" });
-        clear(body, [back, chapterGrid(b.name, b.chapters, at && at.book === b.number ? at.chapter : 0, (c) => void go(`${b.name} ${c}`))]);
+        clear(body, [back, chapterGrid(b.name, b.chapters, at && at.book === b.number ? at.chapter : 0, (c) => void go(chapterRef(b.name, c, b.chapters)))]);
         body.querySelector<HTMLElement>(".chapter-btn.on, .chapter-btn")?.focus();
       };
       form.addEventListener("submit", async (e) => {
@@ -1454,9 +1454,9 @@ export function bibleDoc(host: DocHost): DocView {
           const want = q.toLowerCase();
           const match = q && !/\d\s*$/.test(q) ? books.filter((b) => b.name.toLowerCase().startsWith(want) || b.osis.toLowerCase().startsWith(want)).slice(0, 8) : [];
           if (match.length) {
-            return h("div", { class: "book-matches" }, match.map((b) => button(b.name, () => { closePopover(true); void go(`${b.name} 1`); }, { class: "doc-chip chip-plain" })));
+            return h("div", { class: "book-matches" }, match.map((b) => button(b.name, () => { closePopover(true); void go(chapterRef(b.name, 1, b.chapters)); }, { class: "doc-chip chip-plain" })));
           }
-          return here ? chapterGrid(here.name, here.chapters, at!.chapter, (c) => void go(`${here.name} ${c}`)) : h("p", { class: "hint" }, "Type a book of the Bible.");
+          return here ? chapterGrid(here.name, here.chapters, at!.chapter, (c) => void go(chapterRef(here.name, c, here.chapters))) : h("p", { class: "hint" }, "Type a book of the Bible.");
         },
         recent: history.map((r) => ({ label: r, go: () => void go(r) })),
       });
