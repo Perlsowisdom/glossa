@@ -14,6 +14,8 @@ export interface KindInfo {
   ai_line?: string;
   ai_words?: string;
   ai_confirmed?: string;
+  ai_cap_percent?: number;
+  ai_cap_days?: number;
 }
 
 export type AIUse = "allowed" | "local" | "none";
@@ -154,4 +156,15 @@ export function licenceParams(c: Choice, x: Extra = {}): Record<string, unknown>
   if (print) p.print_limit = print;
   if (exp) p.export_limit = exp;
   return p;
+}
+
+// capParams are the parameters that set only the cap on how much of a work goes to online models. A looser cap (more
+// percent, fewer days) needs the person's confirmation of permission from the rights holder (their own work needs none).
+export function capParams(percent: number, days: number, permission: boolean): Record<string, unknown> {
+  return permission ? { ai_cap_percent: percent, ai_cap_days: days, ai_permission: true } : { ai_cap_percent: percent, ai_cap_days: days };
+}
+
+// capLooser says whether a cap sends more than the one now holding.
+export function capLooser(percent: number, days: number, nowPercent: number, nowDays: number): boolean {
+  return percent > nowPercent || days < nowDays;
 }

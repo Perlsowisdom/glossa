@@ -32,7 +32,9 @@ type SetLicenceParams struct {
 	Share        *bool          `json:"share_allowed,omitempty" desc:"True if it may be shared"`
 	Store        *bool          `json:"store_allowed,omitempty" desc:"True if a copy may be kept"`
 	AIUse        string         `json:"ai_use,omitempty" enum:"allowed,local,none" desc:"May the text go to an AI model: allowed, local (only a model on this computer) or none. Alone, it changes only this rule"`
-	AIPermission bool           `json:"ai_permission,omitempty" desc:"With ai_use that sends more than the licence's rule now does: the person confirms they have permission from the rights holder. Recorded with the date. Not needed for their own work"`
+	AICapPercent float64        `json:"ai_cap_percent,omitempty" desc:"The most of the work, in percent, that may go to online AI models in ai_cap_days (default 5). Alone, it changes only the cap"`
+	AICapDays    int            `json:"ai_cap_days,omitempty" desc:"The days the cap is counted over (default 30)"`
+	AIPermission bool           `json:"ai_permission,omitempty" desc:"With ai_use that sends more than the licence's rule now does, or a looser cap: the person confirms they have permission from the rights holder. Recorded with the date. Not needed for their own work"`
 }
 
 type SetLicenceResult struct {
@@ -43,9 +45,9 @@ func setLicence(ctx context.Context, env *command.Env, p SetLicenceParams) (SetL
 	if (len(p.ItemIDs) > 0) == p.Pending {
 		return SetLicenceResult{}, command.Errorf("bad_params", "give either item_ids or pending")
 	}
-	aiOnly := p.Type == "" && !p.UseSuggested && p.AIUse != ""
+	aiOnly := p.Type == "" && !p.UseSuggested && (p.AIUse != "" || p.AICapPercent != 0 || p.AICapDays != 0)
 	if (p.Type != "") == p.UseSuggested && !aiOnly {
-		return SetLicenceResult{}, command.Errorf("bad_params", "give either type or use_suggested (or only ai_use)")
+		return SetLicenceResult{}, command.Errorf("bad_params", "give either type or use_suggested (or only ai_use or an AI cap)")
 	}
 	if p.AIUse != "" && !licence.AIUse(p.AIUse).Valid() {
 		return SetLicenceResult{}, command.Errorf("bad_params", "ai_use must be allowed, local or none")
@@ -91,6 +93,7 @@ func setLicence(ctx context.Context, env *command.Env, p SetLicenceParams) (SetL
 					}
 				default: // another type keeps what the item's record says about AI
 					l.AIUse, l.AIWords, l.AIConfirmed = cur.AIUse, cur.AIWords, cur.AIConfirmed
+					l.AICapPercent, l.AICapDays, l.AICapConfirmed = cur.AICapPercent, cur.AICapDays, cur.AICapConfirmed
 				}
 				if !aiOnly { // a change of the AI rule alone does not confirm the rest of the licence
 					l = p.apply(l)
@@ -98,6 +101,12 @@ func setLicence(ctx context.Context, env *command.Env, p SetLicenceParams) (SetL
 				if p.AIUse != "" {
 					var err error
 					if l, err = l.WithAI(licence.AIUse(p.AIUse), p.AIPermission, time.Now().Format("2006-01-02")); err != nil {
+						return command.Errorf("bad_params", "%v", err)
+					}
+				}
+				if p.AICapPercent != 0 || p.AICapDays != 0 {
+					var err error
+					if l, err = l.WithAICap(p.AICapPercent, p.AICapDays, p.AIPermission, time.Now().Format("2006-01-02")); err != nil {
 						return command.Errorf("bad_params", "%v", err)
 					}
 				}
@@ -250,6 +259,7 @@ func putLicence(tx *store.Tx, itemID, licenceID string, l licence.Licence) error
 		"commercial_allowed": boolInt(l.Commercial), "share_allowed": boolInt(l.Share),
 		"store_allowed": boolInt(l.Store), "confirmed_by_user": boolInt(l.Confirmed), "origin": origin(l),
 		"ai_use": nullable(string(l.AIUse)), "ai_words": nullable(l.AIWords), "ai_confirmed": nullable(l.AIConfirmed),
+		"ai_cap_percent": nullFloat(l.AICapPercent), "ai_cap_days": nullInt(l.AICapDays), "ai_cap_confirmed": nullable(l.AICapConfirmed),
 		"updated_at": now()}
 	if licenceID != "" {
 		return tx.Update("licences", store.ByID(licenceID), row)
@@ -263,7 +273,8 @@ func licenceFromRow(r store.Row) licence.Licence {
 		RightsHolder: str(r["rights_holder"]), URL: str(r["licence_url"]), Attribution: str(r["attribution_text"]),
 		Commercial: num(r["commercial_allowed"]) == 1, Share: num(r["share_allowed"]) == 1,
 		Store: num(r["store_allowed"]) == 1, Confirmed: num(r["confirmed_by_user"]) == 1, Origin: str(r["origin"]),
-		AIUse: licence.AIUse(str(r["ai_use"])), AIWords: str(r["ai_words"]), AIConfirmed: str(r["ai_confirmed"])}
+		AIUse: licence.AIUse(str(r["ai_use"])), AIWords: str(r["ai_words"]), AIConfirmed: str(r["ai_confirmed"]),
+		AICapPercent: floatOf(r["ai_cap_percent"]), AICapDays: int(num(r["ai_cap_days"])), AICapConfirmed: str(r["ai_cap_confirmed"])}
 	for dst, col := range map[**licence.Limit]string{&l.Print: "print_limit", &l.Export: "export_limit"} {
 		if s := str(r[col]); s != "" {
 			var lim licence.Limit
@@ -307,4 +318,16 @@ func fillDefaults(ctx context.Context, s *store.Store, cmd, folderID string) (in
 		}
 	}
 	return len(ids), nil
+}
+
+func nullFloat(f float64) any {
+	if f == 0 {
+		return nil
+	}
+	return f
+}
+
+func floatOf(v any) float64 {
+	f, _ := v.(float64)
+	return f
 }

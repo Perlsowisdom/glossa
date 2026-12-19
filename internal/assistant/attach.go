@@ -138,7 +138,7 @@ func (s *service) attachedFor(ctx context.Context, env *command.Env, cur current
 }
 
 func (s *service) resolve(ctx context.Context, env *command.Env, local bool, p AttachParams) (attached, error) {
-	d := &Deps{Run: RegistryRunner(s.reg, env), Gate: Gate{Local: local}}
+	d := &Deps{Run: RegistryRunner(s.reg, env), Gate: NewGate(local, RegistryRunner(s.reg, env), env)}
 	var a attached
 	var err error
 	switch p.Kind {
@@ -264,7 +264,7 @@ func attachBook(ctx context.Context, d *Deps, p AttachParams) (attached, error) 
 		a.Name = fmt.Sprintf("%s, section %d", title, p.Section)
 	}
 	// A refusal is decided before any text is read.
-	if g := d.Gate.Book(title, l, "x"); g.Refused {
+	if g := d.Gate.Probe().Book(title, l, "x"); g.Refused {
 		a.Refused, a.Notice = true, g.Notice
 		return a, nil
 	}
@@ -303,7 +303,7 @@ func attachBook(ctx context.Context, d *Deps, p AttachParams) (attached, error) 
 			break
 		}
 	}
-	g := d.Gate.Book(title, l, b.String())
+	g := d.Gate.BookOf(BookRef(p.ID), title, l, b.String())
 	text, short := Budget(g.Text, MaxAttachChars)
 	a.text = title + "\n" + text
 	a.Shortened = g.Shortened || short

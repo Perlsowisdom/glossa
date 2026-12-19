@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CHOICES, aiParams, aiText, kindOf, licenceParams, looser, plainName } from "./licencewords";
+import { CHOICES, aiParams, aiText, capLooser, capParams, kindOf, licenceParams, looser, plainName } from "./licencewords";
 
 describe("licenceParams", () => {
   it("keeps Creative Commons IDs and records other IDs as open licences", () => {
@@ -61,5 +61,14 @@ describe("the AI rule", () => {
     expect(looser("local", "local")).toBe(false);
     expect(aiParams("allowed", true)).toEqual({ ai_use: "allowed", ai_permission: true });
     expect(aiParams("none", false)).toEqual({ ai_use: "none" });
+  });
+});
+
+describe("the AI cap", () => {
+  it("asks permission only for a cap that sends more", () => {
+    expect(capLooser(10, 30, 5, 30)).toBe(true);
+    expect(capLooser(5, 10, 5, 30)).toBe(true);
+    expect(capLooser(2, 60, 5, 30)).toBe(false);
+    expect(capParams(2, 30, false)).toEqual({ ai_cap_percent: 2, ai_cap_days: 30 });
   });
 });

@@ -160,7 +160,7 @@ func (s *service) chat(ctx context.Context, env *command.Env, p ChatParams) (Cha
 	}()
 
 	emit := emitter(ctx)
-	deps := &Deps{Run: RegistryRunner(s.reg, env), Gate: Gate{Local: cur.local}}
+	deps := &Deps{Run: RegistryRunner(s.reg, env), Gate: NewGate(cur.local, RegistryRunner(s.reg, env), env)}
 	if p.Context != nil {
 		deps.Bible = p.Context.Bible
 	}

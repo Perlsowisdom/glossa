@@ -201,6 +201,8 @@ personal copies of books **never to an online provider**, only to a model on thi
 AI rule of its own, read from its words or set by you: text marked "only to a model on this computer" stays off online providers,
 and text marked "never sent" goes to no model at all (the same rule holds for the MCP server, the local API and plugins). Each tool
 call shows in the chat as a line you can open to see exactly what was sent.
+Online providers also get only a share of each such work: by default 5% of it in any 30 days (ADR 0029). Glossa counts what it sent in
+your library on this computer; the counts are never sent anywhere. A model on this computer is not counted.
 
 Writing a plugin or theme: when you ask for one, the assistant reads Glossa's guide to writing it (about 39 KB for a
 plugin, 8 KB for a theme). The guide is a tool result, so it goes to the provider you chose with your question, as

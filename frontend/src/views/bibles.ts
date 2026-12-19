@@ -412,7 +412,7 @@ function bibleLicenceEditor(m: Module, done: (m: Module | null) => void): HTMLEl
   const aiRule = aiEditor(m.licence_kind, m.licence?.type === "own_work", async (p) => {
     const r = await msg.attempt(() => run<Module>("bible.set_licence", { module: m.id, ...p }));
     if (r) done(r);
-  });
+  }, { kind: "module", id: m.id });
   const box = h("div", { class: "card" }, chooser.el, aiRule,
     h("p", { class: "hint" }, termsText(m.licence)),
     h("div", { class: "row" },
