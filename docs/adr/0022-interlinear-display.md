@@ -122,3 +122,13 @@ formats is used (ADR 0007).
   book it still turns on (lexicon data) and offers "Get the Hebrew and Greek for word order and grammar". On a Bible without Strong's numbers it
   says so in one line and lists the installed tagged Bibles to switch to, and offers the STEPBible originals as before.
 - **Not decided here.** A bottom pane of rows, a reader's edition that hides the helps for known words, and word actions (T109).
+
+## Amendment, 18 December 2026 (T115b): more original texts, and the choice among them
+
+Status stays Accepted. Clear Bible's MACULA Greek (SBLGNT and Nestle 1904) and MACULA Hebrew (Westminster Leningrad Codex) are offered as
+downloads beside TAHOT and TAGNT, at a fixed commit of each repository. Both repositories are CC BY 4.0 (© Biblica, Inc); only the columns
+whose own licence is clear are read (the licence words are in each item's `rights`, and the columns left out in its `about`): the UBS semantic
+domains and Louw-Nida numbers ("used with permission"), the Septuagint equivalents and the Mandarin glosses are not imported. They are written
+with the same `<w>` attributes as TAHOT and TAGNT and a `macula-1` version, which `Meta.Interlinear` treats as ready. Their prefixes carry no
+Strong's number. The original text `bible.reverse` and the interlinear pane use for each testament can be chosen (`original_old`,
+`original_new`; kept per Bible tab as `iloriginal`); with no choice the STEPBible text is used, as before.

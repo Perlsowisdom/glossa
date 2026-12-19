@@ -17,6 +17,8 @@ export interface PaneHost {
   setLine(key: LineKey, on: boolean): void;
   known(): { known: Known; counts: Map<string, number> | undefined; listed: ListedWords };
   actions: WordActions;
+  // The person chose another original text for a testament (reverse interlinear only).
+  setOriginal(testament: "old" | "new", id: string): void;
   // A column was clicked: the word is found in the text, and the Word tool opens.
   picked(tix: number, refs: WordRef[]): void;
 }
@@ -27,6 +29,8 @@ export interface PaneVerse {
   cols: Col[];
   rtl: boolean; // a Hebrew verse: the first word is at the right
   lang: string;
+  // A reverse interlinear with more than one installed original text for this verse's testament: the choice, and the one in use.
+  originals?: { testament: "old" | "new"; options: { id: string; name: string }[]; value: string };
 }
 
 const HEIGHT_KEY = "glossa.interlinear.pane.height";
@@ -44,6 +48,15 @@ export interface IlPane {
   select(tix: number): void; // the columns of a word of the text (-1: none)
   refresh(): void; // the rows or the known words changed
   destroy(): void;
+}
+
+// originalPicker is the choice among the installed original texts of a testament (a labelled list), for the pane's header
+// and the inline interlinear's bar.
+export function originalPicker(o: NonNullable<PaneVerse["originals"]>, onPick: (id: string) => void): HTMLElement {
+  const pick = h("select", { "data-original": o.testament, "aria-label": `Original ${o.testament === "old" ? "Hebrew" : "Greek"} text` },
+    o.options.map((x) => h("option", { value: x.id, selected: x.id === o.value }, x.name)));
+  pick.addEventListener("change", () => onPick(pick.value));
+  return h("label", { class: "il-opt il-pane-original" }, "Original text ", pick);
 }
 
 export function ilPane(host: PaneHost): IlPane {
@@ -85,7 +98,7 @@ export function ilPane(host: PaneHost): IlPane {
   body.addEventListener("wheel", (e) => {
     if (e.ctrlKey || body.scrollWidth <= body.clientWidth || Math.abs(e.deltaY) < Math.abs(e.deltaX)) return;
     e.preventDefault();
-    body.scrollLeft += e.deltaY;
+    body.scrollLeft += body.dir === "rtl" ? -e.deltaY : e.deltaY; // a Hebrew verse reads leftward, so down is leftward
   }, { passive: false });
   let drag: { x: number; left: number; moved: boolean } | null = null;
   body.addEventListener("pointerdown", (e) => {
@@ -184,27 +197,32 @@ export function ilPane(host: PaneHost): IlPane {
     const kind = host.kind();
     const lines = host.lines();
     const rows = rowsFor(kind, lines);
-    // A Hebrew verse starts at the right: its first word is the rightmost column, while the row headings stay at the left.
+    // A Hebrew verse runs from the right edge: the body is right to left, so the first word is the rightmost column (and the row
+    // headings, the first cell of each row, are at the right too). The text of the lines that are English or transliteration stays
+    // left to right; the original and the lemma take the direction of their script.
+    body.dir = verse.rtl ? "rtl" : "ltr";
     const order = verse.cols.map((_, i) => i);
-    if (verse.rtl) order.reverse();
     const cell = (c: Col, r: Row, i: number) => {
       const text = cellText(c, r.key);
       const own = r.key === "original" || r.key === "lemma";
       const t = h("span", { class: "il-pane-t", lang: own && c.script ? c.script : null, dir: own && c.script === "he" ? "rtl" : null }, text);
       if (r.key === "original" && kind === "reverse" && lines.order && c.order) t.append(h("sub", { class: "il-pane-order" }, String(c.order)));
       const main = r === rows[0];
-      return h("td", { class: `il-p-${r.key}${main ? " il-p-main" : ""}`, "data-col": String(i), role: main ? "button" : null, tabindex: main && c.tagged ? "0" : null,
+      return h("td", { class: `il-p-${r.key}${main ? " il-p-main" : ""}`, "data-col": String(i), dir: own && c.script === "he" ? "rtl" : "ltr", role: main ? "button" : null, tabindex: main && c.tagged ? "0" : null,
         title: main ? colLabel(c) || null : null, "aria-label": main ? colLabel(c) || null : null }, t);
     };
-    clear(top, h("span", { class: "il-pane-ref" }, verse.label), h("span", { class: "hint il-pane-hint" }, " Right-click a row heading to choose rows."));
+    clear(top, h("span", { class: "il-pane-ref" }, verse.label), h("span", { class: "hint il-pane-hint" }, " Right-click a row heading to choose rows."), originalChoice());
     clear(body, h("table", { class: "il-pane-table" },
       h("tbody", {}, rows.map((r) => h("tr", { "data-row": r.key },
-        h("th", { scope: "row", "data-row": r.key, tabindex: "0", class: "il-pane-head", title: "Right-click to choose rows" }, r.label),
+        h("th", { scope: "row", "data-row": r.key, tabindex: "0", dir: "ltr", class: "il-pane-head", title: "Right-click to choose rows" }, r.label),
         order.map((i) => cell(verse!.cols[i], r, i)))))));
     mark(sel);
     known();
-    if (verse.rtl) body.scrollLeft = body.scrollWidth;
+    body.scrollLeft = 0; // the start of the verse: the left edge, or for Hebrew the right
   }
+
+  // originalChoice is the small choice of the original text the words come from, in the pane's header.
+  const originalChoice = () => (verse?.originals ? originalPicker(verse.originals, (id) => host.setOriginal(verse!.originals!.testament, id)) : null);
 
   return {
     el,
@@ -222,7 +240,11 @@ export function ilPane(host: PaneHost): IlPane {
       const box = body.getBoundingClientRect();
       const r = td.getBoundingClientRect();
       const head = body.querySelector("th")?.getBoundingClientRect().width ?? 0;
-      if (r.left < box.left + head) body.scrollLeft -= box.left + head - r.left + 8;
+      if (body.dir === "rtl") {
+        // The headings are fixed at the right; scrollLeft is 0 at the right edge and negative beyond it.
+        if (r.right > box.right - head) body.scrollLeft += r.right - (box.right - head) + 8;
+        else if (r.left < box.left) body.scrollLeft -= box.left - r.left + 8;
+      } else if (r.left < box.left + head) body.scrollLeft -= box.left + head - r.left + 8;
       else if (r.right > box.right) body.scrollLeft += r.right - box.right + 8;
     },
     refresh() { draw(); },

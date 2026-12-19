@@ -22,6 +22,7 @@ export interface Tab {
   modules?: string[]; // Bibles shown, or the commentary module
   interlinear?: boolean; // a Bible tab drawn as word stacks of the original (document/interlinear.ts)
   ilpane?: boolean; // with interlinear: shown as rows in a pane under the Bible text (document/ilpane.ts) instead of lines under each word
+  iloriginal?: { ot?: string; nt?: string }; // with interlinear on an English Bible: the original text chosen for each testament (module ids)
   itemId?: string; // a library book
   fileId?: string;
   section?: number; // the book's section or PDF page
@@ -554,6 +555,12 @@ function tidyTab(t: Partial<Tab>): TabSpec {
   if (Array.isArray(t.modules)) out.modules = t.modules.filter((m) => typeof m === "string");
   if (t.interlinear === true) out.interlinear = true;
   if (t.interlinear === true && t.ilpane === true) out.ilpane = true;
+  if (t.interlinear === true && t.iloriginal && typeof t.iloriginal === "object") {
+    const o: { ot?: string; nt?: string } = {};
+    if (typeof t.iloriginal.ot === "string" && t.iloriginal.ot) o.ot = t.iloriginal.ot;
+    if (typeof t.iloriginal.nt === "string" && t.iloriginal.nt) o.nt = t.iloriginal.nt;
+    if (o.ot || o.nt) out.iloriginal = o;
+  }
   for (const k of ["itemId", "fileId", "target"] as const) if (typeof t[k] === "string") out[k] = t[k];
   for (const k of ["section", "para"] as const) if (typeof t[k] === "number" && Number.isFinite(t[k])) out[k] = t[k];
   return out;

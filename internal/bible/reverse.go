@@ -30,6 +30,17 @@ type ReverseParams struct {
 	Ref    string `json:"ref" required:"true" desc:"A reference, e.g. \"Gen 1\" or \"John 1:1-3\", in the numbering given by versification"`
 
 	Versification string `json:"versification,omitempty" desc:"Numbering of ref: english (default) or hebrew"`
+
+	OriginalOld string `json:"original_old,omitempty" desc:"The installed Hebrew text (a module ID: STEPBible TAHOT or MACULA Hebrew) to take the Old Testament's original words from; empty for the default (TAHOT)"`
+	OriginalNew string `json:"original_new,omitempty" desc:"The installed Greek text (a module ID: STEPBible TAGNT or a MACULA Greek text) to take the New Testament's original words from; empty for the default (TAGNT)"`
+}
+
+// preferred is the original text chosen for a testament (0 Old, 1 New).
+func (p ReverseParams) preferred(testament int) string {
+	if testament == 0 {
+		return p.OriginalOld
+	}
+	return p.OriginalNew
 }
 
 // Original is one original-language word behind an English word.
@@ -158,23 +169,57 @@ func sortInts(a []int) {
 	}
 }
 
-// originalModule picks the installed STEPBible text that holds a book: the Hebrew for the Old Testament, the Greek for the New.
-func (c cmds) originalModule(book int) *Module {
+// OriginalSuffixes are the endings of a module's Source (the dataset's item name after the "#") that mark an installed
+// original-language text with the interlinear's word attributes, and the testament each is for.
+var originalSuffixes = map[string]int{ // 0 Old Testament, 1 New Testament
+	"#TAHOT": 0, "#MACULA-WLC": 0, "#TAGNT": 1, "#MACULA-SBLGNT": 1, "#MACULA-N1904": 1,
+}
+
+// OriginalTestament says whether a module is one of the installed original texts (STEPBible TAHOT or TAGNT, MACULA Hebrew
+// or Greek) and for which testament: 0 the Old, 1 the New.
+func OriginalTestament(m Meta) (int, bool) {
+	if m.Kind != KindBible {
+		return 0, false
+	}
+	for suf, t := range originalSuffixes {
+		if strings.HasSuffix(m.Source, suf) {
+			return t, true
+		}
+	}
+	return 0, false
+}
+
+// originalModule picks the installed original text that holds a book: the Hebrew for the Old Testament, the Greek for the
+// New. prefer is the module the person chose for that testament; it is used when it is installed and holds the book,
+// and otherwise the STEPBible text is (as before), and failing that any other original text.
+func (c cmds) originalModule(book int, prefer string) *Module {
 	all, err := c.l.List()
 	if err != nil {
 		return nil
 	}
-	want := "#TAGNT"
+	want := 1
 	if book <= 39 {
-		want = "#TAHOT"
+		want = 0
 	}
 	osis := ""
 	if b, ok := verse.BookByNumber(book); ok {
 		osis = b.OSIS
 	}
 	var best *Module
+	rank := func(m *Module) int { // higher is better
+		switch {
+		case prefer != "" && m.ID == prefer:
+			return 4
+		case strings.HasSuffix(m.Source, "#TAHOT") || strings.HasSuffix(m.Source, "#TAGNT"):
+			if m.Version == StepVersion {
+				return 3
+			}
+			return 2
+		}
+		return 1
+	}
 	for _, m := range all {
-		if m.Kind != KindBible || !strings.HasSuffix(m.Source, want) {
+		if t, ok := OriginalTestament(m); !ok || t != want {
 			continue
 		}
 		if osis != "" && len(m.Books) > 0 && !contains(m.Books, osis) {
@@ -184,7 +229,7 @@ func (c cmds) originalModule(book int) *Module {
 		if err != nil {
 			continue
 		}
-		if best == nil || (best.Version != StepVersion && mod.Version == StepVersion) {
+		if best == nil || rank(mod) > rank(best) {
 			best = mod
 		}
 	}
@@ -234,7 +279,7 @@ func (c cmds) reverse(ctx context.Context, _ *command.Env, p ReverseParams) (Rev
 			t = 1
 		}
 		if srcs[t] == nil {
-			srcs[t] = &src{mod: c.originalModule(eng.Book())}
+			srcs[t] = &src{mod: c.originalModule(eng.Book(), p.preferred(t))}
 			srcs[t].verse = map[verse.ID][]markupWord{}
 			if sm := srcs[t].mod; sm != nil {
 				lo, hi := verse.ID(-1), verse.ID(0)

@@ -258,7 +258,7 @@ func TestRefreshAndList(t *testing.T) {
 	for _, s := range src.Sources {
 		ids[s.ID] = s
 	}
-	if len(src.Sources) != 8 || ids["stepbible"].Items != 4 || ids["crosswire"].Items != 7 || ids["ebible"].Items != 3 || ids["test-beta"].Error == "" {
+	if len(src.Sources) != 10 || ids["stepbible"].Items != 4 || ids["crosswire"].Items != 7 || ids["ebible"].Items != 3 || ids["test-beta"].Error == "" {
 		t.Fatalf("sources: %+v", src.Sources)
 	}
 

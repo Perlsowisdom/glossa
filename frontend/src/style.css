@@ -2222,12 +2222,14 @@ button.link.danger-link { color: var(--bad); }
 .il-pane-top { flex: none; padding: 2px 10px 4px; }
 .il-pane-ref { font-weight: 600; }
 .il-pane-hint { margin-inline-start: .5em; }
+.il-pane-original { margin-inline-start: 1em; }
+.il-pane-original select { font: inherit; }
 .il-pane-body { height: var(--il-pane-h, 190px); overflow: auto; cursor: grab; padding: 0 0 6px; overscroll-behavior: contain; }
 .il-pane-body.dragging { cursor: grabbing; user-select: none; }
 .il-pane-empty { margin: 8px 10px; color: var(--muted); }
 .il-pane-table { border-collapse: separate; border-spacing: 0; }
-.il-pane-head { position: sticky; left: 0; z-index: 1; padding: 3px 10px 3px 10px; text-align: start; font-weight: 500; font-size: .75rem; color: var(--muted);
-  background: var(--panel); border-right: 1px solid var(--line); white-space: nowrap; cursor: context-menu; }
+.il-pane-head { position: sticky; inset-inline-start: 0; z-index: 1; padding: 3px 10px 3px 10px; text-align: start; font-weight: 500; font-size: .75rem; color: var(--muted);
+  background: var(--panel); border-inline-end: 1px solid var(--line); white-space: nowrap; cursor: context-menu; }
 .il-pane-head:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
 .il-pane-table td { padding: 3px 10px; vertical-align: top; white-space: nowrap; min-width: 3.2em; cursor: pointer; border-radius: 0; }
 .il-pane-table td:hover { background: color-mix(in srgb, var(--fill) 10%, transparent); }

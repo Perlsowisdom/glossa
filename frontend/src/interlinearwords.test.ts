@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { parseMarkup, plainText } from "./markupwords";
 import {
   defaultLines, editionFor, glossText, isRtl, kindOf, lineAvailable, lineKeys, lineLabel, linesFor, partsOf, reverseLabel, reverseRunOf, taggedBibles, readingDiffers, reinstallParams, runOf, savedEdition, savedLines, spokenGloss, stackLabel, stacksOf,
-  missingOriginals, originalFor, originalItem, verseDirection, whyNot, withLine,
+  missingOriginals, originalChoices, originalFor, originalItem, originalTestament, chosenOriginal, reverseParams, withOriginal, verseDirection, whyNot, withLine,
 } from "./interlinearwords";
 
 // Gen 1:1 as the module holds it (internal/bible/step_test.go): the first word has a prefix, the second none.
@@ -240,5 +240,50 @@ describe("the reverse interlinear", () => {
   it("describes a word for hover and a screen reader", () => {
     expect(reverseLabel("In the beginning", [{ strong: "H7225", text: "בְּרֵאשִׁית", translit: "be.re.Shit", morph: "HR/Ncfsa", gloss: "in/ beginning", order: 1 }]))
       .toBe("In the beginning\nבְּרֵאשִׁית · be.re.Shit · H7225 · HR/Ncfsa · “in/ beginning” · (word 1)");
+  });
+});
+
+describe("the choice of original text", () => {
+  const src = (item: string) => `https://raw.githubusercontent.com/x/y#${item}`;
+  const tahot = { id: "tahot", source: src("TAHOT"), interlinear: "ready", books: ["Gen"] };
+  const tagnt = { id: "tagnt", source: src("TAGNT"), interlinear: "ready", books: ["Matt"] };
+  const sbl = { id: "msbl", source: src("MACULA-SBLGNT"), interlinear: "ready", books: ["Matt"] };
+  const n1904 = { id: "mn1904", source: src("MACULA-N1904"), interlinear: "ready", books: ["Matt"] };
+  const wlc = { id: "mwlc", source: src("MACULA-WLC"), interlinear: "ready", books: ["Gen"] };
+  const plain = { id: "sblgnt", source: "https://x/text#SBLGNT", books: ["Matt"] }; // the plain SBLGNT text has no words to show
+  it("knows which testament a text is for", () => {
+    expect(originalTestament(tahot)).toBe("old");
+    expect(originalTestament(wlc)).toBe("old");
+    expect(originalTestament(sbl)).toBe("new");
+    expect(originalTestament(n1904)).toBe("new");
+    expect(originalTestament(plain)).toBe("");
+    expect(originalTestament({})).toBe("");
+  });
+  it("lists the texts for a book, the STEPBible one first", () => {
+    const all = [sbl, n1904, tagnt, tahot, wlc, plain];
+    expect(originalChoices(all, "Matt", "new").map((m) => m.id)).toEqual(["tagnt", "msbl", "mn1904"]);
+    expect(originalChoices(all, "Gen", "old").map((m) => m.id)).toEqual(["tahot", "mwlc"]);
+    expect(originalChoices([plain], "Matt", "new")).toEqual([]);
+  });
+  it("uses the chosen text, else today's default", () => {
+    const all = [tagnt, sbl, n1904, tahot, wlc];
+    expect(originalFor(all, "Matt", "new")).toBe("tagnt");
+    expect(originalFor(all, "Matt", "new", "mn1904")).toBe("mn1904");
+    expect(originalFor(all, "Matt", "new", "gone")).toBe("tagnt");
+    expect(originalFor(all, "Gen", "old", "mn1904")).toBe("tahot"); // a Greek text chosen for the Old Testament does not serve it
+    expect(originalFor([sbl], "Matt", "new")).toBe("msbl");
+    expect(originalFor([{ ...tagnt, interlinear: "old" }, sbl], "Matt", "new")).toBe("tagnt"); // today's default stays: STEPBible first, even an old copy
+    expect(originalFor([{ ...tagnt, interlinear: "old" }, tagnt, sbl], "Matt", "new")).toBe("tagnt");
+  });
+  it("keeps the choice for each testament", () => {
+    let c = withOriginal(undefined, "new", "msbl");
+    expect(c).toEqual({ nt: "msbl" });
+    c = withOriginal(c, "old", "mwlc");
+    expect(c).toEqual({ nt: "msbl", ot: "mwlc" });
+    expect(chosenOriginal(c, "old")).toBe("mwlc");
+    expect(reverseParams(c)).toEqual({ original_old: "mwlc", original_new: "msbl" });
+    expect(withOriginal(withOriginal(c, "old", ""), "new", "")).toBeUndefined();
+    expect(reverseParams(undefined)).toEqual({});
+    expect(chosenOriginal(undefined, "new")).toBe("");
   });
 });

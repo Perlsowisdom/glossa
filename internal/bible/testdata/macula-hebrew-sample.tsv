@@ -1,0 +1,69 @@
+xml:id	ref	class	text	transliteration	after	strongnumberx	stronglemma	sensenumber	greek	greekstrong	gloss	english	mandarin	stem	morph	lang	lemma	pos	person	gender	number	state	type	lexdomain	contextualdomain	coredomain	sdbh	extends	frame	subjref	participantref
+o010010010011	GEN 1:1!1	prep	בְּ	bə		0871a	בְּ		ἐν	1722	in	in			R	H	בְּ	preposition													
+o010010010012	GEN 1:1!1	noun	רֵאשִׁ֖ית	rēʾšiyṯ	 	7225	רֵאשִׁית	1	ἀρξῇ	746	beginning	beginning	起初		Ncfsa	H	רֵאשִׁית	noun		feminine	singular	absolute	common	002003003004		168	006653001001000				
+o010010010021	GEN 1:1!2	verb	בָּרָ֣א	bārāʾ	 	1254	בָּרָא	1	ἐποίησεν	4160	he.created	created	创造	qal	Vqp3ms	H	בָּרָא	verb	third	masculine	singular		qatal	002002002005		028 055	001156001002000		A0:010010010031; A1:010010010052;010010010072;		
+o010010010031	GEN 1:1!3	noun	אֱלֹהִ֑ים	ʾĕlōhiym	 	0430	אֱלֹהִים	1	θεὸς	2316	God	God	神/上帝		Ncmpa	H	אֱלֹהִים	noun		masculine	plural	absolute	common	001001001		055	000397001003000				
+o010010010041	GEN 1:1!4	om	אֵ֥ת	ʾēṯ	 	0853	אֵת				(et)				To	H	אֵת	particle					direct object marker	001004001017		027 007	000792003001000				
+o010010010051	GEN 1:1!5	art	הַ	ha		1886a	הַ		τὸν	3588	the	the			Td	H	הַ	particle					definite article								
+o010010010052	GEN 1:1!5	noun	שָּׁמַ֖יִם	ššāmayim	 	8064	שָׁמַיִם	1	οὐρανὸν	3772	heavens	heavens	诸天		Ncmpa	H	שָׁמַיִם	noun		masculine	plural	absolute	common	001005002001		185	007459001001000				
+o010010010061	GEN 1:1!6	cj	וְ	wə		2050b	וְ		καὶ	2532	and	and	和		C	H	וְ	conjunction													
+o010010010062	GEN 1:1!6	om	אֵ֥ת	ʾēṯ	 	0853	אֵת				(et)				To	H	אֵת	particle					direct object marker	001004001017		027 007	000792003001000				
+o010010010071	GEN 1:1!7	art	הָ	hā		1886a	הַ		τὴν	3588	the	the			Td	H	הַ	particle					definite article								
+o010010010072	GEN 1:1!7	noun	אָֽרֶץ	ʾāreṣ:	׃	0776	אֶרֶץ	2	γῆν	1093	earth	earth	大地		Ncbsa	H	אֶרֶץ	noun		both	singular	absolute	common	001005002002001		185 097 007	000715001001000				
+o010010020011	GEN 1:2!1	cj	וְ	wə		2050b	וְ		δὲ	1161	and	now			C	H	וְ	conjunction													
+o010010020012	GEN 1:2!1	art	הָ	hā		1886a	הַ		ἡ	3588	the	the			Td	H	הַ	particle					definite article								
+o010010020013	GEN 1:2!1	noun	אָ֗רֶץ	ʾāreṣ	 	0776	אֶרֶץ	2	γῆ	1093	earth	earth	地		Ncbsa	H	אֶרֶץ	noun		both	singular	absolute	common	001005002002001		185 097 007	000715001001000				
+o010010020021	GEN 1:2!2	verb	הָיְתָ֥ה	hāyəṯāh	 	1961	הָיָה		ἦν	2258	it.was	was	是	qal	Vqp3fs	H	הָיָה	verb	third	feminine	singular		qatal						A0:010010020013;		
+o010010020031	GEN 1:2!3	noun	תֹ֨הוּ֙	ṯōhû	 	8414	תֹּהוּ	1	ἀόρατος	517	formlessness	formless	空虚		Ncmsa	H	תֹּהוּ	noun		masculine	singular	absolute	common	002002002006		052	007721001001000				
+o010010020041	GEN 1:2!4	cj	וָ	wā		2050b	וְ		καὶ	2532	and	and	又		C	H	וְ	conjunction													
+o010010020042	GEN 1:2!4	noun	בֹ֔הוּ	ḇōhû	 	0922	בֹּהוּ	1	ἀκατασκεύαστος		emptiness	empty	混沌		Ncmsa	H	בֹּהוּ	noun		masculine	singular	absolute	common	002002002006		097	000857001001000				
+o010010020051	GEN 1:2!5	cj	וְ	wə		2050b	וְ		καὶ	2532	and				C	H	וְ	conjunction													
+o010010020052	GEN 1:2!5	noun	חֹ֖שֶׁךְ	ḥōšeḵ	 	2822	חֹשֶׁךְ	1	σκότος	4655	darkness	darkness	黑暗		Ncmsa	H	חֹשֶׁךְ	noun		masculine	singular	absolute	common	002001001018		100	002598001001000				
+o010010020061	GEN 1:2!6	prep	עַל	ʿal-	־	5921	עַל		ἐπάνω	1883	[was].over	over	在		R	H	עַל	preposition													
+o010010020071	GEN 1:2!7	noun	פְּנֵ֣י	pənēy	 	6440	פָּנֶה	2			the.surface	surface	面		Ncbpc	H	פָּנֶה	noun		both	plural	construct	common								
+o010010020081	GEN 1:2!8	noun	תְה֑וֹם	ṯəhôm	 	8415	תְּהוֹם	1	ἀβύσσου	12	of.the.deep	deep	深渊		Ncbsa	H	תְּהוֹם	noun		both	singular	absolute	common	001005002003 001005002002005		185 115 101	007722001001000				
+o010010020091	GEN 1:2!9	cj	וְ	wə		2050b	וְ		καὶ	2532	and	and			C	H	וְ	conjunction													
+o010010020092	GEN 1:2!9	noun	ר֣וּחַ	rûᵃḥ	 	7307	רוּחַ	1	πνεῦμα	4151	the.spirit	Spirit	灵		Ncbsc	H	רוּחַ	noun		both	singular	construct	common	001001001 001006001		055 198	006718001001000 006718001003000				
+o010010020101	GEN 1:2!10	noun	אֱלֹהִ֔ים	ʾĕlōhiym	 	0430	אֱלֹהִים	1	θεοῦ	2316	of.God	God	神/上帝		Ncmpa	H	אֱלֹהִים	noun		masculine	plural	absolute	common	001001001 002001003012		055 090	000397001003000 000397001009000				
+o010010020111	GEN 1:2!11	verb	מְרַחֶ֖פֶת	məraḥep̄eṯ	 	7363	רָחַף	1	ἐπεφέρετο		[was].hovering	hovering	运行	piel	Vprfsa	H	רָחַף	verb		feminine	singular	absolute	participle active						A0:010010020092;		
+o010010020121	GEN 1:2!12	prep	עַל	ʿal-	־	5921	עַל		ἐπάνω	1883	over	over	在~上		R	H	עַל	preposition													
+o010010020131	GEN 1:2!13	noun	פְּנֵ֥י	pənēy	 	6440	פָּנֶה	2			the.surface	surface	面上		Ncbpc	H	פָּנֶה	noun		both	plural	construct	common								
+o010010020141	GEN 1:2!14	art	הַ	ha		1886a	הַ		τοῦ	3588	of	the			Td	H	הַ	particle					definite article								
+o010010020142	GEN 1:2!14	noun	מָּֽיִם	mmāyim:	׃	4325	מַיִם	1	ὕδατος	5204	the.waters	waters	水		Ncmpa	H	מַיִם	noun		masculine	plural	absolute	common	001006007 001005002002005		101 189	003953001001000				
+o010010030011	GEN 1:3!1	cj	וַ	wa		2050b	וְ		καὶ	2532	and	and			C	H	וְ	conjunction													
+o010010030012	GEN 1:3!1	verb	יֹּ֥אמֶר	yyōʾmer	 	0559	אָמַר	1	εἶπεν	2036	he.said	said	说	qal	Vqw3ms	H	אָמַר	verb	third	masculine	singular		wayyiqtol	002004001009008		041	000512001001000		A0:010010030021;		
+o010010030021	GEN 1:3!2	noun	אֱלֹהִ֖ים	ʾĕlōhiym	 	0430	אֱלֹהִים	1	θεός	2316	God	God	神/上帝		Ncmpa	H	אֱלֹהִים	noun		masculine	plural	absolute	common	001001001		055	000397001003000				
+o010010030031	GEN 1:3!3	verb	יְהִ֣י	yəhiy	 	1961	הָיָה		γενηθήτω	1096	let.it.be	be	有	qal	Vqj3ms	H	הָיָה	verb	third	masculine	singular		jussive						A0:010010030041;		
+o010010030041	GEN 1:3!4	noun	א֑וֹר	ʾôr	 	0216	אוֹר	1	φῶς	5457	light	light	光		Ncbsa	H	אוֹר	noun		both	singular	absolute	common	002001001049		100	000207001001000				
+o010010030051	GEN 1:3!5	cj	וַֽ	wa		2050b	וְ		καὶ	2532	and	and	就		C	H	וְ	conjunction													
+o010010030052	GEN 1:3!5	verb	יְהִי	yəhî-	־	1961	הָיָה		ἐγένετο	1096	it.was	there was	有	qal	Vqw3ms	H	הָיָה	verb	third	masculine	singular		wayyiqtol						A0:010010030061;		
+o010010030061	GEN 1:3!6	noun	אֽוֹר	ʾôr:	׃	0216	אוֹר	1	φῶς	5457	light	light	光		Ncbsa	H	אוֹר	noun		both	singular	absolute	common	002001001049		100	000207001001000				
+o010010040011	GEN 1:4!1	cj	וַ	wa		2050b	וְ		καὶ	2532	and	and			C	H	וְ	conjunction													
+o010010040012	GEN 1:4!1	verb	יַּ֧רְא	yyarəʾ	 	7200	רָאָה	1	εἶδεν	1492	he.saw	saw	看	qal	Vqw3ms	H	רָאָה	verb	third	masculine	singular		wayyiqtol	002004001005		154	006634001001000		A0:010010040021; A1:010010040061;		
+o010010040021	GEN 1:4!2	noun	אֱלֹהִ֛ים	ʾĕlōhiym	 	0430	אֱלֹהִים	1	θεὸς	2316	God	God	神/上帝		Ncmpa	H	אֱלֹהִים	noun		masculine	plural	absolute	common	001001001		055	000397001003000				
+o010010040031	GEN 1:4!3	om	אֶת	ʾeṯ-	־	0853	אֵת				(et)				To	H	אֵת	particle					direct object marker	001004001017		027 007	000792003001000				
+o010010040041	GEN 1:4!4	art	הָ	hā		1886a	הַ		τὸ	3588	the	the			Td	H	הַ	particle					definite article								
+o010010040042	GEN 1:4!4	noun	א֖וֹר	ʾôr	 	0216	אוֹר	1	φῶς	5457	light	light	光		Ncbsa	H	אוֹר	noun		both	singular	absolute	common	002001001049		100	000207001001000				
+o010010040051	GEN 1:4!5	cj	כִּי	kî-	־	3588	כִּי		ὅτι	3754	(dm).that	that	是~的		C	H	כִּי	conjunction													
+o010010040061	GEN 1:4!6	adj	ט֑וֹב	ṭôḇ	 	2896	טוֹב	1	καλόν	2570	[it.was].good	good	好		Aamsa	H	טוֹב	adjective		masculine	singular	absolute	adjective	002001001028		137	002664001001000				
+o010010040071	GEN 1:4!7	cj	וַ	wa		2050b	וְ		καὶ	2532	and	and			C	H	וְ	conjunction													
+o010010040072	GEN 1:4!7	verb	יַּבְדֵּ֣ל	yyaḇdēl	 	0914	בָּדַל	1	διεξώρισεν	1316	he.separated	separated	分开	hiphil	Vhw3ms	H	בָּדַל	verb	third	masculine	singular		wayyiqtol	002003001006		038	000849001001000		A0:010010040081;		
+o010010040081	GEN 1:4!8	noun	אֱלֹהִ֔ים	ʾĕlōhiym	 	0430	אֱלֹהִים	1	θεὸς	2316	God	God	神/上帝		Ncmpa	H	אֱלֹהִים	noun		masculine	plural	absolute	common	001001001		055	000397001003000				
+o010010040091	GEN 1:4!9	prep	בֵּ֥ין	bēyn	 	0996	בֵּין		μέσον	3319	between	between	之间		R	H	בֵּין	preposition													
+o010010040101	GEN 1:4!10	art	הָ	hā		1886a	הַ		τοῦ	3588	the	the			Td	H	הַ	particle					definite article								
+o010010040102	GEN 1:4!10	noun	א֖וֹר	ʾôr	 	0216	אוֹר	1	φωτὸς	5457	light	light	光		Ncbsa	H	אוֹר	noun		both	singular	absolute	common	002001001049		100	000207001001000				
+o010010040111	GEN 1:4!11	cj	וּ	û		2050b	וְ		καὶ	2532	and	and	和		C	H	וְ	conjunction													
+o010010040112	GEN 1:4!11	prep	בֵ֥ין	ḇēyn	 	0996	בֵּין		μέσον	3319	between	from			R	H	בֵּין	preposition													
+o010010040121	GEN 1:4!12	art	הַ	ha		1886a	הַ		τοῦ	3588	the	the			Td	H	הַ	particle					definite article								
+o010010040122	GEN 1:4!12	noun	חֹֽשֶׁךְ	ḥōšeḵ:	׃	2822	חֹשֶׁךְ	1	σκότους	4655	darkness	darkness	暗		Ncmsa	H	חֹשֶׁךְ	noun		masculine	singular	absolute	common	002001001018		100	002598001001000				
+o010010050011	GEN 1:5!1	cj	וַ	wa		2050b	וְ		καὶ	2532	and	and			C	H	וְ	conjunction													
+o010010050012	GEN 1:5!1	verb	יִּקְרָ֨א	yyiqrāʾ	 	7121	קָרָא	1	ἐκάλεσεν	2564	he.called	called	称~为	qal	Vqw3ms	H	קָרָא	verb	third	masculine	singular		wayyiqtol	002004002010		113	006556001008000		A0:010010050021; A1:010010050041;		
+o010010050021	GEN 1:5!2	noun	אֱלֹהִ֤ים	ʾĕlōhiym	׀	0430	אֱלֹהִים	1	θεὸς	2316	God	God	神		Ncmpa	H	אֱלֹהִים	noun		masculine	plural	absolute	common	001001001		055	000397001003000				
+o010010050031	GEN 1:5!3	prep	לָ	lā		3807a	לְ		τὸ	3588	(to)	to	对		Rd	H	לְ	preposition													
+o010010050031ה	GEN 1:5!3	art		–		1886a	הַ				the	the			Td	H	הַ	particle					definite article								
+o010010050032	GEN 1:5!3	noun	אוֹר֙	ʾôr	 	0216	אוֹר	1	φῶς	5457	light	light	光		Ncbsa	H	אוֹר	noun		both	singular	absolute	common	002001001049		100	000207001001000				
+o010010050041	GEN 1:5!4	noun	י֔וֹם	yôm	 	3117	יוֹם	1	ἡμέραν	2250	day	day	白天		Ncmsa	H	יוֹם	noun		masculine	singular	absolute	common	002002002010		180	002854001002000				
+o010010050051	GEN 1:5!5	cj	וְ	wə		2050b	וְ		καὶ	2532	and	and	又		C	H	וְ	conjunction													
+o010010050052	GEN 1:5!5	prep	לַ	la		3807a	לְ		τὸ	3588	(to)	to	对		Rd	H	לְ	preposition													
+o010010050052ה	GEN 1:5!5	art		–		1886a	הַ				the	the			Td	H	הַ	particle					definite article								
+o010010050053	GEN 1:5!5	noun	חֹ֖שֶׁךְ	ḥōšeḵ	 	2822	חֹשֶׁךְ	1	σκότος	4655	darkness	darkness	暗		Ncmsa	H	חֹשֶׁךְ	noun		masculine	singular	absolute	common	002001001018		100	002598001001000				
