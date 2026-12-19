@@ -28,6 +28,7 @@ var textGates = map[string]func(ctx context.Context, d *Deps, params json.RawMes
 	"bible.read":            gateBiblePassage,
 	"bible.parallel":        gateBibleParallel,
 	"bible.search":          gateBibleHits,
+	"search.meaning":        gateMeaningHits,
 	"lexicon.lookup":        gateLexicon,
 	"word.study":            gateWordStudy,
 	"reference.for_passage": gateForPassage,
@@ -301,6 +302,20 @@ func gateBibleHits(ctx context.Context, d *Deps, _ json.RawMessage, v any) (any,
 				h["notice"] = g.Notice
 			}
 		}
+	}
+	return v, nil
+}
+
+// gateMeaningHits gates the verses of a search by meaning as Bible hits; the person's own notes pass.
+func gateMeaningHits(ctx context.Context, d *Deps, p json.RawMessage, v any) (any, error) {
+	var verses []any
+	for _, h := range list(v) {
+		if str_(h, "kind") == "verse" {
+			verses = append(verses, h)
+		}
+	}
+	if _, err := gateBibleHits(ctx, d, p, verses); err != nil {
+		return nil, err
 	}
 	return v, nil
 }

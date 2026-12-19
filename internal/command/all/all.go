@@ -27,6 +27,7 @@ import (
 	"github.com/Perlsowisdom/glossa/internal/lists"
 	"github.com/Perlsowisdom/glossa/internal/localapi"
 	"github.com/Perlsowisdom/glossa/internal/logosimport"
+	"github.com/Perlsowisdom/glossa/internal/meaning"
 	"github.com/Perlsowisdom/glossa/internal/picture"
 	"github.com/Perlsowisdom/glossa/internal/plan"
 	"github.com/Perlsowisdom/glossa/internal/plugin"
@@ -65,6 +66,7 @@ func RegistryFull(dataDir string, s secrets.Store) (*command.Registry, *plugin.M
 	apibible.Register(r, s)
 	dbl.Register(r, s)
 	search.Register(r, dataDir)
+	meaning.Register(r, dataDir, bibles)
 	backup.Register(r, dataDir)
 	reader.Register(r)
 	export.Register(r, dataDir, bibles)

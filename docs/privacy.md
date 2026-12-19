@@ -137,6 +137,19 @@ never run. The setup then installs over the old version and starts it again; you
 
 On macOS and Linux the app cannot replace itself, so nothing is downloaded by Glossa: pressing Download only opens the new version's download (the disk image on macOS; on Linux the `.deb` when Glossa was installed from the package; otherwise the release page) in your web browser, and your browser fetches it. The check requests above are the only ones Glossa makes.
 
+## Search by meaning (ADR 0030)
+
+**Off until you turn it on.** Search by meaning finds verses and notes that say much the same thing in other words.
+It runs on this computer; your searches, notes and library never leave it. The only request is for the model itself,
+made once when you choose Quick in Settings → Search (`meaning.set_level`):
+
+| When | Requests |
+| --- | --- |
+| You choose Quick (`meaning.set_level {"level": "quick"}`) | `https://github.com/Perlsowisdom/glossa/releases/download/models-1/potion-base-8M.glsm` (about 8 MB; GitHub forwards the download to its own file servers) |
+
+The file is kept only if its size and SHA-256 match the ones built into Glossa. It is stored in the `meaning` folder
+of Glossa's data folder and is never synced. Choosing Off deletes it; nothing is asked again until you choose Quick.
+
 ## AI assistant (T36a)
 
 Off until you choose a provider in Settings → Your data → Assistant model (`assistant.config.set`). Choosing one
