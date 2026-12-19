@@ -1207,3 +1207,13 @@ SOFTWARE.
 
    END OF TERMS AND CONDITIONS
 ```
+
+## Citation styles and locales (data, under their own licence)
+
+These files are bundled as data that Glossa reads; they are not part of Glossa's code and keep their own licence, the Creative Commons Attribution-ShareAlike 3.0 Unported licence (CC BY-SA 3.0). The full text is in `internal/csl/styles/LICENSE-CC-BY-SA-3.0.txt`, and the upstream commits and authors of each file are in `internal/csl/styles/README.md`. The files are unmodified copies from the Citation Style Language project (github.com/citation-style-language/styles and /locales).
+
+- `society-of-biblical-literature-fullnote-bibliography.csl`
+- `chicago-notes-bibliography.csl`
+- `apa.csl`
+- `locales-en-US.xml`
+- `locales-en-GB.xml`
