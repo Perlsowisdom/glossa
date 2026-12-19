@@ -6,7 +6,7 @@ import { CatalogueItem, Message, Module, paramEnum, pick, run } from "../api";
 import { biblesChanged } from "../bibles";
 import { chip, switchInput } from "../controls";
 import { badge, button, clear, field, h, select } from "../dom";
-import { licenceChooser, licenceLine, plainName, termsText } from "../licence";
+import { aiEditor, licenceChooser, licenceLine, plainName, termsText } from "../licence";
 import { CHOICES } from "../licencewords";
 import { kindLabel } from "../markupwords";
 import { alsoInText, hiddenText, moveSource, showDuplicatesLabel, sourceMoveLabel } from "../sourceorderwords";
@@ -409,7 +409,11 @@ function bibleLicenceEditor(m: Module, done: (m: Module | null) => void): HTMLEl
   const msg = new Message();
   const chooser = licenceChooser(`Licence of ${m.name || m.id}`, false);
   chooser.set(m.licence, m.licence_kind);
-  const box = h("div", { class: "card" }, chooser.el,
+  const aiRule = aiEditor(m.licence_kind, m.licence?.type === "own_work", async (p) => {
+    const r = await msg.attempt(() => run<Module>("bible.set_licence", { module: m.id, ...p }));
+    if (r) done(r);
+  });
+  const box = h("div", { class: "card" }, chooser.el, aiRule,
     h("p", { class: "hint" }, termsText(m.licence)),
     h("div", { class: "row" },
       button("Save licence", async () => {

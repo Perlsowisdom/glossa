@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CHOICES, kindOf, licenceParams, plainName } from "./licencewords";
+import { CHOICES, aiParams, aiText, kindOf, licenceParams, looser, plainName } from "./licencewords";
 
 describe("licenceParams", () => {
   it("keeps Creative Commons IDs and records other IDs as open licences", () => {
@@ -45,5 +45,21 @@ describe("kinds", () => {
     expect(kindOf({ type: "unknown" })).toBe("personal");
     expect(kindOf(null)).toBe("personal");
     expect(plainName("personal_purchase")).toBe("Personal copy");
+  });
+});
+
+describe("the AI rule", () => {
+  it("says the rule in one line, with the quoted words", () => {
+    expect(aiText({ kind: "open" })).toBe("AI: may be sent");
+    expect(aiText({ kind: "personal" })).toBe("AI: only to a model on this computer");
+    expect(aiText({ kind: "free", ai: "none", ai_line: "AI: never sent", ai_words: "No AI training." })).toBe("AI: never sent \u2013 \u201cNo AI training.\u201d");
+  });
+  it("asks for permission only to send more", () => {
+    expect(looser("allowed", "local")).toBe(true);
+    expect(looser("local", "none")).toBe(true);
+    expect(looser("none", "allowed")).toBe(false);
+    expect(looser("local", "local")).toBe(false);
+    expect(aiParams("allowed", true)).toEqual({ ai_use: "allowed", ai_permission: true });
+    expect(aiParams("none", false)).toEqual({ ai_use: "none" });
   });
 });

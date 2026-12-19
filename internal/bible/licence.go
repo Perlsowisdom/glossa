@@ -35,10 +35,10 @@ func DetectLicence(path string) licence.Licence {
 			if l.Type != licence.PublicDomain {
 				l.Attribution = copyrightLine(statements)
 			}
-			return l
+			return l.WithAIWords(strings.Join(statements, "\n"))
 		}
 	}
-	l := licence.Default()
+	l := licence.Default().WithAIWords(strings.Join(statements, "\n"))
 	l.Attribution = copyrightLine(statements)
 	return l
 }

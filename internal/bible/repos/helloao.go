@@ -189,7 +189,7 @@ func helloaoLicence(t helloaoTranslation) (mapped, bool) {
 	if l.Type != licence.PublicDomain {
 		l.Attribution = helloaoAttribution(t, l)
 	}
-	m.Licence = l
+	m.Licence = l.WithAIWords(m.Rights)
 	return m, true
 }
 

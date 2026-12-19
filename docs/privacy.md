@@ -197,7 +197,9 @@ The privacy panel shows the exact command and what is sent to it before your fir
 Tool results are the text the assistant read for you: Bible passages, search snippets and book sections,
 your notes, sermons and highlights, and reports. Text from works with a licence goes through the same
 rules as quoting into a note: open texts in full, limited texts only up to their quoting limit, and
-personal copies of books **never to an online provider**, only to a model on this computer. Each tool
+personal copies of books **never to an online provider**, only to a model on this computer. A licence can also carry an
+AI rule of its own, read from its words or set by you: text marked "only to a model on this computer" stays off online providers,
+and text marked "never sent" goes to no model at all (the same rule holds for the MCP server, the local API and plugins). Each tool
 call shows in the chat as a line you can open to see exactly what was sent.
 
 Writing a plugin or theme: when you ask for one, the assistant reads Glossa's guide to writing it (about 39 KB for a

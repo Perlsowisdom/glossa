@@ -111,3 +111,15 @@ func must(l Licence, err error) Licence {
 	}
 	return l
 }
+
+// A Bible that is a personal copy says what the gate does with its text: quotes may go to any model unless a stricter rule is stated.
+func TestWorkInfoMatchesTheGate(t *testing.T) {
+	l, _ := Defaults(PersonalPurchase, "")
+	if got := l.WorkInfo().AI; got != AIAllowed {
+		t.Errorf("personal Bible: %q, want allowed", got)
+	}
+	l.AIUse = AINone
+	if got := l.WorkInfo(); got.AI != AINone || got.AILine != "AI: never sent" {
+		t.Errorf("stated none: %+v", got)
+	}
+}

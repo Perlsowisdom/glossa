@@ -188,3 +188,103 @@ func TestChoosingAKindAppliesTheTypeDefaults(t *testing.T) {
 		}
 	}
 }
+
+// TestAIRuleLoosensNothing walks every licence with every stored AI rule, confirmed and not, and checks
+// that nothing refused before the AI rule is sent now. Without a confirmation, the rule only adds refusals.
+func TestAIRuleLoosensNothing(t *testing.T) {
+	types := append(append([]licence.Type{}, licence.Types...), "mystery", "")
+	text := strings.Repeat("grace ", 3000)
+	bools := []bool{false, true}
+	for _, ty := range types {
+		for _, spdx := range []string{"", "CC0-1.0", "CC-BY-4.0", "CC-BY-NC-ND-4.0"} {
+			for _, share := range bools {
+				for _, store := range bools {
+					for _, ex := range []*licence.Limit{nil, {Pages: 2}} {
+						for _, ai := range []licence.AIUse{"", licence.AIAllowed, licence.AILocal, licence.AINone, "junk"} {
+							for _, confirmed := range []string{"", "2026-12-18"} {
+								old := licence.Licence{Type: ty, SPDX: spdx, Share: share, Store: store, Export: ex}
+								l := old
+								l.AIUse, l.AIConfirmed = ai, confirmed
+								for _, local := range bools {
+									g := Gate{Local: local}
+									for _, c := range []struct {
+										name     string
+										was, now Gated
+									}{
+										{"Book", g.Book("B", old, text), g.Book("B", l, text)},
+										{"Work", g.Work("W", old, text), g.Work("W", l, text)},
+										{"File", g.File("F", old), g.File("F", l)},
+									} {
+										if c.was.Refused && !c.now.Refused && confirmed == "" {
+											t.Fatalf("%s %+v ai=%q local=%v: was refused, now sent", c.name, l, ai, local)
+										}
+										if confirmed == "" && ai == "" && c.was != c.now {
+											t.Fatalf("%s %+v: an empty AI rule changed the answer", c.name, l)
+										}
+										if confirmed == "" && c.was.Refused != c.now.Refused && !c.now.Refused {
+											t.Fatalf("%s: loosened", c.name)
+										}
+									}
+								}
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+}
+
+func TestGateAIRule(t *testing.T) {
+	text := "In the beginning"
+	open := lic(t, licence.PublicDomain)
+
+	none := open
+	none.AIUse, none.AIWords = licence.AINone, "Not to be used for AI training."
+	local := open
+	local.AIUse = licence.AILocal
+	for _, loc := range []bool{false, true} {
+		g := Gate{Local: loc}
+		for _, r := range []Gated{g.Work("KJV", none, text), g.Book("Ant", none, text), g.File("Ant", none)} {
+			if !r.Refused || r.Text != "" || !strings.Contains(r.Notice, "AI model") || !strings.Contains(r.Notice, "AI training") {
+				t.Fatalf("none, local=%v: %+v", loc, r)
+			}
+		}
+	}
+	for _, r := range []Gated{(Gate{}).Work("KJV", local, text), (Gate{}).Book("Ant", local, text), (Gate{}).File("Ant", local)} {
+		if !r.Refused || !strings.Contains(r.Notice, "on this computer") {
+			t.Fatalf("local online: %+v", r)
+		}
+	}
+	if r := (Gate{Local: true}).Work("KJV", local, text); r.Refused || r.Text != text {
+		t.Fatalf("%+v", r)
+	}
+	if r := (Gate{Local: true}).Book("Ant", local, text); r.Refused || r.Text != text {
+		t.Fatalf("%+v", r)
+	}
+	// The quoting limit still holds when AI is allowed.
+	l := lic(t, licence.CreativeCommons)
+	l.AIUse = licence.AIAllowed
+	l.Export = &licence.Limit{Pages: 1}
+	if r := (Gate{}).Book("Ant", l, strings.Repeat("a ", 5000)); !r.Shortened || r.Refused {
+		t.Fatalf("%+v", r)
+	}
+	// A personal copy marked allowed by words alone stays local-only; with the person's confirmation it may go online, shortened.
+	p := lic(t, licence.PersonalPurchase)
+	p.AIUse = licence.AIAllowed
+	if r := (Gate{}).Book("Ant", p, text); !r.Refused {
+		t.Fatal("personal copy sent online on words alone")
+	}
+	p.AIConfirmed = "2026-12-18"
+	if r := (Gate{}).Book("Ant", p, text); r.Refused {
+		t.Fatalf("%+v", r)
+	}
+	if r := (Gate{}).File("Ant", p); !r.Refused {
+		t.Fatal("a personal copy's file left")
+	}
+	// A personal copy that says none is refused with the AI notice.
+	p.AIUse, p.AIConfirmed = licence.AINone, ""
+	if r := (Gate{Local: true}).Book("Ant", p, text); !r.Refused {
+		t.Fatal("none went to a local model")
+	}
+}

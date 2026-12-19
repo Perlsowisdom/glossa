@@ -263,7 +263,7 @@ func (s *Service) available(_ context.Context, _ *command.Env, p AvailableParams
 		if text != "" && !strings.Contains(strings.ToLower(it.Name+" "+it.Abbreviation+" "+it.ID+" "+it.About), text) {
 			continue
 		}
-		it.LicenceKind = it.Licence.Info()
+		it.LicenceKind = it.Licence.WorkInfo()
 		matched = append(matched, it)
 	}
 	dups = hide(matched)

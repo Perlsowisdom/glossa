@@ -61,6 +61,7 @@ func SwordLicence(c sword.Conf) MappedLicence {
 		m.Licence.RightsHolder = strings.TrimSpace(c.Get("CopyrightHolder"))
 		m.Licence.Attribution = copyright
 	}
+	m.Licence = m.Licence.WithAIWords(m.Rights + "\n" + sword.PlainRTF(c.Get("About")))
 	return m
 }
 

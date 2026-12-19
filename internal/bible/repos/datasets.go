@@ -224,6 +224,7 @@ func (s *Service) dataItems(src Source) []Item {
 		}
 		lic.Attribution = d.attribution
 		lic.RightsHolder = d.rightsHolder
+		lic = lic.WithAIWords(d.rights)
 		it := Item{Source: src.ID, SourceName: src.Name, ID: d.id, Name: d.name, Abbreviation: d.abbr, Kind: d.kind,
 			Size: d.size, Licence: lic, LicenceClear: true, Rights: d.rights, About: d.about, Supported: true,
 			Origin: strings.TrimRight(src.URL, "/") + "#" + d.id, base: src.URL}

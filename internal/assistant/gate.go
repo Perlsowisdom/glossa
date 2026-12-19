@@ -13,7 +13,10 @@ import (
 // a Bible, a reference work or a library book passes it through here. The rules are those for
 // quoting into a note (document.quote): open text goes freely, limited text only up to its quoting
 // limit, and a work whose licence forbids keeping a copy not at all. On top of that, the text of a
-// personal copy of a library book goes only to a model on this computer.
+// personal copy of a library book goes only to a model on this computer. Last, the licence's own AI
+// rule (licence.Licence.AI, ai_use) holds: text whose licence says "none" never goes to a model, and
+// text marked "local" goes only to a model on this computer. The rule only ever adds a refusal to
+// the above, except for a personal copy whose person confirmed permission from the rights holder.
 type Gate struct {
 	Local bool // the provider runs on this computer
 }
@@ -43,16 +46,27 @@ func (g Gate) Work(name string, l licence.Licence, text string) Gated {
 	if !l.Store {
 		return Gated{Refused: true, Notice: fmt.Sprintf("Not sent: the licence of %s does not allow keeping a copy of its text.", name)}
 	}
+	// Bibles and reference works were never held back as personal copies, so only a rule the licence states counts.
+	if g, refused := g.aiRefusal(name, l, l.AIStated()); refused {
+		return g
+	}
 	return limit(name, l, text)
 }
 
 // Book gates the text of a library book.
 func (g Gate) Book(title string, l licence.Licence, text string) Gated {
-	if Personal(l) && !g.Local {
+	ai := l.AI()
+	if Personal(l) && !g.Local && ai != licence.AIAllowed { // allowed only when the person confirmed permission (AI)
+		if ai == licence.AINone {
+			return g.noAI(title, l)
+		}
 		return Gated{Refused: true, Notice: fmt.Sprintf("Not sent: %q is a personal copy, and its text goes only to a model on this computer.", title)}
 	}
 	if !l.Store {
 		return Gated{Refused: true, Notice: fmt.Sprintf("Not sent: the licence of %q does not allow keeping a copy of its text.", title)}
+	}
+	if g, refused := g.aiRefusal(title, l, ai); refused {
+		return g
 	}
 	return limit(title, l, text)
 }
@@ -74,7 +88,37 @@ func (g Gate) File(title string, l licence.Licence) Gated {
 	if l.Export != nil {
 		return Gated{Refused: true, Notice: fmt.Sprintf("Not sent: the licence of %q limits how much of it may be copied out, so the whole file may not go.", title)}
 	}
+	// The file leaves the computer, so a rule that keeps text off models or on this computer keeps the file here.
+	if r := l.AI(); r != licence.AIAllowed {
+		if r == licence.AINone {
+			return g.noAI(title, l)
+		}
+		return Gated{Refused: true, Notice: fmt.Sprintf("Not sent: the licence of %q allows its text only on a model on this computer, and its file stays on this computer.%s", title, quoted(l))}
+	}
 	return Gated{}
+}
+
+// aiRefusal applies a licence's AI rule: none refuses everything, local refuses a model that is not on this computer.
+func (g Gate) aiRefusal(name string, l licence.Licence, rule licence.AIUse) (Gated, bool) {
+	switch {
+	case rule == licence.AINone:
+		return g.noAI(name, l), true
+	case rule == licence.AILocal && !g.Local:
+		return Gated{Refused: true, Notice: fmt.Sprintf("Not sent: the licence of %s allows its text only on a model on this computer.%s", name, quoted(l))}, true
+	}
+	return Gated{}, false
+}
+
+func (Gate) noAI(name string, l licence.Licence) Gated {
+	return Gated{Refused: true, Notice: fmt.Sprintf("Not sent: the licence of %s does not allow its text to go to an AI model.%s", name, quoted(l))}
+}
+
+// quoted adds the words of the licence about AI, when it has any.
+func quoted(l licence.Licence) string {
+	if l.AIWords == "" {
+		return ""
+	}
+	return fmt.Sprintf(" It says: %q", l.AIWords)
 }
 
 // Personal reports whether a licence makes a work a personal copy (unknown licences count).

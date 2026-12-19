@@ -645,3 +645,43 @@ func TestReadMarkerAcceptsLegacyName(t *testing.T) {
 		t.Fatalf("got %s", m.ID)
 	}
 }
+
+func TestAIRuleOfALicence(t *testing.T) {
+	r, env := setup(t)
+	dir := t.TempDir()
+	books(t, dir)
+	addAndScan(t, r, env, dir)
+	id := itemID(t, r, env, "Sermon on Romans 8")
+	get := func() licence.Licence {
+		var it Item
+		must(t, r, env, "library.item", obj{"id": id}, &it)
+		if it.Licence == nil {
+			t.Fatal("no licence")
+		}
+		return *it.Licence
+	}
+	must(t, r, env, "library.set_licence", obj{"item_ids": []string{id}, "type": "personal_purchase"}, nil)
+	if l := get(); l.AI() != licence.AILocal {
+		t.Fatalf("a personal copy goes to a local model: %+v", l)
+	}
+	// Looser needs the confirmation; stricter never does.
+	if err := run(t, r, env, "library.set_licence", obj{"item_ids": []string{id}, "ai_use": "allowed"}, nil); code(err) != "bad_params" {
+		t.Fatalf("loosened without permission: %v", err)
+	}
+	must(t, r, env, "library.set_licence", obj{"item_ids": []string{id}, "ai_use": "allowed", "ai_permission": true}, nil)
+	if l := get(); l.AI() != licence.AIAllowed || l.AIConfirmed == "" {
+		t.Fatalf("%+v", l)
+	}
+	must(t, r, env, "library.set_licence", obj{"item_ids": []string{id}, "ai_use": "none"}, nil)
+	if l := get(); l.AI() != licence.AINone || l.AIConfirmed == "" {
+		t.Fatalf("%+v", l)
+	}
+	// Choosing another type keeps the AI rule.
+	must(t, r, env, "library.set_licence", obj{"item_ids": []string{id}, "type": "public_domain"}, nil)
+	if l := get(); l.AI() != licence.AINone {
+		t.Fatalf("type change dropped the rule: %+v", l)
+	}
+	if err := run(t, r, env, "library.set_licence", obj{"item_ids": []string{id}, "ai_use": "sometimes"}, nil); code(err) != "bad_params" {
+		t.Fatalf("%v", err)
+	}
+}

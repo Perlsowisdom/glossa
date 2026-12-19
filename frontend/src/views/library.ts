@@ -16,7 +16,7 @@ import { collectionsSidebar } from "../collections";
 import { facetChooser, traditionsPanel } from "../facets";
 import { countText, facetValue, reasonText } from "../facetwords";
 import { keepFocus, sideGroup, sideHead } from "../facetside";
-import { licenceChooser, licenceLine, originText, plainName, termsText } from "../licence";
+import { aiEditor, licenceChooser, licenceLine, originText, plainName, termsText } from "../licence";
 import { CHOICES } from "../licencewords";
 import { FACETS, FacetId, Filters, activeCount, applyFilters, chips, countLine, coverHue, initials, options, toggle } from "../librarywords";
 import { draggableSpec } from "../document/drag";
@@ -631,7 +631,11 @@ function itemDetail(it: Item, summary: ItemSummary | undefined, folders: Folder[
 
   const chooser = licenceChooser("Change licence");
   chooser.set(it.licence, it.licence_kind);
-  const licenceEditor = h("div", { hidden: !editLicence, class: "licence-edit" }, chooser.el,
+  const aiRule = aiEditor(it.licence_kind, it.licence?.type === "own_work", async (p) => {
+    if (await msg.attempt(() => run("library.set_licence", { item_ids: [it.id], ...p })) === undefined) return;
+    await refreshed();
+  });
+  const licenceEditor = h("div", { hidden: !editLicence, class: "licence-edit" }, chooser.el, aiRule,
     h("div", { class: "row" },
       button("Save licence", async () => {
         if (await msg.attempt(() => run("library.set_licence", { item_ids: [it.id], ...chooser.value() })) === undefined) return;
