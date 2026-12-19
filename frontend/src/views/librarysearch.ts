@@ -102,7 +102,13 @@ export function librarySearchPanel() {
   const el = h("div", {},
     h("p", { class: "hint" }, "Searches the text of the books in your library folders. Index a folder in the Library section first."),
     form, msg.el, count, results, more);
-  return { el, focus: () => query.focus(), show: where.reload };
+  return {
+    el, focus: () => query.focus(), show: where.reload,
+    ask(q: string) {
+      query.value = q;
+      return search(0);
+    },
+  };
 }
 
 export function citingPanel() {

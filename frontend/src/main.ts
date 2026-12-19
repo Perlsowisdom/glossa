@@ -206,7 +206,7 @@ function bootMain(app: HTMLElement) {
   const shell = h("div", { class: "shell" });
   theRail = rail(shell, {
     go: (p) => goPlace(p),
-    search: (q) => searchFor(q),
+    search: (q, tab) => searchFor(q, tab),
     settings: (page) => show(page ? `settings/${page}` : "settings", true),
     menu: (anchor) => openMenu(anchor, {
       dock: bound()?.Dock ? (s) => void dock(s) : undefined,

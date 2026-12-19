@@ -51,7 +51,7 @@ export async function lookUpCard(text: string, word: Element | null, at: DOMRect
   document.body.append(anchor);
   const more = info && hooks.showWord
     ? button("More in the Word tool →", () => { closePopover(); hooks.showWord!(info); }, { class: "card-link" })
-    : button("Search the library →", () => { closePopover(); searchFor(q); }, { class: "card-link" });
+    : button("Search the library →", () => { closePopover(); searchFor(q, "library"); }, { class: "card-link" });
   const card = h("div", { class: "lookup-card" },
     h("div", { class: "lookup-top" },
       h("span", { class: "lookup-lemma", lang: strong?.startsWith("H") ? "he" : strong?.startsWith("G") ? "grc" : null }, e?.lemma || info?.text || q),
