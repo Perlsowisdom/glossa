@@ -176,6 +176,13 @@ func noteSearch(ctx context.Context, env *command.Env, p NoteSearchParams) ([]No
 	args := []any{}
 	// Each word must be in the note's title or text (in any of its forms, or a near spelling) or in a tag.
 	for _, w := range strings.Fields(strings.ToLower(p.Query)) {
+		if len(fuzzy.Words(w)) == 0 { // punctuation only: the full-text index holds no such word
+			like := "%" + likeEscape(w) + "%"
+			q += ` AND (LOWER(n.title) LIKE ? ESCAPE '\' OR LOWER(n.body_md) LIKE ? ESCAPE '\'
+			OR EXISTS (SELECT 1 FROM note_tags t WHERE t.note_id = n.id AND t.tag LIKE ? ESCAPE '\'))`
+			args = append(args, like, like, like)
+			continue
+		}
 		match := fuzzy.Exact(w, "all")
 		if !p.Exact {
 			var err error

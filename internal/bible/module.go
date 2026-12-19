@@ -381,7 +381,7 @@ func (m *Module) Match(ctx context.Context, q, mode string) (string, error) {
 		return "", err
 	}
 	_, err = conn.ExecContext(ctx, `CREATE VIRTUAL TABLE IF NOT EXISTS temp.verses_vocab USING fts5vocab(main, verses_fts, row)`)
-	if _, err2 := conn.ExecContext(ctx, `PRAGMA query_only = 1`); err == nil && err2 != nil {
+	if _, err2 := conn.ExecContext(ctx, `PRAGMA query_only = 1`); err2 != nil {
 		conn.Raw(func(any) error { return driver.ErrBadConn }) // never hand back a connection that can write
 		return "", err2
 	}

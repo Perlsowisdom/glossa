@@ -44,6 +44,9 @@ func TestNoteTagsSearchMoveAndRecentlyDeleted(t *testing.T) {
 	if got := search(`{"query":"sure_thing"}`); len(got) != 1 {
 		t.Errorf("query sure_thing = %v", got)
 	}
+	if got := search(`{"query":"--"}`); len(got) != 0 { // punctuation only must not break the full-text query
+		t.Errorf("query -- = %v", got)
+	}
 	if got := search(`{"query":"thign"}`); len(got) != 1 || got[0] != b.ID { // a misspelling
 		t.Errorf("query thign = %v", got)
 	}
