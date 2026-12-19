@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"unicode/utf8"
@@ -396,7 +397,7 @@ func (m Manifest) Validate(o CheckOptions) []string {
 	return out
 }
 
-func isBuiltIn(id string) bool { return contains(BuiltInIDs, id) }
+func isBuiltIn(id string) bool { return slices.Contains(BuiltInIDs, id) }
 
 // safeFileName accepts a relative path with no "..", no drive and no leading slash.
 func safeFileName(f string) bool {
@@ -452,7 +453,7 @@ var syncRefused = []string{PermItemsRead, PermItemsWrite, PermLinks, PermSync, P
 // kindPermission says what is wrong with one permission for this kind of plugin.
 func (m Manifest) kindPermission(p Perm, s string) []string {
 	switch {
-	case m.Kind == KindSync && contains(syncRefused, p.Kind):
+	case m.Kind == KindSync && slices.Contains(syncRefused, p.Kind):
 		return []string{fmt.Sprintf("A sync plugin only sees Glossa's encrypted sync files and their names, so it cannot ask for %q.", s)}
 	case m.Kind != KindSync && p.Kind == PermFolderSync:
 		return []string{"Only a sync plugin can ask for \"folder:sync\"."}
@@ -497,7 +498,7 @@ func (m Manifest) validateInterface() []string {
 			bad("The menu entry %q does not say where it goes (%s).", e.Label, strings.Join(MenuPlaces, ", "))
 		}
 		for _, w := range e.Where {
-			if !contains(MenuPlaces, w) {
+			if !slices.Contains(MenuPlaces, w) {
 				bad("The menu entry %q goes in %q, which is not a place (%s).", e.Label, w, strings.Join(MenuPlaces, ", "))
 			}
 		}
@@ -610,7 +611,7 @@ func (m Manifest) validateInterface() []string {
 // canWrite says whether the plugin's commands count as writing: it has a permission that can change the library.
 func (m Manifest) canWrite() bool {
 	for _, p := range m.Permissions {
-		if contains(CommandWrites, p) {
+		if slices.Contains(CommandWrites, p) {
 			return true
 		}
 	}
@@ -673,15 +674,6 @@ func (m Manifest) validateCommands() []string {
 		}
 	}
 	return out
-}
-
-func contains(list []string, s string) bool {
-	for _, x := range list {
-		if x == s {
-			return true
-		}
-	}
-	return false
 }
 
 // Report is what Check found.

@@ -3,6 +3,7 @@ package bible
 import (
 	"context"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 
@@ -164,7 +165,7 @@ func (c *crossRefs) add(from verse.ID, markup, module string, notesOnly bool) {
 			to := m[1]
 			key := from.OSIS() + ">" + to
 			if i, ok := c.byKey[key]; ok {
-				if !contains(c.items[i].Sources, module) {
+				if !slices.Contains(c.items[i].Sources, module) {
 					c.items[i].Sources = append(c.items[i].Sources, module)
 				}
 				continue
@@ -188,15 +189,6 @@ func (c *crossRefs) list() []CrossRef {
 		return len(out[i].Sources) > len(out[j].Sources)
 	})
 	return out
-}
-
-func contains(list []string, s string) bool {
-	for _, x := range list {
-		if x == s {
-			return true
-		}
-	}
-	return false
 }
 
 type LookupParams struct {

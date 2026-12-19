@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"slices"
 
 	"github.com/Perlsowisdom/glossa/internal/cite"
 	"github.com/Perlsowisdom/glossa/internal/command"
@@ -32,7 +33,7 @@ func (m *Manager) CiteProviders(ctx context.Context, env *command.Env) []cite.Pr
 		if !e.State.Enabled || e.Manifest.Kind == KindTheme || e.Manifest.Kind == KindSync {
 			continue
 		}
-		if !contains(e.grantedNow(), PermCite) || !contains(e.Manifest.Permissions, PermCite) || !cite.CanOffer(e.Manifest.ID) {
+		if !slices.Contains(e.grantedNow(), PermCite) || !slices.Contains(e.Manifest.Permissions, PermCite) || !cite.CanOffer(e.Manifest.ID) {
 			continue
 		}
 		out = append(out, citeSource{m: m, id: e.Manifest.ID, name: e.Manifest.Name})

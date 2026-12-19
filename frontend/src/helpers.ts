@@ -78,6 +78,12 @@ export interface Book {
   chapters: number;
 }
 
+// chapterRef names a whole chapter. A one-chapter book needs the verse range, because "Jude 1" reads as
+// verse 1 of Jude.
+export function chapterRef(name: string, chapter: number, chapters: number): string {
+  return chapters === 1 ? `${name} 1:1-999` : `${name} ${chapter}`;
+}
+
 // neighbourChapters returns references for the chapters before and after the one a verse is in,
 // crossing book boundaries, or null at either end of the canon.
 export function neighbourChapters(id: number, books: Book[]): { prev: string | null; next: string | null } {
@@ -88,10 +94,10 @@ export function neighbourChapters(id: number, books: Book[]): { prev: string | n
   const b = sorted[i];
   let prev: string | null = null;
   let next: string | null = null;
-  if (chapter > 1) prev = `${b.osis} ${chapter - 1}`;
-  else if (i > 0) prev = `${sorted[i - 1].osis} ${sorted[i - 1].chapters}`;
-  if (chapter < b.chapters) next = `${b.osis} ${chapter + 1}`;
-  else if (i < sorted.length - 1) next = `${sorted[i + 1].osis} 1`;
+  if (chapter > 1) prev = chapterRef(b.osis, chapter - 1, b.chapters);
+  else if (i > 0) prev = chapterRef(sorted[i - 1].osis, sorted[i - 1].chapters, sorted[i - 1].chapters);
+  if (chapter < b.chapters) next = chapterRef(b.osis, chapter + 1, b.chapters);
+  else if (i < sorted.length - 1) next = chapterRef(sorted[i + 1].osis, 1, sorted[i + 1].chapters);
   return { prev, next };
 }
 
@@ -239,4 +245,9 @@ export function pictureChange(before: unknown, after: unknown): string {
   for (const [id, n] of b) removed += Math.max(0, n - (a.get(id) ?? 0));
   const part = (n: number, verb: string) => (n ? `${verb} ${n === 1 ? "a picture" : `${n} pictures`}` : "");
   return [part(added, "added"), part(removed, "removed")].filter(Boolean).join(" and ");
+}
+
+// plural counts things: "1 item", "3 items".
+export function plural(n: number, one: string, many = one + "s"): string {
+  return `${n} ${n === 1 ? one : many}`;
 }

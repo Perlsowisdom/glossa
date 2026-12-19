@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -136,7 +137,7 @@ func helloaoItem(src Source, t helloaoTranslation) (Item, bool) {
 	switch {
 	case t.NumberOfBooks == 0 || t.TotalVerses == 0:
 		it.Reason = helloaoName + " lists no text for it"
-	case len(t.AvailableFormats) > 0 && !contains(t.AvailableFormats, "json"):
+	case len(t.AvailableFormats) > 0 && !slices.Contains(t.AvailableFormats, "json"):
 		it.Reason = helloaoName + " does not offer it as JSON"
 	case t.CompleteLink == "":
 		it.Reason = helloaoName + " offers no complete download of it"
@@ -144,15 +145,6 @@ func helloaoItem(src Source, t helloaoTranslation) (Item, bool) {
 		it.Supported = true
 	}
 	return it, true
-}
-
-func contains(list []string, s string) bool {
-	for _, v := range list {
-		if v == s {
-			return true
-		}
-	}
-	return false
 }
 
 // helloaoLicence maps a translation's licence. Public Domain comes from the API's own publicDomain

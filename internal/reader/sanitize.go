@@ -305,8 +305,9 @@ func blocksHTML(blocks []search.Block) rendered {
 
 // epubRes resolves the images and links of one EPUB chapter.
 type epubRes struct {
-	e    *epub
-	base string // the chapter's path in the zip
+	e      *epub
+	base   string // the chapter's path in the zip
+	noData bool   // keep images in place but leave out their bytes (for text matching, not showing)
 }
 
 func (r epubRes) image(src string) (string, []byte, bool) {
@@ -321,6 +322,9 @@ func (r epubRes) image(src string) (string, []byte, bool) {
 	f := r.e.files[strings.ToLower(p)]
 	if f == nil || f.UncompressedSize64 > maxImage {
 		return "", nil, false
+	}
+	if r.noData {
+		return media, nil, true
 	}
 	b, err := r.e.read(p)
 	return media, b, err == nil

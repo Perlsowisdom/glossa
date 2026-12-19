@@ -125,7 +125,9 @@ func cleanName(name string) (string, error) {
 		return "", fmt.Errorf("the name is longer than %d characters", maxName)
 	}
 	for _, r := range name {
-		if unicode.IsControl(r) || r == '<' || r == '>' {
+		// Format and separator characters (zero-width, right-to-left override) can make a name look
+		// like one already approved.
+		if unicode.IsControl(r) || unicode.In(r, unicode.Cf, unicode.Zl, unicode.Zp) || r == '<' || r == '>' {
 			return "", errors.New("the name has characters that are not allowed")
 		}
 	}

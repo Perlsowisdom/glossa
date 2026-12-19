@@ -200,5 +200,8 @@ func parseOSIS(ref string) (Range, error) {
 	if err != nil {
 		return Range{}, err
 	}
+	if end < start {
+		return Range{}, fmt.Errorf("verse: range ends before it starts")
+	}
 	return Range{start, end}, nil
 }

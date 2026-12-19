@@ -3,6 +3,7 @@ package plugin
 import (
 	"fmt"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -56,7 +57,7 @@ func needed(m Manifest) []neededHandler {
 			out = append(out, neededHandler{"button", "plugin.json declares buttons"})
 		}
 	}
-	if contains(m.Permissions, PermSync) {
+	if slices.Contains(m.Permissions, PermSync) {
 		out = append(out, neededHandler{"sync", "it asks for the sync permission"})
 	}
 	if m.Kind == KindSync {
@@ -117,7 +118,7 @@ func unknownCalls(code string, shape map[string][]string) []string {
 		case !known:
 		case name == "" || len(inner) == 0:
 			continue
-		case contains(inner, name):
+		case slices.Contains(inner, name):
 			continue
 		default:
 			call += "." + name

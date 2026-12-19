@@ -77,6 +77,41 @@ func TestClockIsMonotonic(t *testing.T) {
 	}
 }
 
+// A clock that goes back between runs must not stamp new changes below ones already made, or sync,
+// which sends only changes after the last one it sent, never sends them.
+func TestReopenedClockStartsPastStoredChanges(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "library.db")
+	ctx := context.Background()
+	note := func(s *Store) string {
+		id := NewID()
+		if err := s.Write(ctx, "note.create", func(tx *Tx) error {
+			return tx.Create("notes", Row{"id": id, "body_md": "x", "created_at": int64(1), "updated_at": int64(1)})
+		}); err != nil {
+			t.Fatal(err)
+		}
+		var hlc string
+		if err := s.QueryRow(ctx, "SELECT MAX(hlc) FROM changes WHERE object_id = ?", id).Scan(&hlc); err != nil {
+			t.Fatal(err)
+		}
+		return hlc
+	}
+	s, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.SetNow(func() int64 { return 9_000_000_000_000 })
+	first := note(s)
+	s.Close()
+	s, err = Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	if second := note(s); second <= first {
+		t.Fatalf("change after reopen stamped %s, not after %s", second, first)
+	}
+}
+
 func TestWriteLogsAndRestores(t *testing.T) {
 	s := open(t)
 	ctx := context.Background()

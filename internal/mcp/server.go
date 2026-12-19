@@ -306,6 +306,14 @@ func (s *Server) runCommand(ctx context.Context, raw json.RawMessage) (any, *rpc
 		}
 		text = d.Text
 	}
+	// The desktop asks before an export overwrites a file; another app gets no such question, so it
+	// may not overwrite one.
+	var over struct {
+		Replace bool `json:"replace"`
+	}
+	if a.ID == "export.make" && json.Unmarshal(a.Params, &over) == nil && over.Replace {
+		return toolResult("unavailable: other apps can't overwrite a file. Leave out replace, or give a path that doesn't exist yet.", nil, true), nil
+	}
 	res, err := s.Reg.Run(ctx, s.Env, a.ID, a.Params)
 	if err != nil {
 		msg := err.Error()

@@ -137,6 +137,9 @@ func loadSchedule(ctx context.Context, s *store.Store) (Schedule, error) {
 	if err := json.Unmarshal([]byte(raw), &sc); err != nil {
 		return Schedule{}, fmt.Errorf("settings %s: %w", scheduleKey, err)
 	}
+	if sc.Keep < 1 || sc.Keep > 100 {
+		sc.Keep = defaultSchedule.Keep // a stored 0 would make pruning delete every scheduled copy
+	}
 	return sc, nil
 }
 

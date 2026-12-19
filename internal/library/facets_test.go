@@ -2,6 +2,7 @@ package library
 
 import (
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -104,7 +105,7 @@ func TestScanSuggestsAndUserChoicesSurvive(t *testing.T) {
 	}
 	var voc VocabularyResult
 	must(t, r, env, "facet.vocabulary", nil, &voc)
-	if !contains(voc.Traditions, "Moravian") || !contains(voc.Traditions, "Reformed") || len(voc.Types) != 14 {
+	if !slices.Contains(voc.Traditions, "Moravian") || !slices.Contains(voc.Traditions, "Reformed") || len(voc.Types) != 14 {
 		t.Errorf("vocabulary: %+v", voc)
 	}
 
@@ -185,7 +186,7 @@ func TestTraditionRules(t *testing.T) {
 
 	var tr TraditionsResult
 	must(t, r, env, "facet.traditions", obj{"action": "remove", "name": "Methodist"}, &tr)
-	if contains(tr.Traditions, "Methodist") || !contains(tr.Traditions, "Anglican") {
+	if slices.Contains(tr.Traditions, "Methodist") || !slices.Contains(tr.Traditions, "Anglican") {
 		t.Errorf("traditions: %v", tr.Traditions)
 	}
 }

@@ -5,6 +5,7 @@ package bookmatch
 import (
 	"fmt"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"unicode"
@@ -364,7 +365,7 @@ func (ix *index) match(b Book) []Match {
 	best := map[string]Match{}
 	for i := range cand {
 		it := ix.items[i]
-		if it.Kind != "any" && !contains(kinds, it.Kind) {
+		if it.Kind != "any" && !slices.Contains(kinds, it.Kind) {
 			continue
 		}
 		// A text in another language than the book's is another book.
@@ -536,12 +537,3 @@ func fold(s string) string {
 
 // yearRe finds a four-digit year from 1000 to 2099.
 var yearRe = regexp.MustCompile(`\b(1[0-9]{3}|20[0-9]{2})\b`)
-
-func contains(list []string, s string) bool {
-	for _, x := range list {
-		if x == s {
-			return true
-		}
-	}
-	return false
-}

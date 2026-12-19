@@ -2,6 +2,7 @@ package plugin
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -74,7 +75,7 @@ func TestTextReadIsShownOnTheInstallScreenAndFlaggedInAnUpdate(t *testing.T) {
 	var chk CheckOut
 	g.run(t, "plugin.check_file", PathParams{Path: zipOf(t, up)}, &chk)
 	words := "Read Bible and book text in your library, within each book's licence."
-	if !chk.OK() || len(chk.MorePerms) != 1 || chk.MorePerms[0] != words || !contains(chk.Permissions, words) {
+	if !chk.OK() || len(chk.MorePerms) != 1 || chk.MorePerms[0] != words || !slices.Contains(chk.Permissions, words) {
 		t.Fatalf("%+v", chk)
 	}
 	// A sync plugin sees only encrypted files, so it cannot ask to read text.

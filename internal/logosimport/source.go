@@ -11,6 +11,7 @@ import (
 	"runtime"
 	"sort"
 	"strings"
+	"time"
 
 	_ "modernc.org/sqlite"
 )
@@ -167,17 +168,9 @@ func (s Source) Snapshot(tmpParent string) (*Snapshot, error) {
 			continue
 		}
 		dst := filepath.Join(dir, f.name+".db")
-		if err := copyFile(src, dst); err != nil {
+		if err := copyDB(src, dst); err != nil {
 			snap.Close()
 			return nil, fmt.Errorf("copy %s: %w", f.name, err)
-		}
-		for _, suffix := range []string{"-wal", "-shm"} {
-			if _, err := os.Stat(src + suffix); err == nil {
-				if err := copyFile(src+suffix, dst+suffix); err != nil {
-					snap.Close()
-					return nil, fmt.Errorf("copy %s: %w", f.name, err)
-				}
-			}
 		}
 		snap.have[f.name] = dst
 		snap.Files = append(snap.Files, f.name)
@@ -187,6 +180,40 @@ func (s Source) Snapshot(tmpParent string) (*Snapshot, error) {
 		return nil, ErrNotFound
 	}
 	return snap, nil
+}
+
+// copyDB copies a database and its write-ahead log so the two match: if the running app changed
+// either file during the copy, it copies again. The -shm index is left out; SQLite rebuilds it
+// from the log.
+func copyDB(src, dst string) error {
+	for try := 0; ; try++ {
+		before := fileStamp(src) + fileStamp(src+"-wal")
+		if err := copyFile(src, dst); err != nil {
+			return err
+		}
+		os.Remove(dst + "-wal")
+		if _, err := os.Stat(src + "-wal"); err == nil {
+			if err := copyFile(src+"-wal", dst+"-wal"); err != nil {
+				return err
+			}
+		}
+		if fileStamp(src)+fileStamp(src+"-wal") == before {
+			return nil
+		}
+		if try == 4 {
+			return errors.New("the file kept changing while it was copied; close Logos and try again")
+		}
+		time.Sleep(200 * time.Millisecond)
+	}
+}
+
+// fileStamp is a file's size and modification time, or empty if it is missing.
+func fileStamp(path string) string {
+	st, err := os.Stat(path)
+	if err != nil {
+		return ""
+	}
+	return fmt.Sprintf("%d/%d;", st.Size(), st.ModTime().UnixNano())
 }
 
 func copyFile(src, dst string) error {

@@ -7,6 +7,7 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 
@@ -158,7 +159,7 @@ func TestTheTypedAddressOpensOnePortAndNothingElse(t *testing.T) {
 		t.Fatal("not saved cleaned:", v)
 	}
 	e, _ := g.m.load("addr-test")
-	if got := e.grantedNow(); !contains(got, fmt.Sprintf("net:loopback:%d", port)) || contains(got, fmt.Sprintf("net:loopback:%d", other)) {
+	if got := e.grantedNow(); !slices.Contains(got, fmt.Sprintf("net:loopback:%d", port)) || slices.Contains(got, fmt.Sprintf("net:loopback:%d", other)) {
 		t.Fatal(got)
 	}
 	// Typing another address opens that port and closes the first.
@@ -166,7 +167,7 @@ func TestTheTypedAddressOpensOnePortAndNothingElse(t *testing.T) {
 	if _, err := ask(); err != nil || *otherHits != 1 {
 		t.Fatalf("the newly typed port did not open: %v", err)
 	}
-	if got, _ := g.m.load("addr-test"); contains(got.grantedNow(), fmt.Sprintf("net:loopback:%d", port)) {
+	if got, _ := g.m.load("addr-test"); slices.Contains(got.grantedNow(), fmt.Sprintf("net:loopback:%d", port)) {
 		t.Fatal("the old port stayed open")
 	}
 	// An update of the plugin keeps the typed port.

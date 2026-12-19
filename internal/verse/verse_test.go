@@ -88,6 +88,9 @@ func TestConvert(t *testing.T) {
 		{"Jonah 1:17", "Jonah 2:1"},
 		{"Jonah 2:10", "Jonah 2:11"},
 		{"Gen 31:55", "Gen 32:1"},
+		{"Hos 1:10", "Hos 2:1"},
+		{"Hos 2:1", "Hos 2:3"},
+		{"Nah 1:15", "Nah 2:1"},
 		{"Rom 8:28", "Rom 8:28"},
 	}
 	for _, c := range cases {
@@ -102,10 +105,26 @@ func TestConvert(t *testing.T) {
 			t.Errorf("%s to English = %s, want %s", c.heb, back, c.eng)
 		}
 	}
-	joel2, _ := Parse("Joel 2")
-	r, _ := ConvertRange(joel2, English, Hebrew)
-	if r.String() != "Joel 2:1-3:5" {
-		t.Errorf("English Joel 2 in Hebrew = %s, want Joel 2:1-3:5", r)
+	// Whole chapters: a chapter whose verses all move must not run on to the end of the next one.
+	for _, c := range []struct {
+		ref      string
+		from, to System
+		want     string
+	}{
+		{"Joel 2", English, Hebrew, "Joel 2:1-3:5"},
+		{"Joel 3", Hebrew, English, "Joel 2:28-32"},
+		{"Joel 3", English, Hebrew, "Joel 4:1-21"},
+		{"Mal 3", Hebrew, English, "Malachi 3:1-4:6"},
+	} {
+		in, _ := Parse(c.ref)
+		r, err := ConvertRange(in, c.from, c.to)
+		want, _ := Parse(c.want)
+		if err != nil || r != want {
+			t.Errorf("%s %s in %s = %s, want %s", c.from, c.ref, c.to, r, c.want)
+		}
+	}
+	if _, err := Parse("Rom.8.30-Rom.8.28"); err == nil {
+		t.Error("backwards OSIS range should fail")
 	}
 	if _, err := Convert(45008028, English, "latin"); err == nil {
 		t.Error("unknown system should fail")

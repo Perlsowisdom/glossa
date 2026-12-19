@@ -51,7 +51,9 @@ func Open(path string) (*Store, error) {
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return nil, err
 	}
-	dsn := path + "?_pragma=foreign_keys(1)&_pragma=journal_mode(WAL)&_pragma=busy_timeout(5000)"
+	// _txlock=immediate: a transaction that reads before it writes would otherwise fail at once
+	// (SQLITE_BUSY_SNAPSHOT) when another writer, such as a sync merge, commits in between.
+	dsn := path + "?_pragma=foreign_keys(1)&_pragma=journal_mode(WAL)&_pragma=busy_timeout(5000)&_txlock=immediate"
 	db, err := sql.Open("sqlite", dsn)
 	if err != nil {
 		return nil, err
@@ -252,6 +254,15 @@ func (s *Store) loadDevice() error {
 		return fmt.Errorf("settings.device_id: %w", err)
 	}
 	s.clock = NewClock(s.device)
+	// Start past every stored change, so a clock that went back cannot stamp new changes below
+	// ones already sent (sync sends only changes after the last one it sent).
+	var last sql.NullString
+	if err := s.db.QueryRow(`SELECT MAX(hlc) FROM changes`).Scan(&last); err != nil {
+		return err
+	}
+	if last.Valid {
+		return s.clock.Observe(last.String)
+	}
 	return nil
 }
 

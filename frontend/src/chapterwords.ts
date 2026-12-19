@@ -1,6 +1,6 @@
 // "Show the whole chapter" for a passage that is one verse or a few verses of a chapter.
 
-import { Book, verseParts, verseRangeText } from "./helpers";
+import { Book, chapterRef, verseParts, verseRangeText } from "./helpers";
 
 interface Span { start: number; end: number }
 
@@ -9,7 +9,7 @@ export function chapterOsis(p: Span, books: Book[]): string | null {
   const a = verseParts(p.start);
   const b = verseParts(p.end);
   const book = books.find((x) => x.number === a.book);
-  return book && a.book === b.book && a.chapter === b.chapter ? `${book.osis} ${a.chapter}` : null;
+  return book && a.book === b.book && a.chapter === b.chapter ? chapterRef(book.osis, a.chapter, book.chapters) : null;
 }
 
 // chapterToggle says whether the button shows and what it says. chapter is the whole chapter's

@@ -503,3 +503,38 @@ func TestInkOnPdfPagesRoundTrips(t *testing.T) {
 		t.Fatalf("ink strokes after import: %d %v", n, err)
 	}
 }
+
+// A stored keep of 0 (from an import or a hand edit) must not make pruning delete every copy.
+func TestStoredKeepOutOfRangeFallsBackToDefault(t *testing.T) {
+	s, _ := openStore(t)
+	ctx := context.Background()
+	if err := s.Write(ctx, "test", func(tx *store.Tx) error {
+		return tx.Create("settings", store.Row{"key": scheduleKey, "value_json": `{"every":"daily","keep":0}`})
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if sc, err := loadSchedule(ctx, s); err != nil || sc.Keep != defaultSchedule.Keep {
+		t.Fatalf("loaded %+v, %v", sc, err)
+	}
+}
+
+// Importing an older export must not undo edits made since it was taken.
+func TestImportKeepsNewerLocalEdits(t *testing.T) {
+	src, srcDir := openStore(t)
+	seed(t, src)
+	res := run[ExportResult](t, registry(srcDir), src, "export.data", ExportParams{Path: filepath.Join(t.TempDir(), "x")})
+	dst, dstDir := openStore(t)
+	run[ImportResult](t, registry(dstDir), dst, "import.data", ImportParams{Path: res.Path})
+	ctx := context.Background()
+	if err := dst.Write(ctx, "note.update", func(tx *store.Tx) error {
+		return tx.Update("notes", store.ByID("N2"), store.Row{"body_md": "mine", "updated_at": time.Now().UnixMilli()})
+	}); err != nil {
+		t.Fatal(err)
+	}
+	run[ImportResult](t, registry(dstDir), dst, "import.data", ImportParams{Path: res.Path})
+	var body string
+	dst.QueryRow(ctx, "SELECT body_md FROM notes WHERE id = 'N2'").Scan(&body)
+	if body != "mine" {
+		t.Fatalf("import replaced a newer edit: body %q", body)
+	}
+}

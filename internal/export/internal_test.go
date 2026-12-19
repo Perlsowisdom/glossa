@@ -352,3 +352,20 @@ func TestListItemsWithHeadingFormat(t *testing.T) {
 		t.Errorf("Word style %q", got)
 	}
 }
+
+// File names from titles: never cut inside a character, never a Windows device name.
+func TestFileName(t *testing.T) {
+	long := strings.Repeat("λ", 100)
+	for title, want := range map[string]string{
+		long:          strings.Repeat("λ", 80),
+		"CON":         "_CON",
+		"nul.txt":     "_nul.txt",
+		"Romans 8...": "Romans 8",
+		"  ":          "fallback",
+		"a/b:c":       "a b c",
+	} {
+		if got := fileName(title, "fallback"); got != want {
+			t.Errorf("fileName(%q) = %q, want %q", title, got, want)
+		}
+	}
+}

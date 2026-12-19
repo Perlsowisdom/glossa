@@ -42,10 +42,6 @@ export function placeOf(view: string): Place {
   return PLACES.find((p) => p.views.some((v) => v.id === view)) ?? PLACES[2];
 }
 
-// The Reader and Study are one mounted reading area (views/reader.ts), so Study's panes and tabs and the Reader's book and
-// position are both still there after switching.
-export const READING_VIEWS = ["reader", "study"];
-
 // readingRoute says which of the two a route means. "study" is Study; "reader" is the reading area as the person last left it,
 // so every link and action that only says "go to the reading area" (a passage, a book, a search result) lands in the view they
 // used last. The Reader icon, #reader typed into the address and an action that names a mode set the mode first, so for them
@@ -89,7 +85,6 @@ export interface RailPrefs {
   gridOnRail: boolean;
 }
 
-export const RAIL_DEFAULTS: RailPrefs = { width: "condensed", autoHide: false, hidden: [], gridOnRail: true };
 
 export function normalizeRail(v: unknown): RailPrefs {
   const o = (v && typeof v === "object" ? v : {}) as Partial<Record<keyof RailPrefs, unknown>>;
@@ -149,11 +144,6 @@ export interface SidebarPrefs {
   tools: ToolSetting[];
 }
 
-export const SIDEBAR_DEFAULTS: SidebarPrefs = {
-  open: false,
-  tool: "related",
-  tools: TOOLS.map((t) => ({ id: t.id, shown: true })),
-};
 
 export function toolLabel(id: ToolId): string {
   return TOOLS.find((t) => t.id === id)?.label ?? id;

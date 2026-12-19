@@ -48,6 +48,15 @@ var englishToHebrew = []shift{
 	{33, 5, 1, 1, 4, 14}, {33, 5, 2, 15, 5, 1},
 	{38, 1, 18, 21, 2, 1}, {38, 2, 1, 13, 2, 5},
 	{39, 4, 1, 6, 3, 19},
+	{5, 12, 32, 32, 13, 1}, {5, 13, 1, 18, 13, 2},
+	{5, 22, 30, 30, 23, 1}, {5, 23, 1, 25, 23, 2},
+	{9, 23, 29, 29, 24, 1}, {9, 24, 1, 22, 24, 2},
+	{12, 11, 21, 21, 12, 1}, {12, 12, 1, 21, 12, 2},
+	{14, 1, 18, 18, 2, 1}, {14, 2, 1, 18, 2, 2},
+	{14, 14, 1, 1, 13, 23}, {14, 14, 2, 15, 14, 1},
+	{24, 9, 1, 1, 8, 23}, {24, 9, 2, 26, 9, 1},
+	{28, 1, 10, 11, 2, 1}, {28, 2, 1, 23, 2, 3},
+	{34, 1, 15, 15, 2, 1}, {34, 2, 1, 13, 2, 2},
 }
 
 // Convert maps a verse from one numbering to another. Verses with no listed difference keep their
@@ -75,19 +84,32 @@ func ConvertRange(r Range, from, to System) (Range, error) {
 		return Range{s, e}, err
 	}
 	// A range to the end of a chapter also covers verses of that chapter that move into the next one,
-	// such as English Joel 2:28-32, which is Hebrew Joel 3:1-5.
+	// such as English Joel 2:28-32, which is Hebrew Joel 3:1-5. When the target chapter of the same
+	// number starts with moved verses, none of this chapter's verses stay there, so the range ends at
+	// its last moved verse: Hebrew Joel 3 is English Joel 2:28-32, not 2:28 to the end of 3.
 	shifts, reverse := englishToHebrew, from == Hebrew
+	c := r.End.Chapter()
+	emptied, last := false, ID(0)
 	for _, sh := range shifts {
-		ch, last := sh.chapter, sh.to
-		if reverse {
-			ch, last = sh.toChapter, sh.toFrom+(sh.to-sh.from)
-		}
-		if sh.book != r.End.Book() || ch != r.End.Chapter() {
+		if sh.book != r.End.Book() {
 			continue
 		}
-		if moved := apply(ID(sh.book*1_000_000+ch*1_000+last), shifts, reverse); moved > e {
-			e = moved
+		src, end, dst, dstFrom := sh.chapter, sh.to, sh.toChapter, sh.toFrom
+		if reverse {
+			src, end, dst, dstFrom = sh.toChapter, sh.toFrom+(sh.to-sh.from), sh.chapter, sh.from
 		}
+		if dst == c && dstFrom == 1 {
+			emptied = true
+		}
+		if src != c {
+			continue
+		}
+		if moved := apply(ID(sh.book*1_000_000+src*1_000+end), shifts, reverse); moved > last {
+			last = moved
+		}
+	}
+	if last != 0 && (emptied || last > e) {
+		e = last
 	}
 	return Range{s, e}, nil
 }

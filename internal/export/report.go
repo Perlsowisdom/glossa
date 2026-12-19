@@ -3,6 +3,7 @@ package export
 import (
 	"encoding/json"
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -63,7 +64,7 @@ func (bd *builder) report(src Source) ([]draft, error) {
 			d.units = append(d.units, u)
 		}
 		for _, a := range sectionCredits(sec) {
-			if !contains(d.piece.Credits, a) {
+			if !slices.Contains(d.piece.Credits, a) {
 				d.piece.Credits = append(d.piece.Credits, a)
 			}
 		}
@@ -92,7 +93,7 @@ func (bd *builder) reportEntry(e map[string]any, d *draft) (unit, error) {
 		}
 		d.owners = appendOwner(d.owners, o)
 		u.charges = []charge{{o, chars(text)}}
-		if o.credit != "" && !contains(d.piece.Credits, o.credit) {
+		if o.credit != "" && !slices.Contains(d.piece.Credits, o.credit) {
 			d.piece.Credits = append(d.piece.Credits, o.credit)
 		}
 	}
@@ -176,15 +177,6 @@ func firstString(m map[string]any, keys []string) string {
 		}
 	}
 	return ""
-}
-
-func contains(xs []string, s string) bool {
-	for _, x := range xs {
-		if x == s {
-			return true
-		}
-	}
-	return false
 }
 
 // dateWords writes YYYY-MM-DD as "Mon 3 Nov 2026".

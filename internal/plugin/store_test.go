@@ -9,6 +9,7 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"os"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -301,7 +302,7 @@ func TestAnUpdateThatAsksForMoreAsksAgainAndKeepsSettingsSecretAndSwitch(t *test
 	if info.Version != "1.1.0" || !info.Enabled || info.NotReviewed {
 		t.Fatalf("an update keeps its switch and stays reviewed: %+v", info)
 	}
-	if !contains(readGranted(t, g.dir), "net:example.com") {
+	if !slices.Contains(readGranted(t, g.dir), "net:example.com") {
 		t.Fatal("the approved permission was not recorded")
 	}
 	if v, _ := g.keys.Get(SecretName("fixture-connection")); v != "key-1" {

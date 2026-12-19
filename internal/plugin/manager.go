@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -166,7 +167,7 @@ func (m *Manager) installed() []entry {
 // grantedNow is what the plugin may do now: what the person approved, and the one port they typed.
 func (e entry) grantedNow() []string {
 	out := append([]string(nil), e.State.Granted...)
-	if e.State.AskedPort > 0 && contains(out, PermLoopbackAsk) {
+	if e.State.AskedPort > 0 && slices.Contains(out, PermLoopbackAsk) {
 		out = append(out, fmt.Sprintf("net:loopback:%d", e.State.AskedPort))
 	}
 	return out
@@ -200,7 +201,7 @@ func (m *Manager) info(ctx context.Context, env *command.Env, e entry) Info {
 	i := Info{ID: e.Manifest.ID, Name: e.Manifest.Name, Version: e.Manifest.Version, Author: e.Manifest.Author, Licence: e.Manifest.Licence,
 		Kind: e.Manifest.Kind, Description: e.Manifest.Description, Sends: e.Manifest.Sends, Enabled: e.State.Enabled, NotReviewed: e.State.NotReviewed, BuiltIn: e.State.BuiltIn,
 		Permissions: DescribeManifestPerms(e.Manifest), Menus: e.Manifest.Menus, Commands: commandInfos(e.Manifest), Card: e.Manifest.Settings, SyncWords: e.Manifest.Sync,
-		CanSync: contains(e.Manifest.Permissions, PermSync) && e.State.Enabled && !m.AllOff()}
+		CanSync: slices.Contains(e.Manifest.Permissions, PermSync) && e.State.Enabled && !m.AllOff()}
 	if env != nil && env.Store != nil {
 		i.Links, _ = StoreLinks{Store: env.Store}.CountLinks(ctx, e.Manifest.ID)
 	}

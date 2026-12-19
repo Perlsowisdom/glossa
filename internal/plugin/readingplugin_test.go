@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -383,7 +384,7 @@ func TestTheInstallScreenSaysWhatReadingDoesAndAnUpdateThatAddsItAsksAgain(t *te
 	}
 	// Until the person approves it, the installed copy keeps what it had: it is not granted reading.
 	e, err := g.m.load("fixture-connection")
-	if err != nil || contains(e.State.Granted, "reading") {
+	if err != nil || slices.Contains(e.State.Granted, "reading") {
 		t.Fatalf("granted %v %v", e.State.Granted, err)
 	}
 }
@@ -395,7 +396,7 @@ func TestReadingIsNotForSyncPluginsOrThemes(t *testing.T) {
 	if probs := m.validatePermissions(); !has(probs, "cannot ask for") {
 		t.Fatalf("%v", probs)
 	}
-	if !contains(CommandWrites, PermReading) {
+	if !slices.Contains(CommandWrites, PermReading) {
 		t.Fatal("a command of a plugin that can move your place is not marked as writing")
 	}
 }

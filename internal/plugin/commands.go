@@ -8,6 +8,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -579,7 +580,7 @@ func (m *Manager) setLoopback(ctx context.Context, env *command.Env, p SetSettin
 	if err != nil {
 		return CardOut{}, err
 	}
-	if !contains(e.State.Granted, PermLoopbackAsk) {
+	if !slices.Contains(e.State.Granted, PermLoopbackAsk) {
 		return CardOut{}, command.Errorf("bad_params", "%s did not ask to talk to a program at an address you type", e.Manifest.Name)
 	}
 	typed, _ := v.(string)
@@ -622,7 +623,7 @@ func (m *Manager) setSecret(ctx context.Context, env *command.Env, p SecretParam
 	if err != nil {
 		return CardOut{}, err
 	}
-	if !contains(e.Manifest.Permissions, PermSecret) {
+	if !slices.Contains(e.Manifest.Permissions, PermSecret) {
 		return CardOut{}, command.Errorf("bad_params", "%s does not use a key", e.Manifest.Name)
 	}
 	v := strings.TrimSpace(p.Value)
@@ -681,7 +682,7 @@ func (m *Manager) menu(ctx context.Context, env *command.Env, p MenuParams) (Men
 		}
 		var mine []Menu
 		for _, mu := range e.Manifest.Menus {
-			if contains(mu.Where, p.Where) {
+			if slices.Contains(mu.Where, p.Where) {
 				mine = append(mine, mu)
 			}
 		}
