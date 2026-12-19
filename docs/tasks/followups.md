@@ -556,3 +556,11 @@ open was dropped, duplicates were merged, and the dates of the original notes ar
 - T115b: MACULA Hebrew prefixes have no STEPBible-style Strong's numbers (e.g. "0871a"), so matching uses the stem's number only. The interlinear bar's "get the Hebrew and Greek" offer still names only the STEPBible texts. The full MACULA downloads (20 MB, 20 MB, 84 MB from Git LFS) were not fetched end to end.
 - T116: the collections editor's licence choice (`collectionwords.ts`, `LICENCE_CHOICES`) still uses the old words. A Creative Commons record with no version now shows as Free to read (never more than it gives).
 - T117: list rows built in `library/add.go` and `library/catalogue.go` don't carry the AI fields; the bulk and install chooser has no AI control; AI terms aren't read in `integrations/dbl`, `integrations/apibible` or `bible/sword_install.go` (check its default licence at line ~212). Setting a personal-copy Bible's rule to "may be sent" asks for permission although the gate already sends its quotes (`WithAI` compares with `AI()`, not `AIStated()`).
+
+## Audit fixes (ponytail audit, merged 19 Dec 2026)
+
+- Finding 19: a new device's first sync holds every file in memory, because `pull` applies them all in one transaction so a merge is all or nothing. Changing that needs an ADR and the owner's decision.
+- Finding 14 (rest): `cleanMarkerTemps` can still delete another process's in-flight temp file; that sync fails and retries, with no data loss.
+- Finding 20 (rest): size helpers in `picturehost.ts`, `syncwords.ts` and `fromlogoswords.ts` left as they are; each formats for its own message.
+- Hosea 11:12/12:1 and 13:16/14:1 numbering differences are not yet in the English-to-Hebrew table.
+- The six smaller findings the audit report left out are not fixed.
