@@ -125,8 +125,15 @@ func (f *FolderTransport) Create(ctx context.Context, name string, data []byte) 
 		os.Remove(tmp.Name())
 		return wrapDisk(werr)
 	}
+	defer os.Remove(tmp.Name())
+	// A hard link fails if the name exists, so two processes that pick the same name cannot
+	// overwrite each other. Rename is the fallback for file systems without links (FAT, exFAT).
+	if err := os.Link(tmp.Name(), p); err == nil {
+		return nil
+	} else if _, serr := os.Lstat(p); serr == nil {
+		return ErrExists
+	}
 	if err := os.Rename(tmp.Name(), p); err != nil {
-		os.Remove(tmp.Name())
 		return wrapDisk(err)
 	}
 	return nil

@@ -97,6 +97,29 @@ func TestRandomEditsConverge(t *testing.T) {
 	}
 }
 
+// Two processes syncing at once can pick the same file name; exactly one may write it.
+func TestFolderTransportCreateRaceHasOneWinner(t *testing.T) {
+	ctx := context.Background()
+	tr := testTransport(t, t.TempDir())
+	errs := make(chan error, 8)
+	for i := range 8 {
+		go func() { errs <- tr.Create(ctx, "dev/00000007.chg", []byte{byte(i)}) }()
+	}
+	won := 0
+	for range 8 {
+		switch err := <-errs; err {
+		case nil:
+			won++
+		case ErrExists:
+		default:
+			t.Fatal(err)
+		}
+	}
+	if won != 1 {
+		t.Fatalf("%d writers succeeded, want 1", won)
+	}
+}
+
 func TestFolderTransport(t *testing.T) {
 	ctx := context.Background()
 	dir := t.TempDir()
