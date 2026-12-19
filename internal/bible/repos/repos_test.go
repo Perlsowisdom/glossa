@@ -174,7 +174,7 @@ func setup(t *testing.T) *env {
 	bible.RegisterLibrary(e.reg, e.lib)
 	Register(e.reg, filepath.Join(e.dir, "catalogues"), e.lib, WithHTTPClient(f.srv.Client()),
 		WithURLs(f.srv.URL+"/master.conf", f.srv.URL+"/sword/raw", f.srv.URL+"/ebible"),
-		WithDataURLs(f.srv.URL+"/step", f.srv.URL+"/ob"), WithSBLGNTURL(f.srv.URL+"/sbl"),
+		WithDataURLs(f.srv.URL+"/step", f.srv.URL+"/ob"), WithSBLGNTURL(f.srv.URL+"/sbl"), WithBereanURL(f.srv.URL+"/berean"),
 		WithHelloAOURL(f.srv.URL+"/helloao/api"), WithRetryDelays(time.Millisecond, time.Millisecond))
 	return e
 }
@@ -258,14 +258,14 @@ func TestRefreshAndList(t *testing.T) {
 	for _, s := range src.Sources {
 		ids[s.ID] = s
 	}
-	if len(src.Sources) != 7 || ids["stepbible"].Items != 4 || ids["crosswire"].Items != 7 || ids["ebible"].Items != 3 || ids["test-beta"].Error == "" {
+	if len(src.Sources) != 8 || ids["stepbible"].Items != 4 || ids["crosswire"].Items != 7 || ids["ebible"].Items != 3 || ids["test-beta"].Error == "" {
 		t.Fatalf("sources: %+v", src.Sources)
 	}
 
 	var res AvailableResult
 	e.must("bible.available", map[string]any{"language": "en"}, &res)
-	if res.Total != 6 || res.Hidden != 1 { // 5 SWORD Bibles and 2 English eBible.org translations, one of them also a SWORD Bible
-		t.Errorf("English items: %d with %d hidden, want 6 with 1", res.Total, res.Hidden)
+	if res.Total != 7 || res.Hidden != 1 { // 5 SWORD Bibles, 2 English eBible.org translations, one of them also a SWORD Bible, and the BSB
+		t.Errorf("English items: %d with %d hidden, want 7 with 1", res.Total, res.Hidden)
 	}
 	e.must("bible.available", map[string]any{"language": "en", "include_duplicates": true}, &res)
 	marked := 0
@@ -274,7 +274,7 @@ func TestRefreshAndList(t *testing.T) {
 			marked++
 		}
 	}
-	if res.Total != 7 || marked != 1 || res.Hidden != 1 {
+	if res.Total != 8 || marked != 1 || res.Hidden != 1 {
 		t.Errorf("with duplicates: %d items, %d marked, %d hidden", res.Total, marked, res.Hidden)
 	}
 	if asv := e.item("crosswire", "ASV"); !asv.Supported || asv.Licence.Type != licence.PublicDomain || !asv.LicenceClear || asv.Size != 3491824 {
