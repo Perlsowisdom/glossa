@@ -85,12 +85,21 @@ func (l Licence) AILine() string { return l.AI().Line() }
 // they have permission from the rights holder; the confirmation is recorded with its date (today,
 // as 2006-01-02).
 func (l Licence) WithAI(use AIUse, permission bool, today string) (Licence, error) {
+	return l.withAI(l.AI(), use, permission, today)
+}
+
+// WithWorkAI is WithAI for a Bible or reference work, whose rule in force is AIStated.
+func (l Licence) WithWorkAI(use AIUse, permission bool, today string) (Licence, error) {
+	return l.withAI(l.AIStated(), use, permission, today)
+}
+
+func (l Licence) withAI(cur, use AIUse, permission bool, today string) (Licence, error) {
 	if !use.Valid() {
 		return l, fmt.Errorf("licence: ai_use must be allowed, local or none, not %q", use)
 	}
-	if use.strictness() < l.AI().strictness() {
+	if use.strictness() < cur.strictness() {
 		if l.Type != OwnWork && !permission {
-			return l, fmt.Errorf("licence: the rule is %q; to send more than that, confirm you have permission from the rights holder", strings.TrimPrefix(l.AILine(), "AI: "))
+			return l, fmt.Errorf("licence: the rule is %q; to send more than that, confirm you have permission from the rights holder", strings.TrimPrefix(cur.Line(), "AI: "))
 		}
 		l.AIConfirmed = today
 	}

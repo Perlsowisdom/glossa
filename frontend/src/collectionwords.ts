@@ -8,7 +8,8 @@ export { countText };
 
 // The licence choices use the four plain words. "Free to share" is a Creative Commons licence.
 export const LICENCE_CHOICES: [string, string][] = [
-  ["", "Any licence"], ["public_domain", "Public domain"], ["creative_commons", "Free to share"],
+  ["", "Any licence"], ["public_domain", "Free to use (public domain)"],
+  ["creative_commons", "Creative Commons (open with credit, or free to read)"],
   ["personal_purchase", "Personal copy"], ["own_work", "My own work"],
 ];
 

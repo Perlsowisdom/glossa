@@ -80,6 +80,16 @@ func TestAINeverLoosensWithoutPermission(t *testing.T) {
 	if err != nil || st.AI() != AINone || st.AIConfirmed != "" {
 		t.Fatalf("%+v %v", st, err)
 	}
+	// A personal-copy Bible's quotes already go online (AIStated), so "may be sent" asks nothing;
+	// a stated "this computer only" still needs permission to loosen.
+	b, _ := Defaults(PersonalPurchase, "")
+	if _, err := b.WithWorkAI(AIAllowed, false, "x"); err != nil {
+		t.Fatalf("a Bible asked for permission it does not need: %v", err)
+	}
+	b.AIUse = AILocal
+	if _, err := b.WithWorkAI(AIAllowed, false, "x"); err == nil {
+		t.Fatal("a Bible's stated rule loosened without permission")
+	}
 	// Loosening a rule read from the words needs permission too.
 	r, _ := FromRights("CC BY 4.0. Do not use for AI training.")
 	if _, err := r.WithAI(AIAllowed, false, "x"); err == nil {

@@ -186,7 +186,7 @@ func (c cmds) setLicence(ctx context.Context, _ *command.Env, p SetLicenceParams
 	}
 	if p.AIUse != "" {
 		var aerr error
-		if l, aerr = l.WithAI(licence.AIUse(p.AIUse), p.AIPermission, time.Now().Format("2006-01-02")); aerr != nil {
+		if l, aerr = l.WithWorkAI(licence.AIUse(p.AIUse), p.AIPermission, time.Now().Format("2006-01-02")); aerr != nil {
 			return Meta{}, command.Errorf("bad_params", "%v", aerr)
 		}
 	}
