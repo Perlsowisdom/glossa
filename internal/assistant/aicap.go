@@ -83,7 +83,7 @@ func (g Gate) counted(ref Ref, name string, l licence.Licence, out Gated) Gated 
 
 // countedFile counts a whole file that is about to leave the computer: it goes only if the work's whole size fits the cap.
 func (g Gate) countedFile(ref Ref, title string, l licence.Licence) Gated {
-	if g.Usage == nil || !l.AICapped() {
+	if !g.active(l) {
 		return Gated{}
 	}
 	if ref.ID == "" {

@@ -75,6 +75,9 @@ func TestCapNeverAppliesToLocalOrUncapped(t *testing.T) {
 	if o := (Gate{Local: true, Usage: f}).BookOf(BookRef("b"), "T", capped, "hello"); len(f.sent) != 0 || o.Refused {
 		t.Fatalf("a local model was counted or refused: %+v", o)
 	}
+	if o := (Gate{Local: true, Usage: f}).countedFile(BookRef("b"), "T", capped); len(f.sent) != 0 || o.Refused {
+		t.Fatalf("a file for a local model was counted or refused: %+v", o)
+	}
 	free := lic(t, licence.PublicDomain)
 	if o := (Gate{Usage: f}).WorkOf(ModuleRef("m"), "M", free, "hello"); len(f.sent) != 0 || o.Refused {
 		t.Fatalf("a free work was counted or refused: %+v", o)
