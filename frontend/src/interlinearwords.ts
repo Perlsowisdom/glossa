@@ -306,13 +306,52 @@ export function missingOriginals(mods: { source?: string }[]): OriginalItem[] {
   return ORIGINALS.map((o) => o.item).filter((i) => !have.has(i));
 }
 
+// The original-language texts a person can install, by their item name in the catalogue (STEPBible's TAHOT and TAGNT, and
+// MACULA Greek and Hebrew), and the testament each is for.
+const TESTAMENT_OF: Record<string, "old" | "new"> = { TAHOT: "old", "MACULA-WLC": "old", TAGNT: "new", "MACULA-SBLGNT": "new", "MACULA-N1904": "new" };
+
+// originalTestament says which testament an installed original-language text is for ("" for any other Bible).
+export function originalTestament(m: { source?: string }): "old" | "new" | "" {
+  const item = /#([A-Z0-9-]+)$/.exec(m.source ?? "")?.[1];
+  return (item && TESTAMENT_OF[item]) || "";
+}
+
+// The person's choice of original text for each testament, kept on the Bible's tab.
+export interface OriginalChoice { ot?: string; nt?: string }
+
+// originalChoices lists the installed original texts that can serve a book (one that lists its books must hold it), the
+// STEPBible text first (it is what the interlinear used before there was a choice), then the others in the order given.
+export function originalChoices<T extends ILModule & { books?: string[] }>(mods: T[], book: string, testament: "old" | "new"): T[] {
+  const fits = mods.filter((x) => x.interlinear && originalTestament(x) === testament && (!x.books?.length || x.books.includes(book)));
+  const rank = (x: T) => (originalItem(x) ? (x.interlinear !== "old" ? 0 : 1) : 2);
+  return fits.map((x, i) => ({ x, i })).sort((a, b) => rank(a.x) - rank(b.x) || a.i - b.i).map((e) => e.x);
+}
+
 // originalFor picks the installed module to read a passage in the original: the Hebrew text for the Old Testament, the Greek
-// for the New (a module that lists its books must hold the book). It gives the module's id, or null when there is none.
-export function originalFor(mods: (ILModule & { books?: string[] })[], book: string, testament: "old" | "new"): string | null {
-  const want = ORIGINALS.find((o) => o.testament === testament)?.item;
-  const fits = mods.filter((x) => x.interlinear && originalItem(x) === want && (!x.books?.length || x.books.includes(book)));
-  // A copy in the old format (no transliteration or lemma) is the last resort: a current one is used when there is one.
-  return (fits.find((x) => x.interlinear !== "old") ?? fits[0])?.id ?? null;
+// for the New (a module that lists its books must hold the book). The chosen text is used when it is installed; otherwise the
+// STEPBible text, a copy in the old format (no transliteration or lemma) being the last resort of those. It gives the
+// module's id, or null when there is none.
+export function originalFor(mods: (ILModule & { books?: string[] })[], book: string, testament: "old" | "new", chosen?: string): string | null {
+  const fits = originalChoices(mods, book, testament);
+  return (fits.find((x) => chosen && x.id === chosen) ?? fits[0])?.id ?? null;
+}
+
+// chosenOriginal reads a tab's choice for a testament ("" when it made none).
+export function chosenOriginal(c: OriginalChoice | undefined, testament: "old" | "new"): string {
+  return (testament === "old" ? c?.ot : c?.nt) ?? "";
+}
+
+// withOriginal is the choice with one testament's text changed (an empty id goes back to the default).
+export function withOriginal(c: OriginalChoice | undefined, testament: "old" | "new", id: string): OriginalChoice | undefined {
+  const next: OriginalChoice = { ...c, [testament === "old" ? "ot" : "nt"]: id || undefined };
+  if (!next.ot) delete next.ot;
+  if (!next.nt) delete next.nt;
+  return next.ot || next.nt ? next : undefined;
+}
+
+// reverseParams are the original texts the person chose, as bible.reverse takes them.
+export function reverseParams(c: OriginalChoice | undefined): { original_old?: string; original_new?: string } {
+  return { ...(c?.ot ? { original_old: c.ot } : {}), ...(c?.nt ? { original_new: c.nt } : {}) };
 }
 
 // reinstallParams are the bible.get parameters that install a STEPBible text again, or null for any other module.

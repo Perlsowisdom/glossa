@@ -162,6 +162,16 @@ describe("saving", () => {
     expect(new Set(ids).size).toBe(ids.length);
   });
 
+  it("keeps the original text chosen for interlinear, only with interlinear on", () => {
+    const g = openTab(emptyGrid(), { kind: "bible", modules: ["kjvs"], interlinear: true, iloriginal: { ot: "mwlc", nt: "msbl" } });
+    const t = panes(restore(serialise(g)))[0].tabs[0];
+    expect(t.iloriginal).toEqual({ ot: "mwlc", nt: "msbl" });
+    const off = openTab(emptyGrid(), { kind: "bible", modules: ["kjvs"], iloriginal: { nt: "msbl" } });
+    expect(panes(restore(serialise(off)))[0].tabs[0].iloriginal).toBeUndefined();
+    const junk = restore({ columns: [{ panes: [{ tabs: [{ kind: "bible", id: "x", interlinear: true, iloriginal: { ot: 4, nt: "" } }] }] }] });
+    expect(panes(junk)[0].tabs[0].iloriginal).toBeUndefined();
+  });
+
   it("survives damaged saves", () => {
     expect(restore("{not json").root).toBeNull();
     expect(restore(null).root).toBeNull();

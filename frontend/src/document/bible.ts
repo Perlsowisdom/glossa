@@ -29,13 +29,13 @@ import { sidebar } from "../views/sidebar";
 import { attachContextMenu, selectedIn } from "./contextmenu";
 import { chapterGrid, contentsPopover } from "./contentspop";
 import { ILMode, KNOWN_OVERS, ListedWords, columnsOf, listedOf, modeOf, noListed, tabFor } from "../ilwords";
-import { ilPane } from "./ilpane";
+import { ilPane, originalPicker } from "./ilpane";
 import {
   LINES_EVENT, WordActions, applyKnown, chosenEdition, chosenKnown, chosenLines, keepEdition, keepKnown, keepLines, reverseNodes, runNodes, showLines, wordMenu, wordsOfStack,
 } from "./interlinear";
 import {
-  EDITION_LABELS, Edition, ILKind, LineKey, ORIGINALS, OriginalItem, editionFor, kindOf, lineAvailable, lineKeys, lineLabel, linesFor, missingOriginals, originalFor, readingDiffers,
-  isRtl, reinstallParams, scriptLang, spokenGloss, taggedBibles, whyNot, withLine,
+  EDITION_LABELS, Edition, ILKind, LineKey, ORIGINALS, OriginalItem, editionFor, kindOf, lineAvailable, lineKeys, lineLabel, linesFor, missingOriginals, originalChoices, originalFor, readingDiffers,
+  chosenOriginal, isRtl, reverseParams, withOriginal, reinstallParams, scriptLang, spokenGloss, taggedBibles, whyNot, withLine,
 } from "../interlinearwords";
 import { DocHost, DocView, bibleBooks, bibleModules } from "./view";
 import { SpeechSource, SpeechUnit, speaking, speechRedrawn, stopIf, textOfElement } from "../readaloud";
@@ -389,7 +389,7 @@ export function bibleDoc(host: DocHost): DocView {
   // fetchReverse asks for the originals of a passage of the Bible shown. A failure is not fatal: the words show their numbers.
   async function fetchReverse(module: string, ref: string) {
     if (!(ilActive() && ilKind() === "reverse")) return;
-    const r = await run<ReverseResult>("bible.reverse", { module, ref }).catch(() => null);
+    const r = await run<ReverseResult>("bible.reverse", { module, ref, ...reverseParams(host.tab().iloriginal) }).catch(() => null);
     if (!r) return;
     for (const v of r.verses) reverseData.set(module + ":" + v.id, new Map(v.words.map((w) => [w.index, w.originals])));
   }
@@ -473,7 +473,23 @@ export function bibleDoc(host: DocHost): DocView {
   // The interlinear pane ----------------------------------------------------------------------------------------------------
   const verseIndex = new Map<number, { module: string; v: Verse; lang: string }>();
   let paneBase = 0; // the verse the pane lists
+  // originalsFor is the choice of original text for the testament of a verse: the installed texts that hold its book, and the
+  // one in use (the person's choice, or else the one used by default).
+  function originalsFor(base: number): { testament: "old" | "new"; options: { id: string; name: string }[]; value: string } | undefined {
+    const n = bookOfBase(base);
+    const testament = n <= OT_BOOKS ? "old" : "new";
+    const options = originalChoices(modules, books.find((b) => b.number === n)?.osis ?? "", testament);
+    if (options.length < 2) return undefined;
+    const chosen = chosenOriginal(host.tab().iloriginal, testament);
+    return { testament, options: options.map((m) => ({ id: m.id, name: m.abbreviation || m.name })), value: options.some((m) => m.id === chosen) ? chosen : options[0].id };
+  }
+  // setOriginal keeps the choice on this tab and draws the passage again with the other text's words.
+  function setOriginal(testament: "old" | "new", id: string) {
+    host.update({ iloriginal: withOriginal(host.tab().iloriginal, testament, id) });
+    void read(host.ref());
+  }
   const pane = ilPane({
+    setOriginal,
     kind: ilKind,
     lines: currentLines,
     setLine: (k, on) => keepLines(withLine(currentLines(), k, on)),
@@ -494,7 +510,7 @@ export function bibleDoc(host: DocHost): DocView {
     const kind = ilKind();
     const cols = columnsOf(kind, e.v.markup ?? "", "na", reverseData.get(e.module + ":" + e.v.id) ?? new Map(), e.lang);
     const rtl = kind === "original" && (isRtl(e.lang) || (cols.length > 0 && cols.every((c) => c.script === "he")));
-    pane.show({ label: `${chapterName(base)}:${verseParts(base).verse}`, cols, rtl, lang: e.lang });
+    pane.show({ label: `${chapterName(base)}:${verseParts(base).verse}`, cols, rtl, lang: e.lang, originals: kind === "reverse" ? originalsFor(base) : undefined });
     clearTextWord();
   }
   function clearTextWord() { for (const w of text.querySelectorAll(".il-w-sel")) w.classList.remove("il-w-sel"); }
@@ -588,6 +604,9 @@ export function bibleDoc(host: DocHost): DocView {
         input.addEventListener("change", () => { if (input.checked) keepEdition(k); });
         return h("label", { class: "il-opt" }, input, " ", EDITION_LABELS[k]);
       })) : null;
+    // On an English Bible drawn inline, the choice of original text for the verse at the top of the view.
+    const oc = kind === "reverse" && ilInline() ? originalsFor(topBase()) : undefined;
+    const inlineOriginals = oc ? originalPicker(oc, (id) => setOriginal(oc.testament, id)) : null;
     const kn = chosenKnown();
     const over = h("select", { "data-known": "over", "aria-label": "Hide helps for words used more than this many times in the book" },
       [0, ...KNOWN_OVERS].map((n) => h("option", { value: String(n), selected: n === kn.over }, n === 0 ? "Off" : String(n))));
@@ -601,6 +620,7 @@ export function bibleDoc(host: DocHost): DocView {
       h("span", { class: "il-title" }, "Interlinear"),
       h("span", { class: "il-opts" }, opts),
       known,
+      inlineOriginals,
       button("Turn off", () => setInterlinear(false), { class: "il-off" }),
       readings,
       re ? h("p", { class: "il-old", role: "status" },
@@ -655,7 +675,7 @@ export function bibleDoc(host: DocHost): DocView {
   }
   function testamentHere() { return bookHere().testament; }
   // The Hebrew or Greek text installed for the book of this passage, or null.
-  function originalHere() { const b = bookHere(); return b.at > 0 ? originalFor(modules, b.osis, b.testament) : null; }
+  function originalHere() { const b = bookHere(); return b.at > 0 ? originalFor(modules, b.osis, b.testament, chosenOriginal(host.tab().iloriginal, b.testament)) : null; }
   function hasOriginal(_m: Module) { return originalHere() !== null; }
 
   function askInterlinear(which: "inline" | "pane" = "inline") {
