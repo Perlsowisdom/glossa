@@ -358,7 +358,8 @@ func (im *importer) upsert(t objType, row store.Row) error {
 			changed[c] = v
 		}
 	}
-	if len(changed) == 0 || t.name == "item" {
+	// An older export must not undo edits made since it was taken.
+	if len(changed) == 0 || t.name == "item" || newer(before["updated_at"], row["updated_at"]) {
 		im.res.Unchanged[counter]++
 		return nil
 	}
@@ -385,6 +386,14 @@ func (im *importer) existing(t objType, key store.Row) (store.Row, error) {
 		return nil, nil
 	}
 	return r, err
+}
+
+// newer reports whether time stamp a is later than b. A missing or unreadable stamp is never newer.
+func newer(a, b any) bool {
+	var x, y float64
+	ja, _ := json.Marshal(a)
+	jb, _ := json.Marshal(b)
+	return json.Unmarshal(ja, &x) == nil && json.Unmarshal(jb, &y) == nil && a != nil && b != nil && x > y
 }
 
 func sameValue(a, b any) bool {

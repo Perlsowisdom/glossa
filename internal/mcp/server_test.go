@@ -236,6 +236,11 @@ func TestRunCommandRefusesSecretAndInternal(t *testing.T) {
 	if !isErr || !strings.Contains(text, "only for Glossa's own interface") {
 		t.Fatalf("internal: %s", text)
 	}
+	// Only the desktop, which asks first, may overwrite a file with an export.
+	_, text, isErr = callTool(t, c, "run_command", `{"id":"export.make","params":{"path":"C:/x/thesis","format":"docx","replace":true}}`)
+	if !isErr || !strings.Contains(text, "can't overwrite a file") {
+		t.Fatalf("export replace: %s", text)
+	}
 	// An old per-command tool name is not a tool any more.
 	if r := c.rpc(t, `{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"note_create"}}`); errCode(r) != codeInvalidParams {
 		t.Fatalf("per-command tool: %v", r)

@@ -246,6 +246,26 @@ func action(format string) string {
 
 var unsafeName = regexp.MustCompile(`[<>:"/\\|?*\x00-\x1f]+`)
 
+// reservedName matches the names Windows keeps for devices, with or without an extension.
+var reservedName = regexp.MustCompile(`(?i)^(con|prn|aux|nul|com[0-9]|lpt[0-9])(\..*)?$`)
+
+// fileName makes a title safe as a file name: no characters Windows refuses, at most 80 characters
+// (never cut inside one), no trailing dot and no device name such as CON.
+func fileName(title, fallback string) string {
+	name := strings.TrimSpace(unsafeName.ReplaceAllString(title, " "))
+	if r := []rune(name); len(r) > 80 {
+		name = strings.TrimSpace(string(r[:80]))
+	}
+	name = strings.TrimRight(name, ". ")
+	if name == "" {
+		return fallback
+	}
+	if reservedName.MatchString(name) {
+		name = "_" + name
+	}
+	return name
+}
+
 // target is the file to write: the path given, or a new name in the exports folder.
 func (s *service) target(path, title, format string, replace bool) (string, error) {
 	if path != "" {
@@ -257,13 +277,7 @@ func (s *service) target(path, title, format string, replace bool) (string, erro
 		}
 		return path, nil
 	}
-	name := strings.TrimSpace(unsafeName.ReplaceAllString(title, " "))
-	if len(name) > 80 {
-		name = strings.TrimSpace(name[:80])
-	}
-	if name == "" {
-		name = "Glossa export"
-	}
+	name := fileName(title, "Glossa export")
 	if err := os.MkdirAll(s.dir, 0o755); err != nil {
 		return "", err
 	}
@@ -290,13 +304,7 @@ func (s *service) printTarget(title string) (string, error) {
 			}
 		}
 	}
-	name := strings.TrimSpace(unsafeName.ReplaceAllString(title, " "))
-	if len(name) > 80 {
-		name = strings.TrimSpace(name[:80])
-	}
-	if name == "" {
-		name = "Glossa print"
-	}
+	name := fileName(title, "Glossa print")
 	return filepath.Join(s.printDir, fmt.Sprintf("%s %d.pdf", name, time.Now().UnixMilli())), nil
 }
 

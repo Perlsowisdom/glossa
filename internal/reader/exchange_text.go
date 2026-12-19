@@ -86,7 +86,8 @@ func (t *bookText) chapter(n int) (*chapView, error) {
 		if err != nil {
 			return nil, err
 		}
-		c.r = sanitizeRuns(doc, epubRes{e: t.e, base: it.path}, true)
+		// The import needs only the text; an illustrated book's images could fill a phone's memory.
+		c.r = sanitizeRuns(doc, epubRes{e: t.e, base: it.path, noData: true}, true)
 		c.href, c.cfi = it.href, t.e.cfi(n)
 	case "html":
 		doc, err := os.ReadFile(t.b.file.Path)
