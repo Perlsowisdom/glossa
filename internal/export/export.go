@@ -116,7 +116,7 @@ type PrintParams struct {
 // PieceInfo says what one piece holds and what its licence allowed.
 type PieceInfo struct {
 	Title   string   `json:"title"`
-	Licence string   `json:"licence" desc:"The licence in plain words: Public domain, Free to share, Personal copy or My own work"`
+	Licence string   `json:"licence" desc:"The licence in plain words: Free to use, Open with credit, Free to read or Personal copy"`
 	Credits []string `json:"credits,omitempty"`
 	Pages   float64  `json:"pages" desc:"Length in pages of the whole piece"`
 	Cut     *Cut     `json:"cut,omitempty" desc:"Present when a licence left part of the piece out"`

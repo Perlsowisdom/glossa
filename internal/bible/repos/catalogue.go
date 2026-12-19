@@ -41,28 +41,29 @@ type Source struct {
 
 // Item is one text a catalogue offers.
 type Item struct {
-	Source       string          `json:"source"`
-	SourceName   string          `json:"source_name"`
-	ID           string          `json:"id" desc:"The item's ID in its source (SWORD module name or eBible.org translation ID)"`
-	Name         string          `json:"name"`
-	Abbreviation string          `json:"abbreviation,omitempty"`
-	Language     string          `json:"language" desc:"BCP 47 language tag"`
-	LanguageName string          `json:"language_name"`
-	Kind         string          `json:"kind" desc:"bible, commentary, dictionary or book"`
-	Version      string          `json:"version,omitempty"`
-	Size         int64           `json:"size,omitempty" desc:"Bytes to download, when the catalogue says"`
-	Licence      licence.Licence `json:"licence" desc:"The licence mapped from the catalogue's own fields"`
-	LicenceClear bool            `json:"licence_clear" desc:"False when the catalogue's words are unclear; bible.get then needs licence_type"`
-	Rights       string          `json:"rights" desc:"What the source says about copyright and distribution, word for word"`
-	About        string          `json:"about,omitempty"`
-	Locked       bool            `json:"locked" desc:"Enciphered; needs the publisher's unlock key and is never installed"`
-	Supported    bool            `json:"supported" desc:"Glossa can install it"`
-	Reason       string          `json:"reason,omitempty" desc:"Why it cannot be installed"`
-	Origin       string          `json:"origin" desc:"Recorded as the installed module's source"`
-	Installed    bool            `json:"installed"`
-	Module       string          `json:"module,omitempty" desc:"Installed module ID"`
-	Update       bool            `json:"update_available,omitempty"`
-	DuplicateOf  *ItemRef        `json:"duplicate_of,omitempty" desc:"Set with include_duplicates: a more preferred source offers the same Bible, and this copy is normally hidden"`
+	Source       string           `json:"source"`
+	SourceName   string           `json:"source_name"`
+	ID           string           `json:"id" desc:"The item's ID in its source (SWORD module name or eBible.org translation ID)"`
+	Name         string           `json:"name"`
+	Abbreviation string           `json:"abbreviation,omitempty"`
+	Language     string           `json:"language" desc:"BCP 47 language tag"`
+	LanguageName string           `json:"language_name"`
+	Kind         string           `json:"kind" desc:"bible, commentary, dictionary or book"`
+	Version      string           `json:"version,omitempty"`
+	Size         int64            `json:"size,omitempty" desc:"Bytes to download, when the catalogue says"`
+	Licence      licence.Licence  `json:"licence" desc:"The licence mapped from the catalogue's own fields"`
+	LicenceClear bool             `json:"licence_clear" desc:"False when the catalogue's words are unclear; bible.get then needs licence_type"`
+	LicenceKind  licence.KindInfo `json:"licence_kind" desc:"The mapped licence as one of four kinds (free, open, read, personal), with its sentence and tags"`
+	Rights       string           `json:"rights" desc:"What the source says about copyright and distribution, word for word"`
+	About        string           `json:"about,omitempty"`
+	Locked       bool             `json:"locked" desc:"Enciphered; needs the publisher's unlock key and is never installed"`
+	Supported    bool             `json:"supported" desc:"Glossa can install it"`
+	Reason       string           `json:"reason,omitempty" desc:"Why it cannot be installed"`
+	Origin       string           `json:"origin" desc:"Recorded as the installed module's source"`
+	Installed    bool             `json:"installed"`
+	Module       string           `json:"module,omitempty" desc:"Installed module ID"`
+	Update       bool             `json:"update_available,omitempty"`
+	DuplicateOf  *ItemRef         `json:"duplicate_of,omitempty" desc:"Set with include_duplicates: a more preferred source offers the same Bible, and this copy is normally hidden"`
 
 	conf *sword.Conf
 	base string // SWORD repository URL, eBible.org site or Free Use Bible API folder

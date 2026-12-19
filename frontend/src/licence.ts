@@ -1,11 +1,11 @@
 // Choosing a licence in plain words: four choices, with the exact terms under More options. Used for
-// books in the Library and for installed Bibles. Nothing asks for a licence up front; the core gives
+// books in the Library and for installed Bibles, in four kinds. Nothing asks for a licence up front; the core gives
 // each book or Bible the licence it states, or Personal copy, and this is how the user changes it.
 
 import { Licence } from "./api";
 import { segmented, segmentedValue, setSegmented } from "./controls";
 import { button, field, h } from "./dom";
-import { CHOICES, Choice, choiceOf, licenceParams, originText, plainName } from "./licencewords";
+import { CHOICES, Choice, KindInfo, kindOf, licenceParams, originText, plainName } from "./licencewords";
 
 export { originText, plainName } from "./licencewords";
 
@@ -13,7 +13,7 @@ export interface LicenceChooser {
   el: HTMLElement;
   // value is the parameters for library.set_licence.
   value(): Record<string, unknown>;
-  set(l?: Partial<Licence> | null): void;
+  set(l?: Partial<Licence> | null, kind?: Partial<KindInfo> | null): void;
 }
 
 // licenceChooser builds the four choices. limits adds print and export limits to More options.
@@ -32,7 +32,7 @@ export function licenceChooser(legend: string, limits = true): LicenceChooser {
 
   const more = h("details", { class: "more" }, h("summary", {}, "More options"),
     h("div", { class: "grid2" },
-      field("Licence ID", spdx, "Optional, for Free to share"),
+      field("Licence ID", spdx, "Optional, such as CC-BY-SA-4.0; it must fit the kind you chose"),
       field("Rights holder", holder),
       field("Licence web address", url)),
     field("Credit line to show with quotations", credit),
@@ -53,8 +53,8 @@ export function licenceChooser(legend: string, limits = true): LicenceChooser {
       spdx: spdx.value, rights_holder: holder.value, url: url.value, attribution: credit.value,
       print_pages: n(printPages), print_percent: n(printPercent), export_pages: n(exportPages), export_percent: n(exportPercent),
     }),
-    set(l) {
-      const c = choiceOf(l);
+    set(l, kind) {
+      const c = kindOf(l, kind);
       setSegmented(pills, c); showHint(c);
       spdx.value = l?.spdx ?? "";
       holder.value = l?.rights_holder ?? "";
@@ -64,11 +64,11 @@ export function licenceChooser(legend: string, limits = true): LicenceChooser {
   };
 }
 
-// licenceLine shows "Licence: Personal copy · no licence stated in the book · change". change opens
+// licenceLine shows "Licence: Free to read · credit · no changes · no licence stated in the book · change". change opens
 // the caller's editor.
-export function licenceLine(l: Partial<Licence> | null | undefined, what: string, change: () => void): HTMLElement {
+export function licenceLine(l: Partial<Licence> | null | undefined, what: string, change: () => void, kind?: Partial<KindInfo> | null): HTMLElement {
   const from = originText(l?.origin, what);
-  return h("span", { class: "licence-line" }, "Licence: ", h("strong", {}, plainName(l)),
+  return h("span", { class: "licence-line" }, "Licence: ", h("strong", {}, plainName(l, kind)), kind?.tags?.length ? ` · ${kind.tags.join(" · ")}` : "",
     l?.spdx ? ` (${l.spdx})` : "", from ? h("small", { class: "hint" }, ` · ${from}`) : null, " · ",
     button("change", change, { class: "link", "aria-label": `Change the licence of this ${what}` }));
 }

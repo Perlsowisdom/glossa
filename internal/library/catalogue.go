@@ -2,6 +2,7 @@ package library
 
 import (
 	"context"
+	"encoding/json"
 	"path/filepath"
 	"strings"
 
@@ -52,7 +53,8 @@ type ItemSummary struct {
 	Authors         []string         `json:"authors"`
 	Status          string           `json:"status" enum:"online,offline,missing" desc:"online: a file can be opened now; offline: its folder's drive is not mounted; missing: its files are gone"`
 	Licence         string           `json:"licence" desc:"Licence type"`
-	LicenceName     string           `json:"licence_name" desc:"The licence in plain words: Public domain, Free to share, Personal copy or My own work"`
+	LicenceName     string           `json:"licence_name" desc:"The licence in plain words: Free to use, Open with credit, Free to read or Personal copy"`
+	LicenceKind     licence.KindInfo `json:"licence_kind" desc:"The licence as one of four kinds, with its sentence and tags"`
 	LicenceOrigin   string           `json:"licence_origin" enum:"file,default,user" desc:"file: from the book's own details; default: none stated; user: set by the user"`
 	Suggested       *licence.Licence `json:"suggested_licence,omitempty" desc:"When no licence is recorded yet, the one the item will get"`
 	Type            string           `json:"type,omitempty" desc:"The book type in plain words, such as Commentary (New Testament)"`
@@ -85,7 +87,8 @@ func listItems(ctx context.Context, env *command.Env, p ItemsParams) (ItemsResul
 		return res, err
 	}
 	rows, err := queryRows(ctx, env.Store, `SELECT i.id, i.kind, i.title, i.subtitle, i.year, i.language,
-		l.type AS licence, l.origin AS origin, l.share_allowed AS share FROM items i
+		l.type AS licence, l.origin AS origin, l.share_allowed AS share, l.spdx_or_cc AS spdx, l.commercial_allowed AS commercial,
+		l.export_limit AS export_limit FROM items i
 		LEFT JOIN licences l ON l.item_id = i.id `+where+`
 		ORDER BY i.title COLLATE NOCASE, i.id LIMIT ? OFFSET ?`, append(args, p.Limit, p.Offset)...)
 	if err != nil {
@@ -127,13 +130,19 @@ func listItems(ctx context.Context, env *command.Env, p ItemsParams) (ItemsResul
 		if it.Authors == nil {
 			it.Authors = []string{}
 		}
-		l := licence.Licence{Type: licence.Type(it.Licence), Share: num(r["share"]) == 1}
+		l := licence.Licence{Type: licence.Type(it.Licence), SPDX: str(r["spdx"]), Share: num(r["share"]) == 1, Commercial: num(r["commercial"]) == 1}
+		if s := str(r["export_limit"]); s != "" {
+			var lim licence.Limit
+			if json.Unmarshal([]byte(s), &lim) == nil {
+				l.Export = &lim
+			}
+		}
 		if it.Licence == "" {
 			l = suggest(rights[id])
 			it.Suggested = &l
 			it.Licence, it.LicenceOrigin = string(l.Type), l.Origin
 		}
-		it.LicenceName = l.Plain()
+		it.LicenceName, it.LicenceKind = l.Plain(), l.Info()
 		it.Type, it.TypeBy, it.TypeReason = chosen(types[id])
 		it.Tradition, it.TraditionBy, it.TraditionReason = chosen(trads[id])
 		res.Items = append(res.Items, it)
@@ -336,6 +345,7 @@ type Item struct {
 	Facets      []Facet          `json:"facets"`
 	Licence     *licence.Licence `json:"licence" desc:"The item's licence; its origin says whether it came from the book's own details, the default or the user"`
 	LicenceName string           `json:"licence_name" desc:"The licence in plain words"`
+	LicenceKind licence.KindInfo `json:"licence_kind" desc:"The licence as one of four kinds, with its sentence and tags"`
 	Suggested   *licence.Licence `json:"suggested_licence,omitempty" desc:"When no licence is recorded yet, the one the item will get"`
 }
 
@@ -421,7 +431,7 @@ func (it *Item) loadLicence(ctx context.Context, s *store.Store) error {
 	}
 	if len(rows) > 0 {
 		l := licenceFromRow(rows[0])
-		it.Licence, it.LicenceName = &l, l.Plain()
+		it.Licence, it.LicenceName, it.LicenceKind = &l, l.Plain(), l.Info()
 		return nil
 	}
 	rights := ""
@@ -431,7 +441,7 @@ func (it *Item) loadLicence(ctx context.Context, s *store.Store) error {
 		}
 	}
 	sug := suggest(rights)
-	it.Suggested, it.Licence, it.LicenceName = &sug, &sug, sug.Plain()
+	it.Suggested, it.Licence, it.LicenceName, it.LicenceKind = &sug, &sug, sug.Plain(), sug.Info()
 	return nil
 }
 

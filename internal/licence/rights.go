@@ -82,20 +82,6 @@ func ccID(kind, version string) string {
 	return id
 }
 
-// Plain names a licence in the interface's four plain words. Unknown licences behave as personal
-// copies and are named so.
-func (l Licence) Plain() string {
-	switch l.Type {
-	case PublicDomain:
-		return "Public domain"
-	case CreativeCommons:
-		return "Free to share"
-	case OpenOther:
-		if l.Share {
-			return "Free to share"
-		}
-	case OwnWork:
-		return "My own work"
-	}
-	return "Personal copy"
-}
+// Plain names a licence by its kind (Kind): Free to use, Open, with credit, Free to read or
+// Personal copy. Unknown licences behave as personal copies and are named so.
+func (l Licence) Plain() string { return l.Kind().Name() }

@@ -182,6 +182,13 @@ export class Message {
 
 // Types of the results the interface reads.
 
+export interface LicenceKind {
+  kind: "free" | "open" | "read" | "personal";
+  name: string;
+  sentence: string;
+  tags: string[];
+}
+
 export interface Licence {
   type: string;
   spdx?: string;
@@ -208,6 +215,7 @@ export interface Module {
   verse_count: number;
   books: string[];
   licence: Licence;
+  licence_kind?: LicenceKind;
   source: string;
   editions?: string; // "ready" for a STEPBible Greek text that records the SBL edition, "old" for one installed before it
   interlinear?: string; // "ready" for a STEPBible text with transliteration and lemma, "old" for one installed before them
@@ -344,6 +352,7 @@ export interface ItemSummary {
   status: string;
   licence: string;
   licence_name?: string;
+  licence_kind?: LicenceKind;
   licence_origin?: string;
   suggested_licence?: Licence | null;
   type?: string;
@@ -393,6 +402,7 @@ export interface Item {
   files: { id: string; folder_id: string; path: string; rel_path: string; format: string; size: number; online: boolean }[];
   licence?: Licence | null;
   licence_name?: string;
+  licence_kind?: LicenceKind;
   suggested_licence?: Licence | null;
 }
 
@@ -409,6 +419,7 @@ export interface CatalogueItem {
   version?: string;
   size?: number;
   licence: Licence;
+  licence_kind?: LicenceKind;
   licence_clear: boolean;
   rights: string;
   about?: string;

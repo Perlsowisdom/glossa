@@ -7,6 +7,7 @@ import { biblesChanged } from "../bibles";
 import { chip, switchInput } from "../controls";
 import { badge, button, clear, field, h, select } from "../dom";
 import { licenceChooser, licenceLine, plainName, termsText } from "../licence";
+import { CHOICES } from "../licencewords";
 import { kindLabel } from "../markupwords";
 import { alsoInText, hiddenText, moveSource, showDuplicatesLabel, sourceMoveLabel } from "../sourceorderwords";
 
@@ -58,8 +59,8 @@ export function size(n?: number): string {
 
 const nouns: Record<string, string> = { bible: "Bibles", commentary: "commentaries and cross-reference sets", dictionary: "dictionaries and lexicons" };
 
-function licenceText(l: CatalogueItem["licence"]): string {
-  return plainName(l) + (l?.spdx ? ` (${l.spdx})` : "");
+function licenceText(l: CatalogueItem["licence"], kind?: CatalogueItem["licence_kind"]): string {
+  return plainName(l, kind) + (l?.spdx ? ` (${l.spdx})` : "");
 }
 
 // getBibles lists what the catalogues offer, with a language picker, search and Install buttons.
@@ -70,8 +71,7 @@ function getBibles(changed: () => void) {
     "bible", { "aria-label": "What to get" });
   const language = select([["", "All languages"]], "", { "aria-label": "Language" });
   const search = h("input", { type: "search", placeholder: "Search names", "aria-label": "Search Bibles" });
-  const licence = select([["", "Any licence"], ["public_domain", "Public domain"], ["creative_commons", "Free to share"],
-    ["open_other", "Other licences"]], "", { "aria-label": "Licence" });
+  const licence = select([["", "Any licence"], ...CHOICES.map(([k, name]) => [k, name] as [string, string])], "", { "aria-label": "Licence" });
   const installableChip = chip({ label: "Only ones Glossa can install", checked: true });
   const installable = installableChip.querySelector("input")!;
   const status = h("p", { class: "hint", role: "status" });
@@ -159,7 +159,7 @@ function getBibles(changed: () => void) {
     if (showDuplicates) params.include_duplicates = true;
     if (language.value) params.language = language.value;
     if (search.value.trim()) params.text = search.value.trim();
-    if (licence.value) params.licence = licence.value;
+    if (licence.value) params.licence_kind = licence.value;
     const r = await msg.attempt(() => run<Available>("bible.available", params));
     if (!r) return;
     off.hidden = r.enabled;
@@ -212,7 +212,7 @@ function getBibles(changed: () => void) {
         h("small", { class: "hint" }, `${it.abbreviation || it.id} · ${it.source_name}${it.version ? ` · version ${it.version}` : ""}`),
         it.duplicate_of ? h("small", { class: "hint dup-mark" }, " · ", alsoInText(it.duplicate_of.source_name || it.duplicate_of.source)) : null),
       h("td", {}, it.language_name),
-      h("td", {}, licenceText(it.licence), it.licence_clear ? null : h("small", { class: "hint" }, " (to confirm)")),
+      h("td", {}, licenceText(it.licence, it.licence_kind), it.licence_clear ? null : h("small", { class: "hint" }, " (to confirm)")),
       h("td", { class: "num" }, size(it.size)),
       action);
   }
@@ -240,12 +240,12 @@ export async function installFlow(it: { source: string; id: string }, cell: HTML
   const item = pre.item;
   const verb = item.update_available ? "Update" : "Install";
   const form = item.licence_clear ? null : licenceChooser("What may you do with this text?", false);
-  if (form) form.set(item.licence);
+  if (form) form.set(item.licence, item.licence_kind);
   const box = h("div", { class: "card", role: "dialog", "aria-label": `${verb} ${item.name}` },
     h("h2", {}, `${verb} ${item.name}`),
     ctx.intro ? h("p", { class: "hint" }, ctx.intro) : null,
     h("p", {}, `Download: ${size(pre.size)} from ${item.source_name}.`),
-    item.licence_clear ? h("p", {}, `Licence: ${licenceText(item.licence)}. ${termsText(item.licence)}`) :
+    item.licence_clear ? h("p", {}, `Licence: ${licenceText(item.licence, item.licence_kind)}. ${termsText(item.licence)}`) :
       h("p", {}, "The catalogue does not say clearly what this licence allows. Choose the nearest below; you can change it later."),
     h("details", {}, h("summary", {}, "What the source says"), h("pre", { class: "rights" }, item.rights || "Nothing")),
     form?.el,
@@ -312,7 +312,7 @@ function installedList(changed: () => void) {
           h("td", {}, m.language),
           h("td", {}, m.kind === "dictionary" || m.kind === "lexicon" ? "—" : m.versification),
           h("td", { class: "num" }, `${(m.verse_count ?? 0).toLocaleString()} ${m.kind === "dictionary" || m.kind === "lexicon" ? "entries" : "verses"}`),
-          h("td", {}, licenceLine(m.licence, "Bible", () => clear(editor, bibleLicenceEditor(m, () => { clear(editor); show(); })))),
+          h("td", {}, licenceLine(m.licence, "Bible", () => clear(editor, bibleLicenceEditor(m, () => { clear(editor); show(); })), m.licence_kind)),
           h("td", {}, button("Remove", () => remove(m), { class: "danger", "aria-label": `Remove ${m.name || m.id}` })))))));
   }
 
@@ -384,7 +384,7 @@ function installForm(installed: () => void) {
       ? `Installed ${r.modules.length} modules: ${r.modules.map((m) => m.name || m.id).join(", ")}.`
       : `Installed ${r.module.name || r.module.id} (${r.module.verse_count.toLocaleString()} verses).`);
     const showResult = (m: Module) => clear(result,
-      h("p", {}, licenceLine(m.licence, "Bible", () => clear(result, bibleLicenceEditor(m, (fresh) => showResult(fresh ?? m))))),
+      h("p", {}, licenceLine(m.licence, "Bible", () => clear(result, bibleLicenceEditor(m, (fresh) => showResult(fresh ?? m))), m.licence_kind)),
       r.warnings?.length ? h("details", {}, h("summary", {}, `${r.warnings.length} warnings`), h("ul", {}, r.warnings.map((w) => h("li", {}, w)))) : null);
     showResult(r.module);
     installed();
@@ -408,7 +408,7 @@ function bibleLicenceParams(v: Record<string, unknown>, typeKey: string): Record
 function bibleLicenceEditor(m: Module, done: (m: Module | null) => void): HTMLElement {
   const msg = new Message();
   const chooser = licenceChooser(`Licence of ${m.name || m.id}`, false);
-  chooser.set(m.licence);
+  chooser.set(m.licence, m.licence_kind);
   const box = h("div", { class: "card" }, chooser.el,
     h("p", { class: "hint" }, termsText(m.licence)),
     h("div", { class: "row" },

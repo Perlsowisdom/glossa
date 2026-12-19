@@ -78,7 +78,7 @@ func (g Gate) File(title string, l licence.Licence) Gated {
 }
 
 // Personal reports whether a licence makes a work a personal copy (unknown licences count).
-func Personal(l licence.Licence) bool { return l.Plain() == "Personal copy" }
+func Personal(l licence.Licence) bool { return l.Kind() == licence.KindPersonal }
 
 func limit(name string, l licence.Licence, text string) Gated {
 	max := QuoteLimit(l)
