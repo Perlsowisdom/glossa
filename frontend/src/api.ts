@@ -191,6 +191,8 @@ export interface LicenceKind {
   ai_line?: string; // "AI: may be sent", "AI: only to a model on this computer" or "AI: never sent"
   ai_words?: string; // the words about AI in the rights text, word for word
   ai_confirmed?: string; // the date the person confirmed permission from the rights holder
+  ai_cap_percent?: number; // the most of the work, in percent, that may go to online models; absent when the work has no cap
+  ai_cap_days?: number;
 }
 
 export interface Licence {

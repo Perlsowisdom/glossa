@@ -68,7 +68,7 @@ func TextGate(reg *command.Registry, env *command.Env) mcp.ResultGate {
 		if err := json.Unmarshal(raw, &tree); err != nil {
 			return nil, err
 		}
-		d := &Deps{Run: RegistryRunner(reg, env), Gate: Gate{Local: false}}
+		d := &Deps{Run: RegistryRunner(reg, env), Gate: NewGate(false, RegistryRunner(reg, env), env)}
 		return f(ctx, d, params, tree)
 	}
 }
@@ -77,7 +77,7 @@ func TextGate(reg *command.Registry, env *command.Env) mcp.ResultGate {
 // fresh for each call and returns a plain error, worded for the person, when the licence does not let a copy of the file go.
 func BookFileGate(reg *command.Registry, env *command.Env) func(ctx context.Context, itemID string) error {
 	return func(ctx context.Context, itemID string) error {
-		d := &Deps{Run: RegistryRunner(reg, env), Gate: Gate{Local: false}}
+		d := &Deps{Run: RegistryRunner(reg, env), Gate: NewGate(false, RegistryRunner(reg, env), env)}
 		l, title, err := d.itemLicence(ctx, itemID)
 		if err != nil {
 			return err
@@ -85,7 +85,7 @@ func BookFileGate(reg *command.Registry, env *command.Env) func(ctx context.Cont
 		if title == "" {
 			title = itemID
 		}
-		if g := d.Gate.File(title, l); g.Refused {
+		if g := d.Gate.FileOf(BookRef(itemID), title, l); g.Refused {
 			// A personal copy that may be kept, with no limit on copying it out, goes only if the person confirms (ADR 0025, T95):
 			// the plugin host asks. Everything else that is refused stays refused, with no question.
 			if Personal(l) && l.Store && l.Export == nil {
@@ -242,10 +242,10 @@ func gateEntries(entries []tree, g func(string) Gated, fields ...string) Gated {
 	return gt
 }
 
-func gateBiblePassageTree(m tree, mod func(string) moduleMeta) {
+func gateBiblePassageTree(g0 Gate, m tree, mod func(string) moduleMeta) {
 	meta := mod(str_(m, "module"))
 	verses := list(m["verses"])
-	g := gateEntries(verses, func(s string) Gated { return Gate{}.Work(meta.short(), meta.Licence, s) }, "markup")
+	g := gateEntries(verses, func(s string) Gated { return g0.WorkOf(ModuleRef(meta.ID), meta.short(), meta.Licence, s) }, "markup")
 	if g.Refused || g.Shortened {
 		m["notice"] = g.Notice
 		if g.Refused {
@@ -263,7 +263,7 @@ func gateBiblePassage(ctx context.Context, d *Deps, _ json.RawMessage, v any) (a
 	if err != nil {
 		return nil, err
 	}
-	gateBiblePassageTree(m, mod)
+	gateBiblePassageTree(d.Gate, m, mod)
 	return m, nil
 }
 
@@ -277,7 +277,7 @@ func gateBibleParallel(ctx context.Context, d *Deps, _ json.RawMessage, v any) (
 		return nil, err
 	}
 	for _, col := range list(m["columns"]) {
-		gateBiblePassageTree(col, mod)
+		gateBiblePassageTree(d.Gate, col, mod)
 	}
 	return m, nil
 }
@@ -295,7 +295,7 @@ func gateBibleHits(ctx context.Context, d *Deps, _ json.RawMessage, v any) (any,
 	}
 	for id, hs := range by {
 		meta := mod(id)
-		g := gateEntries(hs, func(s string) Gated { return Gate{}.Work(meta.short(), meta.Licence, s) }, "snippet")
+		g := gateEntries(hs, func(s string) Gated { return d.Gate.WorkOf(ModuleRef(meta.ID), meta.short(), meta.Licence, s) }, "snippet")
 		if g.Refused || g.Shortened {
 			for _, h := range hs {
 				h["notice"] = g.Notice
@@ -313,7 +313,7 @@ func gateLexicon(ctx context.Context, d *Deps, _ json.RawMessage, v any) (any, e
 	}
 	for _, e := range entries {
 		meta := mod(str_(e, "module"))
-		g := Gate{}.Work(meta.short(), meta.Licence, plain(str_(e, "text")))
+		g := d.Gate.WorkOf(ModuleRef(meta.ID), meta.short(), meta.Licence, plain(str_(e, "text")))
 		if g.Refused || g.Shortened || g.Text != str_(e, "text") {
 			e["text"] = g.Text
 			delete(e, "markup")
@@ -338,7 +338,7 @@ func gateWordStudy(ctx context.Context, d *Deps, _ json.RawMessage, v any) (any,
 		for _, r := range list(b["renderings"]) {
 			words = append(words, str_(r, "text"))
 		}
-		if g := (Gate{}).Work(meta.short(), meta.Licence, strings.Join(words, " ")); g.Refused {
+		if g := d.Gate.WorkOf(ModuleRef(meta.ID), meta.short(), meta.Licence, strings.Join(words, " ")); g.Refused || g.Shortened {
 			b["renderings"] = []any{}
 			b["notice"] = g.Notice
 		}
@@ -358,7 +358,7 @@ func gateForPassage(ctx context.Context, d *Deps, _ json.RawMessage, v any) (any
 	for _, c := range list(m["commentaries"]) {
 		meta := mod(str_(c, "module"))
 		entries := list(c["entries"])
-		g := gateEntries(entries, func(s string) Gated { return Gate{}.Work(meta.short(), meta.Licence, s) }, "markup")
+		g := gateEntries(entries, func(s string) Gated { return d.Gate.WorkOf(ModuleRef(meta.ID), meta.short(), meta.Licence, s) }, "markup")
 		if g.Refused || g.Shortened {
 			c["notice"] = g.Notice
 		}
@@ -375,7 +375,7 @@ func (d *Deps) bookGate(ctx context.Context, itemID string) (func(string) Gated,
 	if title == "" {
 		title = itemID
 	}
-	return func(s string) Gated { return d.Gate.Book(title, l, s) }, nil
+	return func(s string) Gated { return d.Gate.BookOf(BookRef(itemID), title, l, s) }, nil
 }
 
 func gateBookSection(ctx context.Context, d *Deps, params json.RawMessage, v any) (any, error) {
@@ -422,7 +422,7 @@ func gateBookExcerpt(ctx context.Context, d *Deps, _ json.RawMessage, v any) (an
 	for i, b := range blocks {
 		texts[i] = str_(b, "text")
 	}
-	gt := d.Gate.Book(title, l, strings.Join(texts, "\n"))
+	gt := d.Gate.BookOf(BookRef(str_(m, "item_id")), title, l, strings.Join(texts, "\n"))
 	if !gt.Refused && !gt.Shortened {
 		return m, nil
 	}
@@ -492,7 +492,7 @@ func gateHighlights(ctx context.Context, d *Deps, params json.RawMessage, v any)
 			if want == "" {
 				meta, _ = d.pickBibleFor(ctx, "")
 			}
-			gt = Gate{}.Work(meta.short(), meta.Licence, str_(h, "text"))
+			gt = d.Gate.WorkOf(ModuleRef(meta.ID), meta.short(), meta.Licence, str_(h, "text"))
 		}
 		if gt.Refused || gt.Shortened {
 			h["text"] = gt.Text

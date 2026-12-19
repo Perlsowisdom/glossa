@@ -634,7 +634,7 @@ function itemDetail(it: Item, summary: ItemSummary | undefined, folders: Folder[
   const aiRule = aiEditor(it.licence_kind, it.licence?.type === "own_work", async (p) => {
     if (await msg.attempt(() => run("library.set_licence", { item_ids: [it.id], ...p })) === undefined) return;
     await refreshed();
-  });
+  }, { kind: "book", id: it.id });
   const licenceEditor = h("div", { hidden: !editLicence, class: "licence-edit" }, chooser.el, aiRule,
     h("div", { class: "row" },
       button("Save licence", async () => {

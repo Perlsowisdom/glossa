@@ -23,6 +23,7 @@ func RegisterLibrary(r *command.Registry, l *Library) {
 			"cross-reference sets, dictionaries or lexicons, or all modules.", false, c.modules),
 		command.Define("bible.install", "Import an OSIS, USFM or USX file or folder, or a SWORD module folder or .zip (every module in it), as a new module. "+
 			"Its licence is the one the file states, or Personal copy; give licence_type to set another.", false, c.install),
+		command.Define("bible.text_size", "The length of an installed module's text in characters, for the cap on how much goes to AI models.", false, c.textSize),
 		command.Define("bible.set_licence", "Change the licence recorded for an installed Bible.", false, c.setLicence),
 		command.Define("bible.remove", "Delete an installed Bible module.", false, c.remove),
 		command.Define("bible.read", "Read a passage from one Bible.", false, c.read),
@@ -131,14 +132,16 @@ func (c cmds) install(ctx context.Context, _ *command.Env, p InstallParams) (Ins
 }
 
 type LicenceParams struct {
-	Type         string `json:"type" enum:"public_domain,creative_commons,open_other,personal_purchase,own_work,unknown" desc:"The kind of licence, such as public_domain. Leave out, with ai_use, to change only the AI rule"`
-	SPDX         string `json:"spdx,omitempty" desc:"SPDX or Creative Commons ID, e.g. CC-BY-SA-4.0"`
-	RightsHolder string `json:"rights_holder,omitempty" desc:"Who holds the rights"`
-	URL          string `json:"licence_url,omitempty" desc:"Where the licence terms are"`
-	Attribution  string `json:"attribution,omitempty" desc:"Credit line to show with copies"`
-	Share        *bool  `json:"share_allowed,omitempty" desc:"Override whether copies may be given to others"`
-	AIUse        string `json:"ai_use,omitempty" enum:"allowed,local,none" desc:"May the text go to an AI model: allowed, local (only a model on this computer) or none"`
-	AIPermission bool   `json:"ai_permission,omitempty" desc:"With ai_use that sends more than the rule now does: the person confirms they have permission from the rights holder. Recorded with the date. Not needed for their own work"`
+	Type         string  `json:"type" enum:"public_domain,creative_commons,open_other,personal_purchase,own_work,unknown" desc:"The kind of licence, such as public_domain. Leave out, with ai_use, to change only the AI rule"`
+	SPDX         string  `json:"spdx,omitempty" desc:"SPDX or Creative Commons ID, e.g. CC-BY-SA-4.0"`
+	RightsHolder string  `json:"rights_holder,omitempty" desc:"Who holds the rights"`
+	URL          string  `json:"licence_url,omitempty" desc:"Where the licence terms are"`
+	Attribution  string  `json:"attribution,omitempty" desc:"Credit line to show with copies"`
+	Share        *bool   `json:"share_allowed,omitempty" desc:"Override whether copies may be given to others"`
+	AIUse        string  `json:"ai_use,omitempty" enum:"allowed,local,none" desc:"May the text go to an AI model: allowed, local (only a model on this computer) or none"`
+	AIPermission bool    `json:"ai_permission,omitempty" desc:"With ai_use that sends more than the rule now does, or a looser cap: the person confirms they have permission from the rights holder. Recorded with the date. Not needed for their own work"`
+	AICapPercent float64 `json:"ai_cap_percent,omitempty" desc:"The most of the work, in percent, that may go to online AI models in ai_cap_days (default 5). Alone, it changes only the cap"`
+	AICapDays    int     `json:"ai_cap_days,omitempty" desc:"The days the cap is counted over (default 30)"`
 }
 
 type SetLicenceParams struct {
@@ -169,20 +172,27 @@ func (c cmds) setLicence(ctx context.Context, _ *command.Env, p SetLicenceParams
 	}
 	var l licence.Licence
 	switch {
-	case p.Type == "" && p.AIUse == "":
-		return Meta{}, command.Errorf("bad_params", "give a type, or ai_use")
+	case p.Type == "" && p.AIUse == "" && p.AICapPercent == 0 && p.AICapDays == 0:
+		return Meta{}, command.Errorf("bad_params", "give a type, or ai_use, or an AI cap")
 	case p.Type == "":
-		l = cur.Licence // only the AI rule changes
+		l = cur.Licence // only the AI rule or cap changes
 	default:
 		if l, err = userLicence(p.LicenceParams); err != nil {
 			return Meta{}, err
 		}
 		l.AIUse, l.AIWords, l.AIConfirmed = cur.Licence.AIUse, cur.Licence.AIWords, cur.Licence.AIConfirmed
+		l.AICapPercent, l.AICapDays, l.AICapConfirmed = cur.Licence.AICapPercent, cur.Licence.AICapDays, cur.Licence.AICapConfirmed
 	}
 	if p.AIUse != "" {
 		var aerr error
 		if l, aerr = l.WithAI(licence.AIUse(p.AIUse), p.AIPermission, time.Now().Format("2006-01-02")); aerr != nil {
 			return Meta{}, command.Errorf("bad_params", "%v", aerr)
+		}
+	}
+	if p.AICapPercent != 0 || p.AICapDays != 0 {
+		var cerr error
+		if l, cerr = l.WithAICap(p.AICapPercent, p.AICapDays, p.AIPermission, time.Now().Format("2006-01-02")); cerr != nil {
+			return Meta{}, command.Errorf("bad_params", "%v", cerr)
 		}
 	}
 	m, err := c.l.SetLicence(ctx, p.Module, l)
@@ -434,4 +444,25 @@ func ftsQuery(q, mode string) string {
 		return `"` + strings.Join(strings.Fields(strings.ReplaceAll(q, `"`, "")), " ") + `"`
 	}
 	return strings.Join(words, " ")
+}
+
+// TextSizeResult is the length of a module's text.
+type TextSizeResult struct {
+	Chars int `json:"chars" desc:"Characters in the module's verses and entries"`
+}
+
+func (c cmds) textSize(ctx context.Context, _ *command.Env, p ModuleParams) (TextSizeResult, error) {
+	m, err := c.module(p.Module)
+	if err != nil {
+		return TextSizeResult{}, err
+	}
+	n, err := m.TextChars(ctx)
+	if err != nil {
+		return TextSizeResult{}, err
+	}
+	var e int
+	if err := m.db.QueryRowContext(ctx, `SELECT COALESCE(SUM(length(text)), 0) FROM entries`).Scan(&e); err != nil {
+		return TextSizeResult{}, err
+	}
+	return TextSizeResult{Chars: n + e}, nil
 }

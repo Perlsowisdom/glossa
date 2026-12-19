@@ -37,7 +37,7 @@ func CoreMCPTools(d *Deps) []mcp.Custom {
 // withheld and quoting limits apply, as in "glossa mcp-assistant". GLOSSA_ASSISTANT_BIBLE names the Bible
 // open in the Reader, if any.
 func CoreTools(reg *command.Registry, env *command.Env) []mcp.Custom {
-	return CoreMCPTools(&Deps{Run: RegistryRunner(reg, env), Gate: Gate{Local: false}, Bible: appdir.Getenv("GLOSSA_ASSISTANT_BIBLE")})
+	return CoreMCPTools(&Deps{Run: RegistryRunner(reg, env), Gate: NewGate(false, RegistryRunner(reg, env), env), Bible: appdir.Getenv("GLOSSA_ASSISTANT_BIBLE")})
 }
 
 func writeNoteTool(d *Deps) mcp.Custom {

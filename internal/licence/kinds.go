@@ -79,14 +79,21 @@ type KindInfo struct {
 	AILine      string `json:"ai_line" desc:"The AI rule in one line, such as AI: never sent"`
 	AIWords     string `json:"ai_words,omitempty" desc:"The words about AI in the rights text or terms, word for word"`
 	AIConfirmed string `json:"ai_confirmed,omitempty" desc:"The date the person confirmed permission from the rights holder"`
+
+	AICapPercent float64 `json:"ai_cap_percent,omitempty" desc:"The most of the work, in percent, that may go to online AI models in ai_cap_days; left out for a work with no cap"`
+	AICapDays    int     `json:"ai_cap_days,omitempty" desc:"The days the cap is counted over"`
 }
 
 // Info returns the licence's kind, its words and its tags.
 func (l Licence) Info() KindInfo {
 	k := l.Kind()
 	ai := l.AI()
-	return KindInfo{Kind: k, Name: k.Name(), Sentence: k.Sentence(), Tags: l.Tags(),
+	info := KindInfo{Kind: k, Name: k.Name(), Sentence: k.Sentence(), Tags: l.Tags(),
 		AI: ai, AILine: ai.Line(), AIWords: l.AIWords, AIConfirmed: l.AIConfirmed}
+	if l.AICapped() {
+		info.AICapPercent, info.AICapDays = l.AICap()
+	}
+	return info
 }
 
 // WorkInfo is Info for the text of a Bible or reference work. The gate has never held such text back as a personal copy:

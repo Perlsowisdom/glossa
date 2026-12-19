@@ -279,7 +279,7 @@ func searchLibrary(ctx context.Context, d *Deps, raw json.RawMessage) (Result, e
 		if err != nil {
 			return Result{}, err
 		}
-		g := d.Gate.Book(h.Title, l, plain(h.Snippet))
+		g := d.Gate.BookOf(BookRef(h.ItemID), h.Title, l, plain(h.Snippet))
 		if g.Refused {
 			withheld++
 		}
@@ -374,7 +374,7 @@ func readPassage(ctx context.Context, d *Deps, raw json.RawMessage) (Result, err
 		}
 		fmt.Fprintf(&b, "%s %s\n", num, strings.Join(strings.Fields(v.Text), " "))
 	}
-	g := d.Gate.Work(m.short(), m.Licence, b.String())
+	g := d.Gate.WorkOf(ModuleRef(m.ID), m.short(), m.Licence, b.String())
 	head := fmt.Sprintf("%s (%s)", where, m.short())
 	if a := m.Licence.AttributionLine(); a != "" && !g.Refused {
 		head += ". " + a
@@ -408,7 +408,7 @@ func readBook(ctx context.Context, d *Deps, raw json.RawMessage) (Result, error)
 		title = a.ItemID
 	}
 	// A refusal is decided before the text is read.
-	if g := d.Gate.Book(title, l, "x"); g.Refused {
+	if g := d.Gate.Probe().Book(title, l, "x"); g.Refused {
 		return Result{Content: g.Notice, Label: fmt.Sprintf("Read %q (not sent: a personal copy goes only to a model on this computer)", title), Notice: g.Notice}, nil
 	}
 	var sec struct {
@@ -419,7 +419,7 @@ func readBook(ctx context.Context, d *Deps, raw json.RawMessage) (Result, error)
 	if err := d.Run(ctx, "book.section", map[string]any{"item_id": a.ItemID, "section": a.Section}, &sec); err != nil {
 		return Result{}, err
 	}
-	g := d.Gate.Book(title, l, plain(sec.HTML))
+	g := d.Gate.BookOf(BookRef(a.ItemID), title, l, plain(sec.HTML))
 	text, short := Budget(g.Text, maxResult)
 	head := fmt.Sprintf("%s, section %d of %d", title, a.Section, sec.Sections)
 	if sec.Title != "" {
@@ -635,11 +635,11 @@ func listHighlights(ctx context.Context, d *Deps, raw json.RawMessage) (Result, 
 				return Result{}, err
 			}
 			r.Where = h.ItemTitle
-			g = d.Gate.Book(h.ItemTitle, l, h.Text)
+			g = d.Gate.BookOf(BookRef(h.ItemID), h.ItemTitle, l, h.Text)
 		} else {
 			r.Where = h.Ref
 			m, _ := d.pickBible(bibles, h.Module)
-			g = d.Gate.Work(m.short(), m.Licence, h.Text)
+			g = d.Gate.WorkOf(ModuleRef(m.ID), m.short(), m.Licence, h.Text)
 		}
 		if g.Refused {
 			withheld++
@@ -728,7 +728,7 @@ func gateReport(ctx context.Context, d *Deps, rep reportData, params map[string]
 					if err != nil {
 						return Result{}, err
 					}
-					g = d.Gate.Book(e.Book.Title, l, text)
+					g = d.Gate.BookOf(BookRef(e.Book.ItemID), e.Book.Title, l, text)
 				case s.Group == "notes":
 					g = Gated{Text: text}
 				default:
@@ -746,6 +746,7 @@ func gateReport(ctx context.Context, d *Deps, rep reportData, params map[string]
 							break
 						}
 						g = limitTo(m.short(), text, left)
+						g = d.Gate.counted(ModuleRef(m.ID), m.short(), m.Licence, g)
 						used[key] += len([]rune(g.Text))
 					} else {
 						g = d.Gate.Work(m.short(), m.Licence, text)
@@ -877,7 +878,7 @@ func lookUpWord(ctx context.Context, d *Deps, raw json.RawMessage) (Result, erro
 			m = moduleMeta{ID: e.Module, Name: e.Name}
 			m.Licence, _ = licence.Defaults(licence.Unknown, "")
 		}
-		g := d.Gate.Work(m.short(), m.Licence, plain(e.Text))
+		g := d.Gate.WorkOf(ModuleRef(m.ID), m.short(), m.Licence, plain(e.Text))
 		if g.Refused || g.Shortened {
 			limited++
 		}

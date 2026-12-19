@@ -126,6 +126,7 @@ func Register(r *command.Registry, keys secrets.Store, opts ...Option) {
 			"Glossa runs only the installed tool and never handles your password or token.", true, s.cliSignIn),
 		command.Define("assistant.cli.sign_out", "Sign out of Claude Code or Codex with the tool's own logout command and give the new status.", true, s.cliSignOut),
 		command.Define("assistant.cli.cancel", "Stop a sign-in that assistant.cli.sign_in is waiting on.", false, s.cliCancel),
+		command.Define("assistant.ai_usage", "How much of a work's text went to online AI models in the last days, against its cap. Uses no network.", false, s.aiUsage),
 		command.Define("assistant.models", "List the models the chosen provider offers.", false, s.models),
 		command.Define("assistant.test", "Check that the chosen provider answers and accepts the key.", false, s.test),
 		command.Define("assistant.preview", "Show exactly what the first message of a chat would send, and where, without sending it.", false, s.preview),

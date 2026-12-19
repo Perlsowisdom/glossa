@@ -2,10 +2,10 @@
 // books in the Library and for installed Bibles, in four kinds. Nothing asks for a licence up front; the core gives
 // each book or Bible the licence it states, or Personal copy, and this is how the user changes it.
 
-import { Licence } from "./api";
+import { Licence, run } from "./api";
 import { segmented, segmentedValue, setSegmented } from "./controls";
 import { button, field, h, select } from "./dom";
-import { AI_CHOICES, AIUse, CHOICES, Choice, KindInfo, aiParams, aiText, kindOf, licenceParams, looser, originText, plainName } from "./licencewords";
+import { AI_CHOICES, AIUse, CHOICES, Choice, KindInfo, aiText, capLooser, capParams, kindOf, licenceParams, looser, originText, plainName } from "./licencewords";
 
 export { originText, plainName } from "./licencewords";
 
@@ -71,17 +71,34 @@ export function aiLine(kind?: Partial<KindInfo> | null): HTMLElement {
 
 // aiEditor lets the person change the AI rule alone. A stricter rule is saved at once; a looser one needs the
 // confirmation "I have permission from the rights holder" (not asked for a work of their own), recorded with the date.
-export function aiEditor(kind: Partial<KindInfo> | null | undefined, ownWork: boolean, save: (params: Record<string, unknown>) => void): HTMLElement {
+export function aiEditor(kind: Partial<KindInfo> | null | undefined, ownWork: boolean, save: (params: Record<string, unknown>) => void,
+  work?: { kind: "book" | "module"; id: string }): HTMLElement {
   const now: AIUse = kind?.ai ?? (kind?.kind === "personal" ? "local" : "allowed");
   const pick = select(AI_CHOICES.map(([v, label]) => [v, label] as [string, string]), now, { "aria-label": "AI rule" });
   const sure = h("input", { type: "checkbox" });
   const ask = h("label", { class: "check", hidden: true }, sure, " I have permission from the rights holder");
-  const sync = () => { ask.hidden = ownWork || !looser(pick.value as AIUse, now); };
+  const nowP = kind?.ai_cap_percent ?? 0, nowD = kind?.ai_cap_days ?? 30;
+  const pct = h("input", { type: "number", min: "0.1", max: "100", step: "any", value: String(nowP), "aria-label": "Most of the work, in percent" });
+  const days = h("input", { type: "number", min: "1", max: "365", value: String(nowD), "aria-label": "Days the share is counted over" });
+  const usage = h("small", { class: "hint" });
+  if (work && nowP) {
+    run<{ line?: string }>("assistant.ai_usage", work).then((u) => { usage.textContent = u?.line ?? ""; }, () => {});
+  }
+  const sync = () => {
+    const capLoose = nowP > 0 && capLooser(Number(pct.value), Number(days.value), nowP, nowD);
+    ask.hidden = ownWork || !(looser(pick.value as AIUse, now) || capLoose);
+  };
   pick.addEventListener("change", sync);
-  return h("div", { class: "ai-edit" }, field("AI: may the text be sent to a model?", pick), ask,
+  pct.addEventListener("input", sync);
+  days.addEventListener("input", sync);
+  const cap = nowP ? h("div", { class: "ai-cap" }, field("Most of the work online AI models may get, in percent", pct),
+    field("Over how many days", days), usage) : null;
+  return h("div", { class: "ai-edit" }, field("AI: may the text be sent to a model?", pick), cap, ask,
     button("Save AI rule", () => {
-      if (pick.value === now) return;
-      save(aiParams(pick.value as AIUse, sure.checked));
+      const capChanged = nowP > 0 && (Number(pct.value) !== nowP || Number(days.value) !== nowD);
+      if (pick.value === now && !capChanged) return;
+      save({ ...(pick.value === now ? {} : { ai_use: pick.value }), ...(capChanged ? capParams(Number(pct.value), Number(days.value), false) : {}),
+        ...(sure.checked ? { ai_permission: true } : {}) });
     }));
 }
 
