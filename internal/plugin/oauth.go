@@ -14,6 +14,7 @@ import (
 	"net/http"
 	"net/url"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -781,10 +782,10 @@ func (r *Runtime) installAuth(g *goja.Object) {
 			scopes = nil
 			for _, e := range list {
 				s, _ := e.(string)
-				if !contains(a.decl.Scopes, s) {
+				if !slices.Contains(a.decl.Scopes, s) {
 					r.throw("this plugin did not declare the scope %q in plugin.json", s)
 				}
-				if !contains(scopes, s) {
+				if !slices.Contains(scopes, s) {
 					scopes = append(scopes, s)
 				}
 			}
@@ -814,7 +815,7 @@ func (r *Runtime) installAuth(g *goja.Object) {
 func (r *Runtime) signedFetch(rawURL string) func(ctx context.Context, in FetchInit) (FetchReply, error) {
 	a := r.authClient()
 	u, err := url.Parse(rawURL)
-	if err != nil || u.Hostname() == "" || u.Scheme != "https" || !contains(a.decl.APIHosts, strings.ToLower(u.Hostname())) {
+	if err != nil || u.Hostname() == "" || u.Scheme != "https" || !slices.Contains(a.decl.APIHosts, strings.ToLower(u.Hostname())) {
 		r.throw("signed-in requests go only to https addresses at the hosts the sign-in names (%s)", strings.Join(a.decl.APIHosts, ", "))
 	}
 	return func(ctx context.Context, in FetchInit) (FetchReply, error) { return a.fetch(ctx, rawURL, in) }

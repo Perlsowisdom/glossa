@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"regexp"
+	"slices"
 	"strings"
 	"sync"
 
@@ -91,7 +92,7 @@ func noteRelated(ctx context.Context, env *command.Env, p NoteRelatedParams) (No
 			rows.Close()
 			return out, err
 		}
-		if !seen[id] && !contains(from, id) {
+		if !seen[id] && !slices.Contains(from, id) {
 			same = append(same, id)
 		}
 	}
@@ -102,15 +103,6 @@ func noteRelated(ctx context.Context, env *command.Env, p NoteRelatedParams) (No
 	rows.Close()
 	out.SameTags, err = notesByID(ctx, env, same, p.Limit)
 	return out, err
-}
-
-func contains(ids []string, id string) bool {
-	for _, x := range ids {
-		if x == id {
-			return true
-		}
-	}
-	return false
 }
 
 // linkedFrom lists the notes whose text holds needle, from the memory when nothing has changed since it was made.

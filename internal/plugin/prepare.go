@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -261,7 +262,7 @@ func carriedAddress(address string, manual bool, perms []string) (string, int, b
 }
 
 func declaredPort(perms []string, port int) bool {
-	return contains(perms, "net:loopback:"+strconv.Itoa(port))
+	return slices.Contains(perms, "net:loopback:"+strconv.Itoa(port))
 }
 
 // carryAnyLinks copies each any_links row into plugin_links (device scope), unless the plugin has that link already.

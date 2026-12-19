@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -55,9 +56,9 @@ func (r CollectionRule) check() error {
 	switch {
 	case r.empty():
 		return command.Errorf("bad_params", "a rule needs at least one condition")
-	case r.Type != "" && r.Type != "none" && !contains(BookTypes, r.Type):
+	case r.Type != "" && r.Type != "none" && !slices.Contains(BookTypes, r.Type):
 		return command.Errorf("bad_params", "%q is not a type; the types are %s", r.Type, strings.Join(BookTypes, ", "))
-	case r.Licence != "" && !contains(licenceTypeNames(), r.Licence):
+	case r.Licence != "" && !slices.Contains(licenceTypeNames(), r.Licence):
 		return command.Errorf("bad_params", "%q is not a licence type", r.Licence)
 	case r.YearFrom < 0 || r.YearTo < 0 || (r.YearTo > 0 && r.YearFrom > r.YearTo):
 		return command.Errorf("bad_params", "the first year must not be after the last")
@@ -176,7 +177,7 @@ func facetGroup(ctx context.Context, s *store.Store, facet, name string, total i
 	}
 	var extra []string
 	for v := range counts {
-		if !contains(order, v) {
+		if !slices.Contains(order, v) {
 			extra = append(extra, v)
 		}
 	}

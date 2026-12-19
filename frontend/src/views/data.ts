@@ -2,6 +2,7 @@
 
 import { ask } from "../ask";
 import { Message, pick, run } from "../api";
+import { size } from "./bibles";
 import { chip, segmented, segmentedValue, setSegmented, settingRow, switchInput } from "../controls";
 import { button, clear, h } from "../dom";
 
@@ -18,9 +19,6 @@ function counts(c: Record<string, number> | undefined): string {
   return parts.length ? parts.join(", ") : "nothing";
 }
 
-function size(bytes: number): string {
-  return bytes > 1 << 20 ? `${(bytes / (1 << 20)).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`;
-}
 
 export function dataSection(): { el: HTMLElement; show: () => void } {
   const msg = new Message();

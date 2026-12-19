@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -210,7 +211,7 @@ func TestHighlightsEditIsShownOnTheInstallScreenFlaggedInUpdatesAndNotForSyncOrT
 	if !found {
 		t.Fatal("a sync plugin may ask for highlights.edit")
 	}
-	if !contains(CommandWrites, PermHighlightsEdit) {
+	if !slices.Contains(CommandWrites, PermHighlightsEdit) {
 		t.Fatal("a plugin's commands with highlights.edit do not count as writing")
 	}
 	_ = time.Second

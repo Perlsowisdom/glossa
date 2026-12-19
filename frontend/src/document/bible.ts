@@ -307,7 +307,7 @@ export function bibleDoc(host: DocHost): DocView {
       else { w.removeAttribute("role"); w.removeAttribute("tabindex"); }
     }
   }
-  onPrefs(() => { if (alive) reachWords(); });
+  const offWordPrefs = onPrefs(() => { if (alive) reachWords(); });
   text.addEventListener("keydown", (e) => {
     const w = (e.target as Element).closest<HTMLElement>(".w");
     const stack = !!w?.classList.contains("il-stack");
@@ -795,7 +795,7 @@ export function bibleDoc(host: DocHost): DocView {
     else applyLines();
   };
   document.addEventListener(LINES_EVENT, onLines);
-  onPrefs(onLines); // the Reader and Study panes differ in their default lines; a change of mode shows as a change of prefs
+  const offLinePrefs = onPrefs(onLines); // the Reader and Study panes differ in their default lines; a change of mode shows as a change of prefs
 
   // chunkEl is the verses of one chapter (or of the passage asked for), as a section the scroller can add and drop.
   function chunkEl(c: Column, span: { start: number; end: number; display: string; osis: string }): HTMLElement {
@@ -1514,6 +1514,9 @@ export function bibleDoc(host: DocHost): DocView {
       stopBibles();
       marking.close();
       document.removeEventListener("glossa:marks-changed", onMarks);
+      document.removeEventListener(LINES_EVENT, onLines);
+      offWordPrefs();
+      offLinePrefs();
     },
   };
 }

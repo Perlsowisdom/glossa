@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -429,7 +430,7 @@ func TestInstallFromAZipAndUpdatesThatAskForMoreAskAgain(t *testing.T) {
 	if info.Version != "1.1.0" || !info.Enabled {
 		t.Fatalf("an update keeps its switch: %+v", info)
 	}
-	if !contains(readGranted(t, g.dir), "net:example.com") {
+	if !slices.Contains(readGranted(t, g.dir), "net:example.com") {
 		t.Fatal("the new permission was not recorded")
 	}
 	// A plugin with problems is not installed.

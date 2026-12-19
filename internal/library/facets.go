@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"path"
+	"slices"
 	"sort"
 	"strings"
 
@@ -467,7 +468,7 @@ func setFacets(ctx context.Context, env *command.Env, p SetParams) (SetResult, e
 		return SetResult{}, command.Errorf("bad_params", "give a type, a tradition or both")
 	}
 	choice := map[string]*string{facetType: p.Type, facetTradition: p.Tradition}
-	if p.Type != nil && *p.Type != "" && !contains(BookTypes, strings.TrimSpace(*p.Type)) {
+	if p.Type != nil && *p.Type != "" && !slices.Contains(BookTypes, strings.TrimSpace(*p.Type)) {
 		return SetResult{}, command.Errorf("bad_params", "%q is not a type; the types are %s", *p.Type, strings.Join(BookTypes, ", "))
 	}
 	ids, err := licenceTargets(ctx, env.Store, SetLicenceParams{ItemIDs: p.ItemIDs})
@@ -482,15 +483,6 @@ func setFacets(ctx context.Context, env *command.Env, p SetParams) (SetResult, e
 		res.Updated += len(batch)
 	}
 	return res, nil
-}
-
-func contains(list []string, v string) bool {
-	for _, x := range list {
-		if x == v {
-			return true
-		}
-	}
-	return false
 }
 
 func setBatch(ctx context.Context, s *store.Store, ids []string, choice map[string]*string) error {
@@ -623,7 +615,7 @@ func editRules(ctx context.Context, env *command.Env, p RulesParams) (RulesResul
 
 func addRule(ctx context.Context, s *store.Store, p RulesParams) error {
 	text, value := strings.TrimSpace(p.Text), strings.TrimSpace(p.Value)
-	if text == "" || value == "" || !contains([]string{"author", "publisher", "series", "folder"}, p.Field) {
+	if text == "" || value == "" || !slices.Contains([]string{"author", "publisher", "series", "folder"}, p.Field) {
 		return command.Errorf("bad_params", "a rule needs a field (author, publisher, series or folder), words to look for and a tradition")
 	}
 	list, err := traditions(ctx, s)

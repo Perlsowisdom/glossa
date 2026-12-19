@@ -1,6 +1,8 @@
 // The words for Settings → Your data → Import from Logos: what the preview and the report say.
 // Kept apart from the page so they can be tested.
 
+import { plural } from "./helpers";
+
 export interface LogosSample { title: string; text?: string; status: "new" | "changed" | "imported" }
 export interface LogosKindCount {
   kind: string; label: string; found: number; new: number; changed: number; imported: number; samples: LogosSample[];
@@ -15,9 +17,6 @@ export interface LogosReport {
 }
 export interface LogosRun { id: string; started_at: number; source?: string; report?: LogosReport; added: number; undone: boolean }
 
-function plural(n: number, one: string, many = one + "s"): string {
-  return `${n} ${n === 1 ? one : many}`;
-}
 
 // kindLine says what the preview found of one kind.
 export function kindLine(k: LogosKindCount): string {

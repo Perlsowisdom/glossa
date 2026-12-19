@@ -98,8 +98,10 @@ export function setPrefs(patch: Partial<Prefs>): void {
   prefListeners.forEach((l) => l());
 }
 
-export function onPrefs(l: Listener): void {
+// onPrefs calls l after every change of prefs; the function it returns stops that.
+export function onPrefs(l: Listener): () => void {
   prefListeners.add(l);
+  return () => prefListeners.delete(l);
 }
 
 // Navigation is set up by main.ts; views call navigate to switch sections.

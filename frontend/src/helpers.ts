@@ -246,3 +246,8 @@ export function pictureChange(before: unknown, after: unknown): string {
   const part = (n: number, verb: string) => (n ? `${verb} ${n === 1 ? "a picture" : `${n} pictures`}` : "");
   return [part(added, "added"), part(removed, "removed")].filter(Boolean).join(" and ");
 }
+
+// plural counts things: "1 item", "3 items".
+export function plural(n: number, one: string, many = one + "s"): string {
+  return `${n} ${n === 1 ? one : many}`;
+}

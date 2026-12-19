@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"sort"
 	"unicode"
 
@@ -226,21 +227,12 @@ func groupUnmapped(list []Unmapped) []UnmappedGroup {
 			out = append(out, UnmappedGroup{Kind: u.Kind, Label: KindLabels[u.Kind], Reason: u.Reason})
 		}
 		out[i].Count++
-		if u.Title != "" && len(out[i].Examples) < 5 && !contains(out[i].Examples, u.Title) {
+		if u.Title != "" && len(out[i].Examples) < 5 && !slices.Contains(out[i].Examples, u.Title) {
 			out[i].Examples = append(out[i].Examples, u.Title)
 		}
 	}
 	sort.SliceStable(out, func(i, j int) bool { return out[i].Count > out[j].Count })
 	return out
-}
-
-func contains(list []string, s string) bool {
-	for _, x := range list {
-		if x == s {
-			return true
-		}
-	}
-	return false
 }
 
 func marshal(v any) string {

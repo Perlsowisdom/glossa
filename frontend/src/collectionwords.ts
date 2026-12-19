@@ -30,7 +30,6 @@ export interface RuleForm {
   licence: string;
 }
 
-export const emptyForm = (): RuleForm => ({ type: "", tradition: "", author: "", text: "", language: "", yearFrom: "", yearTo: "", folder: "", licence: "" });
 
 // "none" in the type and tradition pickers means books with no type or tradition yet.
 export function ruleFromForm(f: RuleForm): CollectionRule {

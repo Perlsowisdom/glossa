@@ -87,7 +87,6 @@ const notify = () => document.dispatchEvent(new Event("glossa:speech"));
 
 export const speechState = (): SpeechState => state;
 export const speaking = (s: SpeechSource | null | undefined): boolean => !!s && s === source && state !== "idle";
-export const currentUnit = (): SpeechUnit | null => (state === "idle" ? null : units[at] ?? null);
 
 function light(el: HTMLElement | null) {
   if (lit && lit !== el) lit.classList.remove("reading-now");
@@ -438,11 +437,6 @@ export async function probeEngine(): Promise<boolean> {
     document.dispatchEvent(new Event("glossa:engine"));
   }
   return !missing;
-}
-export const engineMissing = () => engineKnownMissing;
-export async function recheckEngine(): Promise<boolean> {
-  probed = false;
-  return probeEngine();
 }
 
 // Keys: Alt+R reads, pauses and resumes the selected pane's document; Alt+Shift+R stops; Alt+Shift+Down and Up move

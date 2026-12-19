@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"math"
+	"slices"
 	"sort"
 	"strings"
 
@@ -77,7 +78,7 @@ func checkArgs(c Command, raw json.RawMessage) (map[string]any, error) {
 			if !ok {
 				return nil, command.Errorf("bad_params", "%s: %s must be text", c.ID, n)
 			}
-			if len(a.Enum) > 0 && !contains(a.Enum, s) {
+			if len(a.Enum) > 0 && !slices.Contains(a.Enum, s) {
 				return nil, command.Errorf("bad_params", "%s: %s must be one of %s", c.ID, n, strings.Join(a.Enum, ", "))
 			}
 			if len(s) > 100000 {
@@ -118,7 +119,7 @@ func (m *Manager) pluginCommands(e entry) []command.Command {
 		cmd := command.Dynamic(id, c.Description, e.Manifest.WritesFor(c), commandSchema(c), func(ctx context.Context, env *command.Env, raw json.RawMessage) (any, error) {
 			return m.runPluginCommand(ctx, env, e.Manifest.ID, c, raw)
 		})
-		cmd.Text = contains(e.Manifest.Permissions, PermTextRead)
+		cmd.Text = slices.Contains(e.Manifest.Permissions, PermTextRead)
 		out = append(out, cmd)
 	}
 	return out
@@ -158,7 +159,7 @@ func (m *Manager) runPluginCommand(ctx context.Context, env *command.Env, plugin
 	if err != nil {
 		return nil, err
 	}
-	if !contains(commandIDs(e.Manifest), c.ID) {
+	if !slices.Contains(commandIDs(e.Manifest), c.ID) {
 		return nil, command.Errorf("unknown_command", "%s no longer has the command %q", e.Manifest.Name, c.ID)
 	}
 	rt, err := m.runtime(env, pluginID)

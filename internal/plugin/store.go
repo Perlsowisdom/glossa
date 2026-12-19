@@ -20,6 +20,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -366,7 +367,7 @@ func storeItem(e StoreEntry, cur entry, installed bool) StoreItem {
 func newPermissions(granted, want []string) []string {
 	var out []string
 	for _, p := range want {
-		if !contains(granted, p) {
+		if !slices.Contains(granted, p) {
 			out = append(out, DescribePerm(p))
 		}
 	}

@@ -1,6 +1,8 @@
 // Reading plans: the shapes of the plan commands' results and the plain words the interface uses
 // for them. Pure functions, so they can be unit tested.
 
+import { plural } from "./helpers";
+
 export interface ReadingInfo {
   ref: string;
   osis?: string;
@@ -57,9 +59,6 @@ export const WEEKDAYS: [string, string][] = [
   ["mon", "Mon"], ["tue", "Tue"], ["wed", "Wed"], ["thu", "Thu"], ["fri", "Fri"], ["sat", "Sat"], ["sun", "Sun"],
 ];
 
-function plural(n: number, one: string, many = one + "s"): string {
-  return `${n} ${n === 1 ? one : many}`;
-}
 
 // localDate reads an ISO date (YYYY-MM-DD) as a day in the user's calendar.
 export function localDate(iso: string): Date {

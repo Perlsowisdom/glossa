@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"sync"
 	"time"
 
@@ -214,7 +215,7 @@ func (m *Manager) readingHook(ctx context.Context, env *command.Env, params json
 		if !e.State.Enabled || e.Manifest.Kind == KindTheme || e.Manifest.Kind == KindSync || e.Manifest.ID == actor {
 			continue
 		}
-		if !contains(e.grantedNow(), PermReading) || !contains(e.Manifest.Permissions, PermReading) {
+		if !slices.Contains(e.grantedNow(), PermReading) || !slices.Contains(e.Manifest.Permissions, PermReading) {
 			continue
 		}
 		id, book := e.Manifest.ID, p.ItemID

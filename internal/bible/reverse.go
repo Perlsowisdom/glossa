@@ -3,6 +3,7 @@ package bible
 import (
 	"context"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -222,7 +223,7 @@ func (c cmds) originalModule(book int, prefer string) *Module {
 		if t, ok := OriginalTestament(m); !ok || t != want {
 			continue
 		}
-		if osis != "" && len(m.Books) > 0 && !contains(m.Books, osis) {
+		if osis != "" && len(m.Books) > 0 && !slices.Contains(m.Books, osis) {
 			continue
 		}
 		mod, err := c.l.Get(m.ID)

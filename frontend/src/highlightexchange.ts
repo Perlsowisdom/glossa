@@ -5,6 +5,7 @@
 import { Message, pick, run, saveFile } from "./api";
 import { ask } from "./ask";
 import { button, clear, h } from "./dom";
+import { plural } from "./helpers";
 import { icon } from "./icons";
 
 export interface ImportSummary {
@@ -35,7 +36,6 @@ export interface UnplacedRow {
   reason: string;
 }
 
-const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 // importSummary is what the person is asked about: how many highlights go in, and how many cannot be placed.
 export function importSummary(r: ImportSummary, target: string): string[] {
