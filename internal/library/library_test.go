@@ -225,7 +225,7 @@ func TestScanImportsAndIsIdempotent(t *testing.T) {
 	for _, it := range all.Items {
 		want, origin, name := licence.PersonalPurchase, licence.ByDefault, "Personal copy"
 		if it.Title == "Institutes of the Christian Religion" {
-			want, origin, name = licence.PublicDomain, licence.FromFile, "Public domain"
+			want, origin, name = licence.PublicDomain, licence.FromFile, "Free to use"
 		}
 		if it.Licence != string(want) || it.LicenceOrigin != origin || it.LicenceName != name || it.Suggested != nil {
 			t.Errorf("%s: licence %+v", it.Title, it)
@@ -488,7 +488,7 @@ func TestLicenceFlow(t *testing.T) {
 	}
 	for _, id := range []string{epub, docx} {
 		must(t, r, env, "library.item", obj{"id": id}, &it)
-		if it.Licence.Type != licence.OwnWork || it.Licence.Origin != licence.ByUser || it.LicenceName != "My own work" {
+		if it.Licence.Type != licence.OwnWork || it.Licence.Origin != licence.ByUser || it.LicenceName != "Free to use" {
 			t.Fatalf("after rescan: %+v", it.Licence)
 		}
 	}

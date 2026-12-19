@@ -55,7 +55,7 @@ type AddFilesParams struct {
 
 // LicenceCount is how many of the new books have one licence.
 type LicenceCount struct {
-	Licence string `json:"licence" desc:"In plain words: Public domain, Free to share, Personal copy or My own work"`
+	Licence string `json:"licence" desc:"In plain words: Free to use, Open with credit, Free to read or Personal copy"`
 	Origin  string `json:"origin" enum:"file,default,user" desc:"file: from the books' own details; default: none stated"`
 	Count   int    `json:"count"`
 }
@@ -292,15 +292,15 @@ func same(a, b string) bool {
 
 // licencesSince counts the licences of the books added at or after since.
 func licencesSince(ctx context.Context, s *store.Store, since int64) ([]LicenceCount, error) {
-	rows, err := queryRows(ctx, s, `SELECT l.type AS type, l.origin AS origin, l.share_allowed AS share,
+	rows, err := queryRows(ctx, s, `SELECT l.type AS type, l.origin AS origin, l.share_allowed AS share, l.spdx_or_cc AS spdx, l.commercial_allowed AS commercial,
 		COUNT(*) AS n FROM items i LEFT JOIN licences l ON l.item_id = i.id
-		WHERE i.deleted_at IS NULL AND i.created_at >= ? GROUP BY 1, 2, 3`, since)
+		WHERE i.deleted_at IS NULL AND i.created_at >= ? GROUP BY 1, 2, 3, 4, 5`, since)
 	if err != nil {
 		return nil, err
 	}
 	counts := map[[2]string]int{}
 	for _, r := range rows {
-		l := licence.Licence{Type: licence.Type(str(r["type"])), Share: num(r["share"]) == 1, Origin: str(r["origin"])}
+		l := licence.Licence{Type: licence.Type(str(r["type"])), SPDX: str(r["spdx"]), Share: num(r["share"]) == 1, Commercial: num(r["commercial"]) == 1, Origin: str(r["origin"])}
 		if l.Type == "" {
 			l = licence.Default()
 		}
@@ -320,7 +320,7 @@ func licencesSince(ctx context.Context, s *store.Store, since int64) ([]LicenceC
 }
 
 var (
-	plainOrder  = map[string]int{"Public domain": 0, "Free to share": 1, "Personal copy": 2, "My own work": 3}
+	plainOrder  = map[string]int{"Free to use": 0, "Open, with credit": 1, "Free to read": 2, "Personal copy": 3}
 	originOrder = map[string]int{licence.FromFile: 0, licence.ByDefault: 1, licence.ByUser: 2}
 )
 
@@ -350,8 +350,6 @@ func countPhrase(c LicenceCount) string {
 	switch c.Licence {
 	case "Personal copy":
 		s = plural(c.Count, "personal copy", "personal copies")
-	case "My own work":
-		s = fmt.Sprintf("%d your own work", c.Count)
 	default:
 		s = fmt.Sprintf("%d %s", c.Count, strings.ToLower(c.Licence))
 	}

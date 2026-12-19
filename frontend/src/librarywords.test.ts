@@ -3,10 +3,10 @@ import { describe, expect, it } from "vitest";
 import { Book, Filters, applyFilters, options, visibleOptions } from "./librarywords";
 
 const books: Book[] = [
-  { id: "1", title: "Institutes", authors: ["John Calvin"], year: 1559, type: "Theology", tradition: "Reformed", licence_name: "Public domain" },
-  { id: "2", title: "Romans", authors: ["John Calvin"], year: 1540, type: "Commentary (New Testament)", tradition: "Reformed", licence_name: "Public domain" },
-  { id: "3", title: "KJV", authors: [], year: 1611, type: "Bible", licence_name: "Public domain" },
-  { id: "4", title: "Small Catechism", authors: ["Martin Luther"], year: 1529, type: "Theology", tradition: "Lutheran", licence_name: "Free to share" },
+  { id: "1", title: "Institutes", authors: ["John Calvin"], year: 1559, type: "Theology", tradition: "Reformed", licence_name: "Free to use" },
+  { id: "2", title: "Romans", authors: ["John Calvin"], year: 1540, type: "Commentary (New Testament)", tradition: "Reformed", licence_name: "Free to use" },
+  { id: "3", title: "KJV", authors: [], year: 1611, type: "Bible", licence_name: "Free to use" },
+  { id: "4", title: "Small Catechism", authors: ["Martin Luther"], year: 1529, type: "Theology", tradition: "Lutheran", licence_name: "Open, with credit" },
   { id: "5", title: "Notes on Mark", authors: ["A. Writer", "B. Helper"], type: "Commentary (New Testament)", tradition: "Reformed", licence_name: "Personal copy" },
 ];
 

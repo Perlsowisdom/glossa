@@ -27,7 +27,7 @@ func TestAddMixedFolderAsksNothing(t *testing.T) {
 
 	var res AddResult
 	must(t, r, env, "library.add", obj{"paths": []string{dir}}, &res)
-	want := "3 books added: 1 public domain (from its own details), 2 personal copies."
+	want := "3 books added: 1 free to use (from its own details), 2 personal copies."
 	if res.Summary != want || res.Added != 3 || res.Copied != 0 || len(res.Folders) != 1 || len(res.Errors) != 0 {
 		t.Fatalf("add: %+v", res)
 	}
@@ -123,8 +123,8 @@ func TestEPUBLicenceMetadata(t *testing.T) {
 }
 
 func TestSummary(t *testing.T) {
-	r := AddResult{Added: 1, Licences: []LicenceCount{{Licence: "Free to share", Origin: licence.FromFile, Count: 1}}}
-	if s := summary(r); s != "1 book added: 1 free to share (from its own details)." {
+	r := AddResult{Added: 1, Licences: []LicenceCount{{Licence: "Open, with credit", Origin: licence.FromFile, Count: 1}}}
+	if s := summary(r); s != "1 book added: 1 open, with credit (from its own details)." {
 		t.Fatal(s)
 	}
 }

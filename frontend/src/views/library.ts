@@ -17,6 +17,7 @@ import { facetChooser, traditionsPanel } from "../facets";
 import { countText, facetValue, reasonText } from "../facetwords";
 import { keepFocus, sideGroup, sideHead } from "../facetside";
 import { licenceChooser, licenceLine, originText, plainName, termsText } from "../licence";
+import { CHOICES } from "../licencewords";
 import { FACETS, FacetId, Filters, activeCount, applyFilters, chips, countLine, coverHue, initials, options, toggle } from "../librarywords";
 import { draggableSpec } from "../document/drag";
 import { openInStudy, readBook } from "../document/open";
@@ -357,7 +358,7 @@ function catalogue(getFolders: () => Folder[], getSide: () => ReturnType<typeof 
           h("td", { class: "num" }, b.year || ""),
           h("td", {}, facetValue(b.type)),
           h("td", { class: "opt-col" }, facetValue(b.tradition)),
-          h("td", { class: "opt-col" }, b.licence_name || plainName(b.licence)));
+          h("td", { class: "opt-col" }, b.licence_name || plainName(b.licence, b.licence_kind)));
         tr.addEventListener("click", () => select(b.id, tr));
         tr.addEventListener("dblclick", () => void read(b));
         tr.addEventListener("keydown", (e) => {
@@ -428,7 +429,7 @@ function catalogue(getFolders: () => Folder[], getSide: () => ReturnType<typeof 
   }
 
   function facetGroup(id: FacetId, label: string, base: ItemSummary[]): HTMLElement | null {
-    const order = id === "type" ? vocab.types : id === "tradition" ? vocab.traditions : [];
+    const order = id === "type" ? vocab.types : id === "tradition" ? vocab.traditions : id === "licence" ? CHOICES.map(([, name]) => name) : [];
     return sideGroup({
       id, label, idPrefix: "lib", options: options(base, id, filters, order).map((o) => ({ ...o, label: o.value })),
       chosen: new Set(filters[id] ?? []), folded, expanded: expandedFacets,
@@ -629,7 +630,7 @@ function itemDetail(it: Item, summary: ItemSummary | undefined, folders: Folder[
   };
 
   const chooser = licenceChooser("Change licence");
-  chooser.set(it.licence);
+  chooser.set(it.licence, it.licence_kind);
   const licenceEditor = h("div", { hidden: !editLicence, class: "licence-edit" }, chooser.el,
     h("div", { class: "row" },
       button("Save licence", async () => {
@@ -706,8 +707,8 @@ function itemDetail(it: Item, summary: ItemSummary | undefined, folders: Folder[
     h("div", { class: "row lib-facts-change" }, changeFacets),
     facetEditor,
     h("details", { class: "lib-fold", open: editLicence },
-      h("summary", {}, h("span", {}, "Licence"), h("span", { class: "fold-value" }, plainName(lic))),
-      h("p", {}, licenceLine(lic, "book", () => { licenceEditor.hidden = false; licenceEditor.querySelector<HTMLInputElement>("input:checked")?.focus(); })),
+      h("summary", {}, h("span", {}, "Licence"), h("span", { class: "fold-value" }, plainName(lic, it.licence_kind))),
+      h("p", {}, licenceLine(lic, "book", () => { licenceEditor.hidden = false; licenceEditor.querySelector<HTMLInputElement>("input:checked")?.focus(); }, it.licence_kind)),
       lic ? h("p", { class: "hint" }, termsText(lic)) : null,
       lic?.origin ? h("p", { class: "hint" }, originText(lic.origin, "book")) : null,
       licenceEditor),

@@ -82,11 +82,13 @@ type Meta struct {
 	Language      string          `json:"language" desc:"BCP 47 language tag"`
 	Versification string          `json:"versification" desc:"Verse numbering, e.g. english or hebrew"`
 	Licence       licence.Licence `json:"licence"`
-	Source        string          `json:"source,omitempty" desc:"Where the text came from"`
-	Version       string          `json:"version,omitempty"`
-	Books         []string        `json:"books" desc:"OSIS IDs of the books present"`
-	VerseCount    int             `json:"verse_count" desc:"Verses, or for a dictionary or lexicon its entries"`
-	CreatedAt     int64           `json:"created_at"`
+	// LicenceKind is worked out when a module is opened, never stored: the licence as one of four kinds.
+	LicenceKind licence.KindInfo `json:"licence_kind" desc:"The licence as one of four kinds (free, open, read, personal), with its sentence and tags"`
+	Source      string           `json:"source,omitempty" desc:"Where the text came from"`
+	Version     string           `json:"version,omitempty"`
+	Books       []string         `json:"books" desc:"OSIS IDs of the books present"`
+	VerseCount  int              `json:"verse_count" desc:"Verses, or for a dictionary or lexicon its entries"`
+	CreatedAt   int64            `json:"created_at"`
 	// Interlinear is worked out when a module is opened, never stored: "ready" for a STEPBible TAHOT or TAGNT
 	// module with transliteration and lemma on its words, "old" for one installed before that (reinstall it to
 	// get them), and empty for any other module.
@@ -280,6 +282,7 @@ func (m *Module) load() error {
 	if err := json.Unmarshal([]byte(lic), &m.Licence); err != nil {
 		return err
 	}
+	m.LicenceKind = m.Licence.Info()
 	rows, err := m.db.Query(`SELECT DISTINCT system FROM versification_map`)
 	if err != nil {
 		return err

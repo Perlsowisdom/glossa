@@ -182,6 +182,7 @@ type AvailableParams struct {
 	Kind              string `json:"kind,omitempty" enum:"bible,commentary,dictionary,book" desc:"Kind of text (default bible)"`
 	Text              string `json:"text,omitempty" desc:"Words to find in the name, abbreviation, ID or description"`
 	Licence           string `json:"licence,omitempty" enum:"public_domain,creative_commons,open_other,personal_purchase,own_work,unknown" desc:"Only items with this licence type"`
+	LicenceKind       string `json:"licence_kind,omitempty" enum:"free,open,read,personal" desc:"Only items of this licence kind"`
 	Source            string `json:"source,omitempty" desc:"Only items from this source"`
 	Supported         bool   `json:"supported,omitempty" desc:"Only items Glossa can install"`
 	IncludeDuplicates bool   `json:"include_duplicates,omitempty" desc:"List a Bible that more than one source offers once for each source, marking the copies from less preferred sources with duplicate_of. By default only the most preferred source's copy is listed (the order is set with bible.sources order)"`
@@ -253,12 +254,16 @@ func (s *Service) available(_ context.Context, _ *command.Env, p AvailableParams
 		if p.Language != "" && baseLang(p.Language) != baseLang(it.Language) {
 			continue
 		}
+		if p.LicenceKind != "" && string(it.Licence.Kind()) != p.LicenceKind {
+			continue
+		}
 		if p.Licence != "" && string(it.Licence.Type) != p.Licence {
 			continue
 		}
 		if text != "" && !strings.Contains(strings.ToLower(it.Name+" "+it.Abbreviation+" "+it.ID+" "+it.About), text) {
 			continue
 		}
+		it.LicenceKind = it.Licence.Info()
 		matched = append(matched, it)
 	}
 	dups = hide(matched)

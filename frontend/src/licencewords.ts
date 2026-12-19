@@ -1,27 +1,43 @@
-// Licences in plain words. The interface offers four choices; the core's six licence types map onto
-// them, and unknown licences behave as, and are shown as, personal copies.
+// Licences in four plain kinds. The core decides which kind a licence is (Licence.Kind in Go) and
+// sends it as licence_kind; this file only chooses a kind to apply and words it. kindOf works the
+// kind out itself only for a licence that arrives without one, and mirrors the core's rule.
 
-export type Choice = "public_domain" | "free" | "personal" | "own";
+export type Choice = "free" | "open" | "read" | "personal";
+
+// KindInfo is what the API sends as licence_kind.
+export interface KindInfo {
+  kind: Choice;
+  name: string;
+  sentence: string;
+  tags: string[];
+}
 
 export const CHOICES: [Choice, string, string][] = [
-  ["public_domain", "Public domain", "Anyone may copy and share it."],
-  ["free", "Free to share", "Creative Commons and similar open licences."],
-  ["personal", "Personal copy", "Bought or borrowed; quotations are limited."],
-  ["own", "My own work", "You wrote it."],
+  ["free", "Free to use", "Use it any way you like. Public domain, CC0 or your own work."],
+  ["open", "Open, with credit", "Share and change it; credit the source (and keep the same licence, if it says so)."],
+  ["read", "Free to read", "Read, quote and share it as it is; don't sell it or change it."],
+  ["personal", "Personal copy", "For you only; quotes are limited."],
 ];
 
 export interface LicenceLike {
   type?: string;
+  spdx?: string;
   share_allowed?: boolean;
+  commercial_allowed?: boolean;
   origin?: string;
 }
 
-export function choiceOf(l: LicenceLike | null | undefined): Choice {
+// kindOf is the kind of a licence: the one the API sent, or, for a licence without one, the core's rule.
+export function kindOf(l: LicenceLike | null | undefined, info?: Partial<KindInfo> | null): Choice {
+  if (info?.kind) return info.kind;
+  const id = (l?.spdx ?? "").toUpperCase();
   switch (l?.type) {
-    case "public_domain": return "public_domain";
-    case "creative_commons": return "free";
-    case "open_other": return l.share_allowed === false ? "personal" : "free";
-    case "own_work": return "own";
+    case "public_domain":
+    case "own_work": return "free";
+    case "creative_commons":
+      if (id.startsWith("CC0")) return "free";
+      return id.startsWith("CC-BY") && !id.includes("-NC") && !id.includes("-ND") ? "open" : "read";
+    case "open_other": return l.share_allowed === false ? "personal" : "open";
   }
   return "personal";
 }
@@ -30,9 +46,15 @@ export function choiceName(c: Choice): string {
   return CHOICES.find(([k]) => k === c)?.[1] ?? "Personal copy";
 }
 
-// plainName names a licence, or a bare licence type as the catalogue lists it.
-export function plainName(l: LicenceLike | string | null | undefined): string {
-  return choiceName(choiceOf(typeof l === "string" ? { type: l } : l));
+// plainName names a licence by its kind. info is the licence_kind the API sent with it, when there is one.
+export function plainName(l: LicenceLike | string | null | undefined, info?: Partial<KindInfo> | null): string {
+  if (info?.name) return info.name;
+  return choiceName(kindOf(typeof l === "string" ? { type: l } : l, info));
+}
+
+// kindText is the kind and its tags in one line: "Free to read · credit · no changes".
+export function kindText(l: LicenceLike | null | undefined, info?: Partial<KindInfo> | null): string {
+  return [plainName(l, info), ...(info?.tags ?? [])].join(" · ");
 }
 
 // originText says where a licence came from, for a book or a Bible.
@@ -56,20 +78,30 @@ export interface Extra {
   export_percent?: number;
 }
 
-// licenceParams turns a choice and the More options fields into library.set_licence parameters. A
-// licence ID that is not Creative Commons, such as GFDL, is recorded as another open licence.
+// licenceParams turns a chosen kind and the More options fields into library.set_licence parameters.
+// It applies today's defaults for the matching licence type, as Go's FromKind does: a licence ID
+// that does not fit the kind is ignored, so choosing a kind never gives more than choosing its type did.
 export function licenceParams(c: Choice, x: Extra = {}): Record<string, unknown> {
   const p: Record<string, unknown> = {};
-  const spdx = x.spdx?.trim();
+  let spdx = x.spdx?.trim() ?? "";
+  const up = spdx.toUpperCase();
+  const byNcNd = up.startsWith("CC-BY") && (up.includes("-NC") || up.includes("-ND"));
+  const by = up.startsWith("CC-BY") && !byNcNd;
   switch (c) {
-    case "public_domain": p.type = "public_domain"; break;
-    case "own": p.type = "own_work"; break;
-    case "personal": p.type = "personal_purchase"; break;
     case "free":
-      if (spdx && !/^cc/i.test(spdx)) {
-        p.type = "open_other";
-        p.share_allowed = true;
-      } else p.type = "creative_commons";
+      if (up.startsWith("CC0")) p.type = "creative_commons";
+      else { p.type = "public_domain"; spdx = ""; }
+      break;
+    case "open":
+      if (by) p.type = "creative_commons";
+      else if (spdx && !up.startsWith("CC")) { p.type = "open_other"; p.share_allowed = true; }
+      else { p.type = "creative_commons"; spdx = "CC-BY-4.0"; }
+      break;
+    case "read":
+      p.type = "creative_commons";
+      if (!byNcNd) spdx = "CC-BY-NC-ND-4.0";
+      break;
+    case "personal": p.type = "personal_purchase"; spdx = ""; break;
   }
   if (spdx) p.spdx = spdx;
   for (const k of ["rights_holder", "url", "attribution"] as const) {
