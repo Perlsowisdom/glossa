@@ -18,10 +18,12 @@ import { onRailTools } from "./railtools";
 import { overflowName, shortcut } from "./railwords";
 import { onUpdateReady, updateReady, updateSection } from "../updates";
 import { indicator } from "../syncwords";
+import { searchDrop } from "../searchdrop";
+import type { SearchTab } from "../views/search";
 
 export interface RailHooks {
   go(place: PlaceId): void;
-  search(query: string): void;
+  search(query: string, tab?: SearchTab): void;
   settings(page?: string): void;
   menu?(anchor: HTMLElement): void; // the Menu button at the top (shell/menu.ts)
 }
@@ -302,30 +304,22 @@ export function rail(shell: HTMLElement, hooks: RailHooks) {
   // Search flyout ---------------------------------------------------------------------------------
   function openSearch(anchor: HTMLElement) {
     togglePopover(anchor, () => {
-      const input = h("input", { type: "search", "aria-label": "Search the Bibles", placeholder: "Words to find", autocomplete: "off" });
-      const run = (q: string) => {
-        q = q.trim();
-        if (!q) return;
-        savePref(RECENT_KEY, addRecent(loadPref<string[]>(RECENT_KEY, []), q));
-        closePopover();
-        hooks.search(q);
-      };
-      const form = h("form", { role: "search" }, input);
-      form.addEventListener("submit", (e) => {
-        e.preventDefault();
-        run(input.value);
-      });
-      const recent = loadPref<string[]>(RECENT_KEY, []);
-      return h("div", { class: "pop-body search-flyout" },
-        form,
-        recent.length ? [h("h2", { class: "pop-title" }, "Recent searches"),
-          h("ul", { class: "plain recent" }, recent.map((q) => h("li", {}, button(q, () => run(q), { class: "link" }))))]
-          : h("p", { class: "hint" }, "Search the text of your Bibles. Press Enter to see the results."),
-        button("More ways to search…", () => {
+      const remember = (q: string) => savePref(RECENT_KEY, addRecent(loadPref<string[]>(RECENT_KEY, []), q));
+      const drop = searchDrop({
+        recent: loadPref<string[]>(RECENT_KEY, []),
+        all: (q, tab) => {
+          remember(q);
           closePopover();
-          hooks.go("search");
-        }, { class: "link" }));
-    }, { label: "Search", side: side(), className: "flyout", onClose: afterPopover });
+          hooks.search(q, tab);
+        },
+        done: closePopover,
+      });
+      drop.el.append(button("More ways to search…", () => {
+        closePopover();
+        hooks.go("search");
+      }, { class: "link" }));
+      return drop.el;
+    }, { label: "Search", side: side(), className: "flyout search-drop-pop", onClose: afterPopover });
   }
 
   // Applying preferences and context --------------------------------------------------------------

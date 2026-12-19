@@ -14,9 +14,11 @@ import (
 // device's changes and merge other devices' changes into the library. Nothing here talks to a
 // folder or encrypts anything.
 
-// Tables that hold this device's own sync bookkeeping or identity. They are never logged or synced.
+// Tables that hold this device's own sync bookkeeping or identity, or that are worked out from other
+// tables (the notes search index). They are never logged or synced.
 func localOnlyTable(name string) bool {
-	return name == "changes" || name == "devices" || name == "reading_sessions" || name == "ai_sends" || name == "work_sizes" || name == "picture_data" || strings.HasPrefix(name, "sync_")
+	return name == "changes" || name == "devices" || name == "reading_sessions" || name == "ai_sends" || name == "work_sizes" || name == "picture_data" ||
+		strings.HasPrefix(name, "sync_") || strings.HasPrefix(name, "notes_fts") || name == "notes_vocab"
 }
 
 // perDeviceTable is a table whose rows describe one device: paths on its disks. Writes to it are

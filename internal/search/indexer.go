@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"path/filepath"
 	"strconv"
 	"sync"
@@ -102,6 +103,11 @@ func (s *service) run(ctx context.Context, st *store.Store, j *job, f library.Fo
 	if ix, _ := s.index(f.ID, false); ix != nil {
 		ix.setState(context.Background(), map[string]string{"status": state, "last_error": msg,
 			"ended_at": strconv.FormatInt(ended, 10)})
+		if p := j.progress(); p.Indexed+p.Removed > 0 {
+			if err := ix.fillVocab(context.Background()); err != nil {
+				slog.Warn("search: word list not refreshed", "folder", f.ID, "error", err)
+			}
+		}
 		// Give the write-ahead log's space back after a run; it can reach tens of megabytes.
 		ix.db.ExecContext(context.Background(), `PRAGMA wal_checkpoint(TRUNCATE)`)
 	}

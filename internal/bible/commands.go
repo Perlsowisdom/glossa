@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/Perlsowisdom/glossa/internal/command"
+	"github.com/Perlsowisdom/glossa/internal/fuzzy"
 	"github.com/Perlsowisdom/glossa/internal/licence"
 	"github.com/Perlsowisdom/glossa/internal/verse"
 )
@@ -331,6 +332,7 @@ type SearchParams struct {
 	Ref           string   `json:"ref,omitempty" desc:"Only verses in this reference, e.g. \"Rom\" or \"John 3-5\""`
 	Versification string   `json:"versification,omitempty" desc:"Numbering of ref: english (default) or hebrew"`
 	Limit         int      `json:"limit,omitempty" desc:"Most results to return (default 50)"`
+	Exact         bool     `json:"exact,omitempty" desc:"Match only the words as typed; by default other forms of a word and near spellings match too"`
 }
 
 func (c cmds) search(ctx context.Context, _ *command.Env, p SearchParams) ([]Hit, error) {
@@ -407,7 +409,14 @@ func searchOne(ctx context.Context, m *Module, p SearchParams, r verse.Range) ([
 		}
 		return m.SearchStrong(ctx, n, r, p.Limit)
 	}
-	return m.Search(ctx, ftsQuery(p.Query, p.Mode), r, p.Limit)
+	match := fuzzy.Exact(p.Query, p.Mode)
+	if !p.Exact {
+		var err error
+		if match, err = m.Match(ctx, p.Query, p.Mode); err != nil {
+			return nil, err
+		}
+	}
+	return m.Search(ctx, match, r, p.Limit)
 }
 
 func (c cmds) searchModules(ids []string) ([]string, error) {
@@ -424,26 +433,6 @@ func (c cmds) searchModules(ids []string) ([]string, error) {
 		}
 	}
 	return ids, nil
-}
-
-// ftsQuery turns plain words into an FTS5 query, quoting each word so punctuation is safe.
-func ftsQuery(q, mode string) string {
-	if mode == "fts" {
-		return q
-	}
-	words := strings.FieldsFunc(q, func(r rune) bool {
-		return r == ' ' || r == '\t' || r == '\n' || r == '"' || r == ',' || r == ';' || r == ':'
-	})
-	for i, w := range words {
-		words[i] = `"` + w + `"`
-	}
-	switch mode {
-	case "any":
-		return strings.Join(words, " OR ")
-	case "phrase":
-		return `"` + strings.Join(strings.Fields(strings.ReplaceAll(q, `"`, "")), " ") + `"`
-	}
-	return strings.Join(words, " ")
 }
 
 // TextSizeResult is the length of a module's text.

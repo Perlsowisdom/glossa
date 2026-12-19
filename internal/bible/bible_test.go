@@ -295,6 +295,14 @@ func TestSearch(t *testing.T) {
 	if !strings.Contains(hits[0].Snippet, "<mark>world</mark>") || hits[0].Score <= hits[1].Score {
 		t.Errorf("ranking = %+v", hits)
 	}
+	e.must("bible.search", map[string]any{"query": "wrold", "modules": []string{"kjv"}}, &hits)
+	if len(hits) != 2 {
+		t.Errorf("misspelt = %+v", hits)
+	}
+	e.must("bible.search", map[string]any{"query": "wrold", "modules": []string{"kjv"}, "exact": true}, &hits)
+	if len(hits) != 0 {
+		t.Errorf("exact = %+v", hits)
+	}
 	e.must("bible.search", map[string]any{"query": "elijah prophet", "ref": "Mal 4"}, &hits)
 	if len(hits) != 2 || hits[0].Ref == hits[1].Ref {
 		t.Errorf("filtered = %+v", hits)

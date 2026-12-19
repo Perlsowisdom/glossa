@@ -1,15 +1,18 @@
-// Search: tabs for words in the installed Bibles, words in the library's books, and books that
-// cite a passage (views/librarysearch.ts).
+// Search: tabs for words in the installed Bibles, words in the library's books, notes, and books that
+// cite a passage (views/librarysearch.ts). The rail's search dropdown (searchdrop.ts) shows the best
+// few of each as you type and opens this view for the rest.
 
 import { installedBibles } from "../bibles";
 import { bibleBooks, type BibleBook } from "../biblebooks";
 import { openBook, type Locator } from "../document/open";
 import { chip } from "../controls";
-import { Message, Module, Ref, paramEnum, run } from "../api";
+import { Message, Module, Note, Ref, paramEnum, run } from "../api";
 import { clear, field, h, select } from "../dom";
 import { markSegments } from "../helpers";
 import { navigate, setModules, setPassage, state } from "../state";
 import { citingPanel, librarySearchPanel } from "./librarysearch";
+import { noteName, placeOf } from "../notes";
+import { firstLine } from "../workwords";
 
 interface Hit {
   id: number;
@@ -36,14 +39,26 @@ const MODE_LABELS: Record<string, string> = {
   all: "All the words", any: "Any of the words", phrase: "Exact phrase", fts: "Search syntax",
 };
 
-// Other parts of the app (the rail's search flyout, the Reader's search box) search through
-// searchFor; the Search view runs the words when it is next shown.
-let pending: string | null = null;
+export type SearchTab = "bibles" | "library" | "notes";
 
-export function searchFor(words: string) {
+// Other parts of the app (the rail's search dropdown, the Reader's search box) search through
+// searchFor; the Search view runs the words on the tab asked for when it is next shown.
+let pending: { words: string; tab: SearchTab } | null = null;
+
+export function searchFor(words: string, tab: SearchTab = "bibles") {
   if (!words.trim()) return;
-  pending = words.trim();
+  pending = { words: words.trim(), tab };
   navigate("search");
+}
+
+// openVerse shows a passage in the Reader, adding the Bible it was found in when it is not shown.
+export async function openVerse(ref: string, module?: string): Promise<boolean> {
+  const p = await run<Ref>("verse.parse", { ref }).catch(() => null);
+  if (!p) return false;
+  if (module && !state.modules.includes(module)) setModules([module, ...state.modules]);
+  navigate("reader");
+  setPassage(p.display, p);
+  return true;
 }
 
 export function searchView() {
@@ -76,10 +91,12 @@ export function searchView() {
     h("p", { class: "hint" }, "Searches the text of your installed Bibles, and of library books typed Bible."),
     form, msg.el, count, results);
   const library = librarySearchPanel();
+  const notes = notesPanel();
   const citing = citingPanel();
   const tabs = searchTabs([
     { id: "bibles", label: "Bibles", el: bibleTab, focus: () => query.focus() },
-    { id: "library", label: "Library", el: library.el, focus: library.focus, show: library.show },
+    { id: "library", label: "Books", el: library.el, focus: library.focus, show: library.show },
+    { id: "notes", label: "Notes", el: notes.el, focus: notes.focus },
     { id: "citing", label: "Books citing a passage", el: citing.el, focus: citing.focus, show: citing.show },
   ]);
   const el = h("div", { class: "view" }, h("h1", {}, "Search"), tabs.el);
@@ -121,19 +138,23 @@ export function searchView() {
   }
 
   async function openRef(hit: Hit) {
-    const p = await msg.attempt(() => run<Ref>("verse.parse", { ref: hit.ref }));
-    if (!p) return;
-    if (!state.modules.includes(hit.module)) setModules([hit.module, ...state.modules]);
-    navigate("reader");
-    setPassage(p.display, p);
+    if (!(await openVerse(hit.ref, hit.module))) msg.error(`Could not open ${hit.ref}.`);
   }
 
   async function show() {
     const asked = pending;
     pending = null;
+    if (asked?.tab === "library") {
+      tabs.select(1);
+      return library.ask(asked.words);
+    }
+    if (asked?.tab === "notes") {
+      tabs.select(2);
+      return notes.ask(asked.words);
+    }
     if (asked) {
       tabs.select(0);
-      query.value = asked;
+      query.value = asked.words;
     }
     installed = await installedBibles();
     books = await bibleBooks();
@@ -142,6 +163,43 @@ export function searchView() {
       installed.map((m) => chip({ label: m.abbreviation || m.id, title: m.name, value: m.id, checked: checked.size ? checked.has(m.id) : true })),
       books.map((b) => chip({ label: `${b.title} · book`, title: `${b.title}, a library book typed Bible`, value: BOOK + b.id, checked: checked.size ? checked.has(BOOK + b.id) : true })));
     if (asked) await search();
+  }
+
+  // notesPanel finds notes by their words, tags and title, newest first.
+  function notesPanel() {
+    const nmsg = new Message();
+    const words = h("input", { type: "search", autocomplete: "off", placeholder: "e.g. covenant" });
+    const found = h("ol", { class: "results" });
+    const said = h("p", { class: "hint", role: "status", "aria-live": "polite" });
+    const nform = h("form", { class: "card", role: "search", "aria-label": "Search the notes" },
+      h("div", { class: "grid3" }, field("Words", words, "In a note's title, text or tags")),
+      h("div", { class: "row" }, h("button", { type: "submit", class: "primary" }, "Search notes")));
+    nform.addEventListener("submit", (e) => {
+      e.preventDefault();
+      void find();
+    });
+    async function find() {
+      if (!words.value.trim()) return;
+      said.textContent = "Searching…";
+      const list = await nmsg.attempt(() => run<Note[]>("note.search", { query: words.value.trim(), limit: 100 }));
+      if (!list) return void (said.textContent = "");
+      said.textContent = list.length === 0 ? "No matches." : `${list.length}${list.length === 100 ? "+" : ""} notes.`;
+      clear(found, list.map((n) => {
+        const open = h("button", { type: "button", class: "link" }, noteName(n));
+        open.addEventListener("click", () => { location.hash = `#notes/note/${n.id}`; });
+        const place = placeOf(n);
+        return h("li", {}, h("div", { class: "row" }, open, place ? h("span", { class: "badge" }, place) : null),
+          h("p", {}, firstLine(n.body, 200)));
+      }));
+    }
+    return {
+      el: h("div", {}, nform, nmsg.el, said, found),
+      focus: () => words.focus(),
+      ask(q: string) {
+        words.value = q;
+        return find();
+      },
+    };
   }
 
   return { el, show, focus: tabs.focus };

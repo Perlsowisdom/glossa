@@ -5,6 +5,7 @@ package bible
 import (
 	"context"
 	"database/sql"
+	"database/sql/driver"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -13,6 +14,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/Perlsowisdom/glossa/internal/fuzzy"
 	"github.com/Perlsowisdom/glossa/internal/licence"
 	"github.com/Perlsowisdom/glossa/internal/verse"
 )
@@ -364,6 +366,29 @@ type Hit struct {
 	Text    string   `json:"text"`
 	Snippet string   `json:"snippet,omitempty" desc:"Text with matches wrapped in <mark></mark>"`
 	Score   float64  `json:"score" desc:"Higher is better; scores from different modules are roughly comparable"`
+}
+
+// Match is the forgiving FTS5 query for words typed in mode (package fuzzy).
+func (m *Module) Match(ctx context.Context, q, mode string) (string, error) {
+	// fts5vocab goes in the temp schema, which is per connection, so it is made and read on one.
+	// query_only also forbids temp tables; the file itself stays read-only (mode=ro).
+	conn, err := m.db.Conn(ctx)
+	if err != nil {
+		return "", err
+	}
+	defer conn.Close()
+	if _, err := conn.ExecContext(ctx, `PRAGMA query_only = 0`); err != nil {
+		return "", err
+	}
+	_, err = conn.ExecContext(ctx, `CREATE VIRTUAL TABLE IF NOT EXISTS temp.verses_vocab USING fts5vocab(main, verses_fts, row)`)
+	if _, err2 := conn.ExecContext(ctx, `PRAGMA query_only = 1`); err == nil && err2 != nil {
+		conn.Raw(func(any) error { return driver.ErrBadConn }) // never hand back a connection that can write
+		return "", err2
+	}
+	if err != nil {
+		return "", err
+	}
+	return fuzzy.Match(ctx, conn.QueryContext, "temp.verses_vocab", q, mode)
 }
 
 // Search runs an FTS5 query within r, best matches first.

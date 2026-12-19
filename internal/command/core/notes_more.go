@@ -7,6 +7,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/Perlsowisdom/glossa/internal/command"
+	"github.com/Perlsowisdom/glossa/internal/fuzzy"
 	"github.com/Perlsowisdom/glossa/internal/store"
 	"github.com/Perlsowisdom/glossa/internal/verse"
 )
@@ -154,6 +155,7 @@ func likeEscape(s string) string {
 
 type NoteSearchParams struct {
 	Query  string `json:"query,omitempty" desc:"Words to find in the note's title, text or tags; every word must match"`
+	Exact  bool   `json:"exact,omitempty" desc:"Match only the words as typed; by default other forms of a word and near spellings match too"`
 	Tag    string `json:"tag,omitempty" desc:"Only notes with this tag"`
 	Book   string `json:"book,omitempty" desc:"Only notes on verses in this book of the Bible, e.g. \"Romans\""`
 	ItemID string `json:"item_id,omitempty" desc:"Only notes on this library book"`
@@ -172,11 +174,18 @@ func noteSearch(ctx context.Context, env *command.Env, p NoteSearchParams) ([]No
 	}
 	q := noteSelect + ` WHERE n.deleted_at IS NULL`
 	args := []any{}
+	// Each word must be in the note's title or text (in any of its forms, or a near spelling) or in a tag.
 	for _, w := range strings.Fields(strings.ToLower(p.Query)) {
-		like := "%" + likeEscape(w) + "%"
-		q += ` AND (LOWER(n.title) LIKE ? ESCAPE '\' OR LOWER(n.body_md) LIKE ? ESCAPE '\'
+		match := fuzzy.Exact(w, "all")
+		if !p.Exact {
+			var err error
+			if match, err = fuzzy.Match(ctx, env.Store.Query, "notes_vocab", w, "all"); err != nil {
+				return nil, err
+			}
+		}
+		q += ` AND (n.id IN (SELECT note_id FROM notes_fts WHERE notes_fts MATCH ?)
 			OR EXISTS (SELECT 1 FROM note_tags t WHERE t.note_id = n.id AND t.tag LIKE ? ESCAPE '\'))`
-		args = append(args, like, like, like)
+		args = append(args, match, "%"+likeEscape(w)+"%")
 	}
 	if tag := strings.ToLower(strings.Join(strings.Fields(p.Tag), " ")); tag != "" {
 		q += ` AND EXISTS (SELECT 1 FROM note_tags t WHERE t.note_id = n.id AND t.tag = ?)`
