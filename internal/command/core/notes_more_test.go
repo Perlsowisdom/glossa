@@ -41,8 +41,11 @@ func TestNoteTagsSearchMoveAndRecentlyDeleted(t *testing.T) {
 	if got := search(`{"query":"100%"}`); len(got) != 1 || got[0] != b.ID { // % is not a wildcard
 		t.Errorf("query 100%% = %v", got)
 	}
-	if got := search(`{"query":"sure_t"}`); len(got) != 1 {
-		t.Errorf("query sure_t = %v", got)
+	if got := search(`{"query":"sure_thing"}`); len(got) != 1 {
+		t.Errorf("query sure_thing = %v", got)
+	}
+	if got := search(`{"query":"thign"}`); len(got) != 1 || got[0] != b.ID { // a misspelling
+		t.Errorf("query thign = %v", got)
 	}
 	if got := search(`{"query":"sure xyz"}`); len(got) != 0 {
 		t.Errorf("every word must match: %v", got)

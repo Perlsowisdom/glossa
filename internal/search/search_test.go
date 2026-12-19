@@ -170,6 +170,13 @@ func TestIndexAndQuery(t *testing.T) {
 	if r := e.query(map[string]any{"query": "pilgrim mercy", "mode": "any"}); len(r.Hits) != 2 {
 		t.Errorf("any word: %s", titles(r.Hits))
 	}
+	// A misspelling still finds the word, from the word list the run filled.
+	if r := e.query(map[string]any{"query": "rightoeus faith"}); len(r.Hits) != 1 {
+		t.Errorf("misspelt: %s", titles(r.Hits))
+	}
+	if r := e.query(map[string]any{"query": "rightoeus faith", "exact": true}); len(r.Hits) != 0 {
+		t.Errorf("exact: %s", titles(r.Hits))
+	}
 
 	// Filters.
 	if r := e.query(map[string]any{"query": "pilgrim mercy", "mode": "any", "author": "bunyan"}); titles(r.Hits) != "Study Notes" {

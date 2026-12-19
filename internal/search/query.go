@@ -10,6 +10,7 @@ import (
 	"sync"
 
 	"github.com/Perlsowisdom/glossa/internal/command"
+	"github.com/Perlsowisdom/glossa/internal/fuzzy"
 	"github.com/Perlsowisdom/glossa/internal/library"
 	"github.com/Perlsowisdom/glossa/internal/store"
 	"github.com/Perlsowisdom/glossa/internal/verse"
@@ -49,6 +50,7 @@ type Hit struct {
 type QueryParams struct {
 	Query string `json:"query" required:"true" desc:"Words to find"`
 	Mode  string `json:"mode,omitempty" enum:"all,any,phrase,fts" desc:"all words (default), any word, the exact phrase, or raw FTS5 syntax"`
+	Exact bool   `json:"exact,omitempty" desc:"Match only the words as typed; by default other forms of a word and near spellings match too"`
 	Filter
 	Limit  int `json:"limit,omitempty" desc:"Most hits to return (default 20, at most 200)"`
 	Offset int `json:"offset,omitempty" desc:"Hits to skip, for paging"`
@@ -69,12 +71,19 @@ type rawHit struct {
 }
 
 func (s *service) queryCmd(ctx context.Context, env *command.Env, p QueryParams) (QueryResult, error) {
-	match := ftsQuery(p.Query, p.Mode)
+	match := fuzzy.Exact(p.Query, p.Mode)
 	if strings.Trim(match, `" `) == "" {
 		return QueryResult{}, command.Errorf("bad_params", "search.query: query has no words")
 	}
 	return s.merged(ctx, env, p.Filter, p.Limit, p.Offset, func(ix *index, items []string, n int) ([]rawHit, error) {
-		return ix.search(ctx, match, items, n)
+		m := match
+		if !p.Exact {
+			var err error
+			if m, err = ix.match(ctx, p.Query, p.Mode); err != nil {
+				return nil, err
+			}
+		}
+		return ix.search(ctx, m, items, n)
 	}, func(a, b rawHit) bool { return a.Score > b.Score })
 }
 
@@ -545,25 +554,4 @@ func each(ctx context.Context, st *store.Store, q string, ids []string, fn func(
 		}
 	}
 	return rows.Err()
-}
-
-// ftsQuery turns plain words into an FTS5 query, quoting each word so punctuation is safe. It
-// matches bible.search's modes.
-func ftsQuery(q, mode string) string {
-	if mode == "fts" {
-		return q
-	}
-	words := strings.FieldsFunc(q, func(r rune) bool {
-		return r == ' ' || r == '\t' || r == '\n' || r == '"' || r == ',' || r == ';' || r == ':'
-	})
-	for i, w := range words {
-		words[i] = `"` + w + `"`
-	}
-	switch mode {
-	case "any":
-		return strings.Join(words, " OR ")
-	case "phrase":
-		return `"` + strings.Join(strings.Fields(strings.ReplaceAll(q, `"`, "")), " ") + `"`
-	}
-	return strings.Join(words, " ")
 }

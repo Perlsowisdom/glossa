@@ -10,6 +10,8 @@ import (
 	"os"
 	"path/filepath"
 	"time"
+
+	"github.com/Perlsowisdom/glossa/internal/fuzzy"
 )
 
 // indexVersion is the index file format. An index file of another format is deleted and built
@@ -59,6 +61,13 @@ CREATE TABLE refs (
     PRIMARY KEY (verse_start, verse_end, passage_id)
 ) WITHOUT ROWID;
 CREATE INDEX refs_passage ON refs(passage_id);
+`
+
+// vocabSchema adds the word list that forgiving searches read (package fuzzy) to an index of the
+// current format, new or old, so no index has to be rebuilt for it.
+const vocabSchema = `
+CREATE TABLE IF NOT EXISTS vocab (term TEXT PRIMARY KEY) WITHOUT ROWID;
+CREATE VIRTUAL TABLE IF NOT EXISTS passages_vocab USING fts5vocab(passages_fts, row);
 `
 
 // index is one folder's open index file: one connection that writes, and a few that read, so
@@ -128,7 +137,8 @@ func (ix *index) init() error {
 		return err
 	}
 	if v == indexVersion {
-		return nil
+		_, err := ix.db.Exec(vocabSchema)
+		return err
 	}
 	if v != 0 {
 		return errOldFormat
@@ -138,7 +148,7 @@ func (ix *index) init() error {
 		return err
 	}
 	defer tx.Rollback()
-	if _, err := tx.Exec(indexSchema); err != nil {
+	if _, err := tx.Exec(indexSchema + vocabSchema); err != nil {
 		return err
 	}
 	if _, err := tx.Exec(`INSERT INTO state (key, value) VALUES ('folder_id', ?)`, ix.folderID); err != nil {
@@ -280,6 +290,34 @@ func dropFile(ctx context.Context, tx *sql.Tx, fileID string) error {
 	}
 	_, err = tx.ExecContext(ctx, `DELETE FROM indexed WHERE file_id = ?`, fileID)
 	return err
+}
+
+// fillVocab rebuilds the word list from the full-text index. Listing the words reads every word's
+// entries, which is slow on a big index, so it is done after an indexing run, not on each search.
+func (ix *index) fillVocab(ctx context.Context) error {
+	tx, err := ix.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	for _, q := range []string{`DELETE FROM vocab`, `INSERT INTO vocab SELECT term FROM passages_vocab`,
+		`INSERT OR REPLACE INTO state (key, value) VALUES ('vocab', 'filled')`} {
+		if _, err := tx.ExecContext(ctx, q); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
+}
+
+// match is the forgiving FTS5 query for words typed in mode. An index made before the word list
+// existed gets its list on its first search.
+func (ix *index) match(ctx context.Context, q, mode string) (string, error) {
+	if mode != "phrase" && mode != "fts" && ix.getState(ctx, "vocab") == "" {
+		if err := ix.fillVocab(ctx); err != nil {
+			return "", err
+		}
+	}
+	return fuzzy.Match(ctx, ix.rd.QueryContext, "vocab", q, mode)
 }
 
 func (ix *index) getState(ctx context.Context, key string) string {
