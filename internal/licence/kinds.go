@@ -89,6 +89,15 @@ func (l Licence) Info() KindInfo {
 		AI: ai, AILine: ai.Line(), AIWords: l.AIWords, AIConfirmed: l.AIConfirmed}
 }
 
+// WorkInfo is Info for the text of a Bible or reference work. The gate has never held such text back as a personal copy:
+// it goes to any model within the quoting limit unless the licence states a stricter AI rule (AIStated), so the line says that.
+func (l Licence) WorkInfo() KindInfo {
+	info := l.Info()
+	info.AI = l.AIStated()
+	info.AILine = info.AI.Line()
+	return info
+}
+
 // personal is true for a licence that gives nothing beyond a personal copy: a purchase, a licence
 // that states nothing, an unrecognised type, and another open licence that does not allow sharing.
 // The assistant's gate and every other rule about personal copies use this one answer.

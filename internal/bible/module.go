@@ -282,7 +282,7 @@ func (m *Module) load() error {
 	if err := json.Unmarshal([]byte(lic), &m.Licence); err != nil {
 		return err
 	}
-	m.LicenceKind = m.Licence.Info()
+	m.LicenceKind = m.Licence.WorkInfo()
 	rows, err := m.db.Query(`SELECT DISTINCT system FROM versification_map`)
 	if err != nil {
 		return err
