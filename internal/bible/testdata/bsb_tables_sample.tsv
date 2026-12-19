@@ -1,0 +1,124 @@
+Heb Sort	Greek Sort	BSB Sort	Verse	Language	WLC / Nestle Base TR RP WH NE NA SBL	WLC / Nestle Base {TR} ⧼RP⧽ (WH) 〈NE〉 [NA] ‹SBL› [[ECM]]	Translit	Parsing	Parsing	Str Heb	Str Grk	VerseId	Hdg	Crossref	Par	Space	begQ	 BSB version 	pnc	endQ	footnotes	End text
+1	0	1	1	Hebrew	בְּרֵאשִׁ֖ית	בְּרֵאשִׁ֖ית	bə·rê·šîṯ	Prep-b | N-fs	Preposition-b | Noun - feminine singular	7225		Genesis 1:1	<p class=|hdg|>The Creation	<br /><span class=|cross|>(<a href =|../john/1.htm|>John 1:1–5</a>; <a href =|../hebrews/11.htm|>Hebrews 11:1–3</a>)</span>	<p class=|reg|>			 In the beginning 				
+3	0	2	1	Hebrew	אֱלֹהִ֑ים	אֱלֹהִ֑ים	’ĕ·lō·hîm	N-mp	Noun - masculine plural	430								 God 				
+4	0	3	1	Hebrew	אֵ֥ת	אֵ֥ת	’êṯ	DirObjM	Direct object marker	853								 - 				
+2	0	4	1	Hebrew	בָּרָ֣א	בָּרָ֣א	bā·rā	V-Qal-Perf-3ms	Verb - Qal - Perfect - third person masculine singular	1254								 created 				
+5	0	5	1	Hebrew	הַשָּׁמַ֖יִם	הַשָּׁמַ֖יִם	haš·šā·ma·yim	Art | N-mp	Article | Noun - masculine plural	8064								 the heavens 				
+6	0	6	1	Hebrew	וְאֵ֥ת	וְאֵ֥ת	wə·’êṯ	Conj-w | DirObjM	Conjunctive waw | Direct object marker	853								 and 				
+7	0	7	1	Hebrew	הָאָֽרֶץ׃	הָאָֽרֶץ׃	hā·’ā·reṣ	Art | N-fs	Article | Noun - feminine singular	776								 the earth 	.			
+8	0	8	1	Hebrew																		
+9	0	9	1	Hebrew																		
+10	0	10	1	Hebrew																		
+11	0	11	1	Hebrew																		
+12	0	12	1	Hebrew																		
+13	0	13	1	Hebrew																		
+14	0	14	1	Hebrew																		
+15	0	15	1	Hebrew																		
+16	0	16	1	Hebrew																		
+17	0	17	1	Hebrew																		
+18	0	18	2	Hebrew	וְהָאָ֗רֶץ	וְהָאָ֗רֶץ	wə·hā·’ā·reṣ	Conj-w, Art | N-fs	Conjunctive waw, Article | Noun - feminine singular	776		Genesis 1:2			<p class=|reg|>			 Now the earth 				
+19	0	19	2	Hebrew	הָיְתָ֥ה	הָיְתָ֥ה	hā·yə·ṯāh	V-Qal-Perf-3fs	Verb - Qal - Perfect - third person feminine singular	1961								 was 				
+20	0	20	2	Hebrew	תֹ֙הוּ֙	תֹ֙הוּ֙	ṯō·hū	N-ms	Noun - masculine singular	8414								 formless 				
+21	0	21	2	Hebrew	וָבֹ֔הוּ	וָבֹ֔הוּ	wā·ḇō·hū	Conj-w | N-ms	Conjunctive waw | Noun - masculine singular	922								 and void 	,			
+22	0	22	2	Hebrew	וְחֹ֖שֶׁךְ	וְחֹ֖שֶׁךְ	wə·ḥō·šeḵ	Conj-w | N-ms	Conjunctive waw | Noun - masculine singular	2822								 and darkness 				
+23	0	23	2	Hebrew	עַל־	עַל־	‘al-	Prep	Preposition	5921								 was over 				
+24	0	24	2	Hebrew	פְּנֵ֣י	פְּנֵ֣י	pə·nê	N-cpc	Noun - common plural construct	6440								 the surface 				
+25	0	25	2	Hebrew	תְה֑וֹם	תְה֑וֹם	ṯə·hō·wm	N-cs	Noun - common singular	8415								 of the deep 	.			
+26	0	26	2	Hebrew	וְר֣וּחַ	וְר֣וּחַ	wə·rū·aḥ	Conj-w | N-csc	Conjunctive waw | Noun - common singular construct	7307								 And the Spirit 				
+27	0	27	2	Hebrew	אֱלֹהִ֔ים	אֱלֹהִ֔ים	’ĕ·lō·hîm	N-mp	Noun - masculine plural	430								 of God 				
+28	0	28	2	Hebrew	מְרַחֶ֖פֶת	מְרַחֶ֖פֶת	mə·ra·ḥe·p̄eṯ	V-Piel-Prtcpl-fs	Verb - Piel - Participle - feminine singular	7363								 was hovering 				
+29	0	29	2	Hebrew	עַל־	עַל־	‘al-	Prep	Preposition	5921								 over 				
+30	0	30	2	Hebrew	פְּנֵ֥י	פְּנֵ֥י	pə·nê	N-cpc	Noun - common plural construct	6440								 the surface 				
+31	0	31	2	Hebrew	הַמָּֽיִם׃	הַמָּֽיִם׃	ham·mā·yim	Art | N-mp	Article | Noun - masculine plural	4325								 of the waters 	.			
+32	0	32	2	Hebrew																		
+33	0	33	2	Hebrew																		
+34	0	34	2	Hebrew																		
+35	0	35	2	Hebrew																		
+36	0	36	2	Hebrew																		
+37	0	37	2	Hebrew																		
+38	0	38	2	Hebrew																		
+39	0	39	2	Hebrew																		
+40	0	40	2	Hebrew																		
+41	0	41	2	Hebrew																		
+43	0	42	3	Hebrew	אֱלֹהִ֖ים	אֱלֹהִ֖ים	’ĕ·lō·hîm	N-mp	Noun - masculine plural	430		Genesis 1:3	<p class=|subhdg|>The First Day		<p class=|tab1stline|>			 And God 				
+42	0	43	3	Hebrew	וַיֹּ֥אמֶר	וַיֹּ֥אמֶר	way·yō·mer	Conj-w | V-Qal-ConsecImperf-3ms	Conjunctive waw | Verb - Qal - Consecutive imperfect - third person masculine singular	559								 said 	,			
+44	0	44	3	Hebrew	יְהִ֣י	יְהִ֣י	yə·hî	V-Qal-Imperf.Jus-3ms	Verb - Qal - Imperfect Jussive - third person masculine singular	1961							“	 Let there be 				
+45	0	45	3	Hebrew	א֑וֹר	א֑וֹר	’ō·wr	N-cs	Noun - common singular	216								 light 	,	” 	Cited in 2 Corinthians 4:6	
+46	0	46	3	Hebrew	וַֽיְהִי־	וַֽיְהִי־	way·hî-	Conj-w | V-Qal-ConsecImperf-3ms	Conjunctive waw | Verb - Qal - Consecutive imperfect - third person masculine singular	1961								 and there was 				
+47	0	47	3	Hebrew	אֽוֹר׃	אֽוֹר׃	’ō·wr	N-cs	Noun - common singular	216								 light 	.			
+48	0	48	3	Hebrew																		
+49	0	49	3	Hebrew																		
+50	0	50	3	Hebrew																		
+51	0	51	3	Hebrew																		
+52	0	52	3	Hebrew																		
+53	0	53	3	Hebrew																		
+54	0	54	3	Hebrew																		
+55	0	55	3	Hebrew																		
+56	0	56	3	Hebrew																		
+57	0	57	3	Hebrew																		
+999999	78168	615114	26046	Greek	Ἐν	Ἐν	En	Prep	Preposition		1722	John 1:1	<p class=|hdg|>The Beginning	<br /><span class=|cross|>(<a href =|../genesis/1.htm|>Genesis 1:1–2</a>; <a href =|../hebrews/11.htm|>Hebrews 11:1–3</a>)</span>	<p class=|reg|>			 In 				
+999999	78169	615115	26046	Greek	ἀρχῇ	ἀρχῇ	archē	N-DFS	Noun - Dative Feminine Singular		746							 [the] beginning 				
+999999	78170	615116	26046	Greek	ἦν	ἦν	ēn	V-IIA-3S	Verb - Imperfect Indicative Active - 3rd Person Singular		1510							 was 				
+999999	78171	615117	26046	Greek	ὁ	ὁ	ho	Art-NMS	Article - Nominative Masculine Singular		3588							 the 				
+999999	78172	615118	26046	Greek	Λόγος	Λόγος	Logos	N-NMS	Noun - Nominative Masculine Singular		3056							 Word 	,			
+999999	78173	615119	26046	Greek	καὶ	καὶ	kai	Conj	Conjunction		2532							 and 				
+999999	78174	615120	26046	Greek	ὁ	ὁ	ho	Art-NMS	Article - Nominative Masculine Singular		3588							 the 				
+999999	78175	615121	26046	Greek	Λόγος	Λόγος	Logos	N-NMS	Noun - Nominative Masculine Singular		3056							 Word 				
+999999	78176	615122	26046	Greek	ἦν	ἦν	ēn	V-IIA-3S	Verb - Imperfect Indicative Active - 3rd Person Singular		1510							 was 				
+999999	78177	615123	26046	Greek	πρὸς	πρὸς	pros	Prep	Preposition		4314							 with 				
+999999	78178	615124	26046	Greek	τὸν	τὸν	ton	Art-AMS	Article - Accusative Masculine Singular		3588							 - 				
+999999	78179	615125	26046	Greek	Θεόν	Θεόν	Theon	N-AMS	Noun - Accusative Masculine Singular		2316							 God 	,			
+999999	78180	615126	26046	Greek	καὶ	καὶ	kai	Conj	Conjunction		2532							 and 				
+999999	78183	615127	26046	Greek	ὁ	ὁ	ho	Art-NMS	Article - Nominative Masculine Singular		3588							 the 				
+999999	78184	615128	26046	Greek	Λόγος	Λόγος	Logos	N-NMS	Noun - Nominative Masculine Singular		3056							 Word 				
+999999	78182	615129	26046	Greek	ἦν	ἦν	ēn	V-IIA-3S	Verb - Imperfect Indicative Active - 3rd Person Singular		1510							 was 				
+999999	78181	615130	26046	Greek	Θεὸς	Θεὸς	Theos	N-NMS	Noun - Nominative Masculine Singular		2316							 God 	.			
+999999	78185	615131	26046	Greek																		
+999999	78186	615132	26046	Greek																		
+999999	78187	615133	26046	Greek																		
+999999	78188	615134	26046	Greek																		
+999999	78189	615135	26046	Greek																		
+999999	78190	615136	26046	Greek																		
+999999	78191	615137	26046	Greek																		
+999999	78192	615138	26046	Greek																		
+999999	78193	615139	26046	Greek																		
+999999	78194	615140	26046	Greek																		
+999999	78195	615141	26047	Greek	Οὗτος	Οὗτος	Houtos	DPro-NMS	Demonstrative Pronoun - Nominative Masculine Singular		3778	John 1:2						 He 				
+999999	78196	615142	26047	Greek	ἦν	ἦν	ēn	V-IIA-3S	Verb - Imperfect Indicative Active - 3rd Person Singular		1510							 was 				
+999999	78199	615143	26047	Greek	πρὸς	πρὸς	pros	Prep	Preposition		4314							 with 				
+999999	78200	615144	26047	Greek	τὸν	τὸν	ton	Art-AMS	Article - Accusative Masculine Singular		3588							 - 				
+999999	78201	615145	26047	Greek	Θεόν	Θεόν	Theon	N-AMS	Noun - Accusative Masculine Singular		2316							 God 				
+999999	78197	615146	26047	Greek	ἐν	ἐν	en	Prep	Preposition		1722							 in 				
+999999	78198	615147	26047	Greek	ἀρχῇ	ἀρχῇ	archē	N-DFS	Noun - Dative Feminine Singular		746							 [the] beginning 	.			
+999999	78202	615148	26047	Greek																		
+999999	78203	615149	26047	Greek																		
+999999	78204	615150	26047	Greek																		
+999999	78205	615151	26047	Greek																		
+999999	78206	615152	26047	Greek																		
+999999	78207	615153	26047	Greek																		
+999999	78208	615154	26047	Greek																		
+999999	78209	615155	26047	Greek																		
+999999	78210	615156	26047	Greek																		
+999999	78211	615157	26047	Greek																		
+999999	78213	615158	26048	Greek	δι’	δι’	di’	Prep	Preposition		1223	John 1:3						 Through 				
+999999	78214	615159	26048	Greek	αὐτοῦ	αὐτοῦ	autou	PPro-GM3S	Personal / Possessive Pronoun - Genitive Masculine 3rd Person Singular		846							 Him 				
+999999	78212	615160	26048	Greek	πάντα	πάντα	panta	Adj-NNP	Adjective - Nominative Neuter Plural		3956							 all things 				
+999999	78215	615161	26048	Greek	ἐγένετο	ἐγένετο	egeneto	V-AIM-3S	Verb - Aorist Indicative Middle - 3rd Person Singular		1096							 were made 	,			
+999999	78216	615162	26048	Greek	καὶ	καὶ	kai	Conj	Conjunction		2532							 and 				
+999999	78217	615163	26048	Greek	χωρὶς	χωρὶς	chōris	Prep	Preposition		5565							 without 				
+999999	78218	615164	26048	Greek	αὐτοῦ	αὐτοῦ	autou	PPro-GM3S	Personal / Possessive Pronoun - Genitive Masculine 3rd Person Singular		846							 Him 				
+999999	78220	615165	26048	Greek	οὐδὲ	οὐδὲ	oude	Adv	Adverb		3761							 nothing 				
+999999	78221	615166	26048	Greek	ἕν	ἕν	hen	Adj-NNS	Adjective - Nominative Neuter Singular		1520							 . . . 				
+999999	78219	615167	26048	Greek	ἐγένετο	ἐγένετο	egeneto	V-AIM-3S	Verb - Aorist Indicative Middle - 3rd Person Singular		1096							 was made 				
+999999	78222	615168	26048	Greek	ὃ	ὃ	ho	RelPro-NNS	Personal / Relative Pronoun - Nominative Neuter Singular		3739							 that 				
+999999	78223	615169	26048	Greek	γέγονεν	γέγονεν	gegonen	V-RIA-3S	Verb - Perfect Indicative Active - 3rd Person Singular		1096							 has been made 	.			
+999999	78224	615170	26048	Greek																		
+999999	78225	615171	26048	Greek																		
+999999	78226	615172	26048	Greek																		
+999999	78227	615173	26048	Greek																		
+999999	78228	615174	26048	Greek																		
+999999	78229	615175	26048	Greek																		
+999999	78230	615176	26048	Greek																		
+999999	78231	615177	26048	Greek																		
+999999	78232	615178	26048	Greek																		
+999999	78233	615179	26048	Greek																		

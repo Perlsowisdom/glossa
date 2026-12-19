@@ -3,6 +3,7 @@ package bible
 import (
 	"context"
 	"regexp"
+	"strconv"
 	"strings"
 
 	"github.com/Perlsowisdom/glossa/internal/command"
@@ -11,7 +12,8 @@ import (
 
 // Reverse interlinear (docs/adr/0022, addendum for T108): for each Strong's-tagged word of an English Bible, the original
 // word or words behind it. The match is by Strong's number against the installed STEPBible TAHOT or TAGNT verse at the
-// same reference: the nth use of a number in the English verse goes with the nth use in the original. Where no original
+// same reference: the nth use of a number in the English verse goes with the nth use in the original. A Bible whose words
+// carry the original word they translate (the Berean Standard Bible, T115a) is not guessed at: its alignment is used. Where no original
 // text is installed, or nothing in it matches, an installed Strong's dictionary gives the lemma, transliteration and gloss,
 // and failing that only the number is returned.
 
@@ -212,7 +214,20 @@ func (c cmds) reverse(ctx context.Context, _ *command.Env, p ReverseParams) (Rev
 		verse map[verse.ID][]markupWord
 	}
 	srcs := map[int]*src{} // by testament: 0 Old, 1 New
+	// A verse whose words carry an alignment (the BSB's, docs/modules.md) needs no original text to be matched against.
+	aligned := map[verse.ID]bool{}
 	for _, v := range vs {
+		for _, w := range wordsOf(v.Markup) {
+			if w.attrs[BSBAttrOrder] != "" {
+				aligned[v.ID] = true
+				break
+			}
+		}
+	}
+	for _, v := range vs {
+		if aligned[v.ID] {
+			continue
+		}
 		eng := m.FromModule(ctx, v.ID, verse.English)
 		t := 0
 		if eng.Book() >= 40 {
@@ -224,6 +239,9 @@ func (c cmds) reverse(ctx context.Context, _ *command.Env, p ReverseParams) (Rev
 			if sm := srcs[t].mod; sm != nil {
 				lo, hi := verse.ID(-1), verse.ID(0)
 				for _, w := range vs {
+					if aligned[w.ID] {
+						continue
+					}
 					if e := m.FromModule(ctx, w.ID, verse.English); e.Book() < 40 == (t == 0) {
 						id := sm.ToModule(ctx, e, verse.English)
 						if lo < 0 || id < lo {
@@ -254,13 +272,19 @@ func (c cmds) reverse(ctx context.Context, _ *command.Env, p ReverseParams) (Rev
 		rv := ReverseVerse{ID: v.ID, Words: []ReverseWord{}}
 		english := wordsOf(v.Markup)
 		var matched [][]Original
-		if s := srcs[t]; s != nil && s.mod != nil {
+		if aligned[v.ID] {
+			rv.Original = m.ID
+		} else if s := srcs[t]; s != nil && s.mod != nil {
 			if ow, ok := s.verse[s.mod.ToModule(ctx, eng, verse.English)]; ok && len(ow) > 0 {
 				rv.Original = s.mod.ID
 				matched = matchOriginals(english, ow)
 			}
 		}
 		for i, e := range english {
+			if o, ok := alignedOriginal(e, dict); ok {
+				rv.Words = append(rv.Words, ReverseWord{Index: i, Originals: []Original{o}})
+				continue
+			}
 			nums := strongsIn(e.attrs["s"])
 			if len(nums) == 0 {
 				continue // a supplied word, or "and" folded into a Hebrew prefix: nothing to show
@@ -279,6 +303,25 @@ func (c cmds) reverse(ctx context.Context, _ *command.Env, p ReverseParams) (Rev
 		out.Verses = append(out.Verses, rv)
 	}
 	return out, nil
+}
+
+// alignedOriginal reads the original word an English word is aligned with (attributes o, ow, ot, om and s), for a module
+// like the Berean Standard Bible whose words carry one. The lemma and gloss come from an installed Strong's dictionary.
+func alignedOriginal(e markupWord, dict *dictCache) (Original, bool) {
+	n, err := strconv.Atoi(e.attrs[BSBAttrOrder])
+	if err != nil || n < 1 {
+		return Original{}, false
+	}
+	o := Original{Strong: normStrong(e.attrs["s"]), Text: e.attrs[BSBAttrWord], Translit: e.attrs[BSBAttrTranslit],
+		Morph: e.attrs[BSBAttrMorph], Order: n}
+	if o.Strong != "" {
+		d := dict.get(o.Strong)
+		o.Lemma, o.Gloss = d.Lemma, d.Gloss
+		if o.Translit == "" {
+			o.Translit = d.Translit
+		}
+	}
+	return o, true
 }
 
 // strongsIn lists the valid numbers in a word's s attribute.

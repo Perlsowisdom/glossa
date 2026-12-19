@@ -50,6 +50,13 @@ func addReferenceFiles(t *testing.T, f *fake) {
 				}
 				f.files["/sbl/"+name] = []byte(body)
 				continue
+			case d.id == "BSB":
+				data, err := os.ReadFile("../testdata/bsb_tables_sample.tsv")
+				if err != nil {
+					t.Fatal(err)
+				}
+				f.files["/berean/"+name] = data
+				continue
 			case d.id == "cross-references":
 				f.files["/ob/"+name] = zipOf(t, map[string]string{"cross_references.txt": "From Verse\tTo Verse\tVotes\nJohn.3.16\tRom.5.8\t10\n"})
 				continue
@@ -81,6 +88,26 @@ func TestInstallSBLGNT(t *testing.T) {
 	e.must("bible.read", map[string]any{"module": "sblgnt", "ref": "John 7:53-8:1"}, &read)
 	if len(read.Verses) != 2 || !strings.HasPrefix(read.Verses[0].Text, "⟦") || !strings.HasSuffix(read.Verses[1].Text, "⟧") {
 		t.Errorf("Pericope Adulterae: %+v", read.Verses)
+	}
+}
+
+func TestInstallBSB(t *testing.T) {
+	e := setup(t)
+	e.enable()
+	it := e.item("berean", "BSB")
+	if it.Licence.Type != "public_domain" || it.Licence.Origin != "file" || !strings.Contains(it.Rights, "dedicated to the public domain") ||
+		!strings.Contains(it.Licence.Attribution, "Berean Standard Bible") {
+		t.Fatalf("licence shown before the install: %+v / %s", it.Licence, it.Rights)
+	}
+	var res GetResult
+	e.must("bible.get", map[string]any{"source": "berean", "item": "BSB", "accept_licence": true}, &res)
+	if res.Module == nil || res.Module.Language != "en" || res.Module.Versification != "english" || res.Module.Licence.Type != "public_domain" {
+		t.Fatalf("module: %+v", res.Module)
+	}
+	var rev bible.ReverseResult
+	e.must("bible.reverse", map[string]any{"module": "bsb", "ref": "John 1:1"}, &rev)
+	if len(rev.Verses) != 1 || len(rev.Verses[0].Words) != 16 || rev.Verses[0].Words[1].Originals[0].Strong != "G746" {
+		t.Errorf("reverse interlinear: %+v", rev)
 	}
 }
 

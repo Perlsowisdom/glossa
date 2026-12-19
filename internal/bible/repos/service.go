@@ -45,6 +45,7 @@ type Service struct {
 	stepbible  string
 	openbible  string
 	sblgnt     string
+	berean     string
 	now        func() time.Time
 	mu         sync.Mutex // guards the state file, memo and progress
 	memo       map[string]memoEntry
@@ -83,12 +84,15 @@ func WithDataURLs(stepbible, openbible string) Option {
 // WithSBLGNTURL replaces the folder the SBLGNT book files are downloaded from.
 func WithSBLGNTURL(u string) Option { return func(s *Service) { s.sblgnt = u } }
 
+// WithBereanURL replaces the folder the Berean Standard Bible's translation tables are downloaded from.
+func WithBereanURL(u string) Option { return func(s *Service) { s.berean = u } }
+
 // New makes a Service caching catalogues in dir and installing into lib.
 func New(dir string, lib *bible.Library, opts ...Option) *Service {
 	s := &Service{dir: dir, lib: lib, http: &http.Client{Timeout: 10 * time.Minute},
 		masterURL: DefaultMasterList, crosswire: DefaultCrossWire, ebible: DefaultEBible,
 		helloao: DefaultHelloAO, delays: []time.Duration{2 * time.Second, 6 * time.Second, 18 * time.Second},
-		stepbible: DefaultSTEPBible, openbible: DefaultOpenBible, sblgnt: DefaultSBLGNT,
+		stepbible: DefaultSTEPBible, openbible: DefaultOpenBible, sblgnt: DefaultSBLGNT, berean: DefaultBerean,
 		now: time.Now, memo: map[string]memoEntry{}, progress: map[string]*Progress{}}
 	for _, o := range opts {
 		o(s)

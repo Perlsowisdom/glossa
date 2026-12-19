@@ -24,6 +24,8 @@ const (
 	DefaultOpenBible = "https://a.openbible.info/data"
 	// DefaultSBLGNT is the folder of the SBL Greek New Testament's book files in Faithlife's repository (CC BY 4.0).
 	DefaultSBLGNT = "https://raw.githubusercontent.com/Faithlife/SBLGNT/master/data/sblgnt/text"
+	// DefaultBerean is where the Berean Standard Bible's translation tables are (public domain since 30 April 2023).
+	DefaultBerean = "https://bereanbible.com"
 )
 
 // dataset is one built-in item: its files (relative to the source URL) and how to install them.
@@ -31,6 +33,7 @@ type dataset struct {
 	source, id, name, abbr, lang, kind string
 	about, rights, attribution         string
 	rightsHolder                       string // shown in the licence record, when the item has one
+	public                             bool   // public domain, not CC BY 4.0
 	files                              []string
 	size                               int64
 	install                            func(ctx context.Context, s *Service, o bible.InstallOptions, paths []string) (bible.Meta, []string, error)
@@ -107,7 +110,23 @@ var datasets = []dataset{
 		rights:      "OpenBible.info cross-references: \"licensed under a Creative Commons Attribution License\" (CC BY 4.0).",
 		attribution: "Cross-references from OpenBible.info, CC BY 4.0",
 		files:       []string{"cross-references.zip"}, size: 1983632, install: installOpenBible},
+	{source: "berean", id: "BSB", name: "Berean Standard Bible with original-language alignment", abbr: "BSB",
+		lang: "en", kind: "bible", public: true,
+		about: "The Berean Standard Bible (2023), with every English phrase tied to the Hebrew, Aramaic or Greek word it " +
+			"translates: the word, its place in the original verse, transliteration, parsing and Strong's number. " +
+			"It makes the reverse interlinear a true alignment instead of a match by Strong's number. About 85 MB to download.",
+		rights: bsbRights, attribution: bsbAttribution, files: []string{"bsb_tables.tsv"}, size: 85525369, install: installBSB},
 }
+
+// bsbRights quotes the terms at berean.bible/terms.htm (docs/sources/bsb-tables.md).
+const bsbRights = "Berean Bible terms (berean.bible/terms.htm): \"The Berean Bible and Majority Bible texts are officially " +
+	"dedicated to the public domain as of April 30, 2023. All uses are freely permitted.\" Clarification of 1 December 2026: " +
+	"\"All files offered for download via BereanBible.com ... are dedicated to the public domain. This includes (but is not " +
+	"limited to) audio files, outlines, study resources, texts, ebooks, and translation tables.\""
+
+// bsbAttribution is the credit the Berean terms ask for, though they do not require it.
+const bsbAttribution = "The Holy Bible, Berean Standard Bible, BSB is produced in cooperation with Bible Hub, Discovery Bible, " +
+	"OpenBible.com, and the Berean Bible Translation Committee. This text of God's Word has been dedicated to the public domain."
 
 // dataSources are the built-in dataset sources.
 func (s *Service) dataSources() []Source {
@@ -115,6 +134,7 @@ func (s *Service) dataSources() []Source {
 		{ID: "stepbible", Name: "STEPBible", Kind: KindData, URL: s.stepbible},
 		{ID: "openbible", Name: "OpenBible.info", Kind: KindData, URL: s.openbible},
 		{ID: "sblgnt", Name: "SBL Greek New Testament (Faithlife)", Kind: KindData, URL: s.sblgnt},
+		{ID: "berean", Name: "Berean Bible", Kind: KindData, URL: s.berean},
 	}
 }
 
@@ -126,6 +146,8 @@ func (s *Service) dataItems(src Source) []Item {
 		src.URL = s.openbible
 	case "sblgnt":
 		src.URL = s.sblgnt
+	case "berean":
+		src.URL = s.berean
 	}
 	var out []Item
 	for _, d := range datasets {
@@ -133,8 +155,13 @@ func (s *Service) dataItems(src Source) []Item {
 			continue
 		}
 		lic := must(licence.CreativeCommons, "CC-BY-4.0")
-		lic.Attribution = d.attribution
 		lic.URL = "https://creativecommons.org/licenses/by/4.0/"
+		if d.public {
+			lic = must(licence.PublicDomain, "")
+			lic.URL = "https://berean.bible/terms.htm"
+			lic.Origin = licence.FromFile
+		}
+		lic.Attribution = d.attribution
 		lic.RightsHolder = d.rightsHolder
 		it := Item{Source: src.ID, SourceName: src.Name, ID: d.id, Name: d.name, Abbreviation: d.abbr, Kind: d.kind,
 			Size: d.size, Licence: lic, LicenceClear: true, Rights: d.rights, About: d.about, Supported: true,
@@ -223,6 +250,16 @@ func installSTEPText(ctx context.Context, s *Service, o bible.InstallOptions, pa
 	defer done()
 	o.Versification = "english"
 	return s.lib.InstallSTEP(ctx, o, rs)
+}
+
+func installBSB(ctx context.Context, s *Service, o bible.InstallOptions, paths []string) (bible.Meta, []string, error) {
+	f, err := os.Open(paths[0])
+	if err != nil {
+		return bible.Meta{}, nil, err
+	}
+	defer f.Close()
+	o.Versification = "english"
+	return s.lib.InstallBSB(ctx, o, f)
 }
 
 func installSBLGNT(ctx context.Context, s *Service, o bible.InstallOptions, paths []string) (bible.Meta, []string, error) {

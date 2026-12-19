@@ -85,6 +85,7 @@ closed at the end of one row and opened again at the start of the next.
 | `<p/>` | A paragraph or poetry line starts here | — |
 | `<j>…</j>` | Words of Christ | yes |
 | `<w s="H7225 H853" m="…">…</w>` | Tagged word: Strong's numbers (`s`) and morphology code as given in the source (`m`) and, when the source gives one, an English gloss (`g`). STEPBible texts (version `step-2`) also carry `t` (transliteration), `l` (lemma or dictionary form) and, for a Hebrew word with prefixes or suffixes, `u` (the word split at each part with `/`) and `p` (each part's Strong's number, `/` joined; `g` is split at the same places). See ADR 0022 | yes |
+| `<w s="G1722" o="1" ow="Ἐν" ot="En" om="Prep">In</w>` | A word of the Berean Standard Bible with its alignment (version `bsb-1`, from the BSB translation tables): `s` is the Strong's number of the original word it translates (`H` or `G`; Aramaic is `H`), `o` its place in the original verse (from 1, among the original words the tables list for the verse, in the original's order, so it differs from the English order), `ow` the original word as written, `ot` its transliteration and `om` its parsing as the tables give it. Original words the BSB does not translate (the tables' "-" and ". . .") have no `<w>` but still take a place in the count. `bible.reverse` uses these as they are, and needs no Hebrew or Greek text installed | yes |
 | `<add>…</add>` | Words added by the translators | yes |
 | `<f>…</f>` | Footnote | no |
 | `<x>…</x>` | Cross-reference note | no |
@@ -279,7 +280,7 @@ hidden items; `include_duplicates` lists them too, each with `duplicate_of: {sou
 
 Besides the catalogues, Get Bibles lists a few openly licensed datasets by name (`internal/bible/repos/datasets.go`),
 once the catalogues are turned on. They download from their publishers' own sites when installed, are
-converted, and the downloads are deleted. Each records CC BY 4.0 with its attribution line, and the
+converted, and the downloads are deleted. Each records its licence (CC BY 4.0, or public domain for the BSB) with its attribution line, and the
 item's `rights` quotes the source's own licence words.
 
 | Item | Source files | Installed as |
@@ -287,6 +288,7 @@ item's `rights` quotes the source's own licence words.
 | STEPBible TAHOT | `TAHOT Gen-Deu`, `Jos-Est`, `Job-Sng`, `Isa-Mal` from `Translators Amalgamated OT+NT/` at `https://raw.githubusercontent.com/STEPBible/STEPBible-Data/master/` | Hebrew Bible in English numbering (psalm titles as verse 0); each word a `<w>` with its Strong's number (extended letter dropped), morphology, gloss, transliteration, lemma and, for a word with prefixes or suffixes, its parts. Installed with `version` `step-3`; a copy installed before that has no version and no `t`, `l`, `u` or `p`, or is `step-2` (see below) (the interface offers to reinstall it) |
 | STEPBible TAGNT | `TAGNT Mat-Jhn`, `Act-Rev` from the same folder | Greek New Testament: the words whose Editions column lists NA27 or NA28 (Nestle-Aland text, including the words it prints in double brackets), with the transliteration and lemma on each word. A word the SBL edition lacks has `e="N"`; a word only the SBL edition has is written as a `<y>` element in the markup and not in the verse text (so search, copy and highlights are unchanged). A `step-2` copy has neither (the interface offers to reinstall it) |
 | SBLGNT (Faithlife) | the 27 `data/sblgnt/text/<Book>.txt` files from `https://raw.githubusercontent.com/Faithlife/SBLGNT/master/` | Greek New Testament, SBL edition (Holmes 2010), plain text with the edition's own spelling and punctuation; the apparatus signs are left out, the brackets of the Pericope Adulterae stay. CC BY 4.0, "© Society of Biblical Literature and Logos Bible Software 2010" |
+| Berean Standard Bible with alignment (BSB) | `https://bereanbible.com/bsb_tables.tsv` (about 85 MB; the BSB translation tables, one row for each phrase) | English Bible in English numbering with headings, paragraphs, quotation marks and footnotes; each phrase a `<w>` with the alignment attributes above (`version` `bsb-1`). Public domain (dedicated 30 April 2023, "All uses are freely permitted"; the tables are named in the clarification), licence recorded as from the publisher's terms, with the credit line they appreciate. See `docs/sources/bsb-tables.md` |
 | STEPBible TBESG | `Lexicons/TBESG …` | Lexicon: lemma, transliteration, part of speech, gloss and the Abbott-Smith definition |
 | STEPBible TBESH | `Lexicons/TBESH …` | Lexicon of glosses only. The file's definitions are the Abridged BDB of Online Bible, whose notice asks for permission before use, so they are not installed |
 | OpenBible.info cross-references | `https://a.openbible.info/data/cross-references.zip` | Cross-reference set: references with at least one vote, the 25 best for each verse |
