@@ -25,11 +25,12 @@ func ebibleLicence(copyright string, redistributable bool) mapped {
 		m.Rights += "\nRedistributable: False"
 	}
 	if strings.Contains(strings.ToLower(copyright), "public domain") {
-		m.Licence, m.Clear = must(licence.PublicDomain, ""), true
+		m.Licence, m.Clear = must(licence.PublicDomain, "").WithAIWords(m.Rights), true
 		return m
 	}
 	m.Licence = restricted()
 	m.Licence.Attribution = copyright
+	m.Licence = m.Licence.WithAIWords(m.Rights)
 	return m
 }
 
@@ -42,9 +43,9 @@ func ccFromPage(page string) (licence.Licence, string, bool) {
 	case m == nil:
 		return licence.Licence{}, "", false
 	case m[5] != "":
-		return must(licence.PublicDomain, ""), "https://" + m[0], true
+		return must(licence.PublicDomain, "").WithAIWords(page), "https://" + m[0], true
 	case m[4] != "":
-		return must(licence.CreativeCommons, "CC0-1.0"), "https://" + m[0], true
+		return must(licence.CreativeCommons, "CC0-1.0").WithAIWords(page), "https://" + m[0], true
 	}
 	spdx := "CC-" + strings.ToUpper(m[2]) + "-" + m[3]
 	l, err := licence.Defaults(licence.CreativeCommons, spdx)
@@ -52,7 +53,7 @@ func ccFromPage(page string) (licence.Licence, string, bool) {
 		return licence.Licence{}, "", false
 	}
 	l.URL = "https://" + m[0]
-	return l, l.URL, true
+	return l.WithAIWords(page), l.URL, true
 }
 
 func firstNonEmpty(s ...string) string {

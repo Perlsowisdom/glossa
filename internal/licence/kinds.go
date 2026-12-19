@@ -64,6 +64,8 @@ const (
 	TagSameLicence = "same licence"
 	TagNoChanges   = "no changes"
 	TagNotForSale  = "not for sale"
+	TagAINone      = "AI never sent"
+	TagAILocal     = "AI on this computer only"
 )
 
 // KindInfo is a licence's kind with its words, as the API returns it (field licence_kind).
@@ -71,13 +73,20 @@ type KindInfo struct {
 	Kind     Kind     `json:"kind" enum:"free,open,read,personal" desc:"free: Free to use; open: Open, with credit; read: Free to read; personal: Personal copy"`
 	Name     string   `json:"name" desc:"The kind's name, such as Free to use"`
 	Sentence string   `json:"sentence" desc:"One sentence of what the kind lets you do"`
-	Tags     []string `json:"tags" desc:"The conditions that apply, such as credit, same licence, no changes, not for sale, quote limit 5 pages"`
+	Tags     []string `json:"tags" desc:"The conditions that apply, such as credit, same licence, no changes, not for sale, quote limit 5 pages, AI never sent"`
+
+	AI          AIUse  `json:"ai" enum:"allowed,local,none" desc:"The rule for sending the text to an AI model: allowed, local (only a model on this computer) or none"`
+	AILine      string `json:"ai_line" desc:"The AI rule in one line, such as AI: never sent"`
+	AIWords     string `json:"ai_words,omitempty" desc:"The words about AI in the rights text or terms, word for word"`
+	AIConfirmed string `json:"ai_confirmed,omitempty" desc:"The date the person confirmed permission from the rights holder"`
 }
 
 // Info returns the licence's kind, its words and its tags.
 func (l Licence) Info() KindInfo {
 	k := l.Kind()
-	return KindInfo{Kind: k, Name: k.Name(), Sentence: k.Sentence(), Tags: l.Tags()}
+	ai := l.AI()
+	return KindInfo{Kind: k, Name: k.Name(), Sentence: k.Sentence(), Tags: l.Tags(),
+		AI: ai, AILine: ai.Line(), AIWords: l.AIWords, AIConfirmed: l.AIConfirmed}
 }
 
 // personal is true for a licence that gives nothing beyond a personal copy: a purchase, a licence
@@ -133,6 +142,14 @@ func (l Licence) Tags() []string {
 	}
 	if (k == KindOpen || k == KindRead) && !l.Commercial {
 		add(TagNotForSale)
+	}
+	switch l.AI() {
+	case AINone:
+		add(TagAINone)
+	case AILocal:
+		if k != KindPersonal { // a personal copy is local by its kind
+			add(TagAILocal)
+		}
 	}
 	if l.Export != nil {
 		switch {

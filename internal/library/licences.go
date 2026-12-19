@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"strings"
+	"time"
 
 	"github.com/Perlsowisdom/glossa/internal/command"
 	"github.com/Perlsowisdom/glossa/internal/licence"
@@ -30,6 +31,8 @@ type SetLicenceParams struct {
 	Commercial   *bool          `json:"commercial_allowed,omitempty" desc:"True if commercial use is allowed"`
 	Share        *bool          `json:"share_allowed,omitempty" desc:"True if it may be shared"`
 	Store        *bool          `json:"store_allowed,omitempty" desc:"True if a copy may be kept"`
+	AIUse        string         `json:"ai_use,omitempty" enum:"allowed,local,none" desc:"May the text go to an AI model: allowed, local (only a model on this computer) or none. Alone, it changes only this rule"`
+	AIPermission bool           `json:"ai_permission,omitempty" desc:"With ai_use that sends more than the licence's rule now does: the person confirms they have permission from the rights holder. Recorded with the date. Not needed for their own work"`
 }
 
 type SetLicenceResult struct {
@@ -40,8 +43,12 @@ func setLicence(ctx context.Context, env *command.Env, p SetLicenceParams) (SetL
 	if (len(p.ItemIDs) > 0) == p.Pending {
 		return SetLicenceResult{}, command.Errorf("bad_params", "give either item_ids or pending")
 	}
-	if (p.Type != "") == p.UseSuggested {
-		return SetLicenceResult{}, command.Errorf("bad_params", "give either type or use_suggested")
+	aiOnly := p.Type == "" && !p.UseSuggested && p.AIUse != ""
+	if (p.Type != "") == p.UseSuggested && !aiOnly {
+		return SetLicenceResult{}, command.Errorf("bad_params", "give either type or use_suggested (or only ai_use)")
+	}
+	if p.AIUse != "" && !licence.AIUse(p.AIUse).Valid() {
+		return SetLicenceResult{}, command.Errorf("bad_params", "ai_use must be allowed, local or none")
 	}
 	var base licence.Licence
 	if p.Type != "" {
@@ -60,6 +67,10 @@ func setLicence(ctx context.Context, env *command.Env, p SetLicenceParams) (SetL
 		if err != nil {
 			return res, err
 		}
+		held, err := licencesOf(ctx, env.Store, batch)
+		if err != nil {
+			return res, err
+		}
 		rights := map[string]string{}
 		if p.UseSuggested {
 			if rights, err = rightsOf(ctx, env.Store, batch); err != nil {
@@ -69,10 +80,28 @@ func setLicence(ctx context.Context, env *command.Env, p SetLicenceParams) (SetL
 		err = env.Store.Write(ctx, "library.set_licence", func(tx *store.Tx) error {
 			for _, id := range batch {
 				l := base
-				if p.UseSuggested {
+				cur, have := held[id]
+				switch {
+				case p.UseSuggested:
 					l = suggest(rights[id])
+				case aiOnly:
+					l = cur
+					if !have {
+						l = licence.Default()
+					}
+				default: // another type keeps what the item's record says about AI
+					l.AIUse, l.AIWords, l.AIConfirmed = cur.AIUse, cur.AIWords, cur.AIConfirmed
 				}
-				if err := putLicence(tx, id, existing[id], p.apply(l)); err != nil {
+				if !aiOnly { // a change of the AI rule alone does not confirm the rest of the licence
+					l = p.apply(l)
+				}
+				if p.AIUse != "" {
+					var err error
+					if l, err = l.WithAI(licence.AIUse(p.AIUse), p.AIPermission, time.Now().Format("2006-01-02")); err != nil {
+						return command.Errorf("bad_params", "%v", err)
+					}
+				}
+				if err := putLicence(tx, id, existing[id], l); err != nil {
 					return err
 				}
 			}
@@ -156,6 +185,23 @@ func licenceIDs(ctx context.Context, s *store.Store, items []string) (map[string
 	return pairs(ctx, s, `SELECT item_id, id FROM licences WHERE item_id IN (%s)`, items)
 }
 
+// licencesOf reads the licences recorded for items, by item ID.
+func licencesOf(ctx context.Context, s *store.Store, items []string) (map[string]licence.Licence, error) {
+	out := map[string]licence.Licence{}
+	if len(items) == 0 {
+		return out, nil
+	}
+	marks, args := in(items)
+	rows, err := queryRows(ctx, s, `SELECT * FROM licences WHERE item_id IN (`+marks+`)`, args...)
+	if err != nil {
+		return nil, err
+	}
+	for _, r := range rows {
+		out[str(r["item_id"])] = licenceFromRow(r)
+	}
+	return out, nil
+}
+
 func rightsOf(ctx context.Context, s *store.Store, items []string) (map[string]string, error) {
 	return pairs(ctx, s, `SELECT item_id, value FROM item_facets WHERE facet = 'rights' AND item_id IN (%s)`, items)
 }
@@ -203,6 +249,7 @@ func putLicence(tx *store.Tx, itemID, licenceID string, l licence.Licence) error
 		"print_limit": limitJSON(l.Print), "export_limit": limitJSON(l.Export),
 		"commercial_allowed": boolInt(l.Commercial), "share_allowed": boolInt(l.Share),
 		"store_allowed": boolInt(l.Store), "confirmed_by_user": boolInt(l.Confirmed), "origin": origin(l),
+		"ai_use": nullable(string(l.AIUse)), "ai_words": nullable(l.AIWords), "ai_confirmed": nullable(l.AIConfirmed),
 		"updated_at": now()}
 	if licenceID != "" {
 		return tx.Update("licences", store.ByID(licenceID), row)
@@ -215,7 +262,8 @@ func licenceFromRow(r store.Row) licence.Licence {
 	l := licence.Licence{Type: licence.Type(str(r["type"])), SPDX: str(r["spdx_or_cc"]),
 		RightsHolder: str(r["rights_holder"]), URL: str(r["licence_url"]), Attribution: str(r["attribution_text"]),
 		Commercial: num(r["commercial_allowed"]) == 1, Share: num(r["share_allowed"]) == 1,
-		Store: num(r["store_allowed"]) == 1, Confirmed: num(r["confirmed_by_user"]) == 1, Origin: str(r["origin"])}
+		Store: num(r["store_allowed"]) == 1, Confirmed: num(r["confirmed_by_user"]) == 1, Origin: str(r["origin"]),
+		AIUse: licence.AIUse(str(r["ai_use"])), AIWords: str(r["ai_words"]), AIConfirmed: str(r["ai_confirmed"])}
 	for dst, col := range map[**licence.Limit]string{&l.Print: "print_limit", &l.Export: "export_limit"} {
 		if s := str(r[col]); s != "" {
 			var lim licence.Limit

@@ -10,6 +10,41 @@ export interface KindInfo {
   name: string;
   sentence: string;
   tags: string[];
+  ai?: AIUse;
+  ai_line?: string;
+  ai_words?: string;
+  ai_confirmed?: string;
+}
+
+export type AIUse = "allowed" | "local" | "none";
+
+// AI_CHOICES are the rules for sending a work's text to an AI model, most open first.
+export const AI_CHOICES: [AIUse, string][] = [
+  ["allowed", "May be sent (within the quoting limit)"],
+  ["local", "Only to a model on this computer"],
+  ["none", "Never sent"],
+];
+
+const AI_LINES: Record<AIUse, string> = { allowed: "AI: may be sent", local: "AI: only to a model on this computer", none: "AI: never sent" };
+
+// aiText is the AI rule in one line, with the quoted words when there are any. The core sends the line;
+// without one the rule is worked out from the kind, as the core does.
+export function aiText(info?: Partial<KindInfo> | null): string {
+  const rule = info?.ai ?? (info?.kind === "personal" ? "local" : "allowed");
+  const line = info?.ai_line || AI_LINES[rule];
+  return info?.ai_words ? `${line} \u2013 \u201c${info.ai_words}\u201d` : line;
+}
+
+// aiParams are the parameters that set only the AI rule. Sending more than the rule now holding needs the
+// person's confirmation of permission from the rights holder (their own work needs none).
+export function aiParams(use: AIUse, permission: boolean): Record<string, unknown> {
+  return permission ? { ai_use: use, ai_permission: true } : { ai_use: use };
+}
+
+// looser says whether use sends more than the rule now holding.
+export function looser(use: AIUse, now: AIUse): boolean {
+  const rank = (u: AIUse) => AI_CHOICES.findIndex(([k]) => k === u);
+  return rank(use) < rank(now);
 }
 
 export const CHOICES: [Choice, string, string][] = [

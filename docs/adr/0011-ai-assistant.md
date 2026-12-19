@@ -123,3 +123,23 @@ What a tool prints is never logged or put in an error; the account is shown on t
 
 **Consequences.** The tools still send what they read to their provider (the privacy note stays).
 Choosing a chip selects the tool as the provider exactly as before; models are still the tool's own.
+
+## Addendum: An AI rule in every licence (T117)
+
+Status: **Accepted** (Accepted 18 December 2026). The user asked: "is there any way to ensure that our ai integration doesn't violate the current licensing restrictions that someone puts in place?"
+
+The gate already refused works whose licence forbids keeping a copy, kept a personal copy's text on a local model, and cut text to the quoting limit. Some licences and terms speak to AI directly, so a licence now carries a rule of its own, `ai_use` (internal/licence/ai.go):
+
+- `allowed`: may go to any model, within the quoting limit;
+- `local`: only to a model on this computer;
+- `none`: never sent to a model.
+
+Empty means "from the kind" (ADR 0028): Free to use, Open with credit and Free to read are `allowed` (the quoting limit still applies); Personal copy is `local`, as before.
+
+**Reading the words.** Where Glossa reads a rights text (`licence.FromRights`, Bible files, SWORD `.conf`, catalogue and copyright pages), it looks at each sentence that mentions AI, machine learning, training, or text and data mining (TDM). Words that forbid or reserve it give `none`; words that plainly allow it ("send it to AI servers without requesting permission") give `allowed`; any other mention gives `local` until the person confirms. The sentences are kept in `ai_words`, word for word, and the details quote them.
+
+**The gate.** Every path that sends text to a model passes `Gate.Work`, `Gate.Book` or `Gate.File`, so each applies the rule: the assistant's chat and attachments, the MCP server, the local API and plugin text. A refusal names the work and says why. The rule only ever adds refusals. A stored `allowed` that sends more than the kind gives (a personal copy) does not hold unless the person confirmed permission, so words read from a file never loosen the gate; the old tests (`TestKindsLoosenNothing`) and a new one over every stored rule (`TestAIRuleLoosensNothing`) keep this.
+
+**The person's control.** The details show one line ("AI: may be sent", "AI: only to a model on this computer", "AI: never sent") with the quoted words. The person can always make the rule stricter. They can make it looser for their own work, or by confirming "I have permission from the rights holder"; the confirmation is recorded with its date in `ai_confirmed`.
+
+**What the model is told.** The instructions say that quoted text is under the licences of the works and must not be reproduced beyond what was sent.

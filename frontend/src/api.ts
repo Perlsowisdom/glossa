@@ -187,6 +187,10 @@ export interface LicenceKind {
   name: string;
   sentence: string;
   tags: string[];
+  ai?: "allowed" | "local" | "none"; // the rule for sending the text to an AI model
+  ai_line?: string; // "AI: may be sent", "AI: only to a model on this computer" or "AI: never sent"
+  ai_words?: string; // the words about AI in the rights text, word for word
+  ai_confirmed?: string; // the date the person confirmed permission from the rights holder
 }
 
 export interface Licence {
@@ -200,6 +204,9 @@ export interface Licence {
   store_allowed?: boolean;
   confirmed_by_user?: boolean;
   origin?: string;
+  ai_use?: "allowed" | "local" | "none";
+  ai_words?: string;
+  ai_confirmed?: string;
   print_limit?: { pages?: number; percent?: number } | null;
   export_limit?: { pages?: number; percent?: number } | null;
 }

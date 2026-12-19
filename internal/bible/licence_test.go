@@ -73,3 +73,31 @@ func TestInstallTakesTheFilesOwnLicence(t *testing.T) {
 		t.Errorf("unknown module: %v", err)
 	}
 }
+
+func TestAIRuleOfAModule(t *testing.T) {
+	e := setup(t)
+	// Words in the file's own rights are read, and kept.
+	var res InstallResult
+	e.must("bible.install", map[string]any{"path": e.file("ai.usfm", "\\id MAL test\n\\rem Licensed under CC BY 4.0. Not to be used for training AI models.\n"+
+		usfmMal[strings.Index(usfmMal, "\n")+1:]), "id": "ai0", "name": "AI0"}, &res)
+	if l := res.Module.Licence; l.AI() != licence.AINone || !strings.Contains(l.AIWords, "training AI") {
+		t.Fatalf("%+v", l)
+	}
+	e.must("bible.install", map[string]any{"path": e.file("ai2.usfm", usfmMal), "id": "ai", "name": "AI", "licence_type": "personal_purchase"}, nil)
+	var m Meta
+	if err := e.run("bible.set_licence", map[string]any{"module": "ai", "ai_use": "allowed"}, &m); code(err) != "bad_params" {
+		t.Fatalf("loosened without permission: %v", err)
+	}
+	e.must("bible.set_licence", map[string]any{"module": "ai", "ai_use": "none"}, &m)
+	if m.Licence.AI() != licence.AINone {
+		t.Fatalf("%+v", m.Licence)
+	}
+	e.must("bible.set_licence", map[string]any{"module": "ai", "type": "own_work"}, &m)
+	if m.Licence.AI() != licence.AINone || m.Licence.Type != licence.OwnWork {
+		t.Fatalf("a new type dropped the rule: %+v", m.Licence)
+	}
+	e.must("bible.set_licence", map[string]any{"module": "ai", "ai_use": "allowed"}, &m) // own work
+	if m.Licence.AI() != licence.AIAllowed || m.Licence.AIConfirmed == "" {
+		t.Fatalf("%+v", m.Licence)
+	}
+}

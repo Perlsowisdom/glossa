@@ -45,6 +45,9 @@ type Licence struct {
 	Share        bool   `json:"share_allowed" desc:"True if it may be shared"`   // may a copy of the file be given to others
 	Store        bool   `json:"store_allowed" desc:"True if a copy may be kept"` // may the file be kept in the library
 	Confirmed    bool   `json:"confirmed_by_user" desc:"True if the person confirmed the licence"`
+	AIUse        AIUse  `json:"ai_use,omitempty" enum:"allowed,local,none" desc:"May the text go to an AI model: allowed, local (only a model on this computer) or none. Empty means from the kind"`
+	AIWords      string `json:"ai_words,omitempty" desc:"The words about AI that the rights text or terms contain, word for word"`
+	AIConfirmed  string `json:"ai_confirmed,omitempty" desc:"The date the person confirmed they have permission from the rights holder to send more than the kind gives"`
 	Origin       string `json:"origin,omitempty" desc:"Where the licence came from: FromFile, ByDefault or ByUser"` // FromFile, ByDefault or ByUser
 }
 

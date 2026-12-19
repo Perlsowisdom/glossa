@@ -51,7 +51,7 @@ func FromRights(rights string) (l Licence, ok bool) {
 		return Licence{}, false
 	}
 	l.Origin = FromFile
-	return l, true
+	return l.WithAIWords(rights), true
 }
 
 // Default is the licence of an item that states none: a personal copy with the usual limits.
@@ -66,7 +66,7 @@ func Detect(rights string) Licence {
 	if l, ok := FromRights(rights); ok {
 		return l
 	}
-	return Default()
+	return Default().WithAIWords(rights)
 }
 
 // ccID builds an SPDX ID such as CC-BY-SA-4.0 or CC0-1.0.

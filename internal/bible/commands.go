@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"time"
 
 	"github.com/Perlsowisdom/glossa/internal/command"
 	"github.com/Perlsowisdom/glossa/internal/licence"
@@ -130,12 +131,14 @@ func (c cmds) install(ctx context.Context, _ *command.Env, p InstallParams) (Ins
 }
 
 type LicenceParams struct {
-	Type         string `json:"type" required:"true" enum:"public_domain,creative_commons,open_other,personal_purchase,own_work,unknown" desc:"The kind of licence, such as public_domain"`
+	Type         string `json:"type" enum:"public_domain,creative_commons,open_other,personal_purchase,own_work,unknown" desc:"The kind of licence, such as public_domain. Leave out, with ai_use, to change only the AI rule"`
 	SPDX         string `json:"spdx,omitempty" desc:"SPDX or Creative Commons ID, e.g. CC-BY-SA-4.0"`
 	RightsHolder string `json:"rights_holder,omitempty" desc:"Who holds the rights"`
 	URL          string `json:"licence_url,omitempty" desc:"Where the licence terms are"`
 	Attribution  string `json:"attribution,omitempty" desc:"Credit line to show with copies"`
 	Share        *bool  `json:"share_allowed,omitempty" desc:"Override whether copies may be given to others"`
+	AIUse        string `json:"ai_use,omitempty" enum:"allowed,local,none" desc:"May the text go to an AI model: allowed, local (only a model on this computer) or none"`
+	AIPermission bool   `json:"ai_permission,omitempty" desc:"With ai_use that sends more than the rule now does: the person confirms they have permission from the rights holder. Recorded with the date. Not needed for their own work"`
 }
 
 type SetLicenceParams struct {
@@ -160,9 +163,27 @@ func (c cmds) setLicence(ctx context.Context, _ *command.Env, p SetLicenceParams
 	if _, err := c.module(p.Module); err != nil {
 		return Meta{}, err
 	}
-	l, err := userLicence(p.LicenceParams)
+	cur, err := c.module(p.Module)
 	if err != nil {
 		return Meta{}, err
+	}
+	var l licence.Licence
+	switch {
+	case p.Type == "" && p.AIUse == "":
+		return Meta{}, command.Errorf("bad_params", "give a type, or ai_use")
+	case p.Type == "":
+		l = cur.Licence // only the AI rule changes
+	default:
+		if l, err = userLicence(p.LicenceParams); err != nil {
+			return Meta{}, err
+		}
+		l.AIUse, l.AIWords, l.AIConfirmed = cur.Licence.AIUse, cur.Licence.AIWords, cur.Licence.AIConfirmed
+	}
+	if p.AIUse != "" {
+		var aerr error
+		if l, aerr = l.WithAI(licence.AIUse(p.AIUse), p.AIPermission, time.Now().Format("2006-01-02")); aerr != nil {
+			return Meta{}, command.Errorf("bad_params", "%v", aerr)
+		}
 	}
 	m, err := c.l.SetLicence(ctx, p.Module, l)
 	if err != nil {

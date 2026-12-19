@@ -4,8 +4,8 @@
 
 import { Licence } from "./api";
 import { segmented, segmentedValue, setSegmented } from "./controls";
-import { button, field, h } from "./dom";
-import { CHOICES, Choice, KindInfo, kindOf, licenceParams, originText, plainName } from "./licencewords";
+import { button, field, h, select } from "./dom";
+import { AI_CHOICES, AIUse, CHOICES, Choice, KindInfo, aiParams, aiText, kindOf, licenceParams, looser, originText, plainName } from "./licencewords";
 
 export { originText, plainName } from "./licencewords";
 
@@ -64,12 +64,33 @@ export function licenceChooser(legend: string, limits = true): LicenceChooser {
   };
 }
 
+// aiLine shows the AI rule in one line, with the quoted words.
+export function aiLine(kind?: Partial<KindInfo> | null): HTMLElement {
+  return h("span", { class: "ai-line" }, aiText(kind));
+}
+
+// aiEditor lets the person change the AI rule alone. A stricter rule is saved at once; a looser one needs the
+// confirmation "I have permission from the rights holder" (not asked for a work of their own), recorded with the date.
+export function aiEditor(kind: Partial<KindInfo> | null | undefined, ownWork: boolean, save: (params: Record<string, unknown>) => void): HTMLElement {
+  const now: AIUse = kind?.ai ?? (kind?.kind === "personal" ? "local" : "allowed");
+  const pick = select(AI_CHOICES.map(([v, label]) => [v, label] as [string, string]), now, { "aria-label": "AI rule" });
+  const sure = h("input", { type: "checkbox" });
+  const ask = h("label", { class: "check", hidden: true }, sure, " I have permission from the rights holder");
+  const sync = () => { ask.hidden = ownWork || !looser(pick.value as AIUse, now); };
+  pick.addEventListener("change", sync);
+  return h("div", { class: "ai-edit" }, field("AI: may the text be sent to a model?", pick), ask,
+    button("Save AI rule", () => {
+      if (pick.value === now) return;
+      save(aiParams(pick.value as AIUse, sure.checked));
+    }));
+}
+
 // licenceLine shows "Licence: Free to read · credit · no changes · no licence stated in the book · change". change opens
 // the caller's editor.
 export function licenceLine(l: Partial<Licence> | null | undefined, what: string, change: () => void, kind?: Partial<KindInfo> | null): HTMLElement {
   const from = originText(l?.origin, what);
   return h("span", { class: "licence-line" }, "Licence: ", h("strong", {}, plainName(l, kind)), kind?.tags?.length ? ` · ${kind.tags.join(" · ")}` : "",
-    l?.spdx ? ` (${l.spdx})` : "", from ? h("small", { class: "hint" }, ` · ${from}`) : null, " · ",
+    l?.spdx ? ` (${l.spdx})` : "", " · ", aiLine(kind), from ? h("small", { class: "hint" }, ` · ${from}`) : null, " · ",
     button("change", change, { class: "link", "aria-label": `Change the licence of this ${what}` }));
 }
 
