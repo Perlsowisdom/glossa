@@ -1,7 +1,9 @@
 # 0025: Plugins can read a book's file
 
-Status: Proposed (T94, follow-up from T85c: sending a book to Google Drive, BookFusion or a WebDAV server needs the book's file, and no plugin API gives it).
-Builds on ADR 0017 (plugins, declared permissions), ADR 0023 (uploads by handle) and ADR 0009 (privacy). Not accepted until the user accepts it.
+Status: Accepted 18 December 2026 (the user: "I think you can accept any outstanding ADRs"). (T94, follow-up from T85c: sending a book to Google Drive, BookFusion or a WebDAV server needs the book's file, and no plugin API gives it).
+Builds on ADR 0017 (plugins, declared permissions), ADR 0023 (uploads by handle) and ADR 0009 (privacy).
+
+**Read with the T95 addendum below:** a personal copy may now go, but only after Glossa asks and only if its licence allows keeping a copy and sets no export limit. Where the rules below say a personal copy never goes, the addendum wins.
 
 ## Context
 
@@ -47,7 +49,7 @@ With no licence check wired in (nothing gives the manager one), there is no file
 
 ## Addendum: Personal copies with confirmation (T95)
 
-Status: Proposed. Decided by the user on 14 December 2026 ("Yes, with confirmation"); not accepted until the user accepts it. This replaces the rule above that a personal copy never goes,
+Status: Accepted 18 December 2026 (the user: "I think you can accept any outstanding ADRs"). Decided by the user on 14 December 2026 ("Yes, with confirmation"). This replaces the rule above that a personal copy never goes,
 and the last consequence above (no way to send a purchased book to the person's own cloud). Nothing else in this ADR changes.
 
 **The rule.**

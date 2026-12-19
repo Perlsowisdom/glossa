@@ -99,7 +99,7 @@ the whole reply), `assistant.cancel`, `assistant.conversation`, `assistant.save`
 
 ## Addendum: Subscription sign-in through the tools (T96)
 
-Status: **Proposed**. The Model page gains a "Your subscriptions" row (Claude, through Claude Code;
+Status: **Accepted** (Accepted 18 December 2026 (the user: "I think you can accept any outstanding ADRs")). The Model page gains a "Your subscriptions" row (Claude, through Claude Code;
 ChatGPT, through Codex) with the account, **Sign in** and **Sign out**.
 
 **The rule.** Anthropic does not allow a third-party app to offer claude.ai login unless approved. So

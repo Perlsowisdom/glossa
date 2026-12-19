@@ -1,6 +1,6 @@
 # 0024: Plugin sign-in with OAuth
 
-Status: Proposed (T85g1; the user chose Google Drive through its API with only the `drive.file` scope, each person bringing their own Google client,
+Status: Accepted 18 December 2026 (the user: "I think you can accept any outstanding ADRs"). (T85g1; the user chose Google Drive through its API with only the `drive.file` scope, each person bringing their own Google client,
 on 14 December 2026; see `docs/sources/online-book-hosting.md`, section 2). Builds on ADR 0017 (plugins, declared permissions, secrets, hosts),
 ADR 0009 (privacy) and ADR 0023 (uploads). Not accepted until the user accepts it.
 

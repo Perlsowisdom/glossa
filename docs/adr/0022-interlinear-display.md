@@ -91,7 +91,7 @@ transliteration and lemma lines (`Meta.Interlinear` is `ready` for both).
 
 ## Addendum, 15 December 2026 (T108): reverse interlinear
 
-Status: **Proposed** (this addendum only; the ADR's own status is unchanged). The user, after trying the original-spine interlinear, asked
+Status: **Accepted** (this addendum; Accepted 18 December 2026 (the user: "I think you can accept any outstanding ADRs")). The user, after trying the original-spine interlinear, asked
 for it to be closer to the reverse interlinear of other Bible software: read your own English Bible, with the original words under each
 English word. Only the feature (what a reverse interlinear is) was taken from the public help of such software; none of its data, files or
 formats is used (ADR 0007).

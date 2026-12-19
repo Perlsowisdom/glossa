@@ -1,6 +1,6 @@
 # 0026: The library in its own window
 
-Status: Proposed (T99, from the user's bug list of 14 December: "Library should pop-out into a new window").
+Status: Accepted 18 December 2026 (the user: "I think you can accept any outstanding ADRs"). (T99, from the user's bug list of 14 December: "Library should pop-out into a new window").
 Builds on ADR 0008 (memory budget) and ADR 0019 (local API). Not accepted until the user accepts it.
 
 ## Context

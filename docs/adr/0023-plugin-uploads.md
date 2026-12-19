@@ -1,6 +1,6 @@
 # 0023: A plugin can upload a file it holds a handle to, to the hosts it declared
 
-Status: Proposed (T85c; the user chose a Google Drive plugin with the `drive.file` permission on 13 December 2026, plan step 6 of
+Status: Accepted 18 December 2026 (the user: "I think you can accept any outstanding ADRs"). (T85c; the user chose a Google Drive plugin with the `drive.file` permission on 13 December 2026, plan step 6 of
 `docs/sources/online-book-hosting.md`). Builds on ADR 0017 (plugins, declared permissions) and ADR 0009 (privacy). Not accepted until the user accepts it.
 
 ## Context
