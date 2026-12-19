@@ -90,6 +90,9 @@ func TestConvert(t *testing.T) {
 		{"Gen 31:55", "Gen 32:1"},
 		{"Hos 1:10", "Hos 2:1"},
 		{"Hos 2:1", "Hos 2:3"},
+		{"Hos 11:12", "Hos 12:1"},
+		{"Hos 13:16", "Hos 14:1"},
+		{"Hos 14:9", "Hos 14:10"},
 		{"Nah 1:15", "Nah 2:1"},
 		{"Rom 8:28", "Rom 8:28"},
 	}

@@ -85,12 +85,14 @@ func TestAIRuleOfAModule(t *testing.T) {
 	}
 	e.must("bible.install", map[string]any{"path": e.file("ai2.usfm", usfmMal), "id": "ai", "name": "AI", "licence_type": "personal_purchase"}, nil)
 	var m Meta
-	if err := e.run("bible.set_licence", map[string]any{"module": "ai", "ai_use": "allowed"}, &m); code(err) != "bad_params" {
-		t.Fatalf("loosened without permission: %v", err)
-	}
+	// A personal-copy Bible's quotes already go online, so "may be sent" asks for nothing.
+	e.must("bible.set_licence", map[string]any{"module": "ai", "ai_use": "allowed"}, &m)
 	e.must("bible.set_licence", map[string]any{"module": "ai", "ai_use": "none"}, &m)
 	if m.Licence.AI() != licence.AINone {
 		t.Fatalf("%+v", m.Licence)
+	}
+	if err := e.run("bible.set_licence", map[string]any{"module": "ai", "ai_use": "allowed"}, &m); code(err) != "bad_params" {
+		t.Fatalf("loosened a stated rule without permission: %v", err)
 	}
 	e.must("bible.set_licence", map[string]any{"module": "ai", "type": "own_work"}, &m)
 	if m.Licence.AI() != licence.AINone || m.Licence.Type != licence.OwnWork {
