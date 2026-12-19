@@ -33,23 +33,24 @@ const (
 
 // Service holds the catalogue cache and installs into a Library.
 type Service struct {
-	dir        string
-	lib        *bible.Library
-	http       *http.Client
-	masterURL  string
-	crosswire  string
-	ebible     string
-	helloao    string
-	delays     []time.Duration // waits before each retry of a Free Use Bible API request
-	apiMu      sync.Mutex      // one Free Use Bible API download at a time
-	stepbible  string
-	openbible  string
-	sblgnt     string
-	now        func() time.Time
-	mu         sync.Mutex // guards the state file, memo and progress
-	memo       map[string]memoEntry
-	progress   map[string]*Progress
-	stateCache *state
+	dir                       string
+	lib                       *bible.Library
+	http                      *http.Client
+	masterURL                 string
+	crosswire                 string
+	ebible                    string
+	helloao                   string
+	delays                    []time.Duration // waits before each retry of a Free Use Bible API request
+	apiMu                     sync.Mutex      // one Free Use Bible API download at a time
+	stepbible                 string
+	openbible                 string
+	sblgnt                    string
+	maculaGreek, maculaHebrew string
+	now                       func() time.Time
+	mu                        sync.Mutex // guards the state file, memo and progress
+	memo                      map[string]memoEntry
+	progress                  map[string]*Progress
+	stateCache                *state
 }
 
 type memoEntry struct {
@@ -83,12 +84,17 @@ func WithDataURLs(stepbible, openbible string) Option {
 // WithSBLGNTURL replaces the folder the SBLGNT book files are downloaded from.
 func WithSBLGNTURL(u string) Option { return func(s *Service) { s.sblgnt = u } }
 
+// WithMaculaURLs replaces the folders the MACULA Greek and MACULA Hebrew tables are downloaded from.
+func WithMaculaURLs(greek, hebrew string) Option {
+	return func(s *Service) { s.maculaGreek, s.maculaHebrew = greek, hebrew }
+}
+
 // New makes a Service caching catalogues in dir and installing into lib.
 func New(dir string, lib *bible.Library, opts ...Option) *Service {
 	s := &Service{dir: dir, lib: lib, http: &http.Client{Timeout: 10 * time.Minute},
 		masterURL: DefaultMasterList, crosswire: DefaultCrossWire, ebible: DefaultEBible,
 		helloao: DefaultHelloAO, delays: []time.Duration{2 * time.Second, 6 * time.Second, 18 * time.Second},
-		stepbible: DefaultSTEPBible, openbible: DefaultOpenBible, sblgnt: DefaultSBLGNT,
+		stepbible: DefaultSTEPBible, openbible: DefaultOpenBible, sblgnt: DefaultSBLGNT, maculaGreek: DefaultMaculaGreek, maculaHebrew: DefaultMaculaHebrew,
 		now: time.Now, memo: map[string]memoEntry{}, progress: map[string]*Progress{}}
 	for _, o := range opts {
 		o(s)

@@ -24,6 +24,12 @@ const (
 	DefaultOpenBible = "https://a.openbible.info/data"
 	// DefaultSBLGNT is the folder of the SBL Greek New Testament's book files in Faithlife's repository (CC BY 4.0).
 	DefaultSBLGNT = "https://raw.githubusercontent.com/Faithlife/SBLGNT/master/data/sblgnt/text"
+	// DefaultMaculaGreek and DefaultMaculaHebrew are Clear Bible's MACULA repositories at a fixed commit (not the moving
+	// main branch). The Hebrew table is a Git LFS file, so it comes from the media host, which serves the file itself.
+	DefaultMaculaGreek  = "https://raw.githubusercontent.com/Clear-Bible/macula-greek/" + maculaGreekCommit
+	DefaultMaculaHebrew = "https://media.githubusercontent.com/media/Clear-Bible/macula-hebrew/" + maculaHebrewCommit
+	maculaGreekCommit   = "8423afe47b9e8f24b7772e808af45c7159a6fe7e" // tag 24.06.17 and later work on main
+	maculaHebrewCommit  = "47db250bd55d0d8577f2a94fba114ef16c35b23c" // tag 26.04.13 and later work on main
 )
 
 // dataset is one built-in item: its files (relative to the source URL) and how to install them.
@@ -47,6 +53,36 @@ const stepRights = "STEPBible Data (STEPBible.github.io/STEPBible-Data): \"Data 
 	"application; Attribute the data to Tyndale House and STEPBible.org, and include a link to " +
 	"STEPBible.github.io/STEPBible-Data as the source of this data. Please do not post copies of this data file elsewhere, " +
 	"so that this remains the single up-to-date source.\""
+
+func maculaAboutGreek(text string) string {
+	return "The Greek of " + text + ", every word with its Strong's number, morphology, lemma and an English gloss (the Berean " +
+		"Interlinear's, public domain). Left out, because they are \"used with permission\" and not CC BY: the United Bible " +
+		"Societies' semantic domains and Louw-Nida numbers. Also left out: the Mandarin glosses and the syntax trees. " +
+		"There is no transliteration line."
+}
+
+// The licence words of the MACULA repositories (their LICENSE.md, at the commits above).
+const (
+	maculaGreekRights = "MACULA Greek Linguistic Datasets (github.com/Clear-Bible/macula-greek): \"© 2022-2024 by Biblica, Inc is licensed " +
+		"under CC BY 4.0\". Attribution: \"MACULA Greek Linguistic Datasets, available at https://github.com/Clear-Bible/macula-greek/\". " +
+		"Parts from other sources: the Nestle 1904 text and morphology (biblicalhumanities.org, CC0); the SBLGNT (Logos Bible Software, " +
+		"CC BY 4.0); \"The Berean Interlinear Bible (@gloss). The Berean Bible and Majority Bible texts are officially placed into the " +
+		"public domain as of April 30, 2023\"; \"Cherith Glosses for the Greek New Testament, by Andi Wu, Copyright (C) 2023 by Cherith " +
+		"Analytics, licensed under a Creative Commons Attribution 4.0 International License\". Not installed: \"Word sense data from " +
+		"the United Bible Societies MARBLE project (@ln, @domain). Used with permission.\""
+	maculaGreekAttribution = "MACULA Greek Linguistic Datasets, available at https://github.com/Clear-Bible/macula-greek/. " +
+		"© Biblica, Inc, CC BY 4.0. Glosses: Berean Interlinear Bible (public domain) and Cherith Analytics (Andi Wu), CC BY 4.0"
+	maculaHebrewRights = "MACULA Hebrew Linguistic Datasets (github.com/Clear-Bible/macula-hebrew): \"© 2022-2024 by Biblica, Inc is licensed " +
+		"under CC BY 4.0\". Attribution: \"MACULA Hebrew Linguistic Datasets, available at https://github.com/Clear-Bible/macula-hebrew/\". " +
+		"Parts from other sources: the Westminster Leningrad Codex text, \"released into the public domain by the Groves Center\" " +
+		"(tanach.us: \"All biblical Hebrew text, in any format, may be viewed or copied without restriction\"); the Open Scriptures Hebrew " +
+		"Bible morphology and the Groves Center's Westminster syntax, each CC BY 4.0; \"Cherith Glosses for the Hebrew Old Testament, by " +
+		"Andi Wu, Copyright (C) 2022 by Cherith Analytics, is licensed under a Creative Commons Attribution 4.0 International License\". " +
+		"Not installed: \"Semantic Dictionary of Biblical Hebrew, edited by Reinier de Blois, ©2000-2021 United Bible Societies. Used with " +
+		"permission.\""
+	maculaHebrewAttribution = "MACULA Hebrew Linguistic Datasets, available at https://github.com/Clear-Bible/macula-hebrew/. " +
+		"© Biblica, Inc, CC BY 4.0. Morphology: Open Scriptures Hebrew Bible, CC BY 4.0. Glosses: Cherith Analytics (Andi Wu), CC BY 4.0"
+)
 
 const sblgntCopyright = "© Society of Biblical Literature and Logos Bible Software 2010"
 
@@ -107,6 +143,25 @@ var datasets = []dataset{
 		rights:      "OpenBible.info cross-references: \"licensed under a Creative Commons Attribution License\" (CC BY 4.0).",
 		attribution: "Cross-references from OpenBible.info, CC BY 4.0",
 		files:       []string{"cross-references.zip"}, size: 1983632, install: installOpenBible},
+	{source: "macula-greek", id: "MACULA-SBLGNT", name: "Greek New Testament, SBL edition, with word data (MACULA Greek)", abbr: "MACULA-SBLGNT",
+		lang: "grc", kind: "bible",
+		about:  maculaAboutGreek("the SBL Greek New Testament (Holmes, 2010, CC BY 4.0)"),
+		rights: maculaGreekRights, attribution: maculaGreekAttribution, rightsHolder: "Biblica, Inc",
+		files: []string{"SBLGNT/tsv/macula-greek-SBLGNT.tsv"}, size: 20843282, install: installMacula(false)},
+	{source: "macula-greek", id: "MACULA-N1904", name: "Greek New Testament, Nestle 1904, with word data (MACULA Greek)", abbr: "MACULA-N1904",
+		lang: "grc", kind: "bible",
+		about:  maculaAboutGreek("the Nestle 1904 Greek New Testament (public domain; its morphology is CC0, from biblicalhumanities.org)"),
+		rights: maculaGreekRights, attribution: maculaGreekAttribution, rightsHolder: "Biblica, Inc",
+		files: []string{"Nestle1904/tsv/macula-greek-Nestle1904.tsv"}, size: 19566178, install: installMacula(false)},
+	{source: "macula-hebrew", id: "MACULA-WLC", name: "Hebrew Old Testament, Westminster Leningrad Codex, with word data (MACULA Hebrew)", abbr: "MACULA-WLC",
+		lang: "hbo", kind: "bible",
+		about: "The Westminster Leningrad Codex (public domain, Groves Center) in the Hebrew verse numbering, with every word split " +
+			"into its prefixes, stem and suffixes, each word with its Strong's number, morphology (Open Scriptures Hebrew Bible, " +
+			"CC BY 4.0), lemma, transliteration and an English gloss (Cherith glosses, CC BY 4.0). Left out, because they are " +
+			"\"used with permission\" and not CC BY: the United Bible Societies' semantic domains and word senses. Also left out: " +
+			"the Septuagint equivalents and the Mandarin glosses. The prefixes carry no Strong's number here.",
+		rights: maculaHebrewRights, attribution: maculaHebrewAttribution, rightsHolder: "Biblica, Inc",
+		files: []string{"WLC/tsv/macula-hebrew.tsv"}, size: 84382719, install: installMacula(true)},
 }
 
 // dataSources are the built-in dataset sources.
@@ -115,6 +170,8 @@ func (s *Service) dataSources() []Source {
 		{ID: "stepbible", Name: "STEPBible", Kind: KindData, URL: s.stepbible},
 		{ID: "openbible", Name: "OpenBible.info", Kind: KindData, URL: s.openbible},
 		{ID: "sblgnt", Name: "SBL Greek New Testament (Faithlife)", Kind: KindData, URL: s.sblgnt},
+		{ID: "macula-greek", Name: "MACULA Greek (Clear Bible)", Kind: KindData, URL: s.maculaGreek},
+		{ID: "macula-hebrew", Name: "MACULA Hebrew (Clear Bible)", Kind: KindData, URL: s.maculaHebrew},
 	}
 }
 
@@ -126,6 +183,10 @@ func (s *Service) dataItems(src Source) []Item {
 		src.URL = s.openbible
 	case "sblgnt":
 		src.URL = s.sblgnt
+	case "macula-greek":
+		src.URL = s.maculaGreek
+	case "macula-hebrew":
+		src.URL = s.maculaHebrew
 	}
 	var out []Item
 	for _, d := range datasets {
@@ -233,6 +294,23 @@ func installSBLGNT(ctx context.Context, s *Service, o bible.InstallOptions, path
 	defer done()
 	o.Versification = "english"
 	return s.lib.InstallSBLGNT(ctx, o, rs)
+}
+
+// installMacula installs a MACULA table (docs/adr/0022 addendum): the Greek ones as English-numbered New Testaments, the
+// Hebrew one in the Hebrew numbering of the Westminster Leningrad Codex.
+func installMacula(hebrew bool) func(context.Context, *Service, bible.InstallOptions, []string) (bible.Meta, []string, error) {
+	return func(ctx context.Context, s *Service, o bible.InstallOptions, paths []string) (bible.Meta, []string, error) {
+		rs, done, err := openAll(paths)
+		if err != nil {
+			return bible.Meta{}, nil, err
+		}
+		defer done()
+		o.Versification = "english"
+		if hebrew {
+			o.Versification = "hebrew"
+		}
+		return s.lib.InstallMacula(ctx, o, hebrew, rs)
+	}
 }
 
 func installSTEPLexicon(meanings bool) func(context.Context, *Service, bible.InstallOptions, []string) (bible.Meta, []string, error) {
