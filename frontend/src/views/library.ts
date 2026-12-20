@@ -18,7 +18,9 @@ import { countText, facetValue, reasonText } from "../facetwords";
 import { keepFocus, sideGroup, sideHead } from "../facetside";
 import { aiEditor, licenceChooser, licenceLine, originText, plainName, termsText } from "../licence";
 import { CHOICES } from "../licencewords";
-import { FACETS, FacetId, Filters, activeCount, applyFilters, chips, countLine, coverHue, initials, options, toggle } from "../librarywords";
+import { FACETS, FacetId, Filters, activeCount, applyFilters, chips, countLine, coverHue, initials, options, tickRange, toggle } from "../librarywords";
+import { NOTICE_MS } from "../deletewords";
+import { workChanged } from "../work";
 import { draggableSpec } from "../document/drag";
 import { openInStudy, readBook } from "../document/open";
 import { syncNow } from "../syncstate";
@@ -216,6 +218,7 @@ function catalogue(getFolders: () => Folder[], getSide: () => ReturnType<typeof 
   let collection: CollectionNode | null = null;
   let selectedId = "";
   const ticked = new Set<string>();
+  let lastTicked = ""; // the book ticked last, where a Shift-click range starts
   let seq = 0;
 
   const filterSide = h("aside", { class: "lib-filter-side", id: "lib-filter-side", "aria-label": "Filter books", hidden: true });
@@ -312,16 +315,26 @@ function catalogue(getFolders: () => Folder[], getSide: () => ReturnType<typeof 
   }
 
   function grid(page: ItemSummary[]): HTMLElement {
-    return h("ul", { class: "cover-grid", "aria-label": "Books" }, page.map((b) => {
+    const order = page.map((b) => b.id);
+    return h("ul", { class: `cover-grid${ticked.size ? " has-ticks" : ""}`, "aria-label": "Books" }, page.map((b) => {
+      const box = h("input", { type: "checkbox", class: "tick-input tile-tick", checked: ticked.has(b.id), "aria-label": `Select ${b.title || "Untitled"}`, tabindex: "0" });
+      box.addEventListener("click", (e) => {
+        e.stopPropagation();
+        tick(b.id, (e as MouseEvent).shiftKey, order, box.checked);
+      });
       const tile = h("li", {
-        class: `book-tile${b.id === selectedId ? " on" : ""}`, tabindex: "0", "aria-selected": String(b.id === selectedId),
-        "aria-label": `${b.title || "Untitled"}${b.authors.length ? ", " + b.authors.join(", ") : ""}`, title: "Double-click to read",
-      }, cover(b), h("div", { class: "tile-caption" },
+        class: `book-tile${b.id === selectedId ? " on" : ""}${ticked.has(b.id) ? " ticked" : ""}`, tabindex: "0", "aria-selected": String(b.id === selectedId),
+        "aria-label": `${b.title || "Untitled"}${b.authors.length ? ", " + b.authors.join(", ") : ""}`, title: "Double-click to read", "data-id": b.id,
+      }, box, cover(b), h("div", { class: "tile-caption" },
         h("span", { class: "tile-title" }, b.title || "Untitled"),
         h("span", { class: "tile-author" }, b.authors.join(", ") || " "),
         b.status !== "online" ? statusBadge(b.status) : null));
-      tile.addEventListener("click", () => select(b.id, tile));
-      tile.addEventListener("dblclick", () => void read(b));
+      tile.addEventListener("click", (e) => {
+        if (e.ctrlKey || e.metaKey) tick(b.id, false, order, !ticked.has(b.id));
+        else if (e.shiftKey) tick(b.id, true, order, true);
+        else select(b.id, tile);
+      });
+      tile.addEventListener("dblclick", (e) => { if (!e.ctrlKey && !e.metaKey && !e.shiftKey) void read(b); });
       tile.addEventListener("keydown", (e) => {
         if (e.target !== tile) return;
         if (e.key === "Enter") { e.preventDefault(); void read(b); }
@@ -347,8 +360,10 @@ function catalogue(getFolders: () => Folder[], getSide: () => ReturnType<typeof 
         ["Title", "Authors", "Year", "Type", "Tradition", "Licence"].map((t, i) => h("th", { scope: "col", class: i >= 4 ? "opt-col" : null }, t)))),
       h("tbody", {}, page.map((b) => {
         const box = h("input", { type: "checkbox", class: "tick-input", value: b.id, checked: ticked.has(b.id), "aria-label": `Select ${b.title || "Untitled"}` });
-        box.addEventListener("change", () => { box.checked ? ticked.add(b.id) : ticked.delete(b.id); updateSelection(); });
-        box.addEventListener("click", (e) => e.stopPropagation());
+        box.addEventListener("click", (e) => {
+          e.stopPropagation();
+          tick(b.id, e.shiftKey, page.map((x) => x.id), box.checked);
+        });
         const tr = h("tr", { tabindex: "0", class: b.id === selectedId ? "on" : "", "aria-selected": String(b.id === selectedId), title: "Double-click to read" },
           h("td", { class: "tick-col" }, box),
           h("td", { class: "lib-title-cell" }, h("span", { class: "mini-cover", style: `--hue:${coverHue(b)}`, "aria-hidden": "true" }),
@@ -373,6 +388,24 @@ function catalogue(getFolders: () => Folder[], getSide: () => ReturnType<typeof 
         draggableSpec(tr, () => ({ kind: "book", itemId: b.id, title: b.title || "Untitled" }));
         return tr;
       }))));
+  }
+
+  // tick ticks or unticks a book; with Shift, every book from the last tick to this one, in the order shown.
+  function tick(id: string, range: boolean, order: string[], on: boolean) {
+    for (const x of range ? tickRange(order, lastTicked, id) : [id]) on ? ticked.add(x) : ticked.delete(x);
+    lastTicked = id;
+    syncTicks();
+  }
+
+  // syncTicks makes the tiles and rows show what is ticked, without drawing them again (which would lose the focus).
+  function syncTicks() {
+    results.querySelector(".cover-grid")?.classList.toggle("has-ticks", ticked.size > 0);
+    for (const n of results.querySelectorAll<HTMLElement>("[data-id]")) n.classList.toggle("ticked", ticked.has(n.dataset.id!));
+    for (const box of results.querySelectorAll<HTMLInputElement>("input.tick-input")) {
+      const id = box.closest<HTMLElement>("[data-id]")?.dataset.id ?? box.value;
+      if (id) box.checked = ticked.has(id);
+    }
+    updateSelection();
   }
 
   function select(id: string, node: HTMLElement) {
@@ -461,18 +494,43 @@ function catalogue(getFolders: () => Folder[], getSide: () => ReturnType<typeof 
     clear(scopeRow, parts);
   }
 
-  // Selection and bulk changes (list view) --------------------------------------------------------
+  // Selection and bulk changes (covers and list) --------------------------------------------------------
 
   function updateSelection() {
     const ids = [...ticked];
-    selection.hidden = ids.length === 0 || mode !== "list";
+    selection.hidden = ids.length === 0;
     clear(selection, h("span", { class: "sel-label" }, `${ids.length} selected`),
       button("Set licence", () => openBulk(), { class: "primary" }),
       button("Set type or tradition", () => openBulkFacets()),
       button("Add to collection", () => openAddTo()),
       collection?.kind === "manual" ? button("Take out of this collection", () => void getSide().removeFrom(ids)) : null,
+      button("Remove", () => void removeBooks(ids), { title: "Remove from the library; files on disk are kept" }),
       button("Clear selection", () => { ticked.clear(); render(); }, { class: "link small" }));
     if (!ids.length) bulk.hidden = true;
+  }
+
+  // removeBooks takes books out of the library at once, with no question; Undo in the notice brings them back.
+  // The files on disk are never touched, and a rescan does not add the books again.
+  async function removeBooks(ids: string[]) {
+    const r = await msg.attempt(() => run<{ removed: number }>("library.remove_items", { item_ids: ids }));
+    if (!r) return;
+    for (const id of ids) ticked.delete(id);
+    bulk.hidden = true;
+    clear(msg.el, `Removed ${countText(r.removed)}. Their files on your disk are kept. `, button("Undo", async () => {
+      for (const id of ids) {
+        if (await msg.attempt(() => run("bin.restore", { kind: "book", id })) === undefined) return;
+      }
+      msg.ok(`${countText(ids.length)} back in the library.`);
+      changedBooks();
+      workChanged();
+    }, { class: "link" }));
+    msg.el.className = "msg ok";
+    msg.el.setAttribute("role", "status");
+    const text = msg.el.textContent;
+    window.setTimeout(() => { if (msg.el.textContent === text) msg.clear(); }, NOTICE_MS);
+    workChanged();
+    anyBooks = null;
+    changedBooks();
   }
 
   function openBulk() {
@@ -537,7 +595,7 @@ function catalogue(getFolders: () => Folder[], getSide: () => ReturnType<typeof 
     if (!it || id !== selectedId) return;
     detail.hidden = false;
     const summary = all.find((b) => b.id === id);
-    clear(detail, itemDetail(it, summary, getFolders(), vocab, editLicence, editFacets, close, () => { changedBooks(); }));
+    clear(detail, itemDetail(it, summary, getFolders(), vocab, editLicence, editFacets, close, () => { changedBooks(); }, () => void removeBooks([it.id])));
   }
 
   function close() {
@@ -608,7 +666,7 @@ const LABELS: Record<string, string> = {
 };
 
 function itemDetail(it: Item, summary: ItemSummary | undefined, folders: Folder[], vocab: Vocabulary, editLicence: boolean, editFacets: boolean,
-  close: () => void, saved: () => void) {
+  close: () => void, saved: () => void, remove: () => void) {
   const msg = new Message();
   const inputs: Record<string, HTMLInputElement> = {};
   for (const k of EDITABLE) {
@@ -703,6 +761,7 @@ function itemDetail(it: Item, summary: ItemSummary | undefined, folders: Folder[
     h("p", { class: "lib-detail-by" }, [authors.join(", "), it.year ? String(it.year) : ""].filter(Boolean).join(" · ") || "No author given"),
     it.status !== "online" ? h("p", {}, statusBadge(it.status)) : null,
     h("div", { class: "row lib-detail-actions" }, readBtn, studyBtn),
+    h("div", { class: "row" }, button("Remove from library", remove, { class: "link small", title: "Files on disk are kept" })),
     msg.el,
     h("dl", { class: "lib-facts" }, facetLine("Type", typeNow), facetLine("Tradition", tradNow),
       it.language ? [h("dt", {}, "Language"), h("dd", {}, it.language)] : null,

@@ -172,3 +172,13 @@ export function initials(title: string): string {
   const words = title.replace(/[^\p{L}\p{N}\s]/gu, " ").split(/\s+/).filter((w) => w.length > 2 && !/^(the|and|of|on|for|with)$/i.test(w));
   return (words.slice(0, 2).map((w) => w[0]).join("") || title.slice(0, 1)).toUpperCase();
 }
+
+// tickRange is the books a Shift-click ticks: every one from the last tick to the clicked one, in the order shown,
+// both ends included. With no earlier tick (or one no longer shown) it is just the clicked book.
+export function tickRange(order: string[], last: string, to: string): string[] {
+  const a = order.indexOf(last);
+  const b = order.indexOf(to);
+  if (b < 0) return [];
+  if (a < 0) return [to];
+  return order.slice(Math.min(a, b), Math.max(a, b) + 1);
+}

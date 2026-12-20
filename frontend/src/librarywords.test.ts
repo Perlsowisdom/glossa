@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { Book, Filters, applyFilters, options, visibleOptions } from "./librarywords";
+import { Book, Filters, applyFilters, options, tickRange, visibleOptions } from "./librarywords";
 
 const books: Book[] = [
   { id: "1", title: "Institutes", authors: ["John Calvin"], year: 1559, type: "Theology", tradition: "Reformed", licence_name: "Free to use" },
@@ -37,5 +37,17 @@ describe("visibleOptions", () => {
   it("shows everything when expanded or short", () => {
     expect(visibleOptions(many, new Set(), true)).toHaveLength(12);
     expect(visibleOptions(many.slice(0, 8), new Set(), false)).toHaveLength(8);
+  });
+});
+
+describe("tickRange", () => {
+  const order = ["a", "b", "c", "d", "e"];
+  it("ticks from the last tick to the click, in either direction", () => {
+    expect(tickRange(order, "b", "d")).toEqual(["b", "c", "d"]);
+    expect(tickRange(order, "d", "b")).toEqual(["b", "c", "d"]);
+  });
+  it("is just the click with no earlier tick, or one that is no longer shown", () => {
+    expect(tickRange(order, "", "c")).toEqual(["c"]);
+    expect(tickRange(order, "zz", "c")).toEqual(["c"]);
   });
 });
