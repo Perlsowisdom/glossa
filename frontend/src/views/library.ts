@@ -8,7 +8,7 @@ import { ask } from "../ask";
 import { AddResult, CollectionNode, Facet, Folder, Item, ItemSummary, Message, Vocabulary, bound, checkCloud, pick, pickFiles, run, runQuiet } from "../api";
 import { inLibraryWindow } from "../windowwords";
 import { segmented } from "../controls";
-import { badge, button, clear, field, h } from "../dom";
+import { badge, button, clear, field, h, id as newId } from "../dom";
 import { changedFields, formatTime } from "../helpers";
 import { icon } from "../icons";
 import { cloudLines } from "../cloudwords";
@@ -20,6 +20,8 @@ import { aiEditor, licenceChooser, licenceLine, originText, plainName, termsText
 import { CHOICES } from "../licencewords";
 import { FACETS, FacetId, Filters, activeCount, applyFilters, chips, countLine, coverHue, initials, options, tickRange, toggle } from "../librarywords";
 import { NOTICE_MS } from "../deletewords";
+import { DuplicateBook, DuplicateGroup, leftBehind, othersThan } from "../duplicatewords";
+import { sizeText } from "../syncwords";
 import { workChanged } from "../work";
 import { draggableSpec } from "../document/drag";
 import { openInStudy, readBook } from "../document/open";
@@ -210,6 +212,10 @@ function catalogue(getFolders: () => Folder[], getSide: () => ReturnType<typeof 
   const lookAgain = h("p", { hidden: true }, button("Look again at books without a type", () => void suggestAll()));
   rules.el.append(lookAgain);
 
+  const dupBtn = button("Find duplicates", () => void findDuplicates(), { class: "link small", title: "Look for books that are in the library twice" });
+  const dups = h("div", { class: "card lib-dups", hidden: true, "aria-label": "Duplicate books" });
+  let dupGroups: DuplicateGroup[] = [];
+  const notDupes = new Set<string>(); // groups set aside with Not duplicates, until the app is closed
   let all: ItemSummary[] = [];
   let filters: Filters = {};
   let shownMax = SHOW;
@@ -228,8 +234,8 @@ function catalogue(getFolders: () => Folder[], getSide: () => ReturnType<typeof 
 
   const el = h("section", { class: "lib-catalogue", "aria-label": "Books" },
     slot,
-    h("div", { class: "work-tools lib-tools" }, text, filterBtn, chipsRow, h("div", { class: "lib-right" }, count, modeSwitch)),
-    scopeRow, msg.el, selection, bulk,
+    h("div", { class: "work-tools lib-tools" }, text, filterBtn, chipsRow, h("div", { class: "lib-right" }, count, dupBtn, modeSwitch)),
+    scopeRow, msg.el, selection, bulk, dups,
     h("div", { class: "lib-cat-body" }, filterSide,
       h("div", { class: "lib-panes" }, h("div", { class: "lib-main" }, results, more), detail)));
 
@@ -511,9 +517,9 @@ function catalogue(getFolders: () => Folder[], getSide: () => ReturnType<typeof 
 
   // removeBooks takes books out of the library at once, with no question; Undo in the notice brings them back.
   // The files on disk are never touched, and a rescan does not add the books again.
-  async function removeBooks(ids: string[]) {
+  async function removeBooks(ids: string[]): Promise<boolean> {
     const r = await msg.attempt(() => run<{ removed: number; ids: string[] | null }>("library.remove_items", { item_ids: ids }));
-    if (!r) return;
+    if (!r) return false;
     for (const id of ids) ticked.delete(id);
     bulk.hidden = true;
     clear(msg.el, `Removed ${countText(r.removed)}. Their files on your disk are kept. `, button("Undo", async () => {
@@ -532,6 +538,64 @@ function catalogue(getFolders: () => Folder[], getSide: () => ReturnType<typeof 
     workChanged();
     anyBooks = null;
     changedBooks();
+    return true;
+  }
+
+  // Duplicates ------------------------------------------------------------------------------------
+
+  async function findDuplicates() {
+    const r = await msg.attempt(() => run<{ groups: DuplicateGroup[] }>("library.duplicates", { limit: 200, ...(folder ? { folder_id: folder.id } : {}) }));
+    if (!r) return;
+    dupGroups = r.groups;
+    drawDuplicates();
+    dups.hidden = false;
+    dups.scrollIntoView?.({ block: "nearest" });
+  }
+
+  function drawDuplicates() {
+    const groups = dupGroups.filter((g) => !notDupes.has(groupKey(g)));
+    clear(dups, h("div", { class: "row between" },
+      h("strong", {}, groups.length ? `${groups.length} ${groups.length === 1 ? "group" : "groups"} of books that look alike` : "No duplicates found."),
+      button("Close", () => { dups.hidden = true; }, { class: "link small" })),
+      groups.map(dupCard));
+  }
+
+  const groupKey = (g: DuplicateGroup) => g.books.map((b) => b.id).sort().join(",");
+
+  function dupDetail(b: DuplicateBook): string {
+    const n = (c: number, one: string, many: string) => (c > 0 ? `${c} ${c === 1 ? one : many}` : "");
+    return [b.formats.join(", ").toUpperCase(), b.folders.join(", "), sizeText(b.size_bytes), b.year ? String(b.year) : "",
+      `added ${formatTime(b.added_at)}`, n(b.highlights, "highlight", "highlights"), n(b.notes, "note", "notes"),
+      n(b.sessions, "reading session", "reading sessions"), n(b.collections, "collection", "collections")].filter(Boolean).join(" · ");
+  }
+
+  function dupCard(g: DuplicateGroup): HTMLElement {
+    let keep = g.books[0].id;
+    const name = newId("keep");
+    const warn = h("p", { class: "hint" });
+    const tags = new Map<string, HTMLElement>();
+    const go = button("Keep this one, remove the others", async () => {
+      go.disabled = true;
+      const ok = await removeBooks(othersThan(g, keep));
+      if (ok) { dupGroups = dupGroups.filter((x) => x !== g); drawDuplicates(); } else go.disabled = false;
+    }, { class: "primary" });
+    const sync = () => {
+      for (const [bid, tag] of tags) tag.textContent = bid === keep ? "Keep" : "Remove";
+      warn.textContent = leftBehind(g.books, keep);
+      warn.hidden = !warn.textContent;
+    };
+    const rows = g.books.map((b) => {
+      const tag = h("strong", { class: "dup-tag" });
+      tags.set(b.id, tag);
+      return h("label", { class: "dup-row" },
+        h("input", { type: "radio", name, checked: b.id === keep, onchange: () => { keep = b.id; sync(); } }),
+        h("span", {}, h("span", {}, tag, " ", b.title, b.authors.length ? ` by ${b.authors.join(", ")}` : ""), h("small", { class: "hint" }, dupDetail(b))));
+    });
+    sync();
+    return h("div", { class: "dup-group" },
+      h("h3", {}, g.reason === "same_file" ? "Exact copies" : "Looks like the same book"),
+      rows, warn,
+      h("div", { class: "row" }, go, button("Not duplicates", () => { notDupes.add(groupKey(g)); drawDuplicates(); }, { class: "link" })));
   }
 
   function openBulk() {
