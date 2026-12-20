@@ -12,7 +12,8 @@ type RemoveItemsParams struct {
 }
 
 type RemoveItemsResult struct {
-	Removed int `json:"removed" desc:"Books removed; ones not in the library are skipped"`
+	Removed int      `json:"removed" desc:"Books removed; ones not in the library are skipped"`
+	IDs     []string `json:"ids" desc:"The books that were removed, for bin.restore"`
 }
 
 // removeItems takes books out of the library. Nothing on disk is touched. The books wait in the bin (bin.restore
@@ -83,6 +84,7 @@ func removeItems(ctx context.Context, env *command.Env, p RemoveItemsParams) (Re
 			return res, err
 		}
 		res.Removed += len(live)
+		res.IDs = append(res.IDs, live...)
 	}
 	return res, nil
 }

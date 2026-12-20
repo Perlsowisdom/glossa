@@ -159,7 +159,7 @@ export function editedText(ms: number, now = Date.now()): string {
 // The bin and + New -----------------------------------------------------------------------------
 
 export interface BinEntry {
-  kind: "folder" | "note" | "document" | "list" | "plan" | "collection";
+  kind: "folder" | "note" | "document" | "list" | "plan" | "collection" | "book";
   id: string;
   title: string;
   sort?: string;
@@ -179,6 +179,7 @@ export function binKind(e: BinEntry): string {
   if (e.kind === "document") return DOC_NAMES[e.sort ?? ""] ?? "Sermon";
   if (e.kind === "plan") return "Reading plan";
   if (e.kind === "collection") return "Collection";
+  if (e.kind === "book") return "Book";
   return LIST_NAMES[e.sort ?? ""] ?? "List";
 }
 

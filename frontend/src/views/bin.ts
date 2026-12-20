@@ -10,7 +10,7 @@ import { ask } from "../ask";
 import { emptyState, loadFolders, onWorkChanged, workChanged } from "../work";
 import { BinEntry, binContents, binKind, binTitle, purgeQuestion } from "../workwords";
 
-const ICON: Record<BinEntry["kind"], string> = { folder: "folder", note: "notes", document: "sermon", list: "list", plan: "plan", collection: "library" };
+const ICON: Record<BinEntry["kind"], string> = { folder: "folder", note: "notes", document: "sermon", list: "list", plan: "plan", collection: "library", book: "covers" };
 
 // The list loads a page at a time; the number in the heading is the true count (bin.count).
 const PAGE = 200;

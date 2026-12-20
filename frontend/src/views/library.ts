@@ -512,15 +512,16 @@ function catalogue(getFolders: () => Folder[], getSide: () => ReturnType<typeof 
   // removeBooks takes books out of the library at once, with no question; Undo in the notice brings them back.
   // The files on disk are never touched, and a rescan does not add the books again.
   async function removeBooks(ids: string[]) {
-    const r = await msg.attempt(() => run<{ removed: number }>("library.remove_items", { item_ids: ids }));
+    const r = await msg.attempt(() => run<{ removed: number; ids: string[] | null }>("library.remove_items", { item_ids: ids }));
     if (!r) return;
     for (const id of ids) ticked.delete(id);
     bulk.hidden = true;
     clear(msg.el, `Removed ${countText(r.removed)}. Their files on your disk are kept. `, button("Undo", async () => {
-      for (const id of ids) {
+      const removed = r.ids ?? [];
+      for (const id of removed) {
         if (await msg.attempt(() => run("bin.restore", { kind: "book", id })) === undefined) return;
       }
-      msg.ok(`${countText(ids.length)} back in the library.`);
+      msg.ok(`${countText(removed.length)} back in the library.`);
       changedBooks();
       workChanged();
     }, { class: "link" }));
