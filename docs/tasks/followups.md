@@ -562,3 +562,6 @@ open was dropped, duplicates were merged, and the dates of the original notes ar
 - Finding 14 (rest): `cleanMarkerTemps` can still delete another process's in-flight temp file; that sync fails and retries, with no data loss.
 - Finding 20 (rest): size helpers in `picturehost.ts`, `syncwords.ts` and `fromlogoswords.ts` left as they are; each formats for its own message.
 - The six smaller findings the audit report left out are not fixed.
+- T119: a removed book's file that is renamed on disk is added again by the next scan (the skip is by path). A purged book's rows in the folder's search index (`index/<folder>.db`) are not cleaned up; check search leaves them out.
+- T120: moving highlights and notes from a removed duplicate to the kept copy; the duplicates panel does not refresh after Undo; matching by ISBN when titles differ.
+- T121: PDF covers need a permissively licensed renderer (MuPDF is not allowed). A book added without a SHA-256 caches its cover under a `nosha` key until its next scan.
