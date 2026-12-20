@@ -2355,3 +2355,10 @@ button.link.danger-link { color: var(--bad); }
   .notes-body:has(> .lib-filter-side:not([hidden])) { grid-template-columns: minmax(0, 1fr); }
 }
 .book-cover .cover-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; border-radius: inherit; z-index: 1; }
+
+.lib-dups { margin: 0 0 12px; }
+.dup-group { padding: 12px 0; border-top: 1px solid var(--line); }
+.dup-group h3 { margin: 0 0 8px; font-size: 1rem; }
+.dup-row { display: flex; gap: 10px; align-items: flex-start; padding: 4px 0; cursor: pointer; }
+.dup-row small { display: block; margin: 0; }
+.dup-tag { display: inline-block; min-width: 4.5em; }
