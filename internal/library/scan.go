@@ -116,6 +116,7 @@ func scan(ctx context.Context, env *command.Env, p ScanParams) (ScanResult, erro
 	if sc.res.Licensed, err = fillDefaults(ctx, env.Store, "library.scan", f.id); err != nil {
 		return sc.res, err
 	}
+	pruneCovers(ctx, env.Store)
 	applied, err := autoNew(ctx, env.Store, "library.scan", sc.newIDs)
 	sc.res.Typed = applied.Typed
 	return sc.res, err

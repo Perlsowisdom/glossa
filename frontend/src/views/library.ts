@@ -316,7 +316,7 @@ function catalogue(getFolders: () => Folder[], getSide: () => ReturnType<typeof 
       const tile = h("li", {
         class: `book-tile${b.id === selectedId ? " on" : ""}`, tabindex: "0", "aria-selected": String(b.id === selectedId),
         "aria-label": `${b.title || "Untitled"}${b.authors.length ? ", " + b.authors.join(", ") : ""}`, title: "Double-click to read",
-      }, cover(b), h("div", { class: "tile-caption" },
+      }, cover(b, false, b.id), h("div", { class: "tile-caption" },
         h("span", { class: "tile-title" }, b.title || "Untitled"),
         h("span", { class: "tile-author" }, b.authors.join(", ") || " "),
         b.status !== "online" ? statusBadge(b.status) : null));
@@ -590,15 +590,45 @@ function statusBadge(s: string) {
   return s === "online" ? badge("Online", "ok") : s === "offline" ? badge("Offline", "warn") : badge("Missing", "bad");
 }
 
-// cover draws a book's cover from its type and title: there are no cover images in the library, so
-// each book gets its own colour, title and author in a clear layout.
-function cover(b: Pick<ItemSummary, "title" | "type" | "authors" | "year">, big = false): HTMLElement {
-  return h("div", { class: `book-cover${big ? " big" : ""}`, style: `--hue:${coverHue({ title: b.title || "Untitled", type: b.type })}`, "aria-hidden": "true" },
+// coverUrls remembers each book's cover picture for the session (null: it has none).
+const coverUrls = new Map<string, string | null>();
+const coverWaiting: Array<() => void> = [];
+let coverActive = 0;
+
+function coverNext(): void {
+  while (coverActive < 3 && coverWaiting.length) { coverActive++; coverWaiting.shift()!(); }
+}
+
+// coverImage asks for a book's cover picture a few at a time and lays it over the drawn card when it comes.
+function coverImage(card: HTMLElement, id: string, size: number): void {
+  const put = (url: string | null | undefined) => { if (url) card.append(h("img", { class: "cover-img", src: url, alt: "", draggable: "false" })); };
+  if (coverUrls.has(id)) return put(coverUrls.get(id));
+  const fetchIt = () => {
+    if (coverUrls.has(id)) { coverActive--; coverNext(); return put(coverUrls.get(id)); }
+    run<{ none?: boolean; data_url?: string }>("library.cover", { item_id: id, size })
+      .then((r) => { const url = r.data_url ?? null; coverUrls.set(id, url); if (card.isConnected) put(url); })
+      .catch(() => {})
+      .finally(() => { coverActive--; coverNext(); });
+  };
+  const start = () => { coverWaiting.push(fetchIt); coverNext(); };
+  if (typeof IntersectionObserver === "undefined") return start();
+  const seen = new IntersectionObserver((entries) => {
+    if (entries.some((e) => e.isIntersecting)) { seen.disconnect(); start(); }
+  }, { rootMargin: "200px" });
+  seen.observe(card);
+}
+
+// cover draws a book's cover from its type and title, and shows the book's own cover picture over it
+// when it has one (pass the book's id to ask for it).
+function cover(b: Pick<ItemSummary, "title" | "type" | "authors" | "year">, big = false, id?: string): HTMLElement {
+  const card = h("div", { class: `book-cover${big ? " big" : ""}`, style: `--hue:${coverHue({ title: b.title || "Untitled", type: b.type })}`, "aria-hidden": "true" },
     h("span", { class: "cover-type" }, b.type ? b.type.replace(/ \(.*\)$/, "") : ""),
     h("span", { class: "cover-title" }, b.title || "Untitled"),
     h("span", { class: "cover-rule" }),
     h("span", { class: "cover-author" }, b.authors.join(", ")),
     h("span", { class: "cover-mark" }, initials(b.title || "?")));
+  if (id) coverImage(card, id, big ? 600 : 300);
+  return card;
 }
 
 const EDITABLE = ["title", "subtitle", "kind", "year", "language", "publisher", "series", "series_no", "isbn"] as const;
@@ -696,7 +726,7 @@ function itemDetail(it: Item, summary: ItemSummary | undefined, folders: Folder[
 
   const pane = h("div", { class: "lib-detail-body" },
     h("div", { class: "lib-detail-top" },
-      cover({ title: it.title, type: typeNow?.value ?? summary?.type, authors, year: it.year }, true),
+      cover({ title: it.title, type: typeNow?.value ?? summary?.type, authors, year: it.year }, true, it.id),
       h("button", { type: "button", class: "icon-btn detail-close", title: "Close", "aria-label": "Close book details", onclick: close }, icon("close"))),
     h("h2", { class: "lib-detail-title", tabindex: "-1" }, it.title || "Untitled"),
     it.subtitle ? h("p", { class: "lib-detail-sub" }, it.subtitle) : null,

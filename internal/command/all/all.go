@@ -58,6 +58,7 @@ func RegistryFull(dataDir string, s secrets.Store) (*command.Registry, *plugin.M
 	r := command.NewRegistry()
 	core.Register(r)
 	library.Register(r)
+	library.RegisterCovers(r, dataDir)
 	cloudfolder.Register(r)
 	bibles := bible.NewLibrary(filepath.Join(dataDir, "modules"))
 	r.OnClose(bibles.Close)
