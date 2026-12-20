@@ -76,6 +76,18 @@ export async function run<T = unknown>(id: string, params: object = {}): Promise
   }
 }
 
+// runQuiet is run without the busy indicator, for background reads such as covers loading as you scroll.
+export async function runQuiet<T = unknown>(id: string, params: object = {}): Promise<T> {
+  const app = bound();
+  if (!app) throw new RunError({ code: "unavailable", message: "the Glossa app is not connected" });
+  try {
+    const out = await app.Run(id, JSON.stringify(params));
+    return (out ? JSON.parse(out) : null) as T;
+  } catch (e) {
+    throw e instanceof RunError ? e : new RunError(parseError(e));
+  }
+}
+
 // runRaw passes JSON text through unchanged, for the command console.
 export async function runRaw(id: string, params: string): Promise<string> {
   const app = bound();

@@ -2354,3 +2354,4 @@ button.link.danger-link { color: var(--bad); }
 @media (max-width: 760px) {
   .notes-body:has(> .lib-filter-side:not([hidden])) { grid-template-columns: minmax(0, 1fr); }
 }
+.book-cover .cover-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; border-radius: inherit; z-index: 1; }
