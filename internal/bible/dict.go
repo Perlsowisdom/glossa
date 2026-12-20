@@ -113,6 +113,29 @@ func (m *Module) LookupPrefix(ctx context.Context, word string, limit int) ([]He
 	return m.lookup(ctx, "", word, true, limit)
 }
 
+// Glosses lists a lexicon's Strong's numbers with their short English meanings, for search by meaning.
+func (m *Module) Glosses(ctx context.Context) (map[string]string, error) {
+	out := map[string]string{}
+	if VerseKeyed(m.Kind) {
+		return out, nil
+	}
+	rows, err := m.db.QueryContext(ctx, `SELECT strong, gloss FROM entries WHERE strong != '' AND gloss != ''`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var strong, gloss string
+		if err := rows.Scan(&strong, &gloss); err != nil {
+			return nil, err
+		}
+		if _, ok := out[strong]; !ok {
+			out[strong] = gloss
+		}
+	}
+	return out, rows.Err()
+}
+
 func (m *Module) lookup(ctx context.Context, strong, word string, prefix bool, limit int) ([]Headword, error) {
 	if VerseKeyed(m.Kind) {
 		return nil, nil

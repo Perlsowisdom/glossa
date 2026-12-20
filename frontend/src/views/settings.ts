@@ -47,6 +47,7 @@ const PAGES: Page[] = [
   { id: "appearance", label: "Appearance", make: appearancePage },
   { id: "writing", label: "Writing", make: writingPage },
   { id: "sidebar", label: "Right sidebar", make: sidebarPage },
+  { id: "search", label: "Search", make: searchPage },
   { id: "online", label: "Bibles online", make: apiBiblePage },
   { id: "freebooks", label: "Free books", make: freeBooksPage },
   { id: "citations", label: "Citations", make: citationsPage },
@@ -415,7 +416,7 @@ function privacyPage(host: ManagerHost): PageView {
     card);
 
   async function show() {
-    const [key, cat, ai, ccel, gut, plugins, styles, upd, api] = await Promise.all([
+    const [key, cat, ai, ccel, gut, plugins, styles, upd, api, meaning] = await Promise.all([
       run<KeyStatus>("apibible.status").catch(() => null),
       run<{ enabled: boolean }>("bible.sources").catch(() => null),
       run<AssistantConfig>("assistant.config.get").catch(() => null),
@@ -425,6 +426,7 @@ function privacyPage(host: ManagerHost): PageView {
       run<{ enabled: boolean }>("cite.styles.online").catch(() => null),
       run<{ enabled: boolean }>("update.settings.get").catch(() => null),
       run<ApiStatus>("localapi.settings").catch(() => null),
+      run<MeaningLevel>("meaning.level").catch(() => null),
     ]);
     const aiOn = !!ai && ai.provider !== "off";
     const state = (on: boolean | undefined, label = "On") => (on ? badge(label, "ok") : badge("Off"));
@@ -447,6 +449,7 @@ function privacyPage(host: ManagerHost): PageView {
       row("Project Gutenberg", "Asks gutenberg.org for its catalogue, and for the books you choose.", state(gut?.enabled), "freebooks"),
       row("Bibles online", "Reads Bibles from API.Bible with your own key.", state(key?.key_set), "online"),
       upd ? row("Updates", "Looks at GitHub’s releases page once a day. Nothing else is sent.", state(upd.enabled), "updates") : null,
+      meaning ? row("Search by meaning", "Downloads a small model once from Glossa’s releases on GitHub. Your searches stay here.", state(meaning.level !== "off"), "search") : null,
       row("Citation styles", "Downloads styles from the Citation Style Language project. Your searches stay here.", state(styles?.enabled), "citations"),
       ...plugins.map((p) => sendsRow(p.name, p.sends || "Open its page to see what it asks for.", state(p.enabled), p.card || p.commands?.length ? pageId(p.id) : "plugins")),
       api ? row("Other apps on this computer", PRIVACY_NOTE, state(api.enabled), "apps") : null,
@@ -454,6 +457,45 @@ function privacyPage(host: ManagerHost): PageView {
         badge(!aiOn ? "Off" : ai!.local ? "On this computer" : "On", aiOn ? "ok" : ""), "model"));
   }
   return { el, show };
+}
+
+interface MeaningLevel { level: "off" | "quick" | "better"; available: string[]; bytes: number }
+
+const LEVEL_HINTS: Record<string, string> = {
+  off: "Search follows the links already in your library: the meanings of the original words, cross-references, and notes and books on the verses it finds.",
+  quick: "Also finds verses and notes that say the same thing in other words, with a small model that runs on this computer.",
+  better: "Also checks the best matches again with a second, sharper model, so the closest come first. Searches take a moment longer.",
+};
+const LEVEL_NAMES: Record<string, string> = { off: "Off", quick: "Quick", better: "Better" };
+
+// Search: how far search reaches past your own words (ADR 0030). Quick downloads its model once from
+// Glossa's releases on GitHub and checks it; Off deletes it. Searches never leave this computer.
+function searchPage(): PageView {
+  const msg = new Message();
+  const body = h("div", {});
+  const el = pageEl("Search",
+    "Search already finds other forms of a word and forgives misspellings. Search by meaning finds what is related even when it uses other words.",
+    body, msg.el);
+
+  async function set(level: string, size: number) {
+    if (size) msg.info(`Downloading the model (${Math.round(size / 1e6)} MB)…`);
+    if ((await msg.attempt(() => run("meaning.set_level", { level }))) === undefined) return void show(true);
+    msg.ok(level === "off" ? "Search by meaning is off, and its models are deleted." : `Search by meaning is set to ${LEVEL_NAMES[level]}.`);
+    void show(true);
+  }
+  async function show(keep = false) {
+    if (!keep) msg.clear();
+    const info = await msg.attempt(() => run<MeaningLevel>("meaning.level"));
+    if (!info) return;
+    const size = info.bytes;
+    // The next level up shows what it downloads.
+    const next = info.available[info.available.indexOf(info.level) + 1];
+    const options = info.available.map((v): [string, string] => [v, v === next && size ? `${LEVEL_NAMES[v]} (${Math.round(size / 1e6)} MB)` : LEVEL_NAMES[v]]);
+    clear(body, h("div", { class: "settings-card" },
+      settingRow("Search by meaning", LEVEL_HINTS[info.level],
+        segmented<string>({ label: "Search by meaning", options, value: info.level, onChange: (v) => void set(v, v === next ? size : 0) }))));
+  }
+  return { el, show: () => void show() };
 }
 
 // Updates: on unless turned off (ADR 0016). The check is one HTTPS GET of the release's latest.json on

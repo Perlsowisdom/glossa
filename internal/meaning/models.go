@@ -25,14 +25,17 @@ const ReleaseURL = "https://github.com/Perlsowisdom/glossa/releases/download/mod
 
 // Levels, from least to most.
 const (
-	Off   = "off"
-	Quick = "quick"
+	Off    = "off"
+	Quick  = "quick"
+	Better = "better"
 )
 
-// Models is every model Glossa offers. shortcut: Better (MiniLM) is added with its Go forward pass.
+// Models is every model Glossa offers, one per level, each level needing the ones before it.
 var Models = []Model{
 	{Level: Quick, File: "potion-base-8M.glsm", Size: 7897127,
 		SHA256: "5f2e6539e97a20843479859077764022f7f90119ae0aff7e13c774f582759fb9"},
+	{Level: Better, File: "all-MiniLM-L6-v2.glsm", Size: 23103249,
+		SHA256: "0b7663bdeb4e6aad29333f53c134c1cd2c2ab723c40977166a111f4799bfab96"},
 }
 
 // levelOf is the highest level whose models are all in dir.
