@@ -270,6 +270,8 @@ func (s *Service) books(ctx context.Context, env *command.Env, seed Result, c *c
 			ItemID    string `json:"item_id"`
 			Title     string `json:"title"`
 			Heading   string `json:"heading"`
+			FileID    string `json:"file_id"`
+			Locator   any    `json:"locator"`
 		} `json:"hits"`
 	}
 	if env == nil || env.Store == nil {
@@ -280,7 +282,7 @@ func (s *Service) books(ctx context.Context, env *command.Env, seed Result, c *c
 	}
 	for _, h := range res.Hits {
 		c.add("b"+h.ItemID+h.Heading, Result{Kind: "book", Item: h.ItemID, Passage: h.PassageID, Title: h.Title,
-			Text: h.Heading, Score: bookLink * seed.Score, Why: "cites " + seed.Ref})
+			File: h.FileID, Locator: h.Locator, Text: h.Heading, Score: bookLink * seed.Score, Why: "cites " + seed.Ref})
 	}
 	return nil
 }

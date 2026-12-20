@@ -12,6 +12,8 @@ import { openVerse, type SearchTab } from "./views/search";
 import { firstLine } from "./workwords";
 
 interface VerseHit { module: string; ref: string; text: string; snippet?: string }
+interface MeaningHit { kind: "verse" | "note" | "book"; module?: string; ref?: string; note_id?: string; item_id?: string; file_id?: string;
+  locator?: Locator; title?: string; text: string; why: string }
 interface BookHit { item_id: string; file_id: string; title: string; heading?: string; locator: Locator; snippet: string }
 
 export interface SearchDropOptions {
@@ -33,6 +35,8 @@ export function searchDrop(o: SearchDropOptions) {
   const form = h("form", { role: "search" }, input);
   let seq = 0;
   let timer = 0;
+  // Whether search by meaning has a model; asked once per opening, as it changes only in Settings.
+  const meaningOff = run<{ level: string }>("meaning.level").then((r) => r.level === "off", () => false);
 
   form.addEventListener("submit", (e) => {
     e.preventDefault();
@@ -79,11 +83,13 @@ export function searchDrop(o: SearchDropOptions) {
     const mine = ++seq;
     if (q.length < 2) return showRecent();
     const none = <T>(p: Promise<T>, empty: T) => p.catch(() => empty);
-    const [passage, verses, books, notes] = await Promise.all([
+    const [passage, verses, books, notes, related, off] = await Promise.all([
       /\d/.test(q) || q.split(/\s+/).length === 1 ? none(run<Ref>("verse.parse", { ref: q }), null) : Promise.resolve(null),
       none(run<VerseHit[]>("bible.search", { query: q, limit: EACH }), []),
       none(run<{ hits: BookHit[] }>("search.query", { query: q, limit: EACH }).then((r) => r.hits), []),
       none(run<Note[]>("note.search", { query: q, limit: EACH }), []),
+      none(run<MeaningHit[]>("search.meaning", { q, limit: EACH * 3 }), []),
+      meaningOff,
     ]);
     if (mine !== seq) return; // a later search is on its way
     const groups = [
@@ -94,8 +100,24 @@ export function searchDrop(o: SearchDropOptions) {
         openBook({ itemId: b.item_id, fileId: b.file_id, locator: b.locator });
       })), "library", q),
       group("Notes", notes.map((n) => row(noteName(n), placeOf(n), [firstLine(n.body, 120)], () => { location.hash = `#notes/note/${n.id}`; })), "notes", q),
+      group("Related in meaning", relatedRows(related, verses, notes)),
     ].filter((g) => g !== null);
-    clear(results, groups.length ? groups : h("p", { class: "hint" }, "No matches. Press Enter to search with more options."));
+    clear(results, groups.length ? groups : h("p", { class: "hint" }, "No matches. Press Enter to search with more options."),
+      off ? button("Find verses and notes that say the same in other words: turn on search by meaning", () => { o.done(); location.hash = "#settings/search"; }, { class: "link search-drop-offer" }) : null);
+  }
+
+  // relatedRows leaves out what the other groups already show.
+  function relatedRows(related: MeaningHit[], verses: VerseHit[], notes: Note[]) {
+    const shown = new Set([...verses.map((v) => v.ref), ...notes.map((n) => n.id)]);
+    return related.filter((r) => !shown.has(r.ref ?? r.note_id ?? "")).slice(0, EACH).map((r) => {
+      const why = h("span", { class: "why" }, ` · ${r.why}`);
+      if (r.kind === "verse") return row(r.ref!, r.module ?? "", [r.text, why], () => void openVerse(r.ref!, r.module));
+      if (r.kind === "note") return row(r.text, "", [why], () => { location.hash = `#notes/note/${r.note_id}`; });
+      return row([r.title, r.text].filter(Boolean).join(" · "), "", [why], () => {
+        navigate("reader");
+        openBook({ itemId: r.item_id!, fileId: r.file_id!, locator: r.locator! });
+      });
+    });
   }
 
   showRecent();

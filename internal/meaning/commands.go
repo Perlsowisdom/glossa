@@ -126,6 +126,8 @@ type Result struct {
 	Item    string   `json:"item_id,omitempty" desc:"book: the library item"`
 	Passage int64    `json:"passage_id,omitempty" desc:"book: the passage, as search.query gives it"`
 	Title   string   `json:"title,omitempty" desc:"book: its title"`
+	File    string   `json:"file_id,omitempty" desc:"book: the file the passage is in"`
+	Locator any      `json:"locator,omitempty" desc:"book: where the passage starts in the file"`
 	Text    string   `json:"text" desc:"The verse, the note's title or the book passage's heading"`
 	Score   float64  `json:"score" desc:"How near in meaning, about 0 to 1"`
 	Why     string   `json:"why" desc:"How it is linked, in plain words"`
