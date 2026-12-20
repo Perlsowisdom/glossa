@@ -6,12 +6,22 @@ import { NOT_SET, countText } from "./facetwords";
 
 export { countText };
 
-// The licence choices use the four plain words. "Free to share" is a Creative Commons licence.
+// The licence choices are the four kinds the app shows licences as (rule field licence_kind).
 export const LICENCE_CHOICES: [string, string][] = [
-  ["", "Any licence"], ["public_domain", "Free to use (public domain)"],
-  ["creative_commons", "Creative Commons (open with credit, or free to read)"],
-  ["personal_purchase", "Personal copy"], ["own_work", "My own work"],
+  ["", "Any licence"], ["free", "Free to use"], ["open", "Open, with credit"], ["read", "Free to read"], ["personal", "Personal copy"],
 ];
+
+// Older rules name a licence type instead (rule field licence); they still work and are shown in these words.
+export const OLD_LICENCE_CHOICES: [string, string][] = [
+  ["public_domain", "Public domain"], ["creative_commons", "Creative Commons"], ["open_other", "Other open licence"],
+  ["personal_purchase", "Personal copy"], ["own_work", "My own work"], ["unknown", "Licence not known"],
+];
+
+const isKind = (v: string) => LICENCE_CHOICES.some(([k]) => k === v && k !== "");
+
+// licenceChoices are the choices the rule builder offers: the kinds, plus an older rule's licence type when it has one.
+export const licenceChoices = (current: string): [string, string][] =>
+  current && !isKind(current) ? [...LICENCE_CHOICES, [current, choice(OLD_LICENCE_CHOICES, current)]] : LICENCE_CHOICES;
 
 export const LANGUAGE_CHOICES: [string, string][] = [
   ["", "Any language"], ["en", "English"], ["grc", "Ancient Greek"], ["he", "Hebrew"], ["la", "Latin"],
@@ -35,7 +45,7 @@ export interface RuleForm {
 // "none" in the type and tradition pickers means books with no type or tradition yet.
 export function ruleFromForm(f: RuleForm): CollectionRule {
   const r: CollectionRule = {};
-  const put = (k: "type" | "tradition" | "author" | "text" | "language" | "licence" | "folder_id", v: string) => {
+  const put = (k: "type" | "tradition" | "author" | "text" | "language" | "licence" | "licence_kind" | "folder_id", v: string) => {
     if (v.trim()) r[k] = v.trim();
   };
   put("type", f.type);
@@ -43,7 +53,8 @@ export function ruleFromForm(f: RuleForm): CollectionRule {
   put("author", f.author);
   put("text", f.text);
   put("language", f.language);
-  put("licence", f.licence);
+  if (isKind(f.licence.trim())) put("licence_kind", f.licence);
+  else put("licence", f.licence);
   put("folder_id", f.folder);
   const from = parseInt(f.yearFrom, 10), to = parseInt(f.yearTo, 10);
   if (from > 0) r.year_from = from;
@@ -54,7 +65,7 @@ export function ruleFromForm(f: RuleForm): CollectionRule {
 export function formFromRule(r: CollectionRule = {}): RuleForm {
   return {
     type: r.type ?? "", tradition: r.tradition ?? "", author: r.author ?? "", text: r.text ?? "", language: r.language ?? "",
-    yearFrom: r.year_from ? String(r.year_from) : "", yearTo: r.year_to ? String(r.year_to) : "", folder: r.folder_id ?? "", licence: r.licence ?? "",
+    yearFrom: r.year_from ? String(r.year_from) : "", yearTo: r.year_to ? String(r.year_to) : "", folder: r.folder_id ?? "", licence: r.licence_kind ?? r.licence ?? "",
   };
 }
 
@@ -74,7 +85,8 @@ export function ruleSummary(r: CollectionRule, folderName: (id: string) => strin
   else if (r.year_from) parts.push(`${r.year_from} or later`);
   else if (r.year_to) parts.push(`${r.year_to} or earlier`);
   if (r.folder_id) parts.push(`in ${folderName(r.folder_id) || "one folder"}`);
-  if (r.licence) parts.push(choice(LICENCE_CHOICES, r.licence));
+  if (r.licence_kind) parts.push(choice(LICENCE_CHOICES, r.licence_kind));
+  if (r.licence) parts.push(choice(OLD_LICENCE_CHOICES, r.licence));
   return parts.join(", ") || "all books";
 }
 

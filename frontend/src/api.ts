@@ -454,6 +454,7 @@ export interface CollectionRule {
   year_to?: number;
   folder_id?: string;
   licence?: string;
+  licence_kind?: string;
 }
 
 export interface CollectionNode {
