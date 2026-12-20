@@ -27,26 +27,27 @@ const (
 // CollectionRule is the rule format, version 1. A book matches when it meets every condition given;
 // a condition left out matches any book. At least one condition is needed.
 type CollectionRule struct {
-	Version   int    `json:"version,omitempty" desc:"The rule format; 1 (the default)"`
-	Type      string `json:"type,omitempty" desc:"Book type, such as Commentary (New Testament), or none for books with no type yet"`
-	Tradition string `json:"tradition,omitempty" desc:"Tradition, or none for books with no tradition yet"`
-	Author    string `json:"author,omitempty" desc:"Text in a credited person's name"`
-	Text      string `json:"text,omitempty" desc:"Text in the title or subtitle"`
-	Language  string `json:"language,omitempty" desc:"Language code, such as en"`
-	YearFrom  int    `json:"year_from,omitempty" desc:"Published in or after this year"`
-	YearTo    int    `json:"year_to,omitempty" desc:"Published in or before this year"`
-	FolderID  string `json:"folder_id,omitempty" desc:"Has a file in this library folder"`
-	Licence   string `json:"licence,omitempty" desc:"Licence type, such as public_domain"`
+	Version     int    `json:"version,omitempty" desc:"The rule format; 1 (the default)"`
+	Type        string `json:"type,omitempty" desc:"Book type, such as Commentary (New Testament), or none for books with no type yet"`
+	Tradition   string `json:"tradition,omitempty" desc:"Tradition, or none for books with no tradition yet"`
+	Author      string `json:"author,omitempty" desc:"Text in a credited person's name"`
+	Text        string `json:"text,omitempty" desc:"Text in the title or subtitle"`
+	Language    string `json:"language,omitempty" desc:"Language code, such as en"`
+	YearFrom    int    `json:"year_from,omitempty" desc:"Published in or after this year"`
+	YearTo      int    `json:"year_to,omitempty" desc:"Published in or before this year"`
+	FolderID    string `json:"folder_id,omitempty" desc:"Has a file in this library folder"`
+	Licence     string `json:"licence,omitempty" desc:"Licence type, such as public_domain (older rules; licence_kind is simpler)"`
+	LicenceKind string `json:"licence_kind,omitempty" enum:"free,open,read,personal" desc:"Licence kind: free (Free to use), open (Open, with credit), read (Free to read) or personal (Personal copy)"`
 }
 
 func (r CollectionRule) empty() bool {
 	return r.Type == "" && r.Tradition == "" && r.Author == "" && r.Text == "" && r.Language == "" &&
-		r.YearFrom == 0 && r.YearTo == 0 && r.FolderID == "" && r.Licence == ""
+		r.YearFrom == 0 && r.YearTo == 0 && r.FolderID == "" && r.Licence == "" && r.LicenceKind == ""
 }
 
 func (r CollectionRule) params() ItemsParams {
 	return ItemsParams{Type: r.Type, Tradition: r.Tradition, Author: r.Author, Text: r.Text, Language: r.Language,
-		YearFrom: r.YearFrom, YearTo: r.YearTo, FolderID: r.FolderID, LicenceType: r.Licence}
+		YearFrom: r.YearFrom, YearTo: r.YearTo, FolderID: r.FolderID, LicenceType: r.Licence, LicenceKind: r.LicenceKind}
 }
 
 func (r CollectionRule) check() error {
@@ -60,6 +61,8 @@ func (r CollectionRule) check() error {
 		return command.Errorf("bad_params", "%q is not a type; the types are %s", r.Type, strings.Join(BookTypes, ", "))
 	case r.Licence != "" && !slices.Contains(licenceTypeNames(), r.Licence):
 		return command.Errorf("bad_params", "%q is not a licence type", r.Licence)
+	case r.LicenceKind != "" && !slices.Contains(licence.Kinds, licence.Kind(r.LicenceKind)):
+		return command.Errorf("bad_params", "%q is not a licence kind; the kinds are free, open, read and personal", r.LicenceKind)
 	case r.YearFrom < 0 || r.YearTo < 0 || (r.YearTo > 0 && r.YearFrom > r.YearTo):
 		return command.Errorf("bad_params", "the first year must not be after the last")
 	}

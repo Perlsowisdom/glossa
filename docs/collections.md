@@ -54,7 +54,7 @@ condition left out matches any book, and a rule needs at least one.
   "year_from": 1500,
   "year_to": 1700,
   "folder_id": "01J...",
-  "licence": "public_domain"
+  "licence_kind": "open"
 }
 ```
 
@@ -67,7 +67,8 @@ condition left out matches any book, and a rule needs at least one.
 | `language` | The language code, including its regional forms (`en` also matches `en-GB`) |
 | `year_from`, `year_to` | Published in or after, and in or before (books with no year never match a year limit) |
 | `folder_id` | A file in that library folder |
-| `licence` | The licence type: `public_domain`, `creative_commons`, `open_other`, `personal_purchase`, `own_work` or `unknown` |
+| `licence_kind` | The licence kind, as the app shows it: `free` (Free to use), `open` (Open, with credit), `read` (Free to read) or `personal` (Personal copy, including books with no licence yet) |
+| `licence` | The licence type, used by older rules: `public_domain`, `creative_commons`, `open_other`, `personal_purchase`, `own_work` or `unknown` |
 
 `version` may be left out when writing (it is stored as 1). A rule with a higher version is refused.
 `collection.preview` takes a rule and returns the number of books it matches and some examples,

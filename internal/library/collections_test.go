@@ -1,10 +1,13 @@
 package library
 
 import (
+	"fmt"
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/Perlsowisdom/glossa/internal/command"
+	"github.com/Perlsowisdom/glossa/internal/licence"
 	"github.com/Perlsowisdom/glossa/internal/store"
 )
 
@@ -388,5 +391,58 @@ func TestDeletedBooksAreNotCounted(t *testing.T) {
 		if n.Name == "Calvin" && n.Count != 1 {
 			t.Errorf("rule count %d, want 1", n.Count)
 		}
+	}
+}
+
+// The licence-kind condition matches each licence by the same rule the app shows it with.
+func TestLicenceKindMatchesTheKindShown(t *testing.T) {
+	r, env := setup(t)
+	lics := []licence.Licence{
+		{Type: licence.PublicDomain}, {Type: licence.OwnWork}, {Type: licence.CreativeCommons, SPDX: "CC0-1.0"},
+		{Type: licence.CreativeCommons, SPDX: "CC-BY-4.0"}, {Type: licence.CreativeCommons, SPDX: "cc-by-sa-4.0"},
+		{Type: licence.CreativeCommons, SPDX: "CC-BY-NC-4.0"}, {Type: licence.CreativeCommons, SPDX: "CC-BY-ND-4.0"},
+		{Type: licence.CreativeCommons}, {Type: licence.OpenOther, SPDX: "MIT", Share: true}, {Type: licence.OpenOther},
+		{Type: licence.PersonalPurchase}, {Type: licence.Unknown},
+	}
+	books := make([]seedBook, len(lics)+1) // the last has no licence yet
+	for i := range books {
+		books[i].title = fmt.Sprintf("Book %d", i)
+	}
+	ids := seed(t, env, books)
+	want := map[licence.Kind][]string{licence.KindPersonal: {ids[len(lics)]}}
+	err := env.Store.Write(t.Context(), "test.seed", func(tx *store.Tx) error {
+		for i, l := range lics {
+			want[l.Kind()] = append(want[l.Kind()], ids[i])
+			row := store.Row{"id": store.NewID(), "item_id": ids[i], "type": string(l.Type), "spdx_or_cc": l.SPDX,
+				"share_allowed": l.Share, "updated_at": now()}
+			if err := tx.Create("licences", row); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, k := range licence.Kinds {
+		var got ItemsResult
+		must(t, r, env, "library.items", obj{"licence_kind": string(k)}, &got)
+		var gotIDs []string
+		for _, it := range got.Items {
+			gotIDs = append(gotIDs, it.ID)
+		}
+		slices.Sort(gotIDs)
+		slices.Sort(want[k])
+		if !slices.Equal(gotIDs, want[k]) {
+			t.Errorf("%s: got %v, want %v", k, gotIDs, want[k])
+		}
+	}
+	var pre PreviewResult
+	must(t, r, env, "collection.preview", obj{"rule": obj{"licence_kind": "read"}}, &pre)
+	if pre.Count != len(want[licence.KindRead]) {
+		t.Errorf("rule preview: %d", pre.Count)
+	}
+	if err := run(t, r, env, "collection.preview", obj{"rule": obj{"licence_kind": "shared"}}, nil); code(err) != "bad_params" {
+		t.Errorf("unknown kind: %v", err)
 	}
 }

@@ -7,7 +7,7 @@ import { segmented, segmentedValue } from "./controls";
 import { button, clear, field, h, select } from "./dom";
 import { binned } from "./deletenotice";
 import {
-  LANGUAGE_CHOICES, LICENCE_CHOICES, countText, find, formFromRule, indent, matchText, mine, ruleFromForm, ruleIsEmpty,
+  LANGUAGE_CHOICES, countText, licenceChoices, find, formFromRule, indent, matchText, mine, ruleFromForm, ruleIsEmpty,
   ruleSummary, searchChoices, without,
 } from "./collectionwords";
 import { NOT_SET } from "./facetwords";
@@ -31,7 +31,7 @@ export function ruleBuilder(vocab: Vocabulary, folders: Folder[], start: Collect
   const from = h("input", { type: "number", inputmode: "numeric", value: f.yearFrom, placeholder: "e.g. 1500" });
   const to = h("input", { type: "number", inputmode: "numeric", value: f.yearTo, placeholder: "e.g. 1700" });
   const folder = select([["", "Any folder"], ...folders.map((x): [string, string] => [x.id, x.label || x.path])], f.folder);
-  const licence = select(LICENCE_CHOICES, f.licence);
+  const licence = select(licenceChoices(f.licence), f.licence);
   const live = h("p", { class: "hint", role: "status", "aria-live": "polite" });
   const examples = h("ul", { class: "hint examples" });
   let timer: ReturnType<typeof setTimeout> | undefined;

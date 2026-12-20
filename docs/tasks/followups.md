@@ -554,7 +554,6 @@ open was dropped, duplicates were merged, and the dates of the original notes ar
   failed; they passed in the run before the change, which touched only bibles.e2e.mjs. Probably load; check in the next full e2e run.
 - T115a (18 December 2026): the owner confirmed dropping the BSB tables' square brackets is fine ("That sounds great"). In Psalm titles the tables count the title in verse 1, TAHOT in verse 0, so the BSB's word order can differ there.
 - T115b: MACULA Hebrew prefixes have no STEPBible-style Strong's numbers (e.g. "0871a"), so matching uses the stem's number only. The interlinear bar's "get the Hebrew and Greek" offer still names only the STEPBible texts. The full MACULA downloads (20 MB, 20 MB, 84 MB from Git LFS) were not fetched end to end.
-- T116: the collections editor's licence choice filters by licence type, not by the four kinds; its labels now say plainly what each type covers. Filtering by kind (Free to use, Open with credit, Free to read, Personal copy) needs the rule to match on the kind in Go. A Creative Commons record with no version now shows as Free to read (never more than it gives).
 - T117: list rows built in `library/add.go` and `library/catalogue.go` don't carry the AI fields; the bulk and install chooser has no AI control; AI terms aren't read in `integrations/dbl`, `integrations/apibible` or `bible/sword_install.go` (check its default licence at line ~212).
 
 ## Audit fixes (ponytail audit, merged 19 Dec 2026)

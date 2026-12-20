@@ -29,6 +29,7 @@ type ItemsParams struct {
 	NeedsLicence bool   `json:"needs_licence,omitempty" desc:"Only items with no licence recorded yet (older libraries)"`
 	AddedSince   int64  `json:"added_since,omitempty" desc:"Only items added at or after this time (Unix milliseconds), e.g. the since of library.add"`
 	LicenceType  string `json:"licence_type,omitempty" desc:"Only items with this licence type"`
+	LicenceKind  string `json:"licence_kind,omitempty" enum:"free,open,read,personal" desc:"Only items whose licence is of this kind: free (Free to use), open (Open, with credit), read (Free to read) or personal (Personal copy, which includes items with no licence yet)"`
 	Type         string `json:"type,omitempty" desc:"Only books of this type (see facet.vocabulary), or none for books with no type yet"`
 	Tradition    string `json:"tradition,omitempty" desc:"Only books in this tradition, or none for books with no tradition yet"`
 	SetBy        string `json:"set_by,omitempty" enum:"auto,user" desc:"Only books whose type or tradition was set automatically (auto) or by the user"`
@@ -208,6 +209,9 @@ func itemsConds(p ItemsParams) ([]string, []any) {
 		default:
 			add("i.id IN (SELECT item_id FROM licences WHERE type = ?)", p.LicenceType)
 		}
+	}
+	if c, ok := kindConds[licence.Kind(p.LicenceKind)]; ok {
+		add(c)
 	}
 	facetFilter(p, add)
 	if p.authorAny {
@@ -474,3 +478,20 @@ func queryRows(ctx context.Context, s *store.Store, q string, args ...any) ([]st
 	}
 	return out, rows.Err()
 }
+
+// kindConds match the four licence kinds in SQL, by the same rule as licence.Kind: a licence that
+// says too little is the narrower kind, and an item with no licence yet is a personal copy.
+var kindConds = func() map[licence.Kind]string {
+	const spdx = "UPPER(COALESCE(l.spdx_or_cc, ''))"
+	free := "l.type IN ('public_domain', 'own_work') OR (l.type = 'creative_commons' AND " + spdx + " LIKE 'CC0%')"
+	open := "(l.type = 'open_other' AND l.share_allowed = 1) OR (l.type = 'creative_commons' AND " + spdx +
+		" LIKE 'CC-BY%' AND " + spdx + " NOT LIKE '%-NC%' AND " + spdx + " NOT LIKE '%-ND%')"
+	in := func(cond string) string { return "i.id IN (SELECT l.item_id FROM licences l WHERE " + cond + ")" }
+	return map[licence.Kind]string{
+		licence.KindFree: in(free),
+		licence.KindOpen: in(open),
+		licence.KindRead: in("l.type = 'creative_commons' AND NOT (" + free + ") AND NOT (" + open + ")"),
+		licence.KindPersonal: "(i.id NOT IN (SELECT item_id FROM licences) OR " +
+			in("l.type IN ('personal_purchase', 'unknown') OR (l.type = 'open_other' AND l.share_allowed = 0)") + ")",
+	}
+}()
