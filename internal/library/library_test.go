@@ -98,7 +98,7 @@ func TestCommandsDescribeThemselves(t *testing.T) {
 		}
 		n++
 	}
-	if n != 29 {
+	if n != 30 {
 		t.Errorf("%d commands", n)
 	}
 	d, _ := r.Describe("library.set_licence")

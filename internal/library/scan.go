@@ -138,11 +138,18 @@ func (sc *scanner) run(dir string, since int64, verify bool) error {
 	if err != nil {
 		return err
 	}
+	ignored, err := ignoredIn(sc.ctx, sc.s, sc.folder.id)
+	if err != nil {
+		return err
+	}
 	disk := sc.walk(dir)
 	var jobs []*job
 	seen := map[string]bool{}
 	for _, d := range disk {
 		seen[d.rel] = true
+		if ignored[d.rel] { // the person removed this book: not revived, not added again, not counted
+			continue
+		}
 		k := known[d.rel]
 		if k != nil && !k.deleted && !verify && k.size == d.size && d.mtime < since {
 			sc.res.Unchanged++

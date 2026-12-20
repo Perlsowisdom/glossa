@@ -13,11 +13,11 @@ import (
 )
 
 // Kinds of thing the bin holds, and the table each lives in.
-var binTables = map[string]string{"folder": "folders", "note": "notes", "document": "documents", "list": "lists", "plan": "reading_plans", "collection": "collections"}
+var binTables = map[string]string{"folder": "folders", "note": "notes", "document": "documents", "list": "lists", "plan": "reading_plans", "collection": "collections", "book": "items"}
 
 // BinEntry is one thing in the bin.
 type BinEntry struct {
-	Kind      string `json:"kind" enum:"folder,note,document,list,plan,collection"`
+	Kind      string `json:"kind" enum:"folder,note,document,list,plan,collection,book"`
 	ID        string `json:"id"`
 	Title     string `json:"title" desc:"Its name or title; empty for an untitled note"`
 	Sort      string `json:"sort,omitempty" desc:"A document's kind (sermon, lesson or study) or a list's kind (verses, words or excerpts)"`
@@ -55,6 +55,9 @@ UNION ALL
 SELECT 'collection', c.id, c.name, '', c.deleted_at, 0, 0, 0
 	FROM collections c LEFT JOIN collections p ON p.id = c.parent_id
 	WHERE c.deleted_at IS NOT NULL AND (p.id IS NULL OR p.deleted_at IS NULL)
+UNION ALL
+SELECT 'book', i.id, i.title, '', i.deleted_at, 0, 0, 0 FROM items i
+	WHERE i.deleted_at IS NOT NULL AND EXISTS (SELECT 1 FROM ignored_files g WHERE g.item_id = i.id)
 `
 
 // The next page is "older than the last row shown": deleted time, then id as the tiebreak, so a bin that
@@ -137,7 +140,7 @@ func binCount(ctx context.Context, env *command.Env, _ struct{}) (BinCount, erro
 }
 
 type BinParams struct {
-	Kind string `json:"kind" required:"true" enum:"folder,note,document,list,plan,collection" desc:"What kind of thing it is: folder, note, document, list, plan or collection"`
+	Kind string `json:"kind" required:"true" enum:"folder,note,document,list,plan,collection,book" desc:"What kind of thing it is: folder, note, document, list, plan, collection or book"`
 	ID   string `json:"id" required:"true" desc:"The id of the thing in the bin"`
 }
 
@@ -150,6 +153,7 @@ type Restored struct {
 	Plans     int `json:"plans"`
 	// Collections counts every collection brought back or removed, the one asked for included.
 	Collections int `json:"collections"`
+	Books       int `json:"books" desc:"Books brought back or deleted for good"`
 }
 
 // deletion says when a row in the bin was deleted and, if it has one, which deletion batch it went
@@ -184,7 +188,7 @@ func hasBatch(kind string) bool {
 func deletedRow(ctx context.Context, env *command.Env, p BinParams) (deletion, error) {
 	table, ok := binTables[p.Kind]
 	if !ok {
-		return deletion{}, command.Errorf("bad_params", "kind must be folder, note, document, list, plan or collection")
+		return deletion{}, command.Errorf("bad_params", "kind must be folder, note, document, list, plan, collection or book")
 	}
 	q := `SELECT deleted_at, NULL FROM ` + table + ` WHERE id = ?`
 	if hasBatch(p.Kind) {
@@ -240,6 +244,9 @@ func collectionContents(ctx context.Context, env *command.Env, id string, d dele
 func binRestore(ctx context.Context, env *command.Env, p BinParams) (Restored, error) {
 	if err := needStore(env); err != nil {
 		return Restored{}, err
+	}
+	if p.Kind == "book" {
+		return restoreBook(ctx, env, p.ID)
 	}
 	d, err := deletedRow(ctx, env, p)
 	if err != nil {
@@ -344,6 +351,9 @@ func binPurge(ctx context.Context, env *command.Env, p BinParams) (Purged, error
 func purgeRows(ctx context.Context, env *command.Env, p BinParams) (Purged, error) {
 	if err := needStore(env); err != nil {
 		return Purged{}, err
+	}
+	if p.Kind == "book" {
+		return purgeBook(ctx, env, p.ID)
 	}
 	d, err := deletedRow(ctx, env, p)
 	if err != nil {
