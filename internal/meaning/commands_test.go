@@ -37,7 +37,15 @@ func TestLevelsDownloadAndSearch(t *testing.T) {
 	}
 	sum := sha256.Sum256(model.Bytes())
 	serve := model.Bytes()
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.Write(serve) }))
+	bert := tinyBERT(t, "")
+	bertSum := sha256.Sum256(bert)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasSuffix(r.URL.Path, "/bert.glsm") {
+			w.Write(bert)
+			return
+		}
+		w.Write(serve)
+	}))
 	defer srv.Close()
 
 	dir := t.TempDir()
@@ -67,7 +75,8 @@ func TestLevelsDownloadAndSearch(t *testing.T) {
 	core.Register(r)
 	bible.RegisterLibrary(r, bibles)
 	s := &Service{Dir: filepath.Join(dir, "meaning"), Base: srv.URL + "/", HTTP: srv.Client(), Bibles: bibles,
-		Models: []Model{{Level: Quick, File: "tiny.glsm", Size: int64(model.Len()), SHA256: hex.EncodeToString(sum[:])}}}
+		Models: []Model{{Level: Quick, File: "tiny.glsm", Size: int64(model.Len()), SHA256: hex.EncodeToString(sum[:])},
+			{Level: Better, File: "bert.glsm", Size: int64(len(bert)), SHA256: hex.EncodeToString(bertSum[:])}}}
 	s.Register(r)
 	run := func(id, params string, out any) error {
 		res, err := r.Run(ctx, env, id, json.RawMessage(params))
@@ -133,6 +142,20 @@ func TestLevelsDownloadAndSearch(t *testing.T) {
 	var res2 []Result
 	if res2, err = again.search(ctx, env, SearchParams{Q: "gladness"}); err != nil || !top2(res2) {
 		t.Fatalf("after a restart: %+v %v", res2, err)
+	}
+
+	// Better downloads its model and re-checks the best results; going back to Quick deletes it.
+	if err := run("meaning.set_level", `{"level":"better"}`, &info); err != nil || info.Level != Better {
+		t.Fatalf("set better: %+v %v", info, err)
+	}
+	if err := run("search.meaning", `{"q":"gladness"}`, &res); err != nil || s.bert == nil || len(s.checked) == 0 {
+		t.Fatalf("better: %+v %v", res, err)
+	}
+	if err := run("meaning.set_level", `{"level":"quick"}`, &info); err != nil || info.Level != Quick {
+		t.Fatalf("back to quick: %+v %v", info, err)
+	}
+	if _, err := os.Stat(filepath.Join(s.Dir, "bert.glsm")); !os.IsNotExist(err) {
+		t.Fatalf("quick kept Better's model: %v", err)
 	}
 
 	if err := run("meaning.set_level", `{"level":"off"}`, &info); err != nil || info.Level != Off {

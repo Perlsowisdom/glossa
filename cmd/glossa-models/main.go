@@ -3,6 +3,8 @@
 //
 //	go run ./cmd/glossa-models -dir <folder with model.safetensors and tokenizer.json> \
 //	    -name potion-base-8M -version <revision> -licence MIT -out potion-base-8M.glsm
+//
+// A BERT model (a folder with config.json, such as all-MiniLM-L6-v2) is written as a "bert" model file.
 package main
 
 import (
@@ -14,6 +16,8 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"sort"
+	"strings"
 
 	"github.com/Perlsowisdom/glossa/internal/meaning"
 )
@@ -39,6 +43,9 @@ func run(dir string, h meaning.Header, out string) error {
 	vocab, err := readVocab(filepath.Join(dir, "tokenizer.json"))
 	if err != nil {
 		return err
+	}
+	if _, err := os.Stat(filepath.Join(dir, "config.json")); err == nil {
+		return runBERT(dir, h, vocab, out)
 	}
 	rows, err := readTable(filepath.Join(dir, "model.safetensors"), "embeddings")
 	if err != nil {
@@ -84,6 +91,104 @@ func readVocab(path string) ([]string, error) {
 		vocab[id] = w
 	}
 	return vocab, nil
+}
+
+// runBERT converts a BERT encoder: every float32 tensor but the unused pooler, in name order.
+func runBERT(dir string, h meaning.Header, vocab []string, out string) error {
+	raw, err := os.ReadFile(filepath.Join(dir, "config.json"))
+	if err != nil {
+		return err
+	}
+	var cfg struct {
+		Layers int     `json:"num_hidden_layers"`
+		Heads  int     `json:"num_attention_heads"`
+		Hidden int     `json:"hidden_size"`
+		Eps    float64 `json:"layer_norm_eps"`
+		Act    string  `json:"hidden_act"`
+		Vocab  int     `json:"vocab_size"`
+	}
+	if err := json.Unmarshal(raw, &cfg); err != nil {
+		return err
+	}
+	if cfg.Act != "gelu" || cfg.Vocab != len(vocab) {
+		return fmt.Errorf("config: activation %q, %d tokens for %d in the vocabulary", cfg.Act, cfg.Vocab, len(vocab))
+	}
+	all, err := readAll(filepath.Join(dir, "model.safetensors"))
+	if err != nil {
+		return err
+	}
+	var tensors []meaning.NamedTensor
+	for _, t := range all {
+		if !strings.HasPrefix(t.Name, "pooler.") {
+			tensors = append(tensors, t)
+		}
+	}
+	h.Dim = cfg.Hidden
+	f, err := os.Create(out)
+	if err != nil {
+		return err
+	}
+	// sentence-transformers reads at most 256 tokens of a text with this model.
+	c := meaning.BERTConfig{Layers: cfg.Layers, Heads: cfg.Heads, Eps: cfg.Eps, MaxLen: 256}
+	if err := meaning.WriteBERT(f, h, c, vocab, tensors); err != nil {
+		f.Close()
+		return err
+	}
+	return f.Close()
+}
+
+// readAll reads every float32 tensor of a safetensors file, sorted by name.
+func readAll(path string) ([]meaning.NamedTensor, error) {
+	raw, header, n, err := safetensors(path)
+	if err != nil {
+		return nil, err
+	}
+	var out []meaning.NamedTensor
+	for name, rawT := range header {
+		var t struct {
+			Dtype   string   `json:"dtype"`
+			Shape   []int    `json:"shape"`
+			Offsets [2]int64 `json:"data_offsets"`
+		}
+		if json.Unmarshal(rawT, &t) != nil || t.Dtype != "F32" {
+			continue // __metadata__, position_ids
+		}
+		size := int64(4)
+		for _, d := range t.Shape {
+			size *= int64(d)
+		}
+		data := raw[8+n:]
+		if t.Offsets[0] < 0 || t.Offsets[1]-t.Offsets[0] != size || t.Offsets[1] > int64(len(data)) {
+			return nil, fmt.Errorf("tensor %s: bad offsets", name)
+		}
+		data = data[t.Offsets[0]:t.Offsets[1]]
+		vals := make([]float32, size/4)
+		for i := range vals {
+			vals[i] = math.Float32frombits(binary.LittleEndian.Uint32(data[i*4:]))
+		}
+		out = append(out, meaning.NamedTensor{Tensor: meaning.Tensor{Name: name, Shape: t.Shape}, Data: vals})
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
+	return out, nil
+}
+
+func safetensors(path string) ([]byte, map[string]json.RawMessage, uint64, error) {
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		return nil, nil, 0, err
+	}
+	if len(raw) < 8 {
+		return nil, nil, 0, errors.New("safetensors file too short")
+	}
+	n := binary.LittleEndian.Uint64(raw)
+	if n > uint64(len(raw)-8) {
+		return nil, nil, 0, errors.New("safetensors header too long")
+	}
+	var header map[string]json.RawMessage
+	if err := json.Unmarshal(raw[8:8+n], &header); err != nil {
+		return nil, nil, 0, err
+	}
+	return raw, header, n, nil
 }
 
 // readTable reads one 2-D float32 tensor from a safetensors file: an 8-byte header length, a JSON

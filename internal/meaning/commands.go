@@ -2,6 +2,7 @@ package meaning
 
 import (
 	"context"
+	"crypto/sha256"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -25,6 +26,8 @@ type Service struct {
 	reg     *command.Registry
 	mu      sync.Mutex
 	model   *Static
+	bert    *BERT                        // Better: re-checks the best results
+	checked map[[32]byte][]float32       // Better's fingerprints of texts already re-checked
 	verses  map[string][]print           // by module id
 	notes   map[string]notePrint         // by note id
 	glosses map[string]map[string]string // by lexicon id: Strong's number to meaning
@@ -41,9 +44,9 @@ func Register(r *command.Registry, dataDir string, bibles *bible.Library) {
 func (s *Service) Register(r *command.Registry) {
 	s.reg = r
 	r.Add(
-		command.Define("meaning.level", "Show how search finds passages and notes by meaning: off, or quick (a small model, about 8 MB, downloaded when you choose it).", false,
+		command.Define("meaning.level", "Show how search finds passages and notes by meaning: off, quick (a small model, about 8 MB, downloaded when you choose it) or better (quick plus a sharper model, about 23 MB more).", false,
 			func(_ context.Context, _ *command.Env, _ struct{}) (LevelInfo, error) { return s.info(), nil }),
-		command.Define("meaning.set_level", "Choose off or quick for search by meaning. Quick downloads its model from Glossa's GitHub releases once and checks it; off deletes it. Nothing else is sent.", false,
+		command.Define("meaning.set_level", "Choose off, quick or better for search by meaning. Quick and better download their models from Glossa's GitHub releases once and check them; a lower level deletes what it does not use. Nothing else is sent.", false,
 			func(ctx context.Context, _ *command.Env, p SetLevelParams) (LevelInfo, error) {
 				return s.setLevel(ctx, p.Level)
 			}),
@@ -53,13 +56,13 @@ func (s *Service) Register(r *command.Registry) {
 }
 
 type LevelInfo struct {
-	Level     string   `json:"level" desc:"off or quick"`
+	Level     string   `json:"level" desc:"off, quick or better"`
 	Available []string `json:"available" desc:"The levels that can be chosen"`
 	Bytes     int64    `json:"bytes" desc:"Download size of the next level up, 0 at the top"`
 }
 
 type SetLevelParams struct {
-	Level string `json:"level" desc:"off or quick"`
+	Level string `json:"level" desc:"off, quick or better"`
 }
 
 func (s *Service) info() LevelInfo {
@@ -85,7 +88,7 @@ func (s *Service) setLevel(ctx context.Context, level string) (LevelInfo, error)
 		}
 	}
 	if level != Off && want < 0 {
-		return LevelInfo{}, command.Errorf("invalid", "the level is off or quick")
+		return LevelInfo{}, command.Errorf("invalid", "the level is off, quick or better")
 	}
 	s.loading.Lock()
 	defer s.loading.Unlock()
@@ -105,7 +108,7 @@ func (s *Service) setLevel(ctx context.Context, level string) (LevelInfo, error)
 		}
 	}
 	s.mu.Lock()
-	s.model, s.verses, s.notes = nil, nil, nil
+	s.model, s.bert, s.checked, s.verses, s.notes = nil, nil, nil, nil, nil
 	s.mu.Unlock()
 	return s.info(), nil
 }
@@ -154,6 +157,9 @@ func (s *Service) search(ctx context.Context, env *command.Env, p SearchParams) 
 		return nil, err
 	}
 	out := c.sorted()
+	if err := s.recheck(ctx, env, p.Q, base, out); err != nil {
+		return nil, err
+	}
 	if len(out) > p.Limit {
 		out = out[:p.Limit]
 	}
@@ -236,16 +242,66 @@ func (s *Service) verseTexts(ctx context.Context, base string, out []Result) err
 }
 
 func (s *Service) load() error {
-	if s.model != nil {
+	if s.model == nil {
+		f, err := os.Open(filepath.Join(s.Dir, s.Models[0].File))
+		if err != nil {
+			return err
+		}
+		defer f.Close()
+		if s.model, err = ReadStatic(f); err != nil {
+			return err
+		}
+	}
+	if s.bert == nil && len(s.Models) > 1 && levelOf(s.Dir, s.Models) == s.Models[1].Level {
+		f, err := os.Open(filepath.Join(s.Dir, s.Models[1].File))
+		if err != nil {
+			return err
+		}
+		defer f.Close()
+		if s.bert, err = ReadBERT(f); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// recheckTop is how many of the best verses and notes Better re-checks: about 40 ms each the first time.
+const recheckTop = 24
+
+// recheck scores the best verses and notes again with Better's sharper model, and sorts again.
+func (s *Service) recheck(ctx context.Context, env *command.Env, q, base string, out []Result) error {
+	if s.bert == nil {
 		return nil
 	}
-	f, err := os.Open(filepath.Join(s.Dir, s.Models[0].File))
-	if err != nil {
+	n := min(recheckTop, len(out))
+	if err := s.verseTexts(ctx, base, out[:n]); err != nil {
 		return err
 	}
-	defer f.Close()
-	s.model, err = ReadStatic(f)
-	return err
+	qv := s.bert.Embed(q)
+	for i := range out[:n] {
+		text := out[i].Text
+		if out[i].Kind == "note" && env != nil && env.Store != nil {
+			var body string
+			if err := env.Store.QueryRow(ctx, `SELECT body_md FROM notes WHERE id = ?`, out[i].Note).Scan(&body); err == nil {
+				text += "\n" + body
+			}
+		}
+		if out[i].Kind == "book" || strings.TrimSpace(text) == "" {
+			continue
+		}
+		key := sha256.Sum256([]byte(text))
+		v, ok := s.checked[key]
+		if !ok {
+			if len(s.checked) > 5000 || s.checked == nil {
+				s.checked = map[[32]byte][]float32{} // shortcut: forget all at once; an LRU if searches repeat a lot
+			}
+			v = s.bert.Embed(text)
+			s.checked[key] = v
+		}
+		out[i].Score = 0.3*out[i].Score + 0.7*float64(Similarity(qv, v))
+	}
+	sort.SliceStable(out, func(i, j int) bool { return out[i].Score > out[j].Score })
+	return nil
 }
 
 func ref(id, end verse.ID) string {

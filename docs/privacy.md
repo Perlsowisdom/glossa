@@ -141,14 +141,17 @@ On macOS and Linux the app cannot replace itself, so nothing is downloaded by Gl
 
 **Off until you turn it on.** Search by meaning finds verses and notes that say much the same thing in other words.
 It runs on this computer; your searches, notes and library never leave it. The only request is for the model itself,
-made once when you choose Quick in Settings → Search (`meaning.set_level`):
+made once when you choose Quick or Better in Settings → Search (`meaning.set_level`). With search by meaning off,
+search still follows the links in your library (word meanings, cross-references, notes), which needs no request.
 
 | When | Requests |
 | --- | --- |
 | You choose Quick (`meaning.set_level {"level": "quick"}`) | `https://github.com/Perlsowisdom/glossa/releases/download/models-1/potion-base-8M.glsm` (about 8 MB; GitHub forwards the download to its own file servers) |
+| You choose Better (`meaning.set_level {"level": "better"}`) | The Quick file if it is not there yet, then `https://github.com/Perlsowisdom/glossa/releases/download/models-1/all-MiniLM-L6-v2.glsm` (about 23 MB) |
 
-The file is kept only if its size and SHA-256 match the ones built into Glossa. It is stored in the `meaning` folder
-of Glossa's data folder and is never synced. Choosing Off deletes it; nothing is asked again until you choose Quick.
+Each file is kept only if its size and SHA-256 match the ones built into Glossa. The files, and the fingerprints of
+your Bibles and notes made with them, are stored in the `meaning` folder of Glossa's data folder and are never
+synced. Choosing a lower level deletes what it does not use; nothing is asked again until you choose a higher one.
 
 ## AI assistant (T36a)
 

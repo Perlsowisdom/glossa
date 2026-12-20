@@ -459,12 +459,14 @@ function privacyPage(host: ManagerHost): PageView {
   return { el, show };
 }
 
-interface MeaningLevel { level: "off" | "quick"; available: string[]; bytes: number }
+interface MeaningLevel { level: "off" | "quick" | "better"; available: string[]; bytes: number }
 
 const LEVEL_HINTS: Record<string, string> = {
   off: "Search follows the links already in your library: the meanings of the original words, cross-references, and notes and books on the verses it finds.",
   quick: "Also finds verses and notes that say the same thing in other words, with a small model that runs on this computer.",
+  better: "Also checks the best matches again with a second, sharper model, so the closest come first. Searches take a moment longer.",
 };
+const LEVEL_NAMES: Record<string, string> = { off: "Off", quick: "Quick", better: "Better" };
 
 // Search: how far search reaches past your own words (ADR 0030). Quick downloads its model once from
 // Glossa's releases on GitHub and checks it; Off deletes it. Searches never leave this computer.
@@ -476,9 +478,9 @@ function searchPage(): PageView {
     body, msg.el);
 
   async function set(level: string, size: number) {
-    if (level !== "off") msg.info(`Downloading the model (${Math.round(size / 1e6)} MB)…`);
+    if (size) msg.info(`Downloading the model (${Math.round(size / 1e6)} MB)…`);
     if ((await msg.attempt(() => run("meaning.set_level", { level }))) === undefined) return void show(true);
-    msg.ok(level === "off" ? "Search by meaning is off, and its model is deleted." : "Search by meaning is on.");
+    msg.ok(level === "off" ? "Search by meaning is off, and its models are deleted." : `Search by meaning is set to ${LEVEL_NAMES[level]}.`);
     void show(true);
   }
   async function show(keep = false) {
@@ -486,10 +488,12 @@ function searchPage(): PageView {
     const info = await msg.attempt(() => run<MeaningLevel>("meaning.level"));
     if (!info) return;
     const size = info.bytes;
-    const options: [string, string][] = [["off", "Off"], ["quick", size && info.level === "off" ? `Quick (${Math.round(size / 1e6)} MB)` : "Quick"]];
+    // The next level up shows what it downloads.
+    const next = info.available[info.available.indexOf(info.level) + 1];
+    const options = info.available.map((v): [string, string] => [v, v === next && size ? `${LEVEL_NAMES[v]} (${Math.round(size / 1e6)} MB)` : LEVEL_NAMES[v]]);
     clear(body, h("div", { class: "settings-card" },
       settingRow("Search by meaning", LEVEL_HINTS[info.level],
-        segmented<string>({ label: "Search by meaning", options: options.filter(([v]) => info.available.includes(v)), value: info.level, onChange: (v) => void set(v, size) }))));
+        segmented<string>({ label: "Search by meaning", options, value: info.level, onChange: (v) => void set(v, v === next ? size : 0) }))));
   }
   return { el, show: () => void show() };
 }
