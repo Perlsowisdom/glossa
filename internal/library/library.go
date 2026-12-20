@@ -27,6 +27,7 @@ func Register(r *command.Registry) {
 		command.Define("library.folders", "List library folders, where each is and whether it is online.", false, listFolders),
 		command.Define("library.rename_folder", "Change the name a library folder is shown under.", true, renameFolder),
 		command.Define("library.remove_folder", "Remove a folder and its books from the library. Files on disk are left alone.", true, removeFolder),
+		command.Define("library.remove_items", "Remove books from the library. Files on disk are left alone, and a rescan does not bring the books back. They wait in the bin (bin.restore brings them back).", true, removeItems),
 		command.Define("library.relocate_folder", "Record that a library folder now lives at a new path.", true, relocateFolder),
 		command.Define("library.locate", "Look for every library folder on mounted drives and record where each was found.", true, locate),
 		command.Define("library.search_roots", "Show the extra paths searched for library folders that have moved.", false, searchRoots),
