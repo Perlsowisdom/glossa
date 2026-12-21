@@ -1,0 +1,25 @@
+{
+  "permissions": {
+    "deny": [
+      "Bash(git stash *)",
+      "Bash(git stash)",
+      "Bash(git * --hard*)",
+      "Bash(git checkout -- *)",
+      "Bash(git clean *)",
+      "Bash(git restore *)",
+      "Bash(git push --force*)",
+      "Bash(git push -f*)",
+      "Bash(git push * --force*)",
+      "Bash(gh pr merge *)",
+      "Bash(gh api *merge*)",
+      "Bash(git -C * stash*)",
+      "Bash(git -C * checkout -- *)",
+      "Bash(git -C * clean *)",
+      "Bash(git -C * restore *)",
+      "Bash(git -C * push -f*)",
+      "Bash(git -C * push *--force*)",
+      "Read(/.env)",
+      "Read(/.env.*)"
+    ]
+  }
+}
