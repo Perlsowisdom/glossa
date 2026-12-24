@@ -22,6 +22,9 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci
         working-directory: frontend
+      # The runner's screen is 1024 x 768, too small for the large window step.
+      - run: Set-DisplayResolution -Width 1920 -Height 1080 -Force
+        shell: pwsh
       - run: npm run journey
         working-directory: frontend
       - uses: actions/upload-artifact@v4
@@ -29,3 +32,7 @@ jobs:
         with:
           name: journey-screenshots
           path: frontend/e2e/shots/journey
+      # Temporary: screenshots in the log, for a machine that cannot download artifacts.
+      - if: always()
+        shell: bash
+        run: for f in frontend/e2e/shots/journey/*.png; do echo "SHOT ${f##*/} $(base64 -w0 "$f")"; done
