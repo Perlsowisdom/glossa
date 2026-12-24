@@ -81,6 +81,50 @@ export default [
       await t.shot();
     },
   },
+  // Bug list 2: a click anywhere on a Bible tab that is not showing used to open its list of Bibles or books.
+  {
+    row: "A click anywhere on another Bible tab, or on one in another pane, only switches to it; the tab being shown still offers its Bibles and passages",
+    shot: "bible-tab-switch.png",
+    async run(t) {
+      const { page } = t;
+      await openBible(t, "#passage/John.3", "Study");
+      await page.locator(".grid-tab.on").first().click({ button: "right" });
+      await page.locator(".popover button", { hasText: "Duplicate" }).click();
+      await page.waitForFunction(() => document.querySelectorAll(".grid-tab").length === 2, null, { timeout: 8000 });
+      await t.settled();
+      const popovers = () => page.locator(".popover:visible").count();
+      const shown = () => page.evaluate(() => [...document.querySelectorAll(".grid-tab")].findIndex((e) => e.classList.contains("on")));
+      // The start, middle and end of the tab's words, each from the other tab, by a click and by a double click.
+      for (const clickCount of [1, 2]) for (const at of [0.08, 0.5, 0.75]) {
+        const to = 1 - await shown();
+        const box = await page.locator(".grid-tab").nth(to).boundingBox();
+        await page.mouse.click(box.x + box.width * at, box.y + box.height / 2, { clickCount });
+        await page.waitForTimeout(300);
+        t.assert.equal(await shown(), to, `it switched (at ${at}, ${clickCount} clicks)`);
+        t.assert.equal(await popovers(), 0, `no list opened (at ${at}, ${clickCount} clicks)`);
+        t.assert.equal(await page.getByRole("button", { name: "Not now" }).count(), 0, `interlinear was not asked for (at ${at}, ${clickCount} clicks)`);
+      }
+      await t.shot();
+      // The tab in another pane: the first click only goes there, the next one opens the list.
+      const body = await page.locator(".grid-pane").boundingBox();
+      await page.locator(".grid-tab.on .grid-tab-btn").dragTo(page.locator(".grid-pane"), { targetPosition: { x: body.width - 12, y: body.height / 2 } });
+      await page.waitForFunction(() => document.querySelectorAll(".grid-pane").length === 2, null, { timeout: 8000 });
+      await t.settled();
+      for (const control of [".grid-tab-ver", ".grid-tab-pass"]) {
+        const pane = page.locator(".grid-pane:not(.selected)");
+        const id = await pane.getAttribute("data-pane");
+        const b = page.locator(`.grid-pane[data-pane="${id}"] .grid-tab.on ${control}`);
+        await b.click();
+        await page.waitForTimeout(300);
+        t.assert.equal(await popovers(), 0, `${control} in the other pane only goes there`);
+        await page.waitForTimeout(400); // past the double-click time
+        await b.click();
+        await page.locator(".popover").waitFor({ timeout: 5000 });
+        await page.keyboard.press("Escape");
+        await page.locator(".popover").waitFor({ state: "detached", timeout: 5000 });
+      }
+    },
+  },
   // T59: the book and chapter are chosen from the Bible's tab, beside the version.
   {
     row: "T59: a Bible tab has a passage button that opens the books under the tab; a book then a chapter opens it and the tab label changes",

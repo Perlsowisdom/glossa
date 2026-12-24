@@ -324,15 +324,16 @@ export function studyGrid(o: StudyGridOptions) {
   // The version control of each Bible tab as last drawn, so an open list follows it when the tabs are drawn again.
   const versionBtns = new Map<string, HTMLElement>();
 
-  // openVersions opens a Bible tab's list of Bibles under its version control. A tab that is not
-  // shown yet is selected first, which mounts its view.
-  function openVersions(p: Pane, t: Tab, anchor: HTMLElement, which: "bibles" | "passage" = "bibles") {
-    const attr = which === "bibles" ? "data-ver" : "data-pass";
-    if (t.id !== p.active) {
-      setGrid(selectTab(g, t.id));
-      anchor = uis.get(p.id)?.tabs.querySelector<HTMLElement>(`[${attr}="${t.id}"]`) ?? anchor;
-    }
+  // openVersions opens the shown Bible tab's list of Bibles (or its passage chooser) under its control.
+  function openVersions(t: Tab, anchor: HTMLElement, which: "bibles" | "passage" = "bibles") {
     mounted.get(t.id)?.view.menu?.[which]?.(anchor);
+  }
+
+  // onlySwitches says whether a click on a button in a Bible tab was a way to that tab, not a use of the button:
+  // it is the click that brought its pane to the front, or the rest of a double click that brought the tab there.
+  let cameFrom = "";
+  function onlySwitches(paneId: string, e: MouseEvent): boolean {
+    return e.detail > 1 || (e.detail === 1 && cameFrom !== paneId);
   }
 
   // versionButton is the "ESV ▾" control. It lives in the Bible's tab, and in Read mode (which draws
@@ -344,7 +345,8 @@ export function studyGrid(o: StudyGridOptions) {
     h("span", { class: "grid-tab-ver-text" }, version), h("span", { class: "grid-tab-caret", "aria-hidden": "true" }, "▾"));
     vb.addEventListener("click", (e) => {
       e.stopPropagation();
-      openVersions(p, t, vb);
+      if (where === "tab" && onlySwitches(p.id, e)) return;
+      openVersions(t, vb);
     });
     const key = `${where}:${t.id}`;
     const old = versionBtns.get(key);
@@ -360,7 +362,8 @@ export function studyGrid(o: StudyGridOptions) {
     h("span", { class: "grid-tab-pass-text" }, passage), h("span", { class: "grid-tab-caret", "aria-hidden": "true" }, "▾"));
     pb.addEventListener("click", (e) => {
       e.stopPropagation();
-      openVersions(p, t, pb, "passage");
+      if (onlySwitches(p.id, e)) return;
+      openVersions(t, pb, "passage");
     });
     const key = `pass:${t.id}`;
     const old = versionBtns.get(key);
@@ -379,7 +382,7 @@ export function studyGrid(o: StudyGridOptions) {
     icon("interlinear"));
     b.addEventListener("click", (e) => {
       e.stopPropagation();
-      if (t.id !== p.active) setGrid(selectTab(g, t.id)); // a tab not shown yet is selected first, which mounts its view
+      if (where === "tab" && onlySwitches(p.id, e)) return;
       const menu = mounted.get(t.id)?.view.menu;
       const modes = menu?.interlinearModes?.();
       // A Bible that can show interlinear offers the three ways; any other says what it needs (the Bible's own offer).
@@ -393,7 +396,8 @@ export function studyGrid(o: StudyGridOptions) {
   function tabButton(p: Pane, t: Tab): HTMLElement {
     const on = t.id === p.active;
     const label = tabLabel(t);
-    const parts = t.kind === "bible" ? splitBibleTitle(label) : null;
+    // Only the tab being shown has the version and passage buttons, so a click on any other tab just switches to it.
+    const parts = on && t.kind === "bible" ? splitBibleTitle(label) : null;
     const hint = parts ? `${label}. Alt+↓ changes the Bible. Alt+↑ changes the passage.` : label;
     const b = h("button", { type: "button", role: "tab", class: "grid-tab-btn", "aria-selected": String(on), tabindex: on ? "0" : "-1",
       title: hint, "aria-label": label, draggable: "true", "data-tab": t.id }, h("span", { class: "grid-tab-label" }, parts ? "·" : label));
@@ -416,10 +420,10 @@ export function studyGrid(o: StudyGridOptions) {
         setGrid(closeTab(g, t.id));
       } else if (parts && e.altKey && e.key === "ArrowDown") {
         e.preventDefault();
-        openVersions(p, t, uis.get(p.id)?.tabs.querySelector<HTMLElement>(`[data-ver="${t.id}"]`) ?? b);
+        openVersions(t, uis.get(p.id)?.tabs.querySelector<HTMLElement>(`[data-ver="${t.id}"]`) ?? b);
       } else if (parts && e.altKey && e.key === "ArrowUp") {
         e.preventDefault();
-        openVersions(p, t, uis.get(p.id)?.tabs.querySelector<HTMLElement>(`[data-pass="${t.id}"]`) ?? b, "passage");
+        openVersions(t, uis.get(p.id)?.tabs.querySelector<HTMLElement>(`[data-pass="${t.id}"]`) ?? b, "passage");
       }
     };
     b.addEventListener("click", () => setGrid(selectTab(g, t.id)));
@@ -488,7 +492,10 @@ export function studyGrid(o: StudyGridOptions) {
       e.preventDefault();
       paneContextMenu(e, paneId);
     });
-    pel.addEventListener("pointerdown", () => select(paneId), true);
+    pel.addEventListener("pointerdown", () => {
+      cameFrom = g.selected;
+      select(paneId);
+    }, true);
     pel.addEventListener("focusin", () => select(paneId));
     // The ⋯ menu's shortcuts work while the keyboard is in the pane.
     pel.addEventListener("keydown", (e) => {
@@ -837,7 +844,7 @@ export function studyGrid(o: StudyGridOptions) {
       const p = findPane(g, g.selected)?.pane;
       const t = p && activeTab(p);
       const anchor = p && t && uis.get(p.id)?.tabs.querySelector<HTMLElement>(`[data-pass="${t.id}"]`);
-      if (p && t && anchor) openVersions(p, t, anchor, "passage");
+      if (p && t && anchor) openVersions(t, anchor, "passage");
     }, 0);
   });
 
