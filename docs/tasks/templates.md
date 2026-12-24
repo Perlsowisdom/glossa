@@ -6,6 +6,8 @@
 
 > Eventually, reading plans, and templates should be incorporated into the plugin store.
 
+> *community added reading plans and templates
+
 ## First step: each person's own templates
 
 Proposed by the product manager session. The user has not rejected or confirmed the details.
@@ -26,9 +28,9 @@ Done means:
 No note or sermon templates were found in the code on 24 December. The `plan.templates` command is for
 reading plans, and the Logos importer skips Logos sermon templates.
 
-## Later: templates and reading plans in the plugin store
+## Later: community-added templates and reading plans in the plugin store
 
-People can publish and install templates and reading plans from the store. Not part of the first step, but
+The community adds templates and reading plans to the store, and anyone can install them. Not part of the first step, but
 the export file format should be one the store could carry. The store's rules are in ADR 0017, which needs
 an addendum or a new ADR for this, including what licence a shared template or plan carries. Reading
 plans must not be copied from published ones (`docs/plans.md`).
