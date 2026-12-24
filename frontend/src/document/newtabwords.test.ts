@@ -4,7 +4,7 @@ import { TAB_KINDS, emptyGrid, openTab, restore } from "./grid";
 
 describe("the New tab list", () => {
   it("has the + menu's five choices in order, each with an icon and a tab to open", () => {
-    expect(newTabItems().map((i) => i.label)).toEqual(["Bible", "Book from your library…", "Library browser", "My work browser", "New note"]);
+    expect(newTabItems().map((i) => i.label)).toEqual(["Bible", "Book from your library…", "Library browser", "Documents browser", "New note"]);
     expect(newTabItems().map((i) => i.spec.kind)).toEqual(["bible", "book", "library", "work", "note"]);
     for (const i of newTabItems()) expect(i.icon).not.toBe("");
     expect(new Set(newTabItems().map((i) => i.id)).size).toBe(newTabItems().length);

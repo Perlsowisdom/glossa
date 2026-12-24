@@ -1,5 +1,5 @@
 // A saved list in a pane: verses move the linked panes, excerpts open their book in a tab beside.
-// Editing the list (renaming, reordering, removing) stays in My work → Lists.
+// Editing the list (renaming, reordering, removing) stays in Documents → Lists.
 
 import { ListEntry, Message, SavedList, run } from "../api";
 import { button, clear, h } from "../dom";
@@ -32,6 +32,6 @@ export function listDoc(host: DocHost): DocView {
 
   const id = host.tab().target;
   if (id) void show(id);
-  else clear(body, h("p", { class: "empty" }, "No list chosen. Open one from the My work browser."));
+  else clear(body, h("p", { class: "empty" }, "No list chosen. Open one from the Documents browser."));
   return { el, destroy: () => { alive = false; } };
 }

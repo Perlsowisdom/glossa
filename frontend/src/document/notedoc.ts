@@ -1,4 +1,4 @@
-// A note in a pane: the note page (notepage.ts), the same as in My work. A new note tab starts on
+// A note in a pane: the note page (notepage.ts), the same as in Documents. A new note tab starts on
 // the pane's passage and becomes the note itself with its first change.
 
 import { button, h } from "../dom";
@@ -17,7 +17,7 @@ export function noteDoc(host: DocHost): DocView {
     onTurned: (d) => host.replace({ kind: "sermon", target: d.id, title: d.title }),
     onDeleted: () => el.replaceChildren(h("p", { class: "empty doc-gone" }, "This note went to the bin. Close the tab, or ",
       button("open the bin", () => navigate("bin"), { class: "link" }), ".")),
-    more: [["Show in My work", () => navigate(page.note() ? `notes/note/${page.note()!.id}` : "notes")]],
+    more: [["Show in Documents", () => navigate(page.note() ? `notes/note/${page.note()!.id}` : "notes")]],
   });
   el.append(page.el);
   return {

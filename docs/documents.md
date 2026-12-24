@@ -39,7 +39,7 @@ source `{"kind": "document", "id": "…"}`: the outline as a numbered list, then
 
 ## Interface
 
-My work → Sermons lists documents in a table of Title, Passage, Date preached and Theme, sorted by any
+Documents → Sermons lists documents in a table of Title, Passage, Date preached and Theme, sorted by any
 column, with search, a kind switch and New; deleted ones go to the bin ([folders.md](folders.md)). Double-click
 or Enter opens one in the Study grid, where its tab also edits the date preached and theme. "Edit outline and
 text" opens the builder: its title, kind, main passage, date preached and theme, the outline (Enter adds a point, Tab makes a sub-point,

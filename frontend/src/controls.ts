@@ -5,12 +5,31 @@
 // from the page can keep using input:checked.
 
 import { h, id } from "./dom";
+import { icon } from "./icons";
 
 type Child = Node | string | null;
 
-// settingRow lays out one setting: its name and a line of explanation on the left, the control on
-// the right. labelFor ties the name to an input so clicking it works the control.
-export function settingRow(label: string, hint: string | undefined, control: HTMLElement, labelFor?: string): HTMLElement {
+// tip keeps an explanation out of the way: a small ? that shows it as a tooltip on hover, and on the
+// page when pressed (for touch and the keyboard). hid lets a control point at the text as its description.
+export function tip(text: string, about: string, hid = id("tip")): [HTMLButtonElement, HTMLElement] {
+  const line = h("small", { class: "hint tip-text", id: hid, hidden: true }, text);
+  const mark = h("button", { type: "button", class: "tip", title: text, "aria-label": `About ${about}`, "aria-expanded": "false", "aria-controls": hid }, icon("help")) as HTMLButtonElement;
+  mark.addEventListener("click", () => {
+    line.hidden = !line.hidden;
+    mark.setAttribute("aria-expanded", String(!line.hidden));
+  });
+  return [mark, line];
+}
+
+// named is a name (or heading) with its ? beside it, when there is something to explain.
+export function named(name: HTMLElement, mark?: HTMLElement): HTMLElement {
+  return mark ? h("div", { class: "setting-name" }, name, mark) : name;
+}
+
+// settingRow lays out one setting: its name on the left, the control on the right. The explanation is
+// behind a ? beside the name, or under it with shown, where the words are the point (Privacy, Commands).
+// labelFor ties the name to an input so clicking it works the control.
+export function settingRow(label: string, hint: string | undefined, control: HTMLElement, labelFor?: string, shown = false): HTMLElement {
   const lid = id("setting");
   const hid = hint ? lid + "-hint" : undefined;
   const name = labelFor
@@ -19,8 +38,9 @@ export function settingRow(label: string, hint: string | undefined, control: HTM
   const target = control.matches("input, [role=radiogroup]") ? control : control.querySelector("input, [role=radiogroup]");
   if (target && !labelFor) target.setAttribute("aria-labelledby", lid);
   if (target && hid) target.setAttribute("aria-describedby", hid);
+  const [mark, line] = hint && !shown ? tip(hint, label, hid) : [undefined, hint ? h("small", { class: "hint", id: hid }, hint) : null];
   return h("div", { class: "setting" },
-    h("div", { class: "setting-text" }, name, hint ? h("small", { class: "hint", id: hid }, hint) : null),
+    h("div", { class: "setting-text" }, named(name, mark), line),
     h("div", { class: "setting-control" }, control));
 }
 

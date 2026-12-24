@@ -61,7 +61,7 @@ async function bibleBookSet(): Promise<Set<string>> {
 async function notesFocus(): Promise<Focus | null> {
   const sel = selectedTab();
   if (sel) return focusOf(sel.tab, sel.ref, sel.tab.kind === "book" ? await bibleBookSet() : new Set());
-  // The grid is not on screen: a note or sermon page of My work may be.
+  // The grid is not on screen: a note or sermon page of Documents may be.
   const d = activeDoc();
   const id = d?.id();
   return d && id ? { kind: "doc", docKind: d.kind, id, title: d.title() } : null;
@@ -83,7 +83,7 @@ function makeSidebar() {
     openTab: (n) => openInStudy({ kind: "note", target: n.id, title: noteName(n) }),
   });
   const compare = comparePanel();
-  const allLink = button("All highlights in My work →", () => navigate("highlights"), { class: "card-link" });
+  const allLink = button("All highlights in Documents →", () => navigate("highlights"), { class: "card-link" });
   const hls = highlightsPanel({
     scope: () => (selectedMarkScope() as MarkScope | null) ?? (state.parsed ? { kind: "bible", book: bookOf(state.parsed.display) } : null),
     footer: h("div", { class: "hl-foot" }, allLink),
@@ -258,7 +258,7 @@ function makeSidebar() {
   };
   document.addEventListener("glossa:pane-changed", notesFollow);
   document.addEventListener(DOC_EVENT, notesFollow);
-  window.addEventListener("hashchange", () => window.setTimeout(notesFollow, 300)); // a page of My work draws just after the address changes
+  window.addEventListener("hashchange", () => window.setTimeout(notesFollow, 300)); // a page of Documents draws just after the address changes
   document.addEventListener("glossa:book-section", marksStale);
   document.addEventListener("glossa:marks-changed", marksStale);
 

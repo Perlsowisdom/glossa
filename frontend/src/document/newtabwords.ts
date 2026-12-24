@@ -22,7 +22,7 @@ export const NEW_TAB_GROUPS: NewTabGroup[] = [
       { id: "bible", label: "Bible", icon: "reader", spec: { kind: "bible" } },
       { id: "book", label: "Book from your library…", icon: "library", spec: { kind: "book" } },
       { id: "library", label: "Library browser", icon: "covers", spec: { kind: "library" } },
-      { id: "work", label: "My work browser", icon: "work", spec: { kind: "work" } },
+      { id: "work", label: "Documents browser", icon: "work", spec: { kind: "work" } },
       { id: "note", label: "New note", icon: "notes", spec: { kind: "note" } },
     ],
   },

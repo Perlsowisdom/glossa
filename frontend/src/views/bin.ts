@@ -41,7 +41,7 @@ export function binView() {
       ? `${n} ${n === 1 ? "thing" : "things"}, most recently deleted first. Restore puts each back where it was.`
       : "Deleted notes, sermons, lists, reading plans, collections and folders wait here until you restore them.";
     clear(list, got.length === 0
-      ? h("li", { class: "work-empty" }, emptyState("bin", "The bin is empty", "Anything you delete in My work comes here first, so nothing is lost by mistake."))
+      ? h("li", { class: "work-empty" }, emptyState("bin", "The bin is empty", "Anything you delete in Documents comes here first, so nothing is lost by mistake."))
       : [...got.map(row), ...(n > got.length ? [more(got.length, n)] : [])]);
   }
 
