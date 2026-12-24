@@ -21,12 +21,14 @@ import { editorInserts } from "./insertpop";
 import { citeStyleMenu } from "./citepicker";
 import { connectionMenu, watchMenu } from "./connectionentries";
 import { registerDoc } from "./activedoc";
+import { saveAsTemplate } from "./templates";
 import { SpeechSource, SpeechUnit, blockUnits, speaking, stopIf, toggleReading } from "./readaloud";
 
 const SAVE_AFTER = 900;
 
 export interface NotePageOptions {
   id?: string; // an existing note; none for a new one
+  body?: string; // the text a new note starts with (a template's); the note is still made by its first change
   ref?: string; // where a new note is attached
   folderId?: string; // the folder a new note goes in
   tags?: string[]; // a new note's first tags
@@ -236,6 +238,7 @@ export function notePage(o: NotePageOptions): NotePage {
       ["Citation style…", () => setTimeout(() => { if (n) void citeStyleMenu(b, n.id, () => editor?.refreshCites(true), (w) => msg.info(w)); else msg.info("Write something first."); }, 0)],
       ...conn.entries(n?.id ?? null, msg, save),
       [speaking(speech) ? "Stop reading aloud" : "Read aloud", () => (speaking(speech) ? stopIf(speech) : void toggleReading(speech))],
+      ["Save as a template…", () => setTimeout(() => saveAsTemplate(b, msg, "note", title, editor?.getMarkdown() ?? ""), 0)],
       ["Print or export…", print],
       ["History", () => { if (n) void drawer.open(n); else msg.info("A new note has no history yet."); }],
       "-",
@@ -383,7 +386,7 @@ export function notePage(o: NotePageOptions): NotePage {
     if (!alive) return;
     edHost.removeAttribute("aria-busy");
     editor = createEditor(edHost, {
-      markdown: note?.body ?? "", placeholder: "Write here, or type / to insert",
+      markdown: note?.body ?? o.body ?? "", placeholder: "Write here, or type / to insert",
       label: "Text of the note", variant: compact ? "compact" : "page", onChange: changed, foldKey: note?.id ?? "",
       onVerseRef: verseRefPopover,
       ...editorInserts({

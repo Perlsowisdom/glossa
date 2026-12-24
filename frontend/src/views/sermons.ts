@@ -15,6 +15,7 @@ import { DocKind, KIND_NAME, Point, passageText, sermonAddress, untitled } from 
 import { SermonPage, sermonPage } from "../sermonpage";
 import { WorkItem, actionMenu, draggableItem, emptyState, folderName, loadFolders, moreButton, moveMenu, onWorkChanged, workChanged } from "../work";
 import { SermonKey, nextSort, preachedText, sortSermons } from "../workwords";
+import { templateEntry } from "../templates";
 import { deleteSermon } from "./notes";
 
 export interface SermonDoc {
@@ -138,9 +139,9 @@ export function sermonsView() {
     return tr;
   }
 
-  async function create(kind: DocKind) {
+  async function create(kind: DocKind, body = "") {
     await closePage(false);
-    const d = await msg.attempt(() => run<SermonDoc>("document.create", { kind }));
+    const d = await msg.attempt(() => run<SermonDoc>("document.create", { kind, body }));
     if (!d) return;
     workChanged();
     await openBuilder(d.id, true);
@@ -150,7 +151,8 @@ export function sermonsView() {
   function openNewMenu() {
     const body = h("div", { class: "menu-list" }, NEW.map(([k, label]) =>
       h("button", { type: "button", onclick: () => (k === "note" ? navigate("notes") : void create(k)) },
-        icon(k === "note" ? "notes" : "sermon"), h("span", {}, label))));
+        icon(k === "note" ? "notes" : "sermon"), h("span", {}, label))),
+    templateEntry(newBtn, msg, ["sermon"], (_, text) => void create("sermon", text)));
     const extra = entriesFor("work", { msg });
     if (extra.length) body.append(h("div", { class: "menu-sep", role: "separator" }));
     for (const [label, fn] of extra) {

@@ -22,6 +22,14 @@ Rows that hold only an array of points (`[{"h": "One"}]`) are still read.
 | `document.delete`, `document.restore`, `document.deleted` | Soft delete, as for notes |
 | `document.quote` | Add a Bible passage to the end of the text as a block quote with a link, the Bible's short name and its credit line |
 
+| `template.list` | The templates a new sermon or note can start from, with their text (`kind`: `sermon` or `note`) |
+| `template.save` | Make a template (`kind`, `name`, `body`), or change the one with this `id`; pictures are left out |
+| `template.delete`, `template.restore` | Delete a template, or bring it back |
+
+Templates come from the user's own request (bug list item 10). Each is one row of `settings` (`template.<id>`), so it has history
+and syncs like other settings, with no table of its own. The starters Glossa ships are in `internal/document/templates.go`; changing or
+deleting one stores a row that takes its place. A template's text is given to `document.create` or `note.create` as `body`.
+
 Every write goes through `store.Write` and is in the change history. Documents are exported with
 `export.data` (group `document`, with `preached_on`, `theme` and a `folder` relation) and printed or saved with `export.preview` and `export.make` using the
 source `{"kind": "document", "id": "…"}`: the outline as a numbered list, then the text.

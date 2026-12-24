@@ -2371,3 +2371,9 @@ button.link.danger-link { color: var(--bad); }
 .dup-row { display: flex; gap: 10px; align-items: flex-start; padding: 4px 0; cursor: pointer; }
 .dup-row small { display: block; margin: 0; }
 .dup-tag { display: inline-block; min-width: 4.5em; }
+
+/* Templates (My work): a list for sermons and one for notes. */
+.template-kind { margin-top: 18px; }
+.template-kind h2 { margin: 0; font-size: 1.05rem; }
+.template-kind > .row { margin-bottom: 8px; }
+.template-kind .bin-main .hint { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

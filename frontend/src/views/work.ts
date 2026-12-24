@@ -26,6 +26,7 @@ const WRITING: { view: string; label: string; icon: string }[] = [
   { view: "lists", label: "Lists", icon: "list" },
   { view: "plans", label: "Reading plans", icon: "plan" },
   { view: "reports", label: "Reports", icon: "report" },
+  { view: "templates", label: "Templates", icon: "copy" },
 ];
 
 export interface WorkSide {

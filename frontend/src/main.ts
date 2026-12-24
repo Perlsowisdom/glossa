@@ -23,6 +23,7 @@ import { rightRail } from "./shell/rightrail";
 import { PLACES, PlaceId, ReaderMode, isView, modeOfRoute, placeForKey, placeOf, readingRoute, viewKey, viewLabel } from "./shellwords";
 import { applyTheme, loadPref, onPrefs, prefs, savePref, setNavigator, setPrefs, state } from "./state";
 import { binView } from "./views/bin";
+import { templatesView } from "./views/templates";
 import { biblesView } from "./views/bibles";
 import { fromLogosView } from "./views/fromlogos";
 import { libraryView } from "./views/library";
@@ -60,7 +61,7 @@ interface View {
 const makers: Record<string, () => View> = {
   reader: readerView, plans: plansView,
   library: libraryView, bibles: biblesView, fromlogos: fromLogosView,
-  notes: notesSectionView, sermons: sermonsView, highlights: highlightsView, lists: listsView, reports: reportView, bin: binView,
+  notes: notesSectionView, sermons: sermonsView, highlights: highlightsView, lists: listsView, reports: reportView, bin: binView, templates: templatesView,
   search: searchView, settings: settingsView,
 };
 

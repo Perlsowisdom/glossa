@@ -22,6 +22,7 @@ import { loadPref, navigate, savePref } from "../state";
 import {
   WorkItem, actionMenu, draggableItem, emptyState, folderName, loadFolders, moreButton, moveMenu, onWorkChanged, workChanged,
 } from "../work";
+import { templateEntry } from "../templates";
 import { Scope, editedText, firstLine, newChoices, preachedText, scopeHash, scopeOf } from "../workwords";
 import type { SermonDoc } from "./sermons";
 
@@ -299,13 +300,13 @@ export function notesSectionView() {
 
   // Editing and making things -----------------------------------------------------------------------
 
-  // openPage shows one note as a page in place of the list; a new note when no id is given.
-  function openPage(id?: string) {
+  // openPage shows one note as a page in place of the list; a new note when no id is given, starting with body (a template's).
+  function openPage(id?: string, body?: string) {
     void closePage(false);
     const back = button("", () => void closePage(true), { class: "crumb crumb-back", title: "Back to the list" });
     back.append(icon("prev"), h("span", {}, "My work"));
     page = notePage({
-      id,
+      id, body,
       folderId: !id && scope.kind === "folder" ? scope.id : undefined,
       tags: !id && scope.kind === "tag" ? [scope.tag] : undefined,
       home: back,
@@ -340,9 +341,9 @@ export function notesSectionView() {
   const main = () => el.closest("main");
   const edit = (n: Note | null) => openPage(n?.id);
 
-  async function newSermon() {
+  async function newSermon(body = "") {
     const folder = scope.kind === "folder" ? scope.id : undefined;
-    const d = await msg.attempt(() => run<SermonDoc>("document.create", { kind: "sermon", ...(folder ? { folder_id: folder } : {}) }));
+    const d = await msg.attempt(() => run<SermonDoc>("document.create", { kind: "sermon", body, ...(folder ? { folder_id: folder } : {}) }));
     if (!d) return;
     workChanged();
     navigate(`sermons/${d.id}?new`);
@@ -365,6 +366,7 @@ export function notesSectionView() {
     const body = h("div", { class: "menu-list" }, choices.map((c) =>
       button("", () => (c.kind === "note" ? edit(null) : c.kind === "handwritten" ? void newHandwritten() : void newSermon()), {})));
     [...body.querySelectorAll("button")].forEach((b, i) => b.append(icon(choices[i].kind === "note" ? "notes" : choices[i].kind === "handwritten" ? "pen" : "sermon"), h("span", {}, choices[i].label)));
+    body.append(templateEntry(newBtn, msg, ["note", "sermon"], (kind, text) => (kind === "note" ? openPage(undefined, text) : void newSermon(text))));
     const imports: [string, () => void][] = [];
     imports.push(...entriesFor("work", { msg }));
     if (imports.length) body.append(h("div", { class: "menu-sep", role: "separator" }));
