@@ -65,17 +65,12 @@ export function slashMenu(doc: Document, editor: LexicalEditor, content: HTMLEle
       const g = doc.createElement("span");
       g.className = `slash-glyph g-${it.id}`;
       g.textContent = it.icon;
-      const t = doc.createElement("span");
-      t.className = "slash-text";
       const n = doc.createElement("span");
       n.className = "slash-name";
       const size = it.id === "table" ? tableSize(query) : null;
       n.textContent = size && /\d/.test(query) ? `Table ${size.rows} × ${size.cols}` : it.label;
-      const hint = doc.createElement("span");
-      hint.className = "slash-hint";
-      hint.textContent = it.hint;
-      t.append(n, hint);
-      o.append(g, t);
+      o.title = it.hint;
+      o.append(g, n);
       o.addEventListener("mousedown", (e) => {
         e.preventDefault();
         choose(i);

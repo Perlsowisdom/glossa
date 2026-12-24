@@ -67,7 +67,7 @@ export function createEditor(host: HTMLElement, opts: EditorOptions = {}): RichE
   content.setAttribute("aria-multiline", "true");
   content.setAttribute("aria-label", opts.label ?? "Text");
   if (opts.placeholder) content.dataset.placeholder = opts.placeholder;
-  const bar = toolbar(doc, editor, opts, variant, (id, anchor) => runInsert(editor, opts, id, anchor));
+  const bar = toolbar(doc, editor, opts, (id, anchor) => runInsert(editor, opts, id, anchor));
   host.classList.add("rich-editor", `rich-${variant}`);
   host.replaceChildren(bar.el, content);
   editor.setRootElement(content);

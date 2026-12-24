@@ -22,7 +22,7 @@ type Tool = {
   run(anchor: HTMLElement): void; active?(): boolean;
 };
 
-export function toolbar(doc: Document, editor: LexicalEditor, opts: EditorOptions, variant: "page" | "compact",
+export function toolbar(doc: Document, editor: LexicalEditor, opts: EditorOptions,
   insert: (id: InsertId, anchor: HTMLElement) => void) {
   const el = doc.createElement("div");
   el.className = "rich-toolbar";
@@ -128,7 +128,7 @@ export function toolbar(doc: Document, editor: LexicalEditor, opts: EditorOption
     ...(opts.pictures ? [{ id: "picture", label: "Picture…", icon: "image", run: () => void choosePicture(editor, opts) } as Tool] : []),
     { id: "link", label: "Link", keys: `${MOD}K`, icon: "link", menu: true, run: (a) => askLink(a), active: () => { const u = linkUrl(); return !!u && !u.startsWith("#"); } },
     { id: "table", label: "Table", icon: "table", menu: true, run: (a) => askTable(a) },
-    ...(insertsOf(opts).length ? [{ id: "insert", label: "Insert a verse, a highlight, a link to a note or a citation", icon: "book-plus", cls: "t-insert", menu: true, run: (a: HTMLElement) => askInsert(a) } as Tool] : []),
+    ...(insertsOf(opts).length ? [{ id: "insert", label: "Insert", icon: "book-plus", cls: "t-insert", menu: true, run: (a: HTMLElement) => askInsert(a) } as Tool] : []),
   ];
 
   const sep = () => Object.assign(doc.createElement("span"), { className: "rich-sep" });
@@ -173,22 +173,14 @@ export function toolbar(doc: Document, editor: LexicalEditor, opts: EditorOption
   more.hidden = true;
   more.addEventListener("mousedown", (e) => e.preventDefault());
   more.addEventListener("click", () => askMore());
-  const hint = doc.createElement("span");
-  hint.className = "rich-hint";
-  hint.textContent = "Type / for more";
-  hint.setAttribute("aria-hidden", "true");
-  if (variant === "page") el.append(hint);
   el.append(more);
 
   // The row's items that can move into ⋯ More, in order (separators go with what follows them).
-  const movable = () => [...el.children].filter((c) => c !== more && c !== hint) as HTMLElement[];
+  const movable = () => [...el.children].filter((c) => c !== more) as HTMLElement[];
   function fit() {
     const items = movable();
     for (const c of items) c.hidden = false;
-    hint.hidden = false;
     more.hidden = true;
-    if (el.scrollWidth <= el.clientWidth + 1) return;
-    hint.hidden = true;
     if (el.scrollWidth <= el.clientWidth + 1) return;
     more.hidden = false;
     for (let i = items.length - 1; i >= 0 && el.scrollWidth > el.clientWidth + 1; i--) {
@@ -266,9 +258,9 @@ export function toolbar(doc: Document, editor: LexicalEditor, opts: EditorOption
   // The Insert control: one menu for verses, highlights and links to notes.
   function askInsert(anchor: HTMLElement) {
     const list = h("div", { class: "menu-list insert-menu" }, insertsOf(opts).map((it) => {
-      const b = h("button", { type: "button", "data-insert": it.id },
+      const b = h("button", { type: "button", "data-insert": it.id, title: it.hint },
         h("span", { class: `im-glyph g-${it.id}`, "aria-hidden": "true" }, it.glyph),
-        h("span", { class: "im-text" }, h("span", { class: "im-name" }, it.label), h("span", { class: "im-hint" }, it.hint)),
+        h("span", { class: "im-name" }, it.label),
         it.keys ? h("kbd", { class: "hm-keys" }, it.keys) : null);
       b.addEventListener("mousedown", (e) => e.preventDefault());
       b.addEventListener("click", () => {
