@@ -15,7 +15,7 @@ files or checks that contain it. Every file starts after `t.reset()`; a failed c
 | Start-up | `smoke`: the real app opens a note and takes typing |
 | Library | `qol6`: the library with books, the Traditions and rules fold |
 | Books | `book`: an EPUB opens in Read mode, scrolls, can be selected; a PDF stacks its pages in Scroll mode and goes back to Pages. `bookscroll`: a long EPUB reads chapter to chapter in Scroll |
-| Bible tabs | `bibles`: one click on a Bible swaps the version; the passage button picks a book and chapter |
+| Bible tabs | `bibles`: one click on a Bible swaps the version; the passage button picks a book and chapter; a click on another Bible tab, or one in another pane, only switches to it |
 | Bible-type books and search | `bibles2` (4): a verse-numbered book opens at a verse, a highlight in it is linked to its verses, Search's Bible filter finds words in it, the library is put back |
 | Notes and editing | `markdown`: typing `**word**` gives bold; `insert`: Insert a verse reference as a linked chip |
 | Highlights | `highlights` (2): selecting part of a verse marks those words; the Highlights tool and My work list them. `highlightexchange` (T57a): a book's highlights export to one `.annotation` file, one is removed, the file imports and it comes back |
