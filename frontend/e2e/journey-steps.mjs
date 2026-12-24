@@ -362,6 +362,8 @@ export default [
       j.see("note-title-shown", (await cut(page, "#rightbar .page-title")).length === 0, `the note's short title "${NOTE}" is shown whole beside the Bible`);
       await j.look("highlight-and-note");
       const kept = (await app.run("note.list", { limit: 20 })).find((n) => n.title === NOTE);
+      console.log("DIAG notes", JSON.stringify((await app.run("note.list", { limit: 20 })).map((n) => [n.title, n.tags, n.ref?.display, n.body.slice(0, 40)])));
+      console.log("DIAG editor", JSON.stringify(await page.evaluate(() => [...document.querySelectorAll(".note-page")].map((e) => [e.querySelector(".page-title")?.textContent, e.querySelector(".save-state")?.textContent, e.querySelector(".msg")?.textContent, e.querySelector(".page-chips")?.textContent]))));
       j.see("note-kept", kept?.ref?.display === "Romans 8:30" && kept.tags.join() === "assurance", `the note is kept with its verse and tag (${JSON.stringify([kept?.ref?.display, kept?.tags])})`);
 
       await search(page, "asurance subject");
