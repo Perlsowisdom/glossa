@@ -8,7 +8,7 @@ import { Message, RunError, onEvent, run } from "../api";
 import { AssistantConfig, CLIInfo, CLIStatus, LOCAL_CHOICES, ONLINE_CHOICES, SUBSCRIPTIONS, providerLine, subscriptionView } from "../assistantwords";
 import { segmented, settingRow, tick, toggleSwitch } from "../controls";
 import { badge, button, clear, field, h } from "../dom";
-import { icon } from "../icons";
+import { icon, nibMark } from "../icons";
 import { openLogFolder, reportProblem } from "../problems";
 import { railControls } from "../shell/rail";
 import { APP_THEMES, ToolId, moveTool, showTool, toolLabel } from "../shellwords";
@@ -906,5 +906,7 @@ function aboutPage(): PageView {
           button("Open the log folder", () => void openLogFolder(msg)),
           button("Report a problem…", () => void reportProblem()))));
   }
-  return { el: pageEl("About Glossa", "A free, open-source Bible study app that works offline.", info, h("h3", {}, "Problems"), problems, msg.el), show };
+  const el = pageEl("About Glossa", "A free, open-source Bible study app that works offline.", info, h("h3", {}, "Problems"), problems, msg.el);
+  el.querySelector("h2")!.prepend(nibMark());
+  return { el, show };
 }

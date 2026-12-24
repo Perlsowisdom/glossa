@@ -1,10 +1,11 @@
-// Command genassets writes the app and Store icons from the approved Glossa icon in build/icon/:
-// the Windows icon (build/windows/icon.ico), the macOS icon (build/darwin/icon.icns), build/appicon.png, the MSIX tiles in
-// build/msix/Assets and the Store listing logos in docs/store.
+// Command genassets writes the app and Store icons from the SVGs in build/icon/: the PNGs in build/icon/png and
+// build/icon/glossa-icon.ico, then the Windows icon (build/windows/icon.ico), the macOS icon (build/darwin/icon.icns),
+// build/appicon.png, the MSIX tiles in build/msix/Assets and the Store listing logos in docs/store.
 //
-// The sources in build/icon/ are the user's approved files and are never edited here. A size that
-// exists in build/icon/png is copied as is; any other size is scaled down from the 1024 px PNG.
-// Wide tiles and splash screens put the icon in the middle of a navy (#0A1E38) background.
+// The SVGs are the user's approved files and are never edited here. Every picture is drawn straight from an SVG at
+// its own size: glossa-icon-small.svg up to 24 px, glossa-icon.svg above. Everything else this command writes is
+// generated, so don't edit it by hand. Wide tiles and splash screens put the icon in the middle of a navy
+// (#14213D) background.
 //
 //	cd tools && go run ./genassets <repo root>
 package main
@@ -14,38 +15,38 @@ import (
 	"fmt"
 	"image"
 	"image/color"
+	"image/draw"
 	"image/png"
 	"log"
 	"os"
 	"path/filepath"
-
-	"golang.org/x/image/draw"
 )
 
 // navy is the icon's background colour, used around the icon on wide tiles and splash screens.
-var navy = color.NRGBA{0x0A, 0x1E, 0x38, 0xFF}
+var navy = color.NRGBA{0x14, 0x21, 0x3D, 0xFF}
+
+// pngSizes are the pictures kept in build/icon/png (scripts/package-linux.sh reads them).
+var pngSizes = []int{16, 20, 24, 32, 40, 44, 48, 50, 64, 96, 128, 150, 256, 310, 512, 1024, 1080, 2160}
+
+// icoSizes are the pictures in the Windows icon.
+var icoSizes = []int{16, 20, 24, 32, 48, 64, 128, 256}
 
 type icons struct {
-	dir   string // build/icon/png
+	dir   string // build/icon
 	cache map[int]image.Image
 }
 
-// square gives the icon at size x size: the PNG of that size when there is one, else the 1024 px
-// PNG scaled with Catmull-Rom.
+// square gives the icon at size x size.
 func (s *icons) square(size int) image.Image {
 	if img, ok := s.cache[size]; ok {
 		return img
 	}
-	img, err := readPNG(filepath.Join(s.dir, fmt.Sprintf("glossa-icon-%d.png", size)))
-	if os.IsNotExist(err) {
-		src, err2 := readPNG(filepath.Join(s.dir, "glossa-icon-1024.png"))
-		if err2 != nil {
-			log.Fatal(err2)
-		}
-		dst := image.NewNRGBA(image.Rect(0, 0, size, size))
-		draw.CatmullRom.Scale(dst, dst.Bounds(), src, src.Bounds(), draw.Over, nil)
-		img = dst
-	} else if err != nil {
+	name := "glossa-icon.svg"
+	if size <= 24 {
+		name = "glossa-icon-small.svg"
+	}
+	img, err := render(filepath.Join(s.dir, name), size)
+	if err != nil {
 		log.Fatal(err)
 	}
 	s.cache[size] = img
@@ -59,15 +60,6 @@ func (s *icons) wide(w, h, iconSize int) image.Image {
 	x, y := (w-iconSize)/2, (h-iconSize)/2
 	draw.Draw(dst, image.Rect(x, y, x+iconSize, y+iconSize), s.square(iconSize), image.Point{}, draw.Over)
 	return dst
-}
-
-func readPNG(path string) (image.Image, error) {
-	f, err := os.Open(path)
-	if err != nil {
-		return nil, err
-	}
-	defer f.Close()
-	return png.Decode(f)
 }
 
 func pngBytes(img image.Image) []byte {
@@ -94,13 +86,17 @@ func main() {
 	}
 	root := os.Args[1]
 	src := filepath.Join(root, "build", "icon")
-	s := &icons{dir: filepath.Join(src, "png"), cache: map[int]image.Image{}}
+	s := &icons{dir: src, cache: map[int]image.Image{}}
 
-	// The Windows icon is the approved .ico as it is (16 to 256 px, small sizes from the small SVG).
-	ico, err := os.ReadFile(filepath.Join(src, "glossa-icon.ico"))
-	if err != nil {
-		log.Fatal(err)
+	for _, size := range pngSizes {
+		write(filepath.Join(src, "png", fmt.Sprintf("glossa-icon-%d.png", size)), pngBytes(s.square(size)))
 	}
+	icoPNGs := map[int][]byte{}
+	for _, size := range icoSizes {
+		icoPNGs[size] = pngBytes(s.square(size))
+	}
+	ico := buildICO(icoSizes, icoPNGs)
+	write(filepath.Join(src, "glossa-icon.ico"), ico)
 	write(filepath.Join(root, "build", "windows", "icon.ico"), ico)
 	write(filepath.Join(root, "build", "appicon.png"), pngBytes(s.square(512)))
 
@@ -139,8 +135,7 @@ func main() {
 		write(filepath.Join(assets, a.name+".png"), pngBytes(s.wide(a.w, a.h, a.icon)))
 	}
 
-	// Store listing logos (Partner Center asks for these as uploads): 1080 and 2160 px box art from
-	// the exported PNGs, and a 300 px logo scaled from the 1024 px PNG.
+	// Store listing logos (Partner Center asks for these as uploads): 1080 and 2160 px box art and a 300 px logo.
 	write(filepath.Join(root, "docs", "store", "logo-300.png"), pngBytes(s.square(300)))
 	write(filepath.Join(root, "docs", "store", "logo-1080.png"), pngBytes(s.square(1080)))
 	write(filepath.Join(root, "docs", "store", "logo-2160.png"), pngBytes(s.square(2160)))
