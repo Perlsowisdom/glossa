@@ -383,7 +383,7 @@ export function notePage(o: NotePageOptions): NotePage {
     if (!alive) return;
     edHost.removeAttribute("aria-busy");
     editor = createEditor(edHost, {
-      markdown: note?.body ?? "", placeholder: compact ? "Write your note…" : "Write your note… Type / for headings, lists and verses.",
+      markdown: note?.body ?? "", placeholder: "Write here, or type / to insert",
       label: "Text of the note", variant: compact ? "compact" : "page", onChange: changed, foldKey: note?.id ?? "",
       onVerseRef: verseRefPopover,
       ...editorInserts({

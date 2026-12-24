@@ -54,8 +54,9 @@ export function sermonPage(o: SermonPageOptions): SermonPage {
   const msg = new Message();
   const status = saveIndicator();
   const crumbs = h("span", { class: "crumb-path" });
-  const printBtn = button("Print or save…", () => { if (d) openExport({ title: d.title || untitled(d.kind), sources: [{ kind: "document", id: d.id }] }); },
-    { class: "ghost-btn text", title: "Print, or save as PDF, Word, a web page or Markdown" });
+  const printBtn = button("", () => { if (d) openExport({ title: d.title || untitled(d.kind), sources: [{ kind: "document", id: d.id }] }); },
+    { class: "ghost-btn", "aria-label": "Print or save", title: "Print, or save as PDF, Word, a web page or Markdown (Ctrl+P)" });
+  printBtn.append(icon("print"));
   const props = h("dl", { class: "page-props", id: `props-${Math.random().toString(36).slice(2, 8)}` });
   const fold = h("button", { type: "button", class: "props-fold", "aria-controls": props.id, "aria-expanded": "true" });
   const propsHost = h("div", { class: "props-host" }, fold, props);
@@ -329,7 +330,7 @@ export function sermonPage(o: SermonPageOptions): SermonPage {
     if (!alive) return;
     edHost.removeAttribute("aria-busy");
     editor = createEditor(edHost, {
-      markdown: got.body, placeholder: "Write here… Headings become the outline. Type / for more.", label: "Text of the sermon or lesson",
+      markdown: got.body, placeholder: "Write here, or type / to insert", label: "Text of the sermon or lesson",
       onChange: changed, foldKey: got.id,
       onVerseRef: verseRefPopover,
       ...editorInserts({

@@ -227,7 +227,7 @@ export async function verseQuoteFor(ref: string, module: string, words = "", kee
 // with its credit line, if the Bible's licence allows keeping a copy.
 export function quotePopover(anchor: HTMLElement, initial: string, onInsert: (md: string) => void): void {
   const input = h("input", { type: "text", value: initial, placeholder: "e.g. Rom 8:28-30", autocomplete: "off", spellcheck: "false", "aria-label": "Verses to quote" });
-  const preview = h("div", { class: "quote-preview", "aria-live": "polite" }, h("span", { class: "hint" }, "Type the verses to quote."));
+  const preview = h("div", { class: "quote-preview", "aria-live": "polite" });
   const bibleBtn = h("button", { type: "button", class: "doc-chip chip-plain bible-chip", "aria-haspopup": "menu", "aria-expanded": "false", title: "Bible to quote from" });
   const ok = h("button", { type: "submit", class: "primary", disabled: true }, "Insert");
   const why = h("p", { class: "ref-note bad", role: "alert" });
@@ -273,7 +273,7 @@ export function quotePopover(anchor: HTMLElement, initial: string, onInsert: (md
     const ref = input.value.trim();
     if (!ref || !module) {
       ok.disabled = true;
-      clear(preview, h("span", { class: "hint" }, module ? "Type the verses to quote." : "Install a Bible first, from Library → Get Bibles."));
+      clear(preview, module ? null : h("span", { class: "hint" }, "Install a Bible first, from Library → Get Bibles."));
       return;
     }
     if (module.startsWith(BOOK_MODULE)) {

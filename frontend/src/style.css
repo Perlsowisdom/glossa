@@ -1518,9 +1518,7 @@ input.inline-chip[type=text] { height: 28px; border-radius: 999px; padding: 0 12
 .rich-sep { width: 1px; height: 18px; margin: 0 4px; background: var(--bar-line); flex: none; }
 .rich-toolbar > .ghost-btn.text { height: 30px; }
 .rich-toolbar .verse-tool { color: var(--verse); }
-.rich-hint { margin-left: auto; padding: 0 8px 0 12px; color: var(--faint); font-size: .78rem; white-space: nowrap; }
 .page-text { container-type: inline-size; width: 100%; }
-@container (max-width: 520px) { .rich-hint { display: none; } }
 .rich-text { position: relative; min-height: 10rem; outline: none; font-family: var(--reading); font-size: 1.08rem; line-height: 1.7; color: var(--text);
   overflow-wrap: break-word; padding-bottom: 2rem; }
 .rich-compact .rich-text { font-size: 1rem; line-height: 1.6; min-height: 7rem; }
@@ -1636,9 +1634,7 @@ input.inline-chip[type=text] { height: 28px; border-radius: 999px; padding: 0 12
   background: var(--chip-bg); color: var(--muted); font-size: .9rem; }
 .slash-glyph.g-heading { font-family: var(--reading); font-weight: 600; }
 .slash-glyph.g-versequote { color: var(--verse); }
-.slash-text { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
 .slash-name { font-size: .88rem; color: var(--fg); }
-.slash-hint { font-size: .76rem; color: var(--muted); }
 @keyframes pop-in { from { opacity: 0; transform: translateY(-3px); } to { opacity: 1; transform: none; } }
 
 /* Popovers of the writing page: a reference, quoting verses, the calendar. */
@@ -1861,9 +1857,7 @@ button.danger-link { color: var(--bad); margin-top: 8px; display: block; }
   color: var(--muted); font-family: var(--reading); }
 .insert-menu .im-glyph.g-verseref, .insert-menu .im-glyph.g-versequote { color: var(--verse); }
 .insert-menu .im-glyph.g-highlight { color: var(--hl-yellow); font-weight: 700; }
-.insert-menu .im-text { display: flex; flex-direction: column; flex: 1; min-width: 0; }
-.insert-menu .im-name { color: var(--fg); }
-.insert-menu .im-hint { color: var(--muted); font-size: .76rem; }
+.insert-menu .im-name { color: var(--fg); flex: 1; min-width: 0; }
 .insert-menu .hm-keys { font: inherit; font-size: .72rem; color: var(--faint); }
 .slash-glyph.g-verseref { color: var(--verse); }
 .slash-glyph.g-highlight { color: var(--hl-yellow); font-weight: 700; }
