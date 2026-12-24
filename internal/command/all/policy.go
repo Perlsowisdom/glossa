@@ -19,7 +19,7 @@ func applyPolicy(r *command.Registry) {
 		"connect.clear_key", "connect.set_key",
 		"connect.sync.now", "connect.sync.resolve", "connect.sync.start",
 		"dbl.clear_credentials", "dbl.download", "dbl.set_credentials",
-		"export.data", "highlight.export",
+		"export.data", "highlight.export", "template.export",
 		"localapi.answer", "localapi.remove", "localapi.settings",
 		"plugin.add_back", "plugin.all_off", "plugin.clear_secret", "plugin.disable", "plugin.enable",
 		"plugin.install", "plugin.invoke", "plugin.set_secret", "plugin.set_setting",

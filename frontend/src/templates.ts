@@ -14,7 +14,6 @@ export interface Template {
   kind: TemplateKind;
   name: string;
   body: string;
-  starter?: boolean;
 }
 
 export const TEMPLATE_KINDS: { kind: TemplateKind; label: string; icon: string }[] = [

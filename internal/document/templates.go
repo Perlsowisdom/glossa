@@ -13,15 +13,14 @@ import (
 )
 
 // A template is text a new sermon or note can start from. Each is one setting ("template.<id>"), so it is logged and synced
-// like any other. A starter Glossa ships is not stored until it is changed or deleted; then its setting takes its place.
+// like any other. Glossa ships none: every template is the person's own, or one they imported from a file.
 const templatePrefix = "template."
 
 type Template struct {
-	ID      string `json:"id"`
-	Kind    string `json:"kind" desc:"sermon (also lessons and studies) or note"`
-	Name    string `json:"name"`
-	Body    string `json:"body" desc:"The text it starts with, in Markdown"`
-	Starter bool   `json:"starter,omitempty" desc:"Came with Glossa and has not been changed"`
+	ID   string `json:"id"`
+	Kind string `json:"kind" desc:"sermon (also lessons and studies) or note"`
+	Name string `json:"name"`
+	Body string `json:"body" desc:"The text it starts with, in Markdown"`
 }
 
 type storedTemplate struct {
@@ -29,24 +28,6 @@ type storedTemplate struct {
 	Name    string `json:"name"`
 	Body    string `json:"body"`
 	Deleted bool   `json:"deleted,omitempty"`
-}
-
-var starters = []Template{
-	{ID: "starter-points", Kind: "sermon", Name: "Three points", Starter: true,
-		Body: "# Introduction\n\n# First point\n\n# Second point\n\n# Third point\n\n# Conclusion\n"},
-	{ID: "starter-text", Kind: "sermon", Name: "Through the text", Starter: true,
-		Body: "# Opening\n\n# The setting\n\n# What the text says\n\n# What it means for us\n\n# Closing\n"},
-	{ID: "starter-passage", Kind: "note", Name: "Passage notes", Starter: true,
-		Body: "# What it says\n\n# What it means\n\n# What to do\n\n# Questions\n"},
-}
-
-func starter(id string) (Template, bool) {
-	for _, t := range starters {
-		if t.ID == id {
-			return t, true
-		}
-	}
-	return Template{}, false
 }
 
 // A picture is kept only while a note or sermon uses it, so a template cannot hold one.
@@ -58,6 +39,8 @@ func templateCommands() []command.Command {
 		command.Define("template.save", "Make a template, or change the one with this id. Pictures are left out.", true, templateSave),
 		command.Define("template.delete", "Delete a template. template.restore brings it back.", true, templateDelete),
 		command.Define("template.restore", "Bring back a deleted template.", true, templateRestore),
+		command.Define("template.export", "Write a template as a file to share, or return its text when no path is given.", false, templateExport),
+		command.Define("template.import", "Add a template someone shared, from its file or text. It becomes one of your own.", true, templateImport),
 	}
 }
 
@@ -74,14 +57,13 @@ func templateList(ctx context.Context, env *command.Env, p TemplateListParams) (
 		return nil, err
 	}
 	defer rows.Close()
-	out, stored := []Template{}, map[string]bool{}
+	out := []Template{}
 	for rows.Next() {
 		var key, raw string
 		if err := rows.Scan(&key, &raw); err != nil {
 			return nil, err
 		}
 		id := strings.TrimPrefix(key, templatePrefix)
-		stored[id] = true
 		var t storedTemplate
 		if json.Unmarshal([]byte(raw), &t) != nil || t.Deleted {
 			continue
@@ -95,11 +77,6 @@ func templateList(ctx context.Context, env *command.Env, p TemplateListParams) (
 		a, b := strings.ToLower(out[i].Name), strings.ToLower(out[j].Name)
 		return a < b || a == b && out[i].ID < out[j].ID
 	})
-	for _, t := range starters {
-		if !stored[t.ID] {
-			out = append(out, t)
-		}
-	}
 	if p.Kind == "" {
 		return out, nil
 	}
@@ -145,7 +122,7 @@ func templateSave(ctx context.Context, env *command.Env, p TemplateSaveParams) (
 	}
 	err = env.Store.Write(ctx, "template.save", func(tx *store.Tx) error {
 		if p.ID != "" {
-			cur, err := storedOrStarter(tx, p.ID)
+			cur, err := stored(tx, p.ID)
 			if err != nil {
 				return err
 			}
@@ -172,7 +149,7 @@ func templateRestore(ctx context.Context, env *command.Env, p IDParams) (struct{
 
 func markTemplate(ctx context.Context, env *command.Env, name, id string, deleted bool) error {
 	return env.Store.Write(ctx, name, func(tx *store.Tx) error {
-		t, err := storedOrStarter(tx, id)
+		t, err := stored(tx, id)
 		if err != nil {
 			return err
 		}
@@ -186,13 +163,10 @@ func markTemplate(ctx context.Context, env *command.Env, name, id string, delete
 
 func noTemplate(id string) error { return command.Errorf("not_found", "no template %s", id) }
 
-func storedOrStarter(tx *store.Tx, id string) (storedTemplate, error) {
+func stored(tx *store.Tx, id string) (storedTemplate, error) {
 	var t storedTemplate
 	row, err := tx.Get("settings", store.Row{"key": templatePrefix + id})
 	if errors.Is(err, store.ErrNotFound) {
-		if s, ok := starter(id); ok {
-			return storedTemplate{Kind: s.Kind, Name: s.Name, Body: s.Body}, nil
-		}
 		return t, noTemplate(id)
 	}
 	if err != nil {

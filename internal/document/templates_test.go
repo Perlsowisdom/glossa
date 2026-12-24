@@ -1,6 +1,7 @@
 package document
 
 import (
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -47,22 +48,38 @@ func TestTemplateMadeChangedDeletedRestored(t *testing.T) {
 	}
 }
 
-func TestStarterTemplatesCanBeChangedAndDeleted(t *testing.T) {
+func TestNoTemplatesShipped(t *testing.T) {
 	e := setup(t)
-	if got := e.templates("sermon")["starter-points"]; !got.Starter || got.Body == "" {
-		t.Fatalf("starter = %+v", got)
+	var list []Template
+	e.must("template.list", map[string]any{}, &list)
+	if len(list) != 0 {
+		t.Fatalf("a new library has templates: %+v", list)
 	}
-	e.must("template.save", map[string]any{"id": "starter-points", "name": "My points", "body": "# A\n"}, nil)
-	if got := e.templates("sermon")["starter-points"]; got.Starter || got.Name != "My points" {
-		t.Fatalf("changed starter = %+v", got)
+}
+
+func TestTemplateSharedAsAFile(t *testing.T) {
+	e := setup(t)
+	var made, got Template
+	e.must("template.save", map[string]any{"kind": "note", "name": "Week: 1/2", "body": "# Ask\n"}, &made)
+	var out TemplateExportResult
+	e.must("template.export", map[string]any{"id": made.ID, "path": filepath.Join(t.TempDir(), "shared")}, &out)
+	if out.FileName != "Week 12.glossa-template" || !strings.HasSuffix(out.Path, "shared.glossa-template") {
+		t.Fatalf("exported = %+v", out)
 	}
-	e.must("template.delete", map[string]any{"id": "starter-passage"}, nil)
-	if _, ok := e.templates("note")["starter-passage"]; ok {
-		t.Fatal("a deleted starter came back")
+	// Someone else's library takes it in as their own.
+	other := setup(t)
+	other.must("template.import", map[string]any{"path": out.Path}, &got)
+	if got.ID == made.ID || got.Kind != "note" || got.Name != made.Name || got.Body != made.Body {
+		t.Fatalf("imported = %+v", got)
 	}
-	e.must("template.restore", map[string]any{"id": "starter-passage"}, nil)
-	if got := e.templates("note")["starter-passage"]; got.Body == "" {
-		t.Fatal("the starter was not restored")
+	for name, data := range map[string]string{
+		"not json": "hello", "another format": `{"format":"x","version":1,"kind":"note","name":"a"}`,
+		"a newer version": `{"format":"glossa-template","version":2,"kind":"note","name":"a"}`,
+		"no kind":         `{"format":"glossa-template","version":1,"name":"a"}`,
+	} {
+		if c := code(other.run("template.import", map[string]any{"data": data}, nil)); c != "bad_params" {
+			t.Errorf("%s: %q", name, c)
+		}
 	}
 }
 

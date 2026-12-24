@@ -1,7 +1,7 @@
 // The Templates view of My work: the texts a new sermon or note can start from. Opening one shows it as a page, saved as it is
 // typed; Delete can be undone.
 
-import { Message, run } from "../api";
+import { Message, pick, run, saveFile } from "../api";
 import { offerUndo } from "../deletenotice";
 import { saveIndicator, titleBox, verseRefPopover } from "../docpage";
 import { button, clear, h } from "../dom";
@@ -16,7 +16,8 @@ export function templatesView() {
   const lists = h("div", { class: "template-lists" });
   const index = h("div", {},
     h("div", { class: "work-head" }, h("div", { class: "work-heading" }, h("h1", { class: "work-h1" }, "Templates"),
-      h("p", { class: "hint work-sub" }, "Start a sermon or note from one with New, From a template."))),
+      h("p", { class: "hint work-sub" }, "Start a sermon or note from one with New, From a template.")),
+      h("span", { class: "spacer" }), button("Import a template…", () => void importFile())),
     msg.el, lists);
   const pageHost = h("section", { class: "doc-detail work-page", "aria-label": "Template", hidden: true });
   const el = h("div", { class: "view work-view" }, index, pageHost);
@@ -40,7 +41,24 @@ export function templatesView() {
       h("div", { class: "bin-main" }, h("strong", {}, t.name), h("span", { class: "hint" }, headings.join(" · "))),
       h("div", { class: "bin-actions" },
         button("Edit", () => void open(t), { "aria-label": `Edit ${t.name}` }),
+        button("Share…", () => void share(t), { "aria-label": `Share ${t.name} as a file` }),
         button("Delete", () => void remove(t), { class: "danger", "aria-label": `Delete ${t.name}` })));
+  }
+
+  async function share(t: Template) {
+    const path = await msg.attempt(() => saveFile("Save the template", `${t.name.replace(/[<>:"/\\|?*]/g, "").trim() || "template"}.glossa-template`, "glossa-template"));
+    if (!path) return;
+    const r = await msg.attempt(() => run<{ path: string }>("template.export", { id: t.id, path }));
+    if (r) msg.ok(`Saved ${r.path}`);
+  }
+
+  async function importFile() {
+    const path = await msg.attempt(() => pick("file", "Choose a template file (.glossa-template)"));
+    if (!path) return;
+    const t = await msg.attempt(() => run<Template>("template.import", { path }));
+    if (!t) return;
+    await refresh();
+    msg.ok(`Added the template "${t.name}".`);
   }
 
   async function make(kind: TemplateKind) {

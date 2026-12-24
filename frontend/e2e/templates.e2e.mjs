@@ -1,8 +1,12 @@
-// Bug list 10: a sermon or note starts from a template; one can be saved, changed and deleted.
+// Bug list 10: a sermon or note starts from a template; one can be saved, changed, shared as a file and deleted.
+
+import { existsSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 
 export default [
   {
-    row: "Templates: a sermon is saved as one, changed, used for a new sermon, and deleted with Undo; a note starts from a starter",
+    row: "Templates: a sermon is saved as one, changed, used for a new sermon, shared as a file and deleted with Undo; a note starts from one",
     shot: "templates.png",
     async run(t) {
       const { page, app } = t;
@@ -61,7 +65,8 @@ export default [
       made.push(fresh[0]);
       t.assert.match((await app.run("document.get", { id: fresh[0] })).body, /Closing prayer/);
 
-      // A note from a starter: not made until something is typed.
+      // A note from a template: not made until something is typed.
+      await app.run("template.save", { kind: "note", name: "Passage notes", body: "# What it means\n" });
       const notes = async () => (await app.run("note.search", { query: "Seed grows" })).length;
       await go("#notes");
       await root().getByRole("button", { name: "New", exact: true }).click();
@@ -74,7 +79,24 @@ export default [
       const n = (await app.run("note.search", { query: "Seed grows" }))[0];
       t.assert.match((await app.run("note.get", { id: n.id })).body, /# What it means/);
 
+      // Share as a file and take it back in. The system's file dialogs are stood in for.
+      await go("#templates");
+      const file = join(tmpdir(), `glossa-e2e-${Date.now()}.glossa-template`);
+      await page.evaluate((path) => {
+        window.go.main.App.SaveFile = async () => path;
+        window.go.main.App.PickFile = async () => path;
+      }, file);
+      const count = async (name) => (await app.run("template.list")).filter((x) => x.name === name).length;
+      await root().getByRole("button", { name: "Share My outline as a file" }).click();
+      await until(() => existsSync(file), "the template's file is written");
+      await root().getByRole("button", { name: "Import a template…" }).click();
+      await until(async () => (await count("My outline")) === 2, "the file is imported as a second template");
+      const [, copy] = (await app.run("template.list")).filter((x) => x.name === "My outline");
+      await app.run("template.delete", { id: copy.id });
+      rmSync(file);
+
       // Delete, and Undo.
+      await go("#notes");
       await go("#templates");
       await root().getByRole("button", { name: "Delete My outline" }).click();
       await until(async () => !(await named("My outline")), "deleted");
@@ -83,6 +105,7 @@ export default [
       await t.shot();
 
       await app.run("template.delete", { id: (await named("My outline")).id });
+      await app.run("template.delete", { id: (await named("Passage notes")).id });
       await app.run("note.delete", { id: n.id });
       for (const id of made) await app.run("document.delete", { id });
     },
