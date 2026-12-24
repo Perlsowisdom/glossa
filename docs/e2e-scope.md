@@ -31,7 +31,8 @@ A step that cannot be done stops the run and is named. Beside the steps, every s
 overlapping parts, the cursor for typing where it should, and waits for staying under two seconds. A screenshot of every
 screen and `results.md` go to `e2e/shots/journey`; look at them, since the checks do not see everything a person does.
 Bugs already found are in `KNOWN` in `e2e/journey.mjs`: they are printed and do not fail the run, a new one does, and the
-run says when one looks fixed (then take it out). `--no-build` uses the last build, `--until=3` stops after step 3.
+run says when one looks fixed (then take it out). The journey is run to find bugs: whoever runs it passes what it
+finds to the coordinator of the work, to be fixed. `--no-build` uses the last build, `--until=3` stops after step 3.
 
 It uses a temporary library, settings and book folder (`GLOSSA_BOOKS_DIR`, or added books would be copied into the
 person's Documents), and stops if a book goes anywhere else. Not real in it: the Windows file dialogs and clipboard are
