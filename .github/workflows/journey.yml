@@ -5,7 +5,7 @@ name: Student journey
 on:
   workflow_dispatch:
   push:
-    branches: [claude/project-thread-c5qaz6]
+    branches: [claude/project-thread-jcu4az]
 
 jobs:
   journey:

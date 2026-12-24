@@ -55,6 +55,7 @@ builds the universal app and disk image (to build just the binary, set
 ```sh
 go test ./...
 go build ./cmd/glossa                                       # CLI
+npm ci --prefix frontend && npm run build --prefix frontend # the interface, which the desktop app embeds
 go build -tags desktop,production -o glossa-desktop ./app   # desktop app (add ,webkit2_41 on Linux)
 ```
 

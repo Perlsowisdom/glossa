@@ -28,6 +28,10 @@ jobs:
           node-version: 22
       - name: Plugin build tools (the plugin tests check the shipped bundle)
         run: npm ci --prefix plugins
+      - name: Build the interface (the desktop app embeds it)
+        run: |
+          npm ci --prefix frontend
+          npm run build --prefix frontend
       - run: go vet ./...
       - run: go test ./...
       - name: Build tools tests
@@ -43,7 +47,7 @@ jobs:
           go build -tags "$tags" -o glossa-desktop ./app
       # The macOS app the release ships: a universal (arm64 + x86_64) Glossa.app, ad-hoc signed, in a
       # disk image, then checked (contents, signature, and that the binary starts). Same scripts as
-      # the release workflow; the frontend is the committed build in frontend/dist.
+      # the release workflow.
       - name: Build the macOS app and disk image
         if: runner.os == 'macOS'
         shell: bash
@@ -67,9 +71,6 @@ jobs:
         working-directory: frontend
       - run: npm run build
         working-directory: frontend
-      # The built files are committed (the Go app embeds them); a change to src/ must come with a rebuild.
-      - name: Built files are up to date
-        run: git diff --exit-code -- frontend/dist || echo "::warning::frontend/dist differs from a fresh build"
 
   windows-release:
     # What the release workflow needs, checked on every change: the Microsoft Store build (no updater),
@@ -96,8 +97,7 @@ jobs:
     # The Linux packages the release ships, built and checked on every change: the .deb (its fields and
     # files, that it installs with its dependencies, that the launcher file is valid, that the app opens
     # on a virtual screen and reports its version, and that it removes cleanly) and the .tar.gz. Same
-    # scripts and the same runner as the release workflow; the frontend is the committed build in
-    # frontend/dist.
+    # scripts and the same runner as the release workflow.
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v4
@@ -106,6 +106,13 @@ jobs:
           go-version-file: go.mod
       - name: Build dependencies
         run: sudo apt-get update && sudo apt-get install -y libgtk-3-dev libwebkit2gtk-4.1-dev xvfb desktop-file-utils
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Build the interface (the desktop app embeds it)
+        run: |
+          npm ci --prefix frontend
+          npm run build --prefix frontend
       - name: Build the packages
         run: bash ./scripts/package-linux.sh 0.0.0-ci
       - name: Check the .deb
