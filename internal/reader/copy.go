@@ -33,6 +33,7 @@ func effectiveLicence(it library.Item) licence.Licence {
 type CopyParams struct {
 	BookParams
 	Text    string `json:"text" required:"true" desc:"The selected text to copy"`
+	Credit  bool   `json:"credit,omitempty" desc:"Name the book's author and title under the text even when the licence asks for no credit"`
 	Preview bool   `json:"preview,omitempty" desc:"Only check the licence: nothing is counted towards the daily limit and no text is returned"`
 }
 
@@ -92,10 +93,27 @@ func (s *service) copyCmd(ctx context.Context, env *command.Env, p CopyParams) (
 		return CopyResult{}, err
 	}
 	res.Allowed, res.CopiedToday, res.Text = true, used+n, p.Text
+	if p.Credit && res.Attribution == "" {
+		res.Attribution = creditLine(b.item)
+	}
 	if res.Attribution != "" {
 		res.Text = strings.TrimRight(p.Text, "\r\n ") + "\n\n" + res.Attribution
 	}
 	return res, nil
+}
+
+// creditLine names a book by its authors and title.
+func creditLine(it library.Item) string {
+	var names []string
+	for _, p := range it.People {
+		if p.Role == "author" {
+			names = append(names, p.Name)
+		}
+	}
+	if len(names) == 0 {
+		return it.Title
+	}
+	return strings.Join(names, ", ") + ", " + it.Title
 }
 
 // pages is the number of page equivalents n characters take.

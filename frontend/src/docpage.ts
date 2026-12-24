@@ -427,8 +427,8 @@ export function tagAdder(chip: HTMLElement, have: () => string[], onAdd: (tag: s
   };
   const add = (raw: string) => {
     const tag = raw.trim().replace(/\s+/g, " ").toLowerCase();
+    input.value = ""; // before onAdd, which may redraw the chips and this box with them
     if (tag && !have().includes(tag)) onAdd(tag);
-    input.value = "";
     draw();
     input.focus();
   };

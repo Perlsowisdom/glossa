@@ -79,7 +79,6 @@ export function notePage(o: NotePageOptions): NotePage {
   let dirty = false;
   let saving: Promise<void> | null = null;
   let alive = true;
-  let adding = false;
   let tagsChanged = false; // changed here since the last save; otherwise the saved tags count (another place may tag this note)
 
 
@@ -115,8 +114,18 @@ export function notePage(o: NotePageOptions): NotePage {
     const plus = docChip({ kind: "add", label: "+ tag", title: "Add a tag", onClick: () => startTag(plus) });
     items.push(plus);
     if (note && !compact) items.push(h("span", { class: "page-edited" }, editedText(note.updated_at)));
+    // The tag box is opened again only while the keyboard is in it: a save that redraws the chips must not take
+    // the keyboard back from wherever the person has gone.
+    const open = chips.querySelector<HTMLElement>(".tag-adder");
+    const box = open?.contains(document.activeElement) ? open.querySelector<HTMLInputElement>(".tag-box") : null;
+    const typed = box?.value ?? "";
+    if (box) box.value = ""; // the old box goes with the redraw, and must not add its half-typed tag
     clear(chips, items);
-    if (adding) startTag(plus);
+    if (box) {
+      startTag(plus);
+      const next = chips.querySelector<HTMLInputElement>(".tag-box");
+      if (next) next.value = typed;
+    }
   }
 
   function setTags(to: string[]) {
@@ -159,12 +168,9 @@ export function notePage(o: NotePageOptions): NotePage {
   }
 
   function startTag(plus: HTMLElement) {
-    adding = true;
     tagAdder(plus, () => tags, (t) => {
       setTags([...tags, t]);
     });
-    const box = chips.querySelector<HTMLInputElement>(".tag-box");
-    box?.addEventListener("blur", () => setTimeout(() => { if (!chips.contains(document.activeElement)) adding = false; }, 0));
   }
 
   function editRef(b: HTMLElement) {

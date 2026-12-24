@@ -6,6 +6,7 @@ import { run } from "../api";
 import { button, clear, h } from "../dom";
 import { addToList } from "../listpicker";
 import { WordInfo, paragraphs } from "../markup";
+import { plainMorph } from "../morphwords";
 import { openReport } from "./report";
 import { draggableSpec } from "../document/drag";
 import type { TabSpec } from "../document/grid";
@@ -91,7 +92,7 @@ export function wordPanel(go: (ref: string) => void) {
     h("a", { href: "#", class: "ref", onclick: (e: Event) => { e.preventDefault(); go(ref); } }, label);
   const handlers = { onRef: (osis: string) => go(osis) };
   const empty = () => clear(wordBox, h("p", { class: "empty" }, "No word chosen."),
-    h("p", { class: "hint" }, "Click a word in a Bible tagged with Strong's numbers to look it up here."));
+    h("p", { class: "hint" }, "Alt+click a word in a Bible tagged with Strong's numbers to look it up here, or turn on Show tagged words in Settings and click it."));
   empty();
 
   // showWord looks a clicked word up in the lexicons and finds where else it occurs.
@@ -114,7 +115,7 @@ export function wordPanel(go: (ref: string) => void) {
         h("h3", {}, head?.lemma || w.text),
         button("Clear", () => { wordSeq++; empty(); }, { "aria-label": "Clear the word" })),
       h("p", { class: "word-facts" },
-        [head?.transliteration, w.gloss || head?.gloss, number, w.morph].filter(Boolean).join(" · ")),
+        [head?.transliteration, w.gloss || head?.gloss, number, plainMorph(w.morph)].filter(Boolean).join(" · ")),
       h("div", { class: "row wrap" },
         button("Word report", () => openReport("word", number), { title: "Everything your library holds about this word, in one place" }),
         button("Add to a word list", () => addToList("words", `“${head?.lemma || w.text}”`, {

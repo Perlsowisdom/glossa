@@ -19,20 +19,11 @@ import { helpers } from "./helpers.mjs";
 
 // Bugs the journey has found that are not fixed yet: the id of the check that sees it, and what a student sees.
 export const KNOWN = {
-  "keyboard-stays-in-search": "about a second after a new note is made, the cursor jumps from Search into the note's New tag box; what is typed becomes a tag",
   "click-a-word": "clicking a word shows nothing, though the Word tool says to click one: Show tagged words is off to begin with",
   "plain-bible-word": "a word in a Bible without Strong's numbers has no entry and no way to the original",
   "way-back": "there is no way back after following a reference from the Word tool",
   "paper-kept": "Turn into Sermon takes the paper out of My work: it becomes the sermon",
-  "note-title-shown": "a note's title and the path above it are cut off",
-  "paper-title-shown": "a paper's title and the path above it are cut off",
-  "sermon-title-shown": "a sermon's title and the path above it are cut off",
   "quote-with-citation": "a book has no way to quote a passage together with its citation",
-  "copy-has-credit": "Copy, with the credit line copies no credit line",
-  "first-start-link": "the first screen says to get a Bible in the Library, with nothing there to click",
-  "search-carries-over": "going from Bibles to Books in Search loses the words",
-  "word-heading-1": "the largest headings become Heading 2 in Word",
-  "word-plain-words": "the Word tool shows a raw grammar code",
 };
 
 const SLOW_MS = 2000;
