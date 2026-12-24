@@ -31,6 +31,7 @@ func Register(r *command.Registry) {
 		command.Define("note.delete", "Delete a note. It stays in note.deleted until it is restored.", true, noteDelete),
 		command.Define("note.search", "Find notes by words in them, tag, book of the Bible or library book, newest first.", false, noteSearch),
 		command.Define("note.tags", "List the tags in use with how many notes have each, to suggest tags.", false, noteTags),
+		command.Define("note.tag", "Add tags to several notes, take tags off them, or both, in one step. It says what changed on each note, so it can be put back.", true, noteTag),
 		command.Define("note.sources", "List the books of the Bible and library books that have notes, to filter notes by.", false, noteSources),
 		command.Define("note.move", "Attach a note to other verses or a book place, detach it so it belongs to none, or file it in a folder.", true, noteMove),
 		command.Define("note.deleted", "List deleted notes, most recently deleted first.", false, noteDeleted),

@@ -9,7 +9,7 @@ import { Module, Ref, run } from "./api";
 import { installedBibles } from "./bibles";
 import { bibleBooks, type BibleBook } from "./biblebooks";
 import { button, clear, h } from "./dom";
-import { SaveStatus, addMonths, isoDate, monthDays, saveText } from "./docwords";
+import { SaveStatus, addMonths, isoDate, monthDays, saveText, suggestTags } from "./docwords";
 import { formatTime } from "./helpers";
 import { icon } from "./icons";
 import { closePopover, openPopover } from "./popover";
@@ -144,8 +144,6 @@ export interface RefOptions {
   value: string;
   action: string; // the button's words
   onSave(r: Ref): void | Promise<void>;
-  onRemove?(): void | Promise<void>;
-  removeText?: string;
   extra?: Child[];
 }
 
@@ -179,8 +177,7 @@ export function refPopover(anchor: HTMLElement, o: RefOptions): void {
   const form = h("form", { class: "pop-body ref-pop" },
     h("p", { class: "pop-title" }, o.title),
     h("div", { class: "row" }, input, ok), note,
-    o.extra ?? null,
-    o.onRemove ? button(o.removeText ?? "Remove", async () => { closePopover(true); await o.onRemove!(); }, { class: "link small danger-link" }) : null);
+    o.extra ?? null);
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
     clearTimeout(timer);
@@ -403,7 +400,7 @@ export function calendarPopover(anchor: HTMLElement, o: CalendarOptions): void {
 // Tags ------------------------------------------------------------------------------------------
 
 // tagAdder turns the "+ tag" chip into a small box typed straight into, with the tags already in
-// use suggested underneath. Enter or a comma adds the tag; Escape or leaving the box ends it.
+// use suggested underneath: the most used ones, then those that match what is typed. Enter or a comma adds the tag; Escape or leaving the box ends it.
 export function tagAdder(chip: HTMLElement, have: () => string[], onAdd: (tag: string) => void): void {
   const input = h("input", { type: "text", class: "tag-box", placeholder: "tag", "aria-label": "New tag", autocomplete: "off", size: "8" });
   const sug = h("div", { class: "tag-suggest", role: "listbox", "aria-label": "Tags in use" });
@@ -414,9 +411,9 @@ export function tagAdder(chip: HTMLElement, have: () => string[], onAdd: (tag: s
   void run<{ tag: string; count: number }[]>("note.tags").then((t) => { known = t; draw(); }).catch(() => {});
   const draw = () => {
     const q = input.value.trim().toLowerCase();
-    const opts = q ? known.filter((k) => k.tag.includes(q) && !have().includes(k.tag)).slice(0, 6) : [];
-    clear(sug, opts.map((k) => {
-      const b = button(k.tag, () => { add(k.tag); }, { role: "option", class: "tag-opt", tabindex: "-1" });
+    const opts = suggestTags(known.map((k) => k.tag), have(), q);
+    clear(sug, opts.map((tag) => {
+      const b = button(tag, () => { add(tag); }, { role: "option", class: "tag-opt", tabindex: "-1" });
       b.addEventListener("mousedown", (e) => e.preventDefault());
       return b;
     }));
