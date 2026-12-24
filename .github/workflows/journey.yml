@@ -1,20 +1,14 @@
 name: Student journey
 
-# On demand only: the journey uses the real app and downloads real texts (docs/e2e-scope.md).
+# On demand only, never on push: the journey uses the real app and downloads real texts (docs/e2e-scope.md).
+# Run it from the Actions tab, or: gh workflow run journey.yml --ref <branch>
 on:
   workflow_dispatch:
-  push:
-    branches: [claude/project-thread-jcu4az] # until this is merged: workflow_dispatch needs the file on main
 
 jobs:
   journey:
     runs-on: windows-latest
     timeout-minutes: 25
-    # Temporary: two clean runs, and one with the reader broken on purpose, which must fail.
-    strategy:
-      fail-fast: false
-      matrix:
-        run: [first, second, broken]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
@@ -30,18 +24,10 @@ jobs:
       # The runner's screen is 1024 x 768, too small for the large window step.
       - run: Set-DisplayResolution -Width 1920 -Height 1080 -Force
         shell: pwsh
-      - if: matrix.run == 'broken'
-        shell: bash
-        run: |
-          echo '.study-grid { max-width: 700px !important; }' >> frontend/src/style.css
       - run: npm run journey
         working-directory: frontend
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: journey-screenshots-${{ matrix.run }}
+          name: journey-screenshots
           path: frontend/e2e/shots/journey
-      # Temporary: screenshots in the log, for a machine that cannot download artifacts.
-      - if: always()
-        shell: bash
-        run: for f in frontend/e2e/shots/journey/*.png; do echo "SHOT ${f##*/} $(base64 -w0 "$f")"; done

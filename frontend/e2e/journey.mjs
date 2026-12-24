@@ -24,7 +24,6 @@ export const KNOWN = {
   "plain-bible-word": "a word in a Bible without Strong's numbers has no entry and no way to the original",
   "way-back": "there is no way back after following a reference from the Word tool",
   "paper-kept": "Turn into Sermon takes the paper out of My work: it becomes the sermon",
-  "reader-shows-bible": "after writing, Reader fills the window with the sermon instead of the Bible",
   "note-title-shown": "a note's title and the path above it are cut off",
   "paper-title-shown": "a paper's title and the path above it are cut off",
   "sermon-title-shown": "a sermon's title and the path above it are cut off",

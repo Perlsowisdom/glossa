@@ -24,6 +24,9 @@ internet, and downloads openly licensed texts from their real sources. `e2e/jour
 8. a sermon made from the paper, with an outline, exported;
 9. close and reopen: everything is there, in the same place.
 
+It also runs on GitHub's Windows machines, so it needs no PC left on: Actions, "Student journey", Run workflow
+(`.github/workflows/journey.yml`); the screenshots are attached to the run.
+
 A step that cannot be done stops the run and is named. Beside the steps, every screen is checked for cut-off or
 overlapping parts, the cursor for typing where it should, and waits for staying under two seconds. A screenshot of every
 screen and `results.md` go to `e2e/shots/journey`; look at them, since the checks do not see everything a person does.
