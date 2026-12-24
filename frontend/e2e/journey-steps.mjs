@@ -408,7 +408,7 @@ export default [
     name: "7. Write the exegesis paper and save it as Word",
     async run(j) {
       const { page } = j;
-      await rail(page, "My work").click();
+      await rail(page, "(My work|Documents)").click(); // renamed by PR 3: either name
       await page.locator(".new-btn:visible").click();
       await page.locator(".popover:visible button", { hasText: /^Note/ }).first().click();
       await page.waitForFunction(() => document.activeElement?.getAttribute("aria-label") === "Title");
@@ -530,7 +530,7 @@ export default [
       j.see("reopen-tabs", now.tabs.join() === was.tabs.join(), `the open tabs are the same (${was.tabs.length} before, ${now.tabs.length} after)`);
       j.see("reopen-size", Math.abs(now.size[0] - was.size[0]) < 20 && Math.abs(now.size[1] - was.size[1]) < 20, `the window has the size it was left at (${was.size} before, ${now.size} after)`);
       j.see("reopen-highlight", await page.locator(".doc-bible .hl-yellow", { hasText: "God works all things together" }).count() > 0, "the highlight is still there");
-      await rail(page, "My work").click();
+      await rail(page, "(My work|Documents)").click(); // renamed by PR 3: either name
       await page.locator("a.work-link:visible, button:visible, li:visible").filter({ hasText: /^All notes/ }).first().click();
       const listed = (title) => page.getByText(title, { exact: true }).locator("visible=true").first().waitFor({ timeout: 5000 }).then(() => true, () => false);
       j.see("reopen-note", await listed(NOTE), `the note "${NOTE}" is in My work`);
