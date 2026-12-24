@@ -299,7 +299,6 @@ export async function startApp({ build: doBuild = true, port, sweep: doSweep = t
   // Calibre plugin's card before turning it on. Books the plugin adds are copied into a folder of this run, not into Documents.
   const calibre = await startFakeCalibre();
   const calibreBooks = join(run, "calibre-books");
-  const booksDir = join(run, "Glossa Library");
   mkdirSync(calibreBooks, { recursive: true });
   // ... and this fake BookFusion, never bookfusion.com: the host sends the BookFusion plugin's one declared host here.
   const bookfusion = await startFakeBookFusion();
@@ -334,8 +333,6 @@ export async function startApp({ build: doBuild = true, port, sweep: doSweep = t
         GLOSSA_KEYRING_SERVICE: keyring,
         GLOSSA_PLUGIN_HOSTS: `www.bookfusion.com=${bookfusion.host},readwise.io=${new URL(readwise.url).host},api.zotero.org=${new URL(zotero.webUrl).host},localhost:23119=${new URL(zotero.localUrl).host}`,
         GLOSSA_PLUGIN_BOOKS_INTO: calibreBooks,
-        // Books added from a file are copied here, never into the person's own Documents.
-        GLOSSA_BOOKS_DIR: booksDir,
         GLOSSA_CSL_LIST_URL: styles.listUrl,
         GLOSSA_CSL_RAW_URL: styles.rawUrl,
         GLOSSA_UPDATE_ENDPOINT: releases.endpointUrl,

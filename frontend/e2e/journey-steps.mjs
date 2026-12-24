@@ -211,6 +211,11 @@ export default [
       writeFileSync(files[1], pdf(["Lecture one: assurance in Romans 8.", "Lecture two: the love of God in Christ."]));
       await page.getByRole("link", { name: "Your library" }).or(page.getByRole("button", { name: "Your library" })).first().click();
       await j.pick(files);
+      // Added books are copied into this run's folder, never into the person's Documents: the test names the folder.
+      await page.evaluate((into) => {
+        const a = window.go.main.App, run = a.Run.bind(a);
+        a.Run = (id, params) => run(id, id === "library.add" ? JSON.stringify({ ...JSON.parse(params), into }) : params);
+      }, join(dirname(app.library), "books"));
       await page.locator(".view:visible").getByRole("button", { name: /^Add books/ }).first().click();
       await page.getByRole("menuitem", { name: /Choose files/ }).click();
       await page.locator(".book-tile:visible, .lib-table tbody tr:visible").filter({ hasText: BOOK }).first().waitFor({ timeout: 15000 });

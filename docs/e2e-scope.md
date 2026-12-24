@@ -34,8 +34,8 @@ Bugs already found are in `KNOWN` in `e2e/journey.mjs`: they are printed and do 
 run says when one looks fixed (then take it out). The journey is run to find bugs: whoever runs it passes what it
 finds to the coordinator of the work, to be fixed. `--no-build` uses the last build, `--until=3` stops after step 3.
 
-It uses a temporary library, settings and book folder (`GLOSSA_BOOKS_DIR`, or added books would be copied into the
-person's Documents), and stops if a book goes anywhere else. Not real in it: the Windows file dialogs and clipboard are
+It uses a temporary library, settings and book folder (it names the folder added books are copied into, so none go to
+the person's Documents), and stops if a book goes anywhere else. Not real in it: the Windows file dialogs and clipboard are
 stood in for, and Word itself is not opened (the .docx is read directly, and by Pandoc when that is installed).
 
 ## Kept (40 checks)

@@ -143,11 +143,3 @@ func TestChooseBooksDirKeepsAnExistingXegesisLibrary(t *testing.T) {
 		t.Fatalf("both exist: %s", got)
 	}
 }
-
-func TestBooksDirEnvKeepsTestsOutOfDocuments(t *testing.T) {
-	dir := t.TempDir()
-	t.Setenv(BooksDirEnv, dir)
-	if got := DefaultBooksDir(); got != dir {
-		t.Fatalf("got %s, want %s", got, dir)
-	}
-}
