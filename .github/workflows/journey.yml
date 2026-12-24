@@ -26,19 +26,6 @@ jobs:
         shell: pwsh
       - run: npm run journey
         working-directory: frontend
-      # Temporary, for this pull request only: the templates check on an empty library.
-      - if: always()
-        shell: bash
-        run: |
-          export GLOSSA_E2E_SOURCE="$RUNNER_TEMP/scratch"
-          mkdir -p "$GLOSSA_E2E_SOURCE"
-          GLOSSA_LIBRARY="$GLOSSA_E2E_SOURCE/library.db" go run ./cmd/glossa run template.list
-          (cd frontend && npm run e2e -- templates)
-      - if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: templates-screenshots
-          path: frontend/e2e/shots/*.*
       - uses: actions/upload-artifact@v4
         if: always()
         with:
