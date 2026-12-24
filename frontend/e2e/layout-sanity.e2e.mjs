@@ -12,7 +12,7 @@ const THEMES = ["light", "dark"];
 const SETTINGS = ["appearance", "writing", "sidebar", "online", "freebooks", "citations", "search", "data", "sync", "privacy", "model", "plugins", "updates", "about"];
 
 // audit runs in the page and says what looks wrong, one line each.
-const audit = () => {
+export const audit = () => {
   const P = [];
   const shown = (e) => !!e.getClientRects().length && getComputedStyle(e).visibility !== "hidden" && (e.offsetParent !== null || getComputedStyle(e).position === "fixed");
   const name = (e) => `${e.tagName.toLowerCase()}${e.id ? "#" + e.id : ""}${typeof e.className === "string" && e.className.trim() ? "." + e.className.trim().split(/\s+/).slice(0, 2).join(".") : ""}${e.getAttribute("aria-label") ? `[${e.getAttribute("aria-label")}]` : ""}${e.title ? `{${e.title.slice(0, 24)}}` : ""}`;

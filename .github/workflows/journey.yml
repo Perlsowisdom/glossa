@@ -1,0 +1,31 @@
+name: Student journey
+
+# On demand only: the journey uses the real app and downloads real texts (docs/e2e-scope.md).
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude/project-thread-jcu4az] # until this is merged: workflow_dispatch needs the file on main
+
+jobs:
+  journey:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+        working-directory: frontend
+      - run: npm run journey
+        working-directory: frontend
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: journey-screenshots
+          path: frontend/e2e/shots/journey

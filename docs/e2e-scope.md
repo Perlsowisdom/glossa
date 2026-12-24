@@ -8,6 +8,32 @@ and only for a path no other check covers.
 Run options: `--shuffle` (random file order, prints the seed), `--seed=N` (repeat an order), a word to run only
 files or checks that contain it. Every file starts after `t.reset()`; a failed check prints a state dump.
 
+## The student journey (not part of `npm run e2e`)
+
+`npm run journey` (in `frontend/`) uses the real app as a seminary student would, in one sitting on Romans 8:28-39. Run
+it **on demand and before each release**, never on every push: it takes about three minutes, needs Windows and the
+internet, and downloads openly licensed texts from their real sources. `e2e/journey-steps.mjs` has the nine steps:
+
+1. an empty Glossa: install two Bibles, a Greek lexicon and a commentary, add an EPUB and a PDF;
+2. read the passage, two translations side by side, in a small and a large window;
+3. word study: a word, its original, the lexicon entry, other places it is used;
+4. search the Bible, books and notes, with a misspelling;
+5. highlight, a note on verses, a tag;
+6. read the commentary and a book, quote with a citation;
+7. a short paper with headings, a verse, a citation and a bibliography, exported to Word and read back;
+8. a sermon made from the paper, with an outline, exported;
+9. close and reopen: everything is there, in the same place.
+
+A step that cannot be done stops the run and is named. Beside the steps, every screen is checked for cut-off or
+overlapping parts, the cursor for typing where it should, and waits for staying under two seconds. A screenshot of every
+screen and `results.md` go to `e2e/shots/journey`; look at them, since the checks do not see everything a person does.
+Bugs already found are in `KNOWN` in `e2e/journey.mjs`: they are printed and do not fail the run, a new one does, and the
+run says when one looks fixed (then take it out). `--no-build` uses the last build, `--until=3` stops after step 3.
+
+It uses a temporary library, settings and book folder (`GLOSSA_BOOKS_DIR`, or added books would be copied into the
+person's Documents), and stops if a book goes anywhere else. Not real in it: the Windows file dialogs and clipboard are
+stood in for, and Word itself is not opened (the .docx is read directly, and by Pandoc when that is installed).
+
 ## Kept (40 checks)
 
 | Area | File: check |
