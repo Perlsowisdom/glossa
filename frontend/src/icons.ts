@@ -72,6 +72,17 @@ const PATHS: Record<string, string> = {
   unlink:'<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/><path d="M4 4l16 16"/>',
 };
 
+// The logo, a pen nib with a cross (build/icon/glossa-mark.svg with its margins cut off), in the colour of its text.
+export function nibMark(): SVGSVGElement {
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.setAttribute("viewBox", "36 12 56 103");
+  svg.setAttribute("class", "nib-mark");
+  svg.setAttribute("aria-hidden", "true");
+  svg.setAttribute("focusable", "false");
+  svg.innerHTML = '<path fill="currentColor" d="M46 14H82V27H46Z M46 31H82V34C96.68 54.55 92.2 67.45 65.75 112.99V82H68.5V61H79V52H68.5V41H59.5V52H49V61H59.5V82H62.25V112.99C35.8 67.45 31.32 54.55 46 34Z"/>';
+  return svg;
+}
+
 export function icon(name: keyof typeof PATHS | string): SVGSVGElement {
   const NS = "http://www.w3.org/2000/svg";
   const svg = document.createElementNS(NS, "svg");

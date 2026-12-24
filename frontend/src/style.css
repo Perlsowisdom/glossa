@@ -15,6 +15,7 @@
   --bg: #fbfaf7; --panel: #f3f0ea; --fg: #1f1d1a; --muted: #625d55; --line: #ddd7cb;
   --accent: #7a4b1e; --accent-fg: #fff; --focus: #2563eb;
   --ok: #2f6b3a; --ok-bg: #e3f1e5; --warn: #7a5a00; --warn-bg: #f8edc9; --bad: #a12a2a; --bad-bg: #f8e1e1;
+  --logo: #14213d;
   --mark: #fde68a; --reading: "Glossa Greek", Georgia, "Iowan Old Style", "Palatino Linotype", serif;
   --rail-bg: #efebe3; --rail-hover: #e4ded2; --rail-on: #f7ecdf; --tip-bg: #2b2824; --tip-fg: #fbfaf7;
   /* Controls (controls.ts): the soft amber fill, the off track, the segmented well. */
@@ -38,7 +39,7 @@
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     --bg: #1b1a18; --panel: #24221f; --fg: #ece8e1; --muted: #aaa399; --line: #3a3631;
-    --accent: #e0a868; --accent-fg: #1b1a18; --focus: #7aa2ff;
+    --accent: #e0a868; --accent-fg: #1b1a18; --focus: #7aa2ff; --logo: #f1d023;
     --ok: #9fd5a8; --ok-bg: #213628; --warn: #f0cf75; --warn-bg: #3a3119; --bad: #f2a3a3; --bad-bg: #432222;
     --mark: #6b5513;
     --rail-bg: #201f1c; --rail-hover: #2e2b27; --rail-on: #3a2f22; --tip-bg: #ece8e1; --tip-fg: #1b1a18;
@@ -58,7 +59,7 @@
 }
 :root[data-theme="dark"] {
   --bg: #1b1a18; --panel: #24221f; --fg: #ece8e1; --muted: #aaa399; --line: #3a3631;
-  --accent: #e0a868; --accent-fg: #1b1a18; --focus: #7aa2ff;
+  --accent: #e0a868; --accent-fg: #1b1a18; --focus: #7aa2ff; --logo: #f1d023;
   --ok: #9fd5a8; --ok-bg: #213628; --warn: #f0cf75; --warn-bg: #3a3119; --bad: #f2a3a3; --bad-bg: #432222;
   --mark: #6b5513;
   --rail-bg: #201f1c; --rail-hover: #2e2b27; --rail-on: #3a2f22; --tip-bg: #ece8e1; --tip-fg: #1b1a18;
@@ -1014,6 +1015,7 @@ details.more summary { cursor: pointer; color: var(--accent); }
 .settings-section > h2:focus { outline: none; }
 .settings-section h3 { margin-top: 18px; }
 .settings-page .view { padding: 0; }
+.nib-mark { height: 1.4em; width: auto; margin-right: .4em; vertical-align: middle; color: var(--logo); }
 .settings-section .pop-body { padding: 0; }
 .settings-section .pop-title { display: none; }
 .tool-order { list-style: none; padding: 0; margin: 12px 0 16px; max-width: 32rem; display: flex; flex-direction: column; gap: 6px; }

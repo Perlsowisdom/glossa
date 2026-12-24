@@ -1,3 +1,5 @@
+<img src="docs/store/logo-300.png" alt="Glossa logo: a pen nib with a cross" width="96" height="96">
+
 # Glossa
 
 A free, open-source Bible study app for Windows, macOS and Linux: fast, offline-first, and drivable by both people and AI agents. Glossa was called Xegesis until version 0.4.
