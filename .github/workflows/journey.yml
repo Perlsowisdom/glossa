@@ -32,7 +32,8 @@ jobs:
         shell: pwsh
       - if: matrix.run == 'broken'
         shell: bash
-        run: echo '.study-grid { max-width: 700px !important; }' >> frontend/src/style.css
+        run: |
+          echo '.study-grid { max-width: 700px !important; }' >> frontend/src/style.css
       - run: npm run journey
         working-directory: frontend
       - uses: actions/upload-artifact@v4
