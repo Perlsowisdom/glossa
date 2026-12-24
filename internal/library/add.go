@@ -20,7 +20,16 @@ import (
 const LibraryFolderName = "Glossa Library"
 
 // booksDir is where added files are copied when the caller names no folder. Tests replace it.
-var booksDir = func() string { return chooseBooksDir(documentsDir()) }
+var booksDir = func() string {
+	if d := os.Getenv(BooksDirEnv); d != "" {
+		return d
+	}
+	return chooseBooksDir(documentsDir())
+}
+
+// BooksDirEnv names the folder added files are copied into, so that a test copy of the app never
+// writes in the person's Documents (frontend/e2e/app.mjs).
+const BooksDirEnv = "GLOSSA_BOOKS_DIR"
 
 // legacyLibraryFolderName is what the folder was called before the rename (Xegesis).
 const legacyLibraryFolderName = "Xegesis Library"

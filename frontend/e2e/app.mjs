@@ -14,7 +14,8 @@
 import { execFileSync, spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { chmodSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { createServer } from "node:net";
+import { createServer as createHttpServer } from "node:http";
+import { connect, createServer } from "node:net";
 import { DatabaseSync } from "node:sqlite";
 import { homedir, tmpdir } from "node:os";
 import { delimiter, dirname, join, resolve } from "node:path";
@@ -132,6 +133,24 @@ function freePort() {
   });
 }
 
+// startNetGate is a proxy that lets the app reach only the hosts named, for a run that downloads real, openly licensed
+// texts (the student journey). Everything else is refused, and noted in refused.
+async function startNetGate(hosts) {
+  const refused = [];
+  const open = new Set();
+  const srv = createHttpServer((req, res) => { refused.push(req.url); res.writeHead(403).end(); });
+  srv.on("connect", (req, socket, head) => {
+    const [host, port] = req.url.split(":");
+    socket.on("error", () => {});
+    if (!hosts.includes(host) || port !== "443") { refused.push(host); socket.end("HTTP/1.1 403 Forbidden\r\n\r\n"); return; }
+    const up = connect(443, host, () => { socket.write("HTTP/1.1 200 Connection Established\r\n\r\n"); up.write(head); up.pipe(socket); socket.pipe(up); });
+    for (const s of [socket, up]) { open.add(s); s.on("close", () => { open.delete(s); socket.destroy(); up.destroy(); }); }
+    up.on("error", () => socket.destroy());
+  });
+  await new Promise((ok, fail) => { srv.on("error", fail); srv.listen(0, "127.0.0.1", ok); });
+  return { url: `http://127.0.0.1:${srv.address().port}`, refused, close: () => new Promise((ok) => { for (const s of open) s.destroy(); srv.close(ok); }) };
+}
+
 function killTree(pid) {
   if (!pid) return;
   try {
@@ -157,6 +176,18 @@ function ps(text) {
   } catch {
     return [];
   }
+}
+
+// showBehind brings the app's window back when someone has minimised it, without taking the keyboard from what they are
+// doing: it is shown inactive and put under the other windows.
+export function showBehind(pid) {
+  const script = [
+    "Add-Type -Namespace W -Name U -MemberDefinition '[DllImport(\"user32.dll\")] public static extern bool IsIconic(IntPtr h); [DllImport(\"user32.dll\")] public static extern bool ShowWindow(IntPtr h, int n); [DllImport(\"user32.dll\")] public static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int w, int t, uint f);'",
+    `$h = (Get-Process -Id ${pid}).MainWindowHandle`,
+    "if ([W.U]::IsIconic($h)) { [void][W.U]::ShowWindow($h, 4); [void][W.U]::SetWindowPos($h, [IntPtr]1, 0, 0, 0, 0, 0x13) }",
+  ].join("; ");
+  // Encoded, so the quotes of the C# reach PowerShell as they are.
+  execFileSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-EncodedCommand", Buffer.from(script, "utf16le").toString("base64")], { stdio: "ignore", timeout: 20000 });
 }
 
 const pause = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -230,9 +261,11 @@ function newDevice(db) {
 // pass sweep: false so starting the second does not close the first, keyring: a name of its own
 // so their saved keys do not meet, and name: a label for its run folder. lite: true copies only
 // library.db (not the Bible modules) and gives the copy a device of its own, as a second computer has.
-export async function startApp({ build: doBuild = true, port, sweep: doSweep = true, keyring = KEYRING_SERVICE, name = "", lite = false } = {}) {
+// fresh: true copies nothing: the app starts as it does the first time, and makes its own empty library. net names the
+// hosts the app may really reach (none by default).
+export async function startApp({ build: doBuild = true, port, sweep: doSweep = true, keyring = KEYRING_SERVICE, name = "", lite = false, fresh = false, net = [] } = {}) {
   if (process.platform !== "win32") throw new Error("The interface tests drive WebView2 and run on Windows.");
-  if (!existsSync(join(SOURCE, "library.db"))) throw new Error(`No library to copy at ${SOURCE}`);
+  if (!fresh && !existsSync(join(SOURCE, "library.db"))) throw new Error(`No library to copy at ${SOURCE}`);
   if (doSweep) await sweep();
   if (doBuild || !existsSync(EXE)) build();
   mkdirSync(shots, { recursive: true });
@@ -240,15 +273,20 @@ export async function startApp({ build: doBuild = true, port, sweep: doSweep = t
 
   const run = join(WORK, `run-${Date.now()}${name ? `-${name}` : ""}`);
   const lib = join(run, "library");
-  if (lite) {
+  if (fresh) {
+    mkdirSync(lib, { recursive: true });
+  } else if (lite) {
     mkdirSync(lib, { recursive: true });
     cpSync(join(SOURCE, "library.db"), join(lib, "library.db"));
     newDevice(join(lib, "library.db"));
   } else {
     cpSync(SOURCE, lib, { recursive: true });
   }
-  setUpdateSettings(join(lib, "library.db"));
-  forgetOldAny(join(lib, "library.db"));
+  if (!fresh) {
+    setUpdateSettings(join(lib, "library.db"));
+    forgetOldAny(join(lib, "library.db"));
+  }
+  const gate = net.length ? await startNetGate(net) : null;
   // The app talks to this fake Zotero, never to the real one on this computer or on zotero.org.
   const zotero = await startFakeZotero();
   // ... and this fake Any, never the Any app on port 31310 or 31009. The Any plugin reaches only those usual ports
@@ -261,6 +299,7 @@ export async function startApp({ build: doBuild = true, port, sweep: doSweep = t
   // Calibre plugin's card before turning it on. Books the plugin adds are copied into a folder of this run, not into Documents.
   const calibre = await startFakeCalibre();
   const calibreBooks = join(run, "calibre-books");
+  const booksDir = join(run, "Glossa Library");
   mkdirSync(calibreBooks, { recursive: true });
   // ... and this fake BookFusion, never bookfusion.com: the host sends the BookFusion plugin's one declared host here.
   const bookfusion = await startFakeBookFusion();
@@ -295,6 +334,8 @@ export async function startApp({ build: doBuild = true, port, sweep: doSweep = t
         GLOSSA_KEYRING_SERVICE: keyring,
         GLOSSA_PLUGIN_HOSTS: `www.bookfusion.com=${bookfusion.host},readwise.io=${new URL(readwise.url).host},api.zotero.org=${new URL(zotero.webUrl).host},localhost:23119=${new URL(zotero.localUrl).host}`,
         GLOSSA_PLUGIN_BOOKS_INTO: calibreBooks,
+        // Books added from a file are copied here, never into the person's own Documents.
+        GLOSSA_BOOKS_DIR: booksDir,
         GLOSSA_CSL_LIST_URL: styles.listUrl,
         GLOSSA_CSL_RAW_URL: styles.rawUrl,
         GLOSSA_UPDATE_ENDPOINT: releases.endpointUrl,
@@ -306,7 +347,7 @@ export async function startApp({ build: doBuild = true, port, sweep: doSweep = t
         GLOSSA_BROWSER_LOG: opened,
         // A net the app should never reach (GitHub, anything else) goes to a proxy that is not there, so
         // a check that forgot its fake fails at once instead of going out. This computer's own fakes are exempt.
-        HTTPS_PROXY: "http://127.0.0.1:9", HTTP_PROXY: "http://127.0.0.1:9", NO_PROXY: "127.0.0.1,localhost",
+        HTTPS_PROXY: gate?.url ?? "http://127.0.0.1:9", HTTP_PROXY: "http://127.0.0.1:9", NO_PROXY: "127.0.0.1,localhost",
         // The occlusion and background flags keep the page painting and its timers running when another
         // window covers the app or the screen dims: a hidden page never finishes document.fonts.ready,
         // and every screenshot then waits "for fonts to load" until it times out.
@@ -381,6 +422,7 @@ export async function startApp({ build: doBuild = true, port, sweep: doSweep = t
     page: cur.page,
     browser: cur.browser,
     library: lib,
+    refused: () => gate?.refused ?? [],
     zotero,
     any: anyApp,
     readwise,
@@ -394,6 +436,8 @@ export async function startApp({ build: doBuild = true, port, sweep: doSweep = t
     opened: () => (existsSync(opened) ? readFileSync(opened, "utf8").split("\n").map((l) => l.trim()).filter(Boolean) : []),
     clearOpened: () => rmSync(opened, { force: true }),
     forget: () => { seen.length = 0; },
+    // showBehind undoes a minimised window, which cannot be resized or captured.
+    showBehind: () => showBehind(cur.child.pid),
     // resize pins the page to w x h (the harness default is 1480 x 950).
     resize: (w, h) => cur.cdp.send("Emulation.setDeviceMetricsOverride", { width: w, height: h, deviceScaleFactor: 1, mobile: false }),
     // The settings that checks change through commands, as the run found them (see rememberSettings).
@@ -461,7 +505,9 @@ export async function startApp({ build: doBuild = true, port, sweep: doSweep = t
     async shot(name) {
       const path = join(shots, name);
       try {
-        const { data } = await within(cur.cdp.send("Page.captureScreenshot", { format: "png" }), 10000, "a screenshot through DevTools");
+        // The capture never answers while the window is minimised: bring it back, behind the others, and try once more.
+        const take = (ms) => within(cur.cdp.send("Page.captureScreenshot", { format: "png" }), ms, "a screenshot through DevTools");
+        const { data } = await take(4000).catch(() => { showBehind(cur.child.pid); return take(10000); });
         writeFileSync(path, Buffer.from(data, "base64"));
       } catch (e) {
         remember(`screenshot ${name}: DevTools capture failed (${String(e.message).split("\n")[0]}); using Playwright`);
@@ -510,6 +556,7 @@ export async function startApp({ build: doBuild = true, port, sweep: doSweep = t
         await styles.close().catch(() => {});
         await releases.close().catch(() => {});
         await store.close().catch(() => {});
+        await gate?.close();
         await removeRun(run);
       }
     },
