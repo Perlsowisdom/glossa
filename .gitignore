@@ -9,3 +9,6 @@
 /frontend/e2e/shots/
 /app/*.syso
 /build/msix/layout/
+
+# A stray `go build ./app` lands here.
+/app.exe
