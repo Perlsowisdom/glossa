@@ -507,11 +507,13 @@ export default [
       const before = j.page;
       await rail(before, "Reader").click();
       await before.waitForTimeout(800);
-      const bible = await before.locator(".doc-bible:visible").count() > 0;
-      j.see("reader-shows-bible", bible, "after writing, the Reader button goes back to the Bible");
-      if (!bible) {
+      // Reader shows the selected pane's Bible or book alone, so a book is right here; the sermon or a note is not.
+      const writing = await before.locator(".sermon-page:visible").count() > 0;
+      j.see("reader-shows-bible", !writing, "after writing, the Reader button goes back to reading");
+      if (await before.locator(".doc-bible:visible").count() === 0) {
         await j.look("reader-after-writing");
-        await before.keyboard.press("Escape"); // out of the page that fills the window, to Study
+        if (writing) await before.keyboard.press("Escape"); // out of the page that fills the window
+        await rail(before, "Study").click();
         await before.locator(".grid-tab:visible", { hasText: /BSB|KJV/ }).first().click();
         await rail(before, "Reader").click();
       }

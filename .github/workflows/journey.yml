@@ -10,6 +10,11 @@ jobs:
   journey:
     runs-on: windows-latest
     timeout-minutes: 25
+    # Temporary: two clean runs, and one with the reader broken on purpose, which must fail.
+    strategy:
+      fail-fast: false
+      matrix:
+        run: [first, second, broken]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
@@ -25,12 +30,15 @@ jobs:
       # The runner's screen is 1024 x 768, too small for the large window step.
       - run: Set-DisplayResolution -Width 1920 -Height 1080 -Force
         shell: pwsh
+      - if: matrix.run == 'broken'
+        shell: bash
+        run: echo '.study-grid { max-width: 700px !important; }' >> frontend/src/style.css
       - run: npm run journey
         working-directory: frontend
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: journey-screenshots
+          name: journey-screenshots-${{ matrix.run }}
           path: frontend/e2e/shots/journey
       # Temporary: screenshots in the log, for a machine that cannot download artifacts.
       - if: always()
