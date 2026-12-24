@@ -1444,7 +1444,7 @@ button.crumb-back .icon { width: 16px; height: 16px; }
 .save-state[data-state="new"] { opacity: .8; }
 @keyframes pulse { 50% { opacity: .35; } }
 /* The title sits after where the page is filed, bold and whole: it takes its own line, and then more, when it needs the room. */
-.page-title { flex: 1 1 14rem; min-width: 4rem; margin: 0 0 0 -2px; padding: 3px 6px; border-radius: 6px; outline: none; cursor: text;
+.page-title { flex: 1 1 14rem; min-width: 4rem; margin: 0; padding: 3px 6px; border-radius: 6px; outline: none; cursor: text;
   font-size: 1.05rem; font-weight: 700; line-height: 1.3; color: var(--fg);
   overflow-wrap: anywhere; }
 .page-title:hover:not(:focus) { background: var(--ghost-hover); }
