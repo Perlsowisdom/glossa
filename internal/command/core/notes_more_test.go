@@ -163,3 +163,47 @@ func TestNoteSources(t *testing.T) {
 		t.Errorf("sources = %+v", s)
 	}
 }
+
+func TestNoteTagChangesSeveralNotesAtOnce(t *testing.T) {
+	r, env := setup(t)
+	mk := func(params string) Note {
+		var n Note
+		if err := run(t, r, env, "note.create", params, &n); err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+	tags := func(id string) string {
+		var n Note
+		if err := run(t, r, env, "note.get", fmt.Sprintf(`{"id":%q}`, id), &n); err != nil {
+			t.Fatal(err)
+		}
+		return strings.Join(n.Tags, ",")
+	}
+	a, b := mk(`{"body":"a","tags":["grace","old"]}`), mk(`{"body":"b"}`)
+	ids := fmt.Sprintf(`[%q,%q,%q]`, a.ID, b.ID, a.ID)
+
+	var got []NoteTagChange
+	if err := run(t, r, env, "note.tag", `{"ids":`+ids+`,"add":["Grace ","hope"],"remove":["old"]}`, &got); err != nil {
+		t.Fatal(err)
+	}
+	if tags(a.ID) != "grace,hope" || tags(b.ID) != "grace,hope" {
+		t.Fatalf("tags = %q and %q", tags(a.ID), tags(b.ID))
+	}
+	// The answer is what changed on each note, so undoing it leaves the tags a note already had.
+	if len(got) != 2 || strings.Join(got[0].Added, ",") != "hope" || strings.Join(got[0].Removed, ",") != "old" ||
+		strings.Join(got[1].Added, ",") != "grace,hope" || len(got[1].Removed) != 0 {
+		t.Fatalf("changes = %+v", got)
+	}
+	// Nothing to change is no change.
+	if err := run(t, r, env, "note.tag", `{"ids":`+ids+`,"add":["hope"]}`, &got); err != nil || len(got) != 0 {
+		t.Fatalf("again = %+v, %v", got, err)
+	}
+	// One note that is gone stops it for all of them.
+	if err := run(t, r, env, "note.delete", fmt.Sprintf(`{"id":%q}`, b.ID), nil); err != nil {
+		t.Fatal(err)
+	}
+	if err := run(t, r, env, "note.tag", `{"ids":`+ids+`,"add":["late"]}`, &got); err == nil || tags(a.ID) != "grace,hope" {
+		t.Fatalf("with a deleted note: %v, tags %q", err, tags(a.ID))
+	}
+}

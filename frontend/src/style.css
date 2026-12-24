@@ -1163,6 +1163,15 @@ button.link.small { font-size: .85rem; }
 .kind-badge { display: inline-flex; align-items: center; gap: 5px; font-size: .7rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
 .kind-badge .icon { width: 14px; height: 14px; }
 .kind-badge.kind-sermon { color: var(--accent); }
+.card-tools { display: inline-flex; align-items: center; gap: 4px; }
+input.card-pick { width: 16px; height: 16px; margin: 0; accent-color: var(--fill); }
+@media (hover: hover) {
+  .work-cards:not(.picking) .work-card:not(:hover, :focus, :focus-within) .card-pick { opacity: 0; }
+}
+.pick-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: -8px 0 16px; padding: 7px 12px; border-radius: 10px; background: var(--panel); font-size: .86rem; }
+.pick-bar[hidden] { display: none; }
+.pick-bar strong { margin-right: 6px; }
+.pick-bar .doc-chip small { color: var(--muted); }
 .more-btn { padding: 3px; border-radius: 6px; }
 .more-btn .icon { width: 18px; height: 18px; }
 .work-card .more-btn { opacity: .55; }
@@ -1460,9 +1469,13 @@ button.crumb-back .icon { width: 16px; height: 16px; }
 .doc-chip-wrap { display: inline-flex; align-items: center; border-radius: 999px; background: var(--chip-bg); border: 1px solid var(--chip-line);
   transition: border-color .12s; }
 .doc-chip-wrap:hover, .doc-chip-wrap:focus-within { border-color: var(--chip-line-hover); }
-.doc-chip-wrap > .doc-chip { border: 0; background: none; padding-right: 2px; height: 26px; }
-.doc-chip-x { border: 0; background: none; color: var(--muted); width: 22px; height: 22px; margin-right: 3px; padding: 0; border-radius: 50%;
+.doc-chip-wrap > .doc-chip { border: 0; background: none; padding-right: 16px; height: 26px; }
+.doc-chip-x { border: 0; background: none; color: var(--muted); width: 18px; height: 18px; margin: 0 3px 0 -15px; padding: 0; border-radius: 50%;
   display: inline-grid; place-items: center; font-size: 1rem; line-height: 1; }
+/* The × shows on hover and with the keyboard; its place is kept, so nothing moves. A touch screen has no hover: always there. */
+@media (hover: hover) {
+  .doc-chip-wrap:not(:hover, :focus-within) > .doc-chip-x { opacity: 0; }
+}
 .doc-chip-x:hover:not(:disabled) { background: var(--ghost-hover); color: var(--fg); border: 0; }
 .page-edited { color: var(--faint); font-size: .8rem; margin-left: 4px; }
 .tag-adder { position: relative; display: inline-flex; }

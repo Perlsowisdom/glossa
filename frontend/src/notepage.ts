@@ -4,6 +4,7 @@
 // leaving it empty makes nothing. Changes save on their own after a pause.
 
 import { Message, Note, Ref, run } from "./api";
+import { offerUndo } from "./deletenotice";
 import { button, clear, h } from "./dom";
 import { openPopover, closePopover } from "./popover";
 import { navigate } from "./state";
@@ -79,6 +80,7 @@ export function notePage(o: NotePageOptions): NotePage {
   let saving: Promise<void> | null = null;
   let alive = true;
   let adding = false;
+  let tagsChanged = false; // changed here since the last save; otherwise the saved tags count (another place may tag this note)
 
 
   // With a way back (My work, the sidebar), the crumbs are that link and the folder; elsewhere
@@ -99,16 +101,16 @@ export function notePage(o: NotePageOptions): NotePage {
     const book = note ? (note.item_id ? note.item_title || "a book" : "") : !ref && o.place ? o.place.title || "a book" : "";
     if (book) {
       items.push(docChip({ kind: "plain", label: [icon("library"), `In ${book}`],
-        title: "Attached to a place in a book", onClick: (b) => editRef(b) }));
+        title: "Attached to a place in a book", onClick: (b) => editRef(b), removeLabel: `Take the note off ${book}`, onRemove: note ? () => void detach() : undefined }));
     } else if (ref) {
       items.push(docChip({ kind: "verse", label: [h("span", { class: "star", "aria-hidden": "true" }, "✦"), ref.display],
-        title: "Change the verses", onClick: (b) => editRef(b) }));
+        title: "Change the verses", onClick: (b) => editRef(b), removeLabel: `Remove ${ref.display}`, onRemove: () => void detach() }));
     } else {
       items.push(docChip({ kind: "add", label: "+ verses", title: "Attach the note to verses", onClick: (b) => editRef(b) }));
     }
     for (const t of tags) {
       items.push(docChip({ kind: "tag", label: [h("span", { class: "hash", "aria-hidden": "true" }, "#"), t],
-        title: `Tag ${t}`, removeLabel: `Remove tag ${t}`, onRemove: () => { tags = tags.filter((x) => x !== t); renderChips(); changed(); } }));
+        title: `Tag ${t}`, removeLabel: `Remove tag ${t}`, onRemove: () => removeTag(t) }));
     }
     const plus = docChip({ kind: "add", label: "+ tag", title: "Add a tag", onClick: () => startTag(plus) });
     items.push(plus);
@@ -117,12 +119,49 @@ export function notePage(o: NotePageOptions): NotePage {
     if (adding) startTag(plus);
   }
 
+  function setTags(to: string[]) {
+    tags = to;
+    tagsChanged = true;
+    renderChips();
+    changed();
+  }
+
+  function removeTag(t: string) {
+    setTags(tags.filter((x) => x !== t));
+    focusAdd("tag");
+    offerUndo(msg, `Removed the tag ${t}.`, () => { if (!tags.includes(t)) setTags([...tags, t]); msg.clear(); });
+  }
+
+  // focusAdd keeps the keyboard among the chips after one of them has gone.
+  function focusAdd(what: "tag" | "verses") {
+    [...chips.querySelectorAll<HTMLElement>(".chip-add")].find((c) => c.textContent === `+ ${what}`)?.focus();
+  }
+
+  // detach takes the note off its verses or its place in a book, and offers to put it back.
+  async function detach() {
+    const was = { ref, item: note?.item_id, locator: note?.locator, name: note?.item_id ? note.item_title || "the book" : ref?.display ?? "" };
+    const moved = async (to: Record<string, unknown>) => {
+      if (!note) return true;
+      const got = await msg.attempt(() => run<Note>("note.move", { id: note!.id, ...to }));
+      if (got) note = got;
+      return !!got;
+    };
+    if (!await moved({ free: true })) return;
+    ref = null;
+    renderChips();
+    focusAdd("verses");
+    offerUndo(msg, `Removed ${was.name}.`, async () => {
+      if (!await moved(was.item ? { item_id: was.item, locator: was.locator ?? {} } : { ref: was.ref!.display })) return;
+      ref = note ? note.ref ?? null : was.ref;
+      renderChips();
+      msg.clear();
+    });
+  }
+
   function startTag(plus: HTMLElement) {
     adding = true;
     tagAdder(plus, () => tags, (t) => {
-      tags.push(t);
-      changed();
-      renderChips();
+      setTags([...tags, t]);
     });
     const box = chips.querySelector<HTMLInputElement>(".tag-box");
     box?.addEventListener("blur", () => setTimeout(() => { if (!chips.contains(document.activeElement)) adding = false; }, 0));
@@ -141,15 +180,6 @@ export function notePage(o: NotePageOptions): NotePage {
         } else changed();
         renderChips();
       },
-      onRemove: ref || inBook ? async () => {
-        ref = null;
-        if (note) {
-          const got = await msg.attempt(() => run<Note>("note.move", { id: note!.id, free: true }));
-          if (got) note = got;
-        }
-        renderChips();
-      } : undefined,
-      removeText: inBook ? "Detach it from the book" : "Detach it from these verses",
     });
   }
 
@@ -263,15 +293,18 @@ export function notePage(o: NotePageOptions): NotePage {
       return;
     }
     dirty = false;
+    const withTags = tagsChanged;
+    tagsChanged = false;
     status.set("saving");
     saving = (async () => {
       const before = note ? noteName(note) : "";
       const got = await msg.attempt(() => note
-        ? run<Note>("note.update", { id: note.id, title, body, tags })
+        ? run<Note>("note.update", { id: note.id, title, body, ...(withTags ? { tags } : {}) })
         : run<Note>("note.create", { title, body, tags, ...(ref ? { ref: ref.display } : {}), ...(folder ? { folder_id: folder } : {}),
           ...(o.place && !ref ? { item_id: o.place.itemId, locator: o.place.locator } : {}) }));
       if (!got) {
         dirty = true;
+        tagsChanged ||= withTags;
         status.set("error");
         return;
       }
@@ -292,8 +325,8 @@ export function notePage(o: NotePageOptions): NotePage {
     saving = null;
   }
 
-  // Another place filed this note, or took it out of its folder (or renamed the folder): the crumbs, the folder chip and
-  // the folder the move menu starts from follow, so no open page keeps showing a folder the note has left.
+  // Another place filed this note, took it out of its folder (or renamed the folder) or tagged it: the crumbs, the chips and
+  // the folder the move menu starts from follow, so no open page keeps showing a folder or tags the note has left.
   let shownFolder = "";
   async function followFolder() {
     if (!note || !alive) return;
@@ -303,7 +336,9 @@ export function notePage(o: NotePageOptions): NotePage {
     note.folder_id = n.folder_id;
     folder = n.folder_id ?? "";
     const now = `${folder}|${folderName(folder)}`;
-    if (now === shownFolder) return;
+    const retagged = !tagsChanged && !saving && n.tags.join() !== [...tags].sort().join();
+    if (retagged) tags = [...n.tags];
+    if (now === shownFolder && !retagged) return;
     shownFolder = now;
     renderCrumbs();
     renderChips();

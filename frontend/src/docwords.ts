@@ -98,3 +98,11 @@ export function paneMenu(s: PaneMenuState): MenuGroup[] {
     ] },
   ];
 }
+
+// suggestTags is what the tag box offers: tags in use (most used first) that are not already there. Those starting with what
+// was typed come before those that only hold it; with nothing typed, the most used.
+export function suggestTags(known: string[], have: string[], typed: string, limit = 6): string[] {
+  const q = typed.trim().toLowerCase();
+  const free = known.filter((t) => t.includes(q) && !have.includes(t));
+  return [...free.filter((t) => t.startsWith(q)), ...free.filter((t) => !t.startsWith(q))].slice(0, limit);
+}

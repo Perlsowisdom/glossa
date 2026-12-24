@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { monthDays } from "./docwords";
+import { monthDays, suggestTags } from "./docwords";
 
 describe("calendar", () => {
   it("lays out a month from Sunday", () => {
@@ -13,3 +13,13 @@ describe("calendar", () => {
   });
 });
 
+
+describe("tag suggestions", () => {
+  const known = ["hope", "grace", "disgrace", "faith"]; // most used first
+  it("offers the most used, leaving out the note's own", () => {
+    expect(suggestTags(known, ["hope"], "", 2)).toEqual(["grace", "disgrace"]);
+  });
+  it("puts tags that start with what was typed first", () => {
+    expect(suggestTags(["disgrace", "grace"], [], " GR")).toEqual(["grace", "disgrace"]);
+  });
+});

@@ -12,6 +12,7 @@ import {
 } from "./docpage";
 import { preachedChip } from "./docwords";
 import type { RichEditor } from "./editor";
+import { offerUndo } from "./deletenotice";
 import { parseMarkdown } from "./editor/markdown";
 import { icon } from "./icons";
 import { openPopover, closePopover } from "./popover";
@@ -91,7 +92,7 @@ export function sermonPage(o: SermonPageOptions): SermonPage {
     const row = (label: string, ...value: Node[]) => [h("dt", {}, label), h("dd", {}, value)];
     const chips: Node[] = passages.map((r, i) => docChip({ kind: "verse", label: [h("span", { class: "star", "aria-hidden": "true" }, "✦"), r.display],
       title: "Change this passage", onClick: (b) => editPassage(b, i), removeLabel: `Remove ${r.display}`,
-      onRemove: () => { passages = passages.filter((_, k) => k !== i); setFact({}); } }));
+      onRemove: () => removePassage(i) }));
     chips.push(docChip({ kind: "add", label: passages.length ? "+" : "+ passage", title: passages.length ? "Add another passage" : "Choose the passage",
       onClick: (b) => editPassage(b, -1) }));
     const passageChip = h("span", { class: "passage-chips" }, chips);
@@ -148,13 +149,20 @@ export function sermonPage(o: SermonPageOptions): SermonPage {
     if (d) drawFold(d);
   });
 
+  function removePassage(i: number) {
+    const was = passages[i];
+    passages = passages.filter((_, k) => k !== i);
+    setFact({});
+    props.querySelector<HTMLElement>(".passage-chips .chip-add")?.focus();
+    offerUndo(msg, `Removed ${was.display}.`, () => { passages = [...passages.slice(0, i), was, ...passages.slice(i)]; setFact({}); msg.clear(); });
+  }
+
   // editPassage changes passage i, or adds one when i is -1.
   function editPassage(b: HTMLElement, i: number) {
     const cur = i >= 0 ? passages[i] : undefined;
     refPopover(b, {
       title: i >= 0 ? "Change passage" : "Add a passage", value: cur?.display ?? "", action: cur ? "Change" : "Add",
       onSave: (r) => { passages = i >= 0 ? passages.map((x, k) => (k === i ? r : x)) : [...passages, r]; setFact({}); },
-      onRemove: cur ? () => { passages = passages.filter((_, k) => k !== i); setFact({}); } : undefined, removeText: "Remove this passage",
     });
   }
 

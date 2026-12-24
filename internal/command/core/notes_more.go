@@ -2,6 +2,7 @@ package core
 
 import (
 	"context"
+	"slices"
 	"sort"
 	"strings"
 	"unicode/utf8"
@@ -115,6 +116,98 @@ func loadTags(ctx context.Context, env *command.Env, notes []Note) error {
 }
 
 // Tags -----------------------------------------------------------------------------------------
+
+const maxTagNotes = 500
+
+type NoteTagParams struct {
+	IDs    []string `json:"ids" required:"true" desc:"The notes"`
+	Add    []string `json:"add,omitempty" desc:"Tags to add to every one of them"`
+	Remove []string `json:"remove,omitempty" desc:"Tags to take off every one of them"`
+}
+
+type NoteTagChange struct {
+	ID      string   `json:"id"`
+	Added   []string `json:"added" desc:"Tags the note did not have before"`
+	Removed []string `json:"removed" desc:"Tags the note had and lost"`
+}
+
+// noteTag changes the tags of several notes at once: all of them, or none if one cannot be changed. Notes it leaves as they
+// were are not in the answer.
+func noteTag(ctx context.Context, env *command.Env, p NoteTagParams) ([]NoteTagChange, error) {
+	if err := needStore(env); err != nil {
+		return nil, err
+	}
+	if len(p.IDs) == 0 || len(p.IDs) > maxTagNotes {
+		return nil, command.Errorf("bad_params", "note.tag: give 1 to %d notes", maxTagNotes)
+	}
+	add, err := cleanTags(p.Add)
+	if err != nil {
+		return nil, err
+	}
+	remove, err := cleanTags(p.Remove)
+	if err != nil {
+		return nil, err
+	}
+	remove = without(remove, add)
+	if len(add)+len(remove) == 0 {
+		return nil, command.Errorf("bad_params", "note.tag: give tags to add or remove")
+	}
+	notes := make([]Note, 0, len(p.IDs))
+	seen := map[string]bool{}
+	for _, id := range p.IDs {
+		if !seen[id] {
+			seen[id] = true
+			notes = append(notes, Note{ID: id})
+		}
+	}
+	if err := loadTags(ctx, env, notes); err != nil {
+		return nil, err
+	}
+	out := []NoteTagChange{}
+	err = env.Store.Write(ctx, "note.tag", func(tx *store.Tx) error {
+		for _, n := range notes {
+			cur, err := liveNote(tx, n.ID)
+			if err != nil {
+				return err
+			}
+			c := NoteTagChange{ID: n.ID, Added: without(add, n.Tags), Removed: both(remove, n.Tags)}
+			want, err := cleanTags(append(without(n.Tags, remove), add...))
+			if err != nil {
+				return err
+			}
+			changed, err := changeTags(ctx, tx, n.ID, n.Tags, want)
+			if err != nil {
+				return err
+			}
+			if !changed {
+				continue
+			}
+			if err := tx.Update("notes", store.ByID(n.ID), store.Row{"updated_at": bumped(cur)}); err != nil {
+				return err
+			}
+			out = append(out, c)
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// without is the tags of a that are not in b; both is those that are.
+func without(a, b []string) []string { return pick(a, b, false) }
+func both(a, b []string) []string    { return pick(a, b, true) }
+
+func pick(a, b []string, in bool) []string {
+	out := []string{}
+	for _, t := range a {
+		if slices.Contains(b, t) == in {
+			out = append(out, t)
+		}
+	}
+	return out
+}
 
 type TagCount struct {
 	Tag   string `json:"tag"`

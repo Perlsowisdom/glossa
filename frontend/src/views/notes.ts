@@ -4,7 +4,8 @@
 // onto a folder does), edits its details, shows its history or deletes it to the bin.
 
 import { Message, Note, run } from "../api";
-import { binned } from "../deletenotice";
+import { binned, offerUndo } from "../deletenotice";
+import { docChip, tagAdder } from "../docpage";
 import { entriesFor, refreshConnections, signature, watchMenu } from "../connectionentries";
 import { openInStudy } from "../document/open";
 import { emptyInk, serializeInk } from "../editor/ink";
@@ -27,6 +28,7 @@ import type { SermonDoc } from "./sermons";
 const FILTER_KEY = "glossa.notes.filter";
 const PAGE = 60;
 
+type TagChange = { id: string; added: string[]; removed: string[] };
 type Card = { kind: "note"; at: number; note: Note } | { kind: "sermon"; at: number; doc: SermonDoc };
 
 export function notesSectionView() {
@@ -40,10 +42,11 @@ export function notesSectionView() {
   const newBtn = h("button", { type: "button", class: "primary new-btn", "aria-haspopup": "menu", "aria-expanded": "false", "aria-keyshortcuts": "Alt+N" }, icon("plus"), h("span", {}, "New"));
   const list = h("ul", { class: "work-cards", "aria-label": "Notes and sermons" });
   const more = h("div", { class: "row center" });
+  const pickBar = h("div", { class: "pick-bar", role: "group", "aria-label": "Selected notes", hidden: true });
   const drawer = historyDrawer(msg, () => void refresh());
   const index = h("div", { class: "notes-index" },
     h("div", { class: "work-head" }, h("div", { class: "work-heading" }, title, sub), newBtn),
-    h("div", { class: "work-tools" }, query, filterBtn),
+    h("div", { class: "work-tools" }, query, filterBtn), pickBar,
     msg.el, h("div", { class: "notes-body" }, filterSide, h("div", { class: "notes-main" }, list, more)));
   const pageHost = h("div", { class: "work-page", hidden: true });
   const el = h("div", { class: "view work-view" }, index, pageHost, drawer.el);
@@ -52,6 +55,8 @@ export function notesSectionView() {
   let scope: Scope = { kind: "all" };
   let cards: Card[] = [];
   let selected = "";
+  const picked = new Set<string>(); // the notes ticked, to tag together
+  let pickFrom = ""; // where a Shift+click's range starts
   let limit = PAGE;
   let timer = 0;
   let seq = 0;
@@ -88,7 +93,10 @@ export function notesSectionView() {
       ...(docs ?? []).map((doc): Card => ({ kind: "sermon", at: doc.updated_at, doc })),
     ].sort((a, b) => b.at - a.at);
     renderHead(notes.length > limit, docs?.length ?? 0);
+    const here = new Set(cards.map((c) => (c.kind === "note" ? c.note.id : "")));
+    for (const id of picked) if (!here.has(id)) picked.delete(id);
     renderCards();
+    if (!pickBar.contains(document.activeElement)) renderPickBar();
     clear(more, notes.length > limit ? button("Show more", () => { limit += PAGE; void refresh(); }) : null);
   }
 
@@ -121,6 +129,73 @@ export function notesSectionView() {
     clear(list, cards.map((c) => (c.kind === "note" ? noteCard(c.note) : sermonCard(c.doc))));
   }
 
+  // Several notes at once ----------------------------------------------------------------------------
+
+  const pickedNotes = () => cards.flatMap((c) => (c.kind === "note" && picked.has(c.note.id) ? [c.note] : []));
+
+  // tick puts a note among the picked ones or takes it out; with range, every note from the last one ticked to this one.
+  function tick(id: string, on: boolean, range = false) {
+    const ids = cards.flatMap((c) => (c.kind === "note" ? [c.note.id] : []));
+    const from = range ? ids.indexOf(pickFrom) : -1;
+    const to = ids.indexOf(id);
+    for (const x of from < 0 ? [id] : ids.slice(Math.min(from, to), Math.max(from, to) + 1)) {
+      if (on) picked.add(x);
+      else picked.delete(x);
+    }
+    pickFrom = id;
+    showPicked();
+  }
+
+  function showPicked() {
+    for (const box of list.querySelectorAll<HTMLInputElement>(".card-pick")) box.checked = picked.has(box.value);
+    list.classList.toggle("picking", picked.size > 0);
+    renderPickBar();
+  }
+
+  // The bar over the list while notes are ticked: the tags they have, each with ×, and a box to add one to all of them.
+  function renderPickBar() {
+    const notes = pickedNotes();
+    pickBar.hidden = notes.length === 0;
+    if (!notes.length) return clear(pickBar);
+    const count = new Map<string, number>();
+    for (const n of notes) for (const t of n.tags) count.set(t, (count.get(t) ?? 0) + 1);
+    const everywhere = () => [...count].filter(([, n]) => n === notes.length).map(([t]) => t);
+    const plus = docChip({ kind: "add", label: "+ tag", title: "Add a tag to the selected notes",
+      onClick: () => tagAdder(plus, everywhere, (t) => void tagPicked({ add: [t] })) });
+    clear(pickBar, h("strong", { "aria-live": "polite" }, `${notes.length} selected`),
+      [...count].sort(([a], [b]) => a.localeCompare(b)).map(([t, n]) => docChip({
+        kind: "tag", label: [h("span", { class: "hash", "aria-hidden": "true" }, "#"), t, n < notes.length ? h("small", {}, `${n} of ${notes.length}`) : null],
+        title: n < notes.length ? `${n} of the ${notes.length} selected notes have it` : "Every selected note has it",
+        removeLabel: `Remove tag ${t} from the selected notes`, onRemove: () => void tagPicked({ remove: [t] }),
+      })),
+      plus, h("span", { class: "spacer" }),
+      button("Clear", () => { picked.clear(); showPicked(); list.querySelector<HTMLElement>(".work-card")?.focus(); }, { class: "link", title: "Select none (Esc)" }));
+  }
+
+  async function tagPicked(change: { add?: string[]; remove?: string[] }) {
+    const tag = (change.add ?? change.remove)![0];
+    const done = await msg.attempt(() => run<TagChange[]>("note.tag", { ids: pickedNotes().map((n) => n.id), ...change }));
+    if (!done) return;
+    await afterTagging();
+    if (!done.length) return;
+    const n = `${done.length} ${done.length === 1 ? "note" : "notes"}`;
+    offerUndo(msg, change.add ? `Added ${tag} to ${n}.` : `Removed ${tag} from ${n}.`, async () => {
+      // Only the notes that changed go back, so one that had the tag before keeps it.
+      const ids = done.map((d) => d.id);
+      if (!await msg.attempt(() => run("note.tag", { ids, ...(change.add ? { remove: [tag] } : { add: [tag] }) }))) return;
+      msg.clear();
+      await afterTagging();
+    });
+  }
+
+  // afterTagging draws the list again, keeps the ticks and puts the keyboard back on "+ tag".
+  async function afterTagging() {
+    await refresh();
+    renderPickBar();
+    pickBar.querySelector<HTMLElement>(".chip-add")?.focus();
+    workChanged();
+  }
+
   // card is one item's card: focusable, selected by a click, opened by a double-click or Enter.
   function card(item: WorkItem, kindLabel: string, iconName: string, open: () => void, menu: (b: HTMLElement) => void, ...body: (Node | null)[]): HTMLElement {
     const li = h("li", {
@@ -129,19 +204,32 @@ export function notesSectionView() {
     },
     h("div", { class: "card-top" },
       h("span", { class: `kind-badge kind-${item.kind}` }, icon(iconName), kindLabel),
-      moreButton(`Actions for ${item.title}`, menu)),
+      h("span", { class: "card-tools" }, item.kind === "note" ? tickBox(item) : null, moreButton(`Actions for ${item.title}`, menu))),
     ...body);
-    li.addEventListener("click", () => pick(item.id, li));
+    li.addEventListener("click", (e) => {
+      pick(item.id, li);
+      if (item.kind === "note" && (e.ctrlKey || e.metaKey || e.shiftKey)) tick(item.id, e.shiftKey || !picked.has(item.id), e.shiftKey);
+    });
     li.addEventListener("dblclick", open);
     li.addEventListener("focus", () => pick(item.id, li));
     li.addEventListener("keydown", (e) => {
       if (e.target !== li) return;
       if (e.key === "Enter") { e.preventDefault(); open(); }
+      else if (e.key === " " && item.kind === "note") { e.preventDefault(); tick(item.id, !picked.has(item.id)); }
+      else if (e.key === "Escape" && picked.size) { e.preventDefault(); picked.clear(); showPicked(); }
       else if (e.key === "ContextMenu" || (e.shiftKey && e.key === "F10")) { e.preventDefault(); menu(li.querySelector<HTMLElement>(".more-btn")!); }
       else if (e.key === "ArrowDown" || e.key === "ArrowRight") { e.preventDefault(); (li.nextElementSibling as HTMLElement | null)?.focus(); }
       else if (e.key === "ArrowUp" || e.key === "ArrowLeft") { e.preventDefault(); (li.previousElementSibling as HTMLElement | null)?.focus(); }
     });
     return li;
+  }
+
+  function tickBox(item: WorkItem): HTMLElement {
+    const box = h("input", { type: "checkbox", class: "card-pick", value: item.id, title: "Select (Space)", "aria-label": `Select ${item.title}` });
+    box.checked = picked.has(item.id);
+    box.addEventListener("click", (e) => { e.stopPropagation(); tick(item.id, box.checked, e.shiftKey); });
+    box.addEventListener("dblclick", (e) => e.stopPropagation());
+    return box;
   }
 
   function pick(id: string, li: HTMLElement) {
@@ -381,6 +469,7 @@ export function notesSectionView() {
       }
       if (JSON.stringify(next) !== JSON.stringify(scope)) {
         scope = next;
+        picked.clear();
         limit = PAGE;
         query.value = "";
       }
