@@ -1,0 +1,33 @@
+name: Student journey
+
+# On demand only, never on push: the journey uses the real app and downloads real texts (docs/e2e-scope.md).
+# Run it from the Actions tab, or: gh workflow run journey.yml --ref <branch>
+on:
+  workflow_dispatch:
+
+jobs:
+  journey:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+        working-directory: frontend
+      # The runner's screen is 1024 x 768, too small for the large window step.
+      - run: Set-DisplayResolution -Width 1920 -Height 1080 -Force
+        shell: pwsh
+      - run: npm run journey
+        working-directory: frontend
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: journey-screenshots
+          path: frontend/e2e/shots/journey
