@@ -1475,6 +1475,7 @@ button.crumb-back .icon { width: 16px; height: 16px; }
 @media (hover: hover) {
   .doc-chip-wrap:not(:hover, :focus-within) > .doc-chip-x { opacity: 0; }
 }
+.doc-chip-x:focus-visible { outline-offset: -2px; }
 .doc-chip-x:hover:not(:disabled) { background: var(--ghost-hover); color: var(--fg); border: 0; }
 .page-edited { color: var(--faint); font-size: .8rem; margin-left: 4px; }
 .tag-adder { position: relative; display: inline-flex; }
