@@ -4,6 +4,8 @@ name: Student journey
 # Run it from the Actions tab, or: gh workflow run journey.yml --ref <branch>
 on:
   workflow_dispatch:
+  push:
+    branches: [claude/project-thread-jcu4az]
 
 jobs:
   journey:
