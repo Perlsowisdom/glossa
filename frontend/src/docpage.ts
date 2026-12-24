@@ -304,14 +304,27 @@ export function quotePopover(anchor: HTMLElement, initial: string, onInsert: (md
     h("p", { class: "pop-title" }, "Insert verse text"),
     input, preview, why,
     h("div", { class: "row quote-actions" }, bibleBtn, h("span", { class: "spacer" }), ok));
+  let ready: Promise<void> = Promise.resolve(); // the Bibles are listed and one is chosen
+  let inserting = false;
+  // Enter works before the preview has come: the button is still off then, which would swallow it.
+  input.addEventListener("keydown", (e) => {
+    if (e.key !== "Enter" || !ok.disabled) return;
+    e.preventDefault();
+    form.requestSubmit();
+  });
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
     clearTimeout(timer);
+    if (inserting) return;
+    inserting = true;
+    await ready;
     const ref = input.value.trim();
-    if (!ref || !module) return;
+    if (!ref || !module || !form.isConnected) return void (inserting = false);
     ok.disabled = true;
     const r = await verseQuoteFor(ref, module, "", true);
     ok.disabled = false;
+    inserting = false;
+    if (!form.isConnected) return; // closed while the text was being read
     if ("reason" in r) {
       why.textContent = `Not quoted: ${r.reason}.`;
       return;
@@ -330,7 +343,7 @@ export function quotePopover(anchor: HTMLElement, initial: string, onInsert: (md
   openPopover(anchor, form, { label: "Quote verses", className: "doc-pop" });
   input.select();
 
-  void Promise.all([installedBibles(), bibleBooks()]).then(([mods, bs]) => {
+  ready = Promise.all([installedBibles(), bibleBooks()]).then(([mods, bs]) => {
     bibles = mods;
     books = bs;
     const want = [lastBible, ...state.modules].find((id) => mods.some((m) => m.id === id) || bs.some((b) => BOOK_MODULE + b.id === id));
