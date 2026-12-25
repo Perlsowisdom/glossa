@@ -300,6 +300,7 @@ item's `rights` quotes the source's own licence words.
 | STEPBible TBESH | `Lexicons/TBESH …` | Lexicon of glosses only. The file's definitions are the Abridged BDB of Online Bible, whose notice asks for permission before use, so they are not installed |
 | STEPBible TFLSJ | `Lexicons/TFLSJ  0-5624 …` and `Lexicons/TFLSJ extra …` | Lexicon: the full Liddell-Scott-Jones (from Perseus), formatted by Tyndale House |
 | Brown-Driver-Briggs (Open Scriptures) | `LexicalIndex.xml` and `BrownDriverBriggs.xml` from `https://raw.githubusercontent.com/openscriptures/HebrewLexicon/<commit 21c9add>/` | Hebrew and Aramaic lexicon: one entry a word of the index, keyed by its Strong's number; references are converted to English numbering. CC BY 4.0 markup, public-domain text. The transcription is unfinished |
+| Church Fathers by verse | `Fathers.zip` from `https://github.com/narski00/bible-commentaries/releases/download/files/` (about 54 MB) | Commentary: a zipped SWORD module (KJVA numbering) of about 92,000 excerpts from the Historical Christian Faith database, public domain. Each excerpt is headed with its author, date and work; about a third are AI translations, marked `[AI translation]` |
 | OpenBible.info cross-references | `https://a.openbible.info/data/cross-references.zip` | Cross-reference set: references with at least one vote, the 25 best for each verse |
 
 The STEPBible repository is CC BY 4.0 ("Data created by www.STEPBible.org based on work at Tyndale

@@ -42,7 +42,7 @@ func (l *Library) InstallSWORD(ctx context.Context, dir string, c sword.Conf, o 
 	o.Mappings = englishRows(text.Versification())
 	return l.InstallEntries(ctx, o, EntryMarkup(c.Get("SourceType")), func(emit func(Entry) error) error {
 		return text.Walk(func(id verse.ID, intro bool, markup string) error {
-			return emit(Entry{ID: id, Intro: intro, Markup: markup})
+			return emit(Entry{ID: id, Intro: intro, Markup: labelExcerpts(markup)})
 		})
 	})
 }
@@ -213,4 +213,28 @@ func SwordInstalledLicence(c sword.Conf) licence.Licence {
 	l.RightsHolder = m.Licence.RightsHolder
 	l.Attribution = m.Licence.Attribution
 	return l
+}
+
+// InstallSWORDZip installs the one module of a zipped SWORD module folder, for a built-in dataset that is published
+// that way. Its licence, name and the rest are the caller's.
+func (l *Library) InstallSWORDZip(ctx context.Context, path string, o InstallOptions) (Meta, []string, error) {
+	dir, err := unzipTemp(path)
+	if err != nil {
+		return Meta{}, nil, err
+	}
+	defer os.RemoveAll(dir)
+	root := SWORDRoot(dir)
+	files, _ := filepath.Glob(filepath.Join(root, "mods.d", "*.conf"))
+	if root == "" || len(files) != 1 {
+		return Meta{}, nil, errors.New("bible: the download is not one SWORD module")
+	}
+	c, err := readConf(files[0])
+	if err != nil {
+		return Meta{}, nil, err
+	}
+	data := filepath.Join(root, filepath.FromSlash(c.DataPath()))
+	if !strings.HasPrefix(data, root) {
+		return Meta{}, nil, errors.New("bible: the module's data folder points outside the download")
+	}
+	return l.InstallSWORD(ctx, data, c, o, nil)
 }
