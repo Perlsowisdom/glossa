@@ -9,6 +9,7 @@
     "dev": "vite",
     "test": "vitest run",
     "e2e": "node e2e/run.mjs",
+    "journey": "node e2e/journey.mjs",
     "store-shots": "node e2e/store-shots.mjs"
   },
   "devDependencies": {
