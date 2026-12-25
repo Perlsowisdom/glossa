@@ -175,7 +175,7 @@ func setup(t *testing.T) *env {
 	Register(e.reg, filepath.Join(e.dir, "catalogues"), e.lib, WithHTTPClient(f.srv.Client()),
 		WithURLs(f.srv.URL+"/master.conf", f.srv.URL+"/sword/raw", f.srv.URL+"/ebible"),
 		WithDataURLs(f.srv.URL+"/step", f.srv.URL+"/ob"), WithSBLGNTURL(f.srv.URL+"/sbl"), WithBereanURL(f.srv.URL+"/berean"),
-		WithOpenScripturesURL(f.srv.URL+"/openscriptures"), WithFathersURL(f.srv.URL+"/fathers"),
+		WithOpenScripturesURL(f.srv.URL+"/openscriptures"),
 		WithHelloAOURL(f.srv.URL+"/helloao/api"), WithRetryDelays(time.Millisecond, time.Millisecond))
 	return e
 }
@@ -259,7 +259,7 @@ func TestRefreshAndList(t *testing.T) {
 	for _, s := range src.Sources {
 		ids[s.ID] = s
 	}
-	if len(src.Sources) != 12 || ids["stepbible"].Items != 5 || ids["crosswire"].Items != 7 || ids["ebible"].Items != 3 || ids["test-beta"].Error == "" {
+	if len(src.Sources) != 11 || ids["stepbible"].Items != 5 || ids["crosswire"].Items != 7 || ids["ebible"].Items != 3 || ids["test-beta"].Error == "" {
 		t.Fatalf("sources: %+v", src.Sources)
 	}
 

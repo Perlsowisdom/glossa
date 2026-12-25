@@ -41,8 +41,7 @@ for its files: STEPBible's from `https://raw.githubusercontent.com/STEPBible/STE
 (GitHub), the SBL Greek New Testament's 27 book files from
 `https://raw.githubusercontent.com/Faithlife/SBLGNT/master/data/sblgnt/text/` (GitHub), OpenBible.info's
 `https://a.openbible.info/data/cross-references.zip`, and the Open Scriptures Hebrew lexicon's two files from
-`https://raw.githubusercontent.com/openscriptures/HebrewLexicon/<fixed commit>/` (GitHub), and the Church Fathers commentary,
-`https://github.com/narski00/bible-commentaries/releases/download/files/Fathers.zip` (GitHub). Their entries appear
+`https://raw.githubusercontent.com/openscriptures/HebrewLexicon/<fixed commit>/` (GitHub). Their entries appear
 only while the catalogues are on.
 
 ## People, places and timeline
