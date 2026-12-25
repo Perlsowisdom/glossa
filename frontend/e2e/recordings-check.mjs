@@ -23,7 +23,7 @@ try {
   await page.locator(".rail-tools button").first().waitFor();
   say("notice", `rail tools: ${await page.locator(".rail-tools button").evaluateAll((b) => b.map((x) => x.textContent.trim() || x.getAttribute("aria-label")).join(" | "))}`);
   await page.locator(".rail-tools").getByRole("button", { name: /^More/ }).click();
-  await page.getByRole("button", { name: "Listen to a recording" }).click();
+  await page.locator("button", { hasText: "Listen to a recording" }).click();
   await page.getByRole("button", { name: "Turn on recordings" }).click();
   const audio = page.locator(".audio-bar audio");
   await audio.waitFor();
