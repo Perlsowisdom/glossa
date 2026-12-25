@@ -38,7 +38,7 @@ const openMenu = async (t, label = "Note actions") => {
 const menuLabels = async (t, label) => { await openMenu(t, label); const l = await t.page.locator(".popover [role=menuitem]").allInnerTexts(); await t.page.keyboard.press("Escape"); return l; };
 const flash = (t, text) => t.page.locator("#flash.show", { hasText: text });
 const dialog = (t) => t.page.locator("dialog.plugin-dialog");
-// toMyWork shows My work's list of notes (with its New menu), coming from somewhere else.
+// toMyWork shows Documents' list of notes (with its New menu), coming from somewhere else.
 const toMyWork = async (t) => {
   await t.page.evaluate(() => { location.hash = "#settings/plugin-any"; });
   await t.settled();
@@ -126,7 +126,7 @@ const checks = [
       t.assert.equal(app.any.requests().filter((r) => r.includes("/editor/")).length, 0, "the text of a page that had not changed was read");
       t.assert.deepEqual(app.any.forbidden(), []);
 
-      // My work: Sync with Any now, with a note that was just open and that Any changed.
+      // Documents: Sync with Any now, with a note that was just open and that Any changed.
       await openNoteById(t, d.n.id);
       app.any.edit(d.page, "Neither", "changed in any while open");
       app.any.edit(c.page, "Both", "any again");

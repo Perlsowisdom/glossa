@@ -29,7 +29,7 @@ export async function syncPlugin(id: string, all = false): Promise<SyncRunInfo> 
   return r;
 }
 
-// afterSync reloads the open pages the sync changed, and tells My work.
+// afterSync reloads the open pages the sync changed, and tells Documents.
 export async function afterSync(r: Pick<SyncRunInfo, "changed">): Promise<void> {
   if (r.changed?.length) {
     await reloadOpenDocs(r.changed);

@@ -24,12 +24,17 @@ export interface PluginHost {
 
 const put = (el: HTMLElement, ...c: (Node | string | null)[]) => el.append(...c.filter((x): x is Node | string => x !== null));
 
+// backToPlugins leads from the store or one plugin's page to the Plugins list, which is the only entry for them.
+export function backToPlugins(host: PluginHost): HTMLElement {
+  return button("← All plugins", () => host.open("plugins"), { class: "link plugin-back" });
+}
+
 export function pluginPage(id: string, host: PluginHost): { el: HTMLElement; show: () => void; focus: () => void } {
   const msg = new Message();
   const attention = h("div", { class: "plugin-attention" });
   const body = h("div", { class: "plugin-page" });
   const title = h("h2", { tabindex: "-1" }, id);
-  const el = h("section", { class: "settings-section", "data-plugin-page": id }, title, msg.el, attention, body);
+  const el = h("section", { class: "settings-section", "data-plugin-page": id }, backToPlugins(host), title, msg.el, attention, body);
 
   // Several things redraw the page at once (a button, a saved key, the page opening). Only the newest draw may
   // put its result on screen, or an older one that read the plugin before a change could land last and show stale values.

@@ -81,7 +81,7 @@ export function commandsView() {
 
   function row(c: CommandInfo): HTMLElement {
     const pick = h("button", { type: "button", "aria-pressed": String(c === current), "aria-label": `Choose ${c.id}`, onclick: () => choose(c) }, c === current ? "Chosen" : "Choose");
-    const line = settingRow(c.id, c.summary, pick);
+    const line = settingRow(c.id, c.summary, pick, undefined, true);
     const label = line.querySelector(".setting-label")!;
     label.classList.add("mono");
     if (c.writes) label.append(" ", h("span", { class: "badge", title: "Changes something: the library (recorded in the change history), a setting, the keychain or files" }, "writes"));

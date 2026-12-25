@@ -4,7 +4,7 @@
 // was; a button to Find new plugins (the store, its own page); and Install from file. A plugin's own options are on its own page (pluginpage.ts).
 
 import { Message, pick, run } from "../api";
-import { switchInput, toggleSwitch } from "../controls";
+import { named, switchInput, tip, toggleSwitch } from "../controls";
 import { badge, button, clear, h } from "../dom";
 import { KIND_WORDS, filterBy, matchesText, pageId, splitInstalled } from "../pluginlist";
 import { Info, PluginList, askStoreFor, forgetUpdate, updateFor } from "../pluginstate";
@@ -31,15 +31,14 @@ export function pluginsSection(host: ManagerHost): { el: HTMLElement; show: () =
   const included = h("div", { class: "plugin-list plugin-included", "data-plugin-group": "included" });
   const search = h("input", { type: "search", class: "plugin-search", placeholder: "Search installed plugins and themes", "aria-label": "Search installed plugins and themes", autocomplete: "off", "data-plugin-search": "1" }) as HTMLInputElement;
 
+  const [fileMark, fileLine] = tip("For plugins and themes you wrote or were given as a folder or a .zip file. Glossa shows what it asks for first, and it starts turned off.", "Install from file");
   const installedView = h("div", { class: "plugin-installed", "data-plugin-view": "installed" },
     master, attention,
     h("div", { class: "row wrap plugin-toolbar" }, search,
       button("Find new plugins", () => host.open("plugins-browse"), { class: "primary", "data-plugin": "browse" })),
-    h("h3", {}, "Installed"), own,
-    h("h3", {}, "Included with Glossa"), included,
-    h("h3", {}, "Install from file"),
+    own, included,
+    named(h("h3", {}, "Install from file"), fileMark), fileLine,
     h("div", { class: "settings-card" },
-      h("p", { class: "hint" }, "For plugins and themes you wrote or were given as a folder or a .zip file. Glossa shows what it asks for first, and it starts turned off."),
       h("div", { class: "row" },
         button("Choose a folder…", () => void fromFile("folder"), { "data-plugin": "install-folder" }),
         button("Choose a .zip file…", () => void fromFile("file"), { "data-plugin": "install-zip" }))));
@@ -63,16 +62,18 @@ export function pluginsSection(host: ManagerHost): { el: HTMLElement; show: () =
     const q = search.value;
     drawMaster();
     const groups = splitInstalled(filterBy(list.installed, q));
-    clear(own, groups.own.length ? groups.own.map(row)
+    const none = !groups.own.length && !groups.included.length;
+    clear(own, groups.own.map(row), !none ? null
       : q.trim() ? h("div", { class: "settings-card" }, h("p", { class: "hint", "data-plugin": "none" }, "Nothing installed matches."),
         h("div", { class: "row wrap" }, button(`Search the store for "${q.trim()}"`, () => { askStoreFor(q); host.open("plugins-browse"); }, { "data-plugin": "store-search" })))
       : h("p", { class: "hint", "data-plugin": "none" }, "Nothing is installed yet."));
     const gone = list.included.filter((p) => matchesText(`${p.name} ${p.description ?? ""}`, q));
-    clear(included, groups.included.map(row), gone.map((p) => h("div", { class: "settings-card plugin-card", "data-included": p.id },
-      h("div", { class: "connection-head" }, h("h4", {}, p.name), badge("Included", ""), badge("Removed", "")),
-      p.description ? h("p", { class: "hint" }, p.description) : null,
-      button("Add back", async () => { await attempt(() => run("plugin.add_back", { id: p.id })); void show(); }, { "aria-label": `Add back ${p.name}` }))),
-      !groups.included.length && !gone.length ? h("p", { class: "hint" }, q.trim() ? "Nothing that came with Glossa matches." : "Nothing that came with Glossa has been removed.") : null);
+    clear(included, groups.included.map(row), gone.map((p) => {
+      const [mark, line] = p.description ? tip(p.description, p.name) : [null, null];
+      return h("div", { class: "settings-card plugin-card", "data-included": p.id },
+        h("div", { class: "connection-head" }, h("h4", {}, p.name), mark, badge("Removed", "")), line,
+        button("Add back", async () => { await attempt(() => run("plugin.add_back", { id: p.id })); void show(); }, { "aria-label": `Add back ${p.name}` }));
+    }));
   }
 
   function drawMaster() {
@@ -96,13 +97,14 @@ export function pluginsSection(host: ManagerHost): { el: HTMLElement; show: () =
       await applyInstalledThemes();
       void show();
     }, { "aria-label": p.kind === "theme" ? `Offer ${p.name} in Appearance` : `Use ${p.name}`, "data-plugin-switch": p.id });
+    const [mark, line] = p.description ? tip(p.description, p.name) : [null, null];
     return h("section", { class: `settings-card plugin-row${list.all_off ? " paused" : ""}`, "data-plugin-row": p.id, "aria-label": p.name },
       h("div", { class: "plugin-row-main" },
-        h("div", { class: "connection-head" }, h("h4", {}, p.name), h("span", { class: "plugin-version" }, `Version ${p.version}`),
+        h("div", { class: "connection-head" }, h("h4", {}, p.name), mark,
           badge(KIND_WORDS[p.kind], ""), p.not_reviewed ? badge("Not reviewed", "warn") : null, p.built_in ? badge("Included", "") : null,
           newer ? badge("Update available", "warn") : null, stopped ? badge(p.status_text ?? "Stopped", "bad") : null,
           h("div", { class: "plugin-row-switch" }, sw)),
-        p.description ? h("p", { class: "plugin-desc" }, p.description) : null,
+        line,
         h("div", { class: "row wrap plugin-row-links" },
           hasPage ? h("a", { href: `#settings/${pageId(p.id)}`, "data-plugin-options": p.id, "aria-label": `Options for ${p.name}`, onclick: (e: Event) => { e.preventDefault(); host.open(pageId(p.id)); } }, "Options") : null,
           newer ? button("Update", async (e) => {
@@ -153,7 +155,7 @@ export function pluginsSection(host: ManagerHost): { el: HTMLElement; show: () =
     if (await installFromPath(path, msg)) void show();
   }
 
-  return { el, show: () => void show(), focus: () => el.querySelector<HTMLElement>("button")?.focus() };
+  return { el, show: () => void show(), focus: () => el.querySelector<HTMLElement>("button:not(.tip)")?.focus() };
 }
 
 // The Find new plugins page: the store’s list, asked for only when the page is opened.

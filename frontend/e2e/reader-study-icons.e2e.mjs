@@ -43,7 +43,7 @@ export default [
       const { page } = t;
       await fresh(t);
       const names = await page.evaluate(() => [...document.querySelectorAll(".rail-top > .rail-item")].filter((e) => !e.hidden).map((e) => e.textContent.trim()));
-      t.assert.deepEqual(names, ["Search", "Library", "Reader", "Study", "My work"]);
+      t.assert.deepEqual(names, ["Search", "Library", "Reader", "Study", "Documents"]);
       for (const [n, key] of [["Reader", "Alt+3"], ["Study", "Alt+4"]]) {
         const a = link(page, n);
         t.assert.equal(await a.count(), 1, `${n} icon`);
@@ -184,7 +184,7 @@ export default [
     },
   },
   {
-    row: "T73: Alt+3 is the Reader, Alt+4 is Study, Alt+5 is My work",
+    row: "T73: Alt+3 is the Reader, Alt+4 is Study, Alt+5 is Documents",
     shot: "t73-keys.png",
     async run(t) {
       const { page } = t;
@@ -198,7 +198,7 @@ export default [
       t.assert.deepEqual(await current(page), ["Reader"]);
       await page.keyboard.press("Alt+5");
       await page.waitForFunction(() => document.title.startsWith("Notes"));
-      t.assert.deepEqual(await current(page), ["My work"]);
+      t.assert.deepEqual(await current(page), ["Documents"]);
       // from another place, Alt+4 opens Study and Alt+3 the Reader
       await page.keyboard.press("Alt+4");
       await page.waitForFunction(() => document.querySelector(".view.reader:not([hidden])")?.dataset.mode === "study");

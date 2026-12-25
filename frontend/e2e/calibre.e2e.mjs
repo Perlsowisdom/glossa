@@ -1,6 +1,6 @@
 // T56a, Calibre as a plugin in the real app, against a fake Calibre content server (e2e/fake-calibre.mjs; a real Calibre on this
 // computer is never reached: the plugin is given the fake's address, typed in its card, and books it adds are copied to a folder of
-// this run, not to Documents). One check, as a person sees it: "Add books from Calibre..." in My work's New menu lists the library
+// this run, not to Documents). One check, as a person sees it: "Add books from Calibre..." in Documents' New menu lists the library
 // and says plainly which book has no EPUB or PDF; adding the EPUB puts the book in the library, and the highlight Calibre has on it
 // is on the book in Glossa.
 // Screenshot (t56a-calibre-books-1536x816.png) at 1536 x 816 of the book list.

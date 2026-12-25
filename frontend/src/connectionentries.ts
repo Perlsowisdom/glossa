@@ -111,7 +111,7 @@ export async function runPluginHandler(plugin: string, handler: "menu" | "button
   }
 }
 
-// runPluginSync is a menu entry that syncs (Sync with … now in My work): the same command as the button on the
+// runPluginSync is a menu entry that syncs (Sync with … now in Documents): the same command as the button on the
 // plugin's card, with its one summary line.
 export async function runPluginSync(plugin: string, msg: Message): Promise<void> {
   try {

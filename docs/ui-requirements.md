@@ -62,14 +62,14 @@ copied.
 - **Everything except Read mode can sit in the grid:** passages, books, notes, sermons, lists, and
   the library itself. For example, a note beside a sermon beside a commentary.
 - **Settings at the bottom of the rail.**
-- **Library and My work need real sample content** to judge.
+- **Library and Documents need real sample content** to judge.
 
 ### Final round 3 feedback (3 November 2026): approved for building
 
 - **Rail bottom:** drop the general Settings icon. Rail settings → "All settings…" leads there.
 - **Grid presets on the rail:** a rail button in Study mode. It's a setting, on by default; off moves
   the presets to the Reader toolbar.
-- **My work:**
+- **Documents:**
   - the Folders, Tags and Writing sections collapse;
   - you can create folders;
   - a folder holds notes and sermons together.
@@ -93,13 +93,13 @@ copied.
   - the model chosen as chips.
 - **Right panel:** an "Agent" chat panel, opened from an icon at the top right and collapsible.
 
-## Library and My work (from the earlier round)
+## Library and Documents (from the earlier round)
 
 - **Library filters:** one Filter button that opens all the facets, with several choices allowed
   together (Bible and Commentary, plus a tradition). Only active filters show, as removable chips.
 - **Notes and lists:** categorised with notebooks or folders and tags.
 - **Sermons:** each row shows the passage, the date preached and the theme or topic.
-- **The bin** is visible on every My work tab.
+- **The bin** is visible on every Documents tab.
 - **Reading plans** belong to reading: today's reading lives in the Reader.
 
 ## Not to be used as a design source

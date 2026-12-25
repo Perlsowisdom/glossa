@@ -1,5 +1,5 @@
 // Lists of highlights: the right sidebar's Highlights tool (the selected pane's book, or the Bible
-// book being read) and My work → Highlights (every highlight, with a search). Each row shows the
+// book being read) and Documents → Highlights (every highlight, with a search). Each row shows the
 // colour, the words and where they are; choosing it goes there, × deletes it (with Undo). Colour
 // chips filter the list. Everything goes through highlight.list, highlight.delete and
 // highlight.create.
@@ -56,7 +56,7 @@ const scopeUnit = (n: number) => `${unit} ${n}`;
 export type MarkScope = { kind: "item"; itemId: string; title: string; section?: number; unit?: string } | { kind: "bible"; book: string };
 
 export interface HighlightsOptions {
-  page?: boolean; // My work's page: a search, every highlight
+  page?: boolean; // Documents' page: a search, every highlight
   scope?(): MarkScope | null;
   footer?: Node;
 }
@@ -259,7 +259,7 @@ export function highlightsPanel(o: HighlightsOptions) {
   return { el, refresh, focus: () => query.focus() };
 }
 
-// highlightsView is My work → Highlights.
+// highlightsView is Documents → Highlights.
 export function highlightsView() {
   const panel = highlightsPanel({ page: true });
   const el = h("div", { class: "view work-view" },
