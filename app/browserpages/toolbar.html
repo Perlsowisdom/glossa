@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Web browser toolbar</title>
+<style>
+  :root { color-scheme: light dark; --bg: #f4f1ea; --fg: #26231d; --field: #fff; --line: #d8d2c4; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #23221f; --fg: #ece8df; --field: #171614; --line: #45423b; } }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg); color: var(--fg); font: 14px "Segoe UI", system-ui, sans-serif; }
+  form { display: flex; gap: 4px; align-items: center; height: 100%; padding: 0 8px; box-sizing: border-box; border-bottom: 1px solid var(--line); }
+  button { flex: none; min-width: 32px; height: 32px; padding: 0 8px; border: 0; border-radius: 6px; background: none; color: inherit; font: inherit; cursor: pointer; }
+  button:hover { background: var(--line); }
+  input { flex: 1; min-width: 60px; height: 32px; padding: 0 12px; border: 1px solid var(--line); border-radius: 16px; background: var(--field); color: inherit; font: inherit; }
+</style>
+<form id="bar" autocomplete="off">
+  <button type="button" data-do="back" title="Back (Alt+Left)" aria-label="Back">&#8592;</button>
+  <button type="button" data-do="forward" title="Forward (Alt+Right)" aria-label="Forward">&#8594;</button>
+  <button type="button" data-do="reload" title="Reload (F5)" aria-label="Reload">&#8635;</button>
+  <button type="button" data-do="home" title="Start page" aria-label="Start page">&#8962;</button>
+  <input id="address" aria-label="Address or search" placeholder="Type an address or search words" spellcheck="false">
+  <button type="button" data-do="external" title="Open this page in your usual browser">Open outside</button>
+</form>
+<script>
+  const address = document.getElementById("address");
+  const send = (m) => window.chrome.webview.postMessage(m);
+  document.getElementById("bar").addEventListener("submit", (e) => { e.preventDefault(); address.blur(); send("go:" + address.value); });
+  for (const b of document.querySelectorAll("[data-do]")) b.addEventListener("click", () => send(b.dataset.do));
+  address.addEventListener("focus", () => address.select());
+  // Called by the app when the page's address changes.
+  window.show = (url) => { if (!(document.hasFocus() && document.activeElement === address)) address.value = url; };
+  window.edit = () => { address.focus(); address.select(); };
+</script>
+</html>
