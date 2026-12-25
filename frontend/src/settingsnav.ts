@@ -7,7 +7,7 @@ export interface NavGroup { id: string; label: string; pages: string[]; startsOp
 export const NAV_GROUPS: NavGroup[] = [
   { id: "look", label: "Look and reading", pages: ["appearance", "writing", "sidebar"], startsOpen: true },
   { id: "books", label: "Books", pages: ["search", "online", "freebooks", "citations"], startsOpen: true },
-  { id: "data", label: "Your data", pages: ["data", "sync", "privacy", "model"], startsOpen: true },
+  { id: "data", label: "Your data", pages: ["data", "storage", "sync", "privacy", "model"], startsOpen: true },
   { id: "plugins", label: "Plugins", pages: ["plugins", "plugins-browse"], startsOpen: false },
   { id: "advanced", label: "Advanced", pages: ["apps", "updates", "commands", "about"], startsOpen: true },
 ];

@@ -425,3 +425,8 @@ func setSearchRoots(ctx context.Context, env *command.Env, p SearchRootsParams) 
 		return putSetting(tx, rootsKey, roots)
 	})
 }
+
+// Folders lists the library folders, where each is and whether it is online, for other packages.
+func Folders(ctx context.Context, st *store.Store) ([]Folder, error) {
+	return listFolders(ctx, &command.Env{Store: st}, struct{}{})
+}

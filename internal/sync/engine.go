@@ -564,6 +564,16 @@ func (e *Engine) Sync(ctx context.Context) (Result, error) {
 	if err := e.receivePictures(ctx, &res.Blobs); err != nil {
 		return res, err
 	}
+	// What this device holds is only known now that downloading is done, so it goes in a second push.
+	if changed, err := e.publishHoldings(ctx); err != nil {
+		return res, err
+	} else if changed {
+		n, f, p, err := e.push(ctx)
+		res.Pushed, res.Files, purge = res.Pushed+n, res.Files+f, purge || p
+		if err != nil {
+			return res, err
+		}
+	}
 	if purge || pulled.sum.Purged > 0 || e.ownFileCount(ctx) > e.CompactAfter {
 		if err := e.compact(ctx); err != nil {
 			return res, err
@@ -890,7 +900,10 @@ func (e *Engine) Forget(ctx context.Context, device string) error {
 	if err := e.t.Create(ctx, forgottenDir+"/"+device, []byte("forgotten")); err != nil && !errors.Is(err, ErrExists) {
 		return err
 	}
-	return e.t.RemoveAll(ctx, device)
+	if err := e.t.RemoveAll(ctx, device); err != nil {
+		return err
+	}
+	return e.dropHoldings(ctx, device)
 }
 
 func orID(name, id string) string {

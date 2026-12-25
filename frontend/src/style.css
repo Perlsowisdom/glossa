@@ -2403,3 +2403,9 @@ button.link.danger-link { color: var(--bad); }
 .template-kind h2 { margin: 0; font-size: 1.05rem; }
 .template-kind > .row { margin-bottom: 8px; }
 .template-kind .bin-main .hint { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Settings → Storage: one row for each place and each book. */
+.storage-row { display: flex; gap: 12px; align-items: center; justify-content: space-between; flex-wrap: wrap; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.storage-row:last-child { border-bottom: 0; }
+.storage-row > div:first-child { min-width: 0; overflow-wrap: anywhere; }
+.storage-row small { display: block; }

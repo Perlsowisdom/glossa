@@ -64,6 +64,8 @@ func Register(r *command.Registry, keys secrets.Store, where ...Locations) {
 		command.Define("sync.progress", "Show how far the current book or module transfer has got: bytes and files done and in total.", false, m.progress),
 		command.Define("sync.automatic", "Turn automatic syncing (at start, every few minutes and at quit) on or off. Sync now still works when it is off.", false, m.automatic),
 		command.Define("sync.auto", "Sync if sync is set up, switched on, unlocked and the first sync was confirmed. The app calls this at start, every few minutes and at quit; it never fails, it says why it did not run.", true, m.auto),
+		command.Define("storage.overview", "Show where books and Bibles are kept: the library folders on this device, the synced copy and the other devices, and which of them have each one.", false, m.overview),
+		command.Define("storage.free", "Remove this device's downloaded copy of a book to free space. Only copies sync downloaded are removed, after the synced copy has been read back and checked. sync.fetch brings it back.", false, m.free),
 		command.Define("sync.stop", "Turn sync off on this device. The folder and every library are left as they are; the saved password is forgotten.", false, m.stop),
 	)
 	r.OnClose(m.close)

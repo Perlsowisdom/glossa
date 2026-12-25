@@ -27,6 +27,7 @@ import { logosSection } from "./logos";
 import { readingControls } from "./reader";
 import { speechSettings } from "./speechsettings";
 import { setSpell, spellOn } from "../spellcheck";
+import { storageSection } from "./storage";
 import { syncSection } from "./sync";
 import { ApiStatus, AppInfo, PRIVACY_NOTE, SWITCH_HINT, SWITCH_LABEL, levelWords } from "../localapiwords";
 import { refreshUpdates, restartToUpdate } from "../updates";
@@ -52,6 +53,7 @@ const PAGES: Page[] = [
   { id: "freebooks", label: "Free books", make: freeBooksPage },
   { id: "citations", label: "Citations", make: citationsPage },
   { id: "data", label: "Your data", make: dataPage },
+  { id: "storage", label: "Storage", make: storagePage },
   { id: "sync", label: "Sync", make: syncPage },
   { id: "privacy", label: "Privacy", make: privacyPage },
   { id: "model", label: "Assistant model", make: modelPage },
@@ -554,6 +556,11 @@ function dataPage(): PageView {
   const data = dataSection();
   const logos = logosSection();
   return { el: pageEl("Your data", null, data.el, logos.el), show: () => { data.show(); logos.show(); } };
+}
+
+function storagePage(): PageView {
+  const s = storageSection();
+  return { el: pageEl("Storage", null, s.el), show: s.show };
 }
 
 function syncPage(): PageView {
