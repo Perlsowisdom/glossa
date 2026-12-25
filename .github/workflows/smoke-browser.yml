@@ -1,0 +1,32 @@
+name: Temporary browser smoke
+on:
+  push:
+    branches: [claude/project-thread-0vxc6p]
+jobs:
+  smoke:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci && npm run build
+        working-directory: frontend
+      - run: Set-DisplayResolution -Width 1440 -Height 900 -Force
+        shell: pwsh
+      - name: Build with a debugging port
+        shell: bash
+        run: |
+          sed -i 's/toolbar.DataPath = data/toolbar.DataPath = data\n\ttoolbar.AdditionalBrowserArgs = []string{os.Getenv("SMOKE_ARGS")}/; s/page.DataPath = data/page.DataPath = data\n\tpage.AdditionalBrowserArgs = []string{os.Getenv("SMOKE_ARGS")}/; s/^\t"log"$/\t"log"\n\t"os"/' app/browser_windows.go
+          go build -tags desktop,production -o glossa-smoke.exe ./app
+      - run: node smoke/browser.mjs
+        timeout-minutes: 6
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: browser-smoke
+          path: smoke/*.png
