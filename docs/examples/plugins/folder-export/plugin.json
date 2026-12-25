@@ -1,0 +1,17 @@
+{
+  "id": "folder-export",
+  "name": "Folder export",
+  "version": "1.0.0",
+  "author": "Glossa",
+  "licence": "Apache-2.0",
+  "minGlossa": "0.7.0",
+  "apiVersion": 1,
+  "kind": "connection",
+  "main": "main.js",
+  "description": "Keeps a copy of each note as a text file in a folder you choose.",
+  "sends": "Nothing leaves this computer: notes are written as files into the folder you choose.",
+  "permissions": ["items.read", "links", "folder", "settings", "sync"],
+  "links": "device",
+  "settings": { "fields": [{ "id": "folder", "type": "folder", "label": "Folder for the copies" }] },
+  "sync": { "button": "Copy notes now", "openLabel": "Copy notes when Glossa opens", "onOpen": false }
+}
