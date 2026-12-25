@@ -30,3 +30,14 @@ jobs:
         with:
           name: browser-smoke
           path: smoke/*.png
+      - name: Print screenshots into the log
+        if: always()
+        shell: pwsh
+        run: |
+          Add-Type -AssemblyName System.Drawing
+          foreach ($f in Get-ChildItem smoke/*.png) {
+            $i = [System.Drawing.Image]::FromFile($f.FullName)
+            $ms = New-Object System.IO.MemoryStream
+            $i.Save($ms, [System.Drawing.Imaging.ImageFormat]::Jpeg)
+            "SHOT $($f.BaseName) $([Convert]::ToBase64String($ms.ToArray()))"
+          }
