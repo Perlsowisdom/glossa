@@ -18,7 +18,8 @@ for _ in $(seq 60); do
   sleep 2
 done
 # Errors become annotations, so they can be read without downloading the log.
-adb logcat -d | grep -E "FATAL|Fatal signal|AndroidRuntime|Glossa|GoLog|chromium.*(Uncaught|ERROR:CONSOLE)" | tail -30 |
+# The emulator's graphics messages share Go's tag, so they are left out.
+adb logcat -d | grep -E "FATAL|Fatal signal|AndroidRuntime|Glossa|GoLog|INFO:CONSOLE|Uncaught|ActivityManager.*perlsowisdom" | grep -v "s_gl\|elf_dynamic" | tail -40 |
   awk '{printf "%s%%0A", $0}' | sed 's/^/::error::Glossa did not start:%0A/'
 echo
 exit 1

@@ -19,8 +19,10 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.webkit.WebViewAssetLoader
 import org.json.JSONObject
+import java.util.concurrent.atomic.AtomicBoolean
 
 private const val HOST = "appassets.androidplatform.net"
+private val ready = AtomicBoolean()
 
 /** The window: the desktop's interface in a web view, with its calls passed to the Go core (ADR 0008). */
 class MainActivity : ComponentActivity() {
@@ -115,7 +117,7 @@ class MainActivity : ComponentActivity() {
                     false to (e.message ?: e.toString())
                 }
                 // The emulator check in CI waits for this line: the page reached the core and got an answer.
-                if (ok && id.isEmpty()) Log.i("Glossa", "core ready")
+                if (ok && ready.compareAndSet(false, true)) Log.i("Glossa", "core ready")
                 if (!ok) Log.w("Glossa", "command $id failed")
                 script("window.glossaMobile.done($n,$ok,${quote(text)})")
             }
