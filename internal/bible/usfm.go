@@ -418,3 +418,13 @@ func KnownUSFMBook(code string) bool { return usfmBooks[strings.ToUpper(code)] !
 
 // USFMParagraph reports whether style (without its backslash) is a paragraph style Glossa reads.
 func USFMParagraph(style string) bool { return usfmPara[style] }
+
+// USFMCode is the three-letter USFM code of a book number, such as JHN for 43, or "" for none.
+func USFMCode(book int) string {
+	for code, n := range usfmBooks {
+		if n == book {
+			return code
+		}
+	}
+	return ""
+}

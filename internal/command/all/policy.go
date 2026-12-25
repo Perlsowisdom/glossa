@@ -25,7 +25,7 @@ func applyPolicy(r *command.Registry) {
 		"plugin.install", "plugin.invoke", "plugin.set_secret", "plugin.set_setting",
 		"problems.dismiss", "problems.log", "problems.save", "problems.settings",
 		"meaning.set_level",
-		"atlas.get", "atlas.remove",
+		"atlas.get", "atlas.remove", "audio.settings",
 		"search.index", "search.rebuild",
 		"store.install",
 		"sync.automatic", "sync.books", "sync.compact", "sync.conflicts.dismiss", "sync.fetch",
@@ -59,7 +59,7 @@ func applyPolicy(r *command.Registry) {
 		// An app must not turn the local API on or off, answer its own question or remove apps.
 		"localapi.*",
 		// Glossa runs these itself.
-		"update.*", "backup.auto", "sync.auto", "export.print", "search.cancel", "book.set_position", "book.place", "book.set_place", "book.reading_beat", "book.reading_sessions",
+		"update.*", "audio.settings", "backup.auto", "sync.auto", "export.print", "search.cancel", "book.set_position", "book.place", "book.set_place", "book.reading_beat", "book.reading_sessions",
 	)
 
 	// Commands that return text from a book or a Bible. Over MCP, run_command passes their result through

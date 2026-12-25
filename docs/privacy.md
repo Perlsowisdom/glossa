@@ -51,6 +51,13 @@ only while the catalogues are on.
 Each is kept only if its size and SHA-256 match the ones built into Glossa. Browsing the timeline afterwards uses no network.
 The data is Theographic Bible Metadata, CC BY-SA 4.0.
 
+## Recorded audio
+
+**Off until you press "Turn on recordings"** in the player (Reader → More → Listen to a recording; `audio.settings`).
+Playing a chapter then streams `https://audio.bible.helloao.org/api/BSB/<book>/<chapter>/audio/<reader>.mp3`, run by AO Lab,
+with whatever headers the app's web view sends. The server sees your IP address and which chapter you play. Nothing
+about your library is sent. When a chapter ends, the next one is requested. Recordings are not saved.
+
 ## Free books from CCEL (ccel.org)
 
 Off until you turn it on: the switch "Christian Classics Ethereal Library (ccel.org)" in Settings → Free books, or

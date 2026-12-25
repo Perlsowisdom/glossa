@@ -3,6 +3,7 @@
 // that pane's place controls. Search in what is open, Bibles, reading settings, grid presets and ⋯ are tools on the left rail
 // (shell/rail.ts, set here with setRailTools). Switching keeps your place because the same view stays mounted.
 
+import { listenTo } from "../audioplayer";
 import { showTimelineFor } from "./timeline";
 import { Message } from "../api";
 import { segmented, settingRow } from "../controls";
@@ -76,6 +77,7 @@ export function readerView() {
       button("Passage report", () => state.parsed && openReport("passage", state.parsed.osis),
         { title: "Everything your library holds about this passage, in one place" }),
       button("Notes on this passage", () => side.notesHere()),
+      button("Listen to a recording", () => { closePopover(); if (state.parsed) void listenTo(state.parsed.display); }),
       button("People, places and events", () => state.parsed && showTimelineFor(state.parsed.display)),
       printItem(),
       gridButtonPlace(prefs.reading.mode, prefs.rail) === "toolbar" ? button("Grid presets", () => { closePopover(); queueMicrotask(() => gridPresets(anchor)); }) : null,

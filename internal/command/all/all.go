@@ -7,6 +7,7 @@ import (
 
 	"github.com/Perlsowisdom/glossa/internal/assistant"
 	"github.com/Perlsowisdom/glossa/internal/atlas"
+	"github.com/Perlsowisdom/glossa/internal/audio"
 	"github.com/Perlsowisdom/glossa/internal/backup"
 	"github.com/Perlsowisdom/glossa/internal/bible"
 	"github.com/Perlsowisdom/glossa/internal/bible/repos"
@@ -70,6 +71,7 @@ func RegistryFull(dataDir string, s secrets.Store) (*command.Registry, *plugin.M
 	search.Register(r, dataDir)
 	meaning.Register(r, dataDir, bibles)
 	atlas.Register(r, dataDir)
+	audio.Register(r, dataDir)
 	backup.Register(r, dataDir)
 	reader.Register(r)
 	export.Register(r, dataDir, bibles)
