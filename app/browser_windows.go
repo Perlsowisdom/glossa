@@ -109,7 +109,8 @@ func runBrowserWindow(dataDir string) {
 	if setDpiAwareness.Find() == nil {
 		setDpiAwareness.Call(^uintptr(3)) // per monitor, version 2
 	}
-	if err := windows.CoInitializeEx(0, windows.COINIT_APARTMENTTHREADED); err != nil {
+	// 1 is S_FALSE: COM was already set up on this thread, which is fine.
+	if err := windows.CoInitializeEx(0, windows.COINIT_APARTMENTTHREADED); err != nil && err != syscall.Errno(1) {
 		log.Printf("web browser: %v", err)
 	}
 	b := &browserWindow{link: link}

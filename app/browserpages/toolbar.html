@@ -22,11 +22,11 @@
 <script>
   const address = document.getElementById("address");
   const send = (m) => window.chrome.webview.postMessage(m);
-  document.getElementById("bar").addEventListener("submit", (e) => { e.preventDefault(); send("go:" + address.value); });
+  document.getElementById("bar").addEventListener("submit", (e) => { e.preventDefault(); address.blur(); send("go:" + address.value); });
   for (const b of document.querySelectorAll("[data-do]")) b.addEventListener("click", () => send(b.dataset.do));
   address.addEventListener("focus", () => address.select());
   // Called by the app when the page's address changes.
-  window.show = (url) => { if (document.activeElement !== address) address.value = url; };
+  window.show = (url) => { if (!(document.hasFocus() && document.activeElement === address)) address.value = url; };
   window.edit = () => { address.focus(); address.select(); };
 </script>
 </html>
