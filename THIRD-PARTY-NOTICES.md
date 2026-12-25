@@ -717,7 +717,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### golang.org/x/crypto v0.53.0 (BSD-3-Clause)
+### golang.org/x/crypto v0.61.0 (BSD-3-Clause)
 
 ```text
 Copyright 2009 The Go Authors.
@@ -749,7 +749,7 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ```
 
-### golang.org/x/image v0.41.0 (BSD-3-Clause)
+### golang.org/x/image v0.49.0 (BSD-3-Clause)
 
 ```text
 Copyright 2009 The Go Authors.
@@ -781,7 +781,7 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ```
 
-### golang.org/x/net v0.56.0 (BSD-3-Clause)
+### golang.org/x/mobile v0.0.0-20261210021432-8278c22f72ca (BSD-3-Clause, Android app)
 
 ```text
 Copyright 2009 The Go Authors.
@@ -813,7 +813,7 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ```
 
-### golang.org/x/sys v0.49.0 (BSD-3-Clause)
+### golang.org/x/net v0.65.0 (BSD-3-Clause)
 
 ```text
 Copyright 2009 The Go Authors.
@@ -845,7 +845,39 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ```
 
-### golang.org/x/text v0.43.0 (BSD-3-Clause)
+### golang.org/x/sys v0.51.0 (BSD-3-Clause)
+
+```text
+Copyright 2009 The Go Authors.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are
+met:
+
+   * Redistributions of source code must retain the above copyright
+notice, this list of conditions and the following disclaimer.
+   * Redistributions in binary form must reproduce the above
+copyright notice, this list of conditions and the following disclaimer
+in the documentation and/or other materials provided with the
+distribution.
+   * Neither the name of Google LLC nor the names of its
+contributors may be used to endorse or promote products derived from
+this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
+"AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
+LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR
+A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT
+OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
+SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
+LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
+DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
+THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+(INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+```
+
+### golang.org/x/text v0.45.0 (BSD-3-Clause)
 
 ```text
 Copyright 2009 The Go Authors.
@@ -1256,3 +1288,7 @@ Not bundled: Settings → Search downloads them from Glossa's `models-1` release
 
 - `potion-base-8M.glsm`: minishlab/potion-base-8M (revision bf8b056651a2c21b8d2565580b8569da283cab23), MIT licence, by Minish Lab; its word list comes from BAAI/bge-base-en-v1.5 (MIT). Converted to 8 bits by `cmd/glossa-models`; the numbers are otherwise unchanged. The MIT licence text is published with the file in the release.
 - `all-MiniLM-L6-v2.glsm` (Better): sentence-transformers/all-MiniLM-L6-v2 (revision 1110a243fdf4706b3f48f1d95db1a4f5529b4d41), Apache License 2.0, by the sentence-transformers authors, from nreimers/MiniLM-L6-H384-uncased (Microsoft's MiniLM). Changed: its weights are converted to 8 bits by `cmd/glossa-models` and the unused pooler layer is left out. The Apache-2.0 text is published with the file in the release.
+
+## Android app libraries
+
+The Android app also includes AndroidX (activity, core, webkit and what they depend on), the Kotlin standard library and kotlinx.coroutines, all under the Apache License 2.0 (https://www.apache.org/licenses/LICENSE-2.0). Copyright The Android Open Source Project; copyright JetBrains s.r.o. and Kotlin contributors.

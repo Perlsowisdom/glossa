@@ -4,6 +4,7 @@
 // Settings (with Commands under Advanced). Every action in the views calls a registered command
 // (api.ts); the shell itself only switches views.
 
+import "./mobile";
 import "./migrate-first";
 import { bound, onEvent, run } from "./api";
 import { biblesChanged } from "./bibles";
@@ -149,6 +150,7 @@ function show(target: string, focus = false) {
     void workCol.reload();
   }
   main.classList.toggle("with-work", inWork);
+  main.classList.toggle("on-reports", id === "reports");
   if (workCol) {
     workCol.el.hidden = !inWork;
     if (inWork) workCol.setCurrent(id);

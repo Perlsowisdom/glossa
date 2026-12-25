@@ -8,6 +8,11 @@ import "github.com/Perlsowisdom/glossa/internal/command"
 // renamed command cannot silently lose its mark. A command added later is public, read-only and not
 // secret until it is listed here, and the test in policy_test.go checks the rules for all of them.
 func applyPolicy(r *command.Registry) {
+	// The store builds (Microsoft Store, phone) have no updater, so its commands are marked only where they exist.
+	if _, ok := r.Describe("update.install"); ok {
+		r.MarkWrites("update.install")
+		r.MarkInternal("update.*")
+	}
 	// Commands that change something other than library.db: settings, the system keychain, files, the
 	// network-installed Bibles and plugins, a sync folder. (Commands that change library.db say so where
 	// they are defined.)
@@ -31,7 +36,6 @@ func applyPolicy(r *command.Registry) {
 		"store.install",
 		"sync.automatic", "sync.books", "sync.compact", "sync.conflicts.dismiss", "sync.fetch",
 		"sync.forget_device", "sync.setup", "sync.stop", "sync.unlock", "sync.use_plugin",
-		"update.install",
 	)
 
 	// Commands that take a key, token or password. Over MCP they are never offered and run_command refuses
@@ -60,7 +64,7 @@ func applyPolicy(r *command.Registry) {
 		// An app must not turn the local API on or off, answer its own question or remove apps.
 		"localapi.*",
 		// Glossa runs these itself.
-		"update.*", "audio.settings", "backup.auto", "sync.auto", "export.print", "search.cancel", "book.set_position", "book.place", "book.set_place", "book.reading_beat", "book.reading_sessions",
+		"audio.settings", "backup.auto", "sync.auto", "export.print", "search.cancel", "book.set_position", "book.place", "book.set_place", "book.reading_beat", "book.reading_sessions",
 	)
 
 	// Commands that return text from a book or a Bible. Over MCP, run_command passes their result through

@@ -776,12 +776,13 @@ mark.hl { color: inherit; border-radius: 2px; }
   .place-tabs { padding: 8px 14px 0; }
   .find input { width: 10rem; }
 }
-/* A phone, or a docked window of about 360 to 420 px: the dock's eight entries share the width, and a long name is cut short. */
+/* A phone, or a docked window of about 360 to 420 px: the dock's entries share the width, and a name that still does not fit is cut short. */
 @media (max-width: 480px) {
   .rail, .shell.autohide .rail { min-width: 0; padding: 4px 2px; gap: 0; }
   .rail-top, .rail-bottom { min-width: 0; }
   .rail-top { justify-content: stretch; }
-  .rail .rail-item, .shell[data-rail] .rail-item { flex: 1 1 0; min-width: 0; padding: 2px 1px; }
+  /* Each entry is as wide as its name needs, and they share what is left, so no name is cut at 360 px or wider. */
+  .rail .rail-item, .shell[data-rail] .rail-item { flex: 1 1 auto; min-width: 0; padding: 2px 1px; }
   .rail .rail-item .rail-label { max-width: 100%; overflow: hidden; text-overflow: ellipsis; font-size: .66rem; }
   .right-rail { padding: 4px 2px; }
   .rrail-toggle { min-width: 0; padding: 2px 3px; }
@@ -1296,6 +1297,10 @@ button.danger-solid:hover:not(:disabled) { filter: brightness(1.08); border-colo
   main.with-work { display: block; }
   .work-side { position: static; width: auto; height: auto; border-right: 0; border-bottom: 1px solid var(--line); }
   .work-scroll { max-height: 38vh; }
+  /* A report is long reading, so it comes first and the Documents column follows it. */
+  main.with-work.on-reports { display: flex; flex-direction: column; }
+  main.on-reports > * { flex: none; }
+  main.on-reports > .work-side { order: 1; border-top: 1px solid var(--line); border-bottom: 0; }
   .work-cards { grid-template-columns: minmax(0, 1fr); }
 }
 
