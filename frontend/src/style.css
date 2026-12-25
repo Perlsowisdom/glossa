@@ -2379,3 +2379,9 @@ button.link.danger-link { color: var(--bad); }
 .dup-row { display: flex; gap: 10px; align-items: flex-start; padding: 4px 0; cursor: pointer; }
 .dup-row small { display: block; margin: 0; }
 .dup-tag { display: inline-block; min-width: 4.5em; }
+
+/* Settings → Storage: one row for each place and each book. */
+.storage-row { display: flex; gap: 12px; align-items: center; justify-content: space-between; flex-wrap: wrap; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.storage-row:last-child { border-bottom: 0; }
+.storage-row > div:first-child { min-width: 0; overflow-wrap: anywhere; }
+.storage-row small { display: block; }

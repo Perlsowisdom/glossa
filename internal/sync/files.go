@@ -184,7 +184,11 @@ func (s shared) deadSince() int64 {
 }
 
 func (e *Engine) shared(ctx context.Context) (map[string]shared, error) {
-	rows, err := e.st.Query(ctx, `SELECT s.id, s.kind, COALESCE(s.item_id, ''), COALESCE(s.module_id, ''), s.name,
+	return sharedFiles(ctx, e.st)
+}
+
+func sharedFiles(ctx context.Context, st *store.Store) (map[string]shared, error) {
+	rows, err := st.Query(ctx, `SELECT s.id, s.kind, COALESCE(s.item_id, ''), COALESCE(s.module_id, ''), s.name,
 		s.format, s.size_bytes, s.sha256, COALESCE(s.deleted_at, 0), i.id IS NOT NULL, COALESCE(i.deleted_at, 0)
 		FROM shared_files s LEFT JOIN items i ON i.id = s.item_id`)
 	if err != nil {
@@ -577,7 +581,7 @@ func (e *Engine) downloadAll(ctx context.Context, res *BlobResult) error {
 	if err != nil {
 		return err
 	}
-	mode := e.BooksMode(ctx)
+	mode, freed := e.BooksMode(ctx), e.freed(ctx)
 	var todo []shared
 	var total int64
 	for _, s := range liveSorted(all) {
@@ -588,7 +592,7 @@ func (e *Engine) downloadAll(ctx context.Context, res *BlobResult) error {
 		if ok {
 			continue
 		}
-		if s.Kind == "book" && mode == BooksWhenOpened {
+		if s.Kind == "book" && (mode == BooksWhenOpened || freed[s.ID]) {
 			res.OnDemand++
 			continue
 		}
@@ -660,6 +664,9 @@ func (e *Engine) fetchFile(ctx context.Context, s shared) (linked bool, err erro
 	fid, err := library.AttachFile(ctx, e.st, s.ItemID, dir, name, s.Format, s.SHA, s.Size)
 	if err != nil {
 		os.Remove(final)
+		return false, err
+	}
+	if err := e.setFreed(ctx, s.ID, false); err != nil {
 		return false, err
 	}
 	return linked, e.st.PutSyncFile(ctx, store.SyncFile{FileID: s.ID, SHA256: s.SHA, Size: s.Size, Origin: "synced", LocalFileID: fid})

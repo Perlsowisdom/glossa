@@ -26,6 +26,7 @@ func applyPolicy(r *command.Registry) {
 		"problems.dismiss", "problems.log", "problems.save", "problems.settings",
 		"meaning.set_level",
 		"search.index", "search.rebuild",
+		"storage.free",
 		"store.install",
 		"sync.automatic", "sync.books", "sync.compact", "sync.conflicts.dismiss", "sync.fetch",
 		"sync.forget_device", "sync.setup", "sync.stop", "sync.unlock", "sync.use_plugin",
