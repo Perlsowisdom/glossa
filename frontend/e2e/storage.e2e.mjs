@@ -40,10 +40,11 @@ export default [
         await page.evaluate(() => { location.hash = "#settings/storage"; });
         const row = (title) => page.locator(".storage-row", { has: page.locator("strong", { hasText: title }) });
         const free = (title) => row(title).getByRole("button", { name: "Free up space" });
-        await free("Shared book").waitFor({ timeout: 30000 }).catch(async (e) => {
+        const freeable = () => free("Shared book").waitFor({ timeout: 30000 }).catch(async (e) => {
           const state = { overview: await b.run("storage.overview"), sync: await b.run("sync.status"), at: await page.evaluate(() => location.hash), page: await page.locator(".settings-page").innerText().catch(String) };
           throw new Error(`${e.message.split("\n")[0]} STATE ${JSON.stringify(state)}`);
         });
+        await freeable();
         t.assert.match(await row("Only copy").innerText(), /Only one copy/);
         t.assert.equal(await free("Only copy").count(), 0, "an only copy must offer no removal");
         const seen = await b.run("storage.overview");
@@ -67,7 +68,7 @@ export default [
         t.shotTaken = true;
 
         await keep.click();
-        await free("Shared book").waitFor({ timeout: 30000 });
+        await freeable();
         t.assert.equal(downloaded().length, 1, "the book did not come back");
 
         // The app that added the file itself is never offered its removal.

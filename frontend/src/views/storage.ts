@@ -6,7 +6,7 @@ import { Message, run } from "../api";
 import { segmented } from "../controls";
 import { badge, button, clear, h } from "../dom";
 import { formatTime } from "../helpers";
-import { fetchBook, showProblem } from "../syncstate";
+import { fetchBook, refreshSync, showProblem } from "../syncstate";
 import { sizeText } from "../syncwords";
 
 interface Place { id: string; kind: "folder" | "bibles" | "sync" | "device"; name: string; path?: string; online: boolean; note?: string; count: number; bytes: number; at?: number }
@@ -59,7 +59,10 @@ export function storageSection(): { el: HTMLElement; show: () => void } {
         h("small", { class: "hint" }, names.join(", ") || "No copy found")),
       h("div", { class: "row" },
         h("span", { class: "hint" }, sizeText(b.bytes)),
-        b.can_keep ? button("Keep on this device", () => void act(() => fetchBook(b.id, msg))) : null,
+        b.can_keep ? button("Keep on this device", () => void act(async () => {
+          await refreshSync(); // the status may date from before sync was set up or unlocked
+          await fetchBook(b.id, msg);
+        })) : null,
         b.can_free ? button("Free up space", () => void act(() => run("storage.free", { item_id: b.id }))) : null));
   }
 
