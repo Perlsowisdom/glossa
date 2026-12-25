@@ -71,7 +71,7 @@ func applyPolicy(r *command.Registry) {
 		"book.section", "book.excerpt",
 		"search.query", "search.refs", "search.meaning",
 		"highlight.list", "highlight.export", // highlight.export: the file's text is never sent, only where it went
-		"bible.read", "bible.parallel", "bible.search",
+		"bible.read", "bible.parallel", "bible.search", "bible.grammar",
 		"lexicon.lookup", "word.study", "reference.for_passage",
 		"report.passage", "report.word", "report.topic",
 		// The page's HTML is left out of the result; the file the command writes keeps the export rules.

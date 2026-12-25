@@ -40,7 +40,7 @@ function greek(code: string): string {
 
 const STEMS: Words = { q: "qal", N: "niphal", p: "piel", P: "pual", h: "hiphil", H: "hophal", t: "hithpael" };
 const ASPECTS: Words = {
-  p: "perfect", q: "sequential perfect", i: "imperfect", w: "sequential imperfect", h: "cohortative", j: "jussive",
+  p: "perfect", q: "sequential perfect", i: "imperfect", w: "sequential imperfect", h: "cohortative", j: "jussive", u: "conjunctive imperfect",
   v: "imperative", r: "participle", s: "passive participle", a: "infinitive absolute", c: "infinitive construct",
 };
 const H_GENDERS: Words = { m: "masculine", f: "feminine", b: "either gender", c: "either gender" };
