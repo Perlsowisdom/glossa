@@ -75,7 +75,9 @@ export default [
         await a.run("sync.now");
         await a.page.evaluate(() => { location.hash = "#settings/storage"; });
         await a.page.locator(".storage-row strong", { hasText: "Shared book" }).waitFor({ timeout: 30000 });
-        t.assert.equal(await a.page.getByRole("button", { name: "Free up space" }).count(), 0);
+        // (The other book reached this app by sync, so it may be freed here; the one it added may not.)
+        const theirs = a.page.locator(".storage-row", { has: a.page.locator("strong", { hasText: "Shared book" }) });
+        t.assert.equal(await theirs.getByRole("button", { name: "Free up space" }).count(), 0);
         t.assert.ok(existsSync(join(into, "a")) && readdirSync(join(into, "a")).some((f) => f.startsWith("Shared book")));
       } finally {
         for (const inst of [a, b]) await inst?.run("sync.stop").catch(() => {});
