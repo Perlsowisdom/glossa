@@ -19,10 +19,7 @@ import { helpers } from "./helpers.mjs";
 
 // Bugs the journey has found that are not fixed yet: the id of the check that sees it, and what a student sees.
 export const KNOWN = {
-  "click-a-word": "clicking a word shows nothing, though the Word tool says to click one: Show tagged words is off to begin with",
   "plain-bible-word": "a word in a Bible without Strong's numbers has no entry and no way to the original",
-  "way-back": "there is no way back after following a reference from the Word tool",
-  "paper-kept": "Turn into Sermon takes the paper out of My work: it becomes the sermon",
   "quote-with-citation": "a book has no way to quote a passage together with its citation",
 };
 

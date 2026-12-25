@@ -247,7 +247,7 @@ function appearancePage(): PageView {
       clear(rail, railControls());
       clear(reading, readingControls(), toggleSwitch({
         label: "Show tagged words", checked: prefs.reading.taggedWords,
-        hint: "Mark words that carry Strong's numbers, and look one up with a click. Off: words look like plain text; Alt+click looks one up.",
+        hint: "Underline words that carry Strong's numbers and reach them with the keyboard. A click looks one up either way.",
         onChange: (taggedWords) => setPrefs({ reading: { ...prefs.reading, taggedWords } }),
       }), speechSettings());
     },

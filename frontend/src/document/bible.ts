@@ -56,7 +56,24 @@ export function bibleDoc(host: DocHost): DocView {
     placeholder: "e.g. John 3:16 or Rom 8", "aria-label": "Passage", "aria-keyshortcuts": "Control+L" });
   const prev = iconButton("prev", "Previous chapter", () => step("prev"), { disabled: true, title: "Previous chapter (Alt+←)" });
   const next = iconButton("next", "Next chapter", () => step("next"), { disabled: true, title: "Next chapter (Alt+→)" });
-  const placeBox = h("form", { class: "passage-box" }, prev, input, next);
+  // Back returns from a jump (a reference followed, a search result, a passage typed); stepping a chapter is not one.
+  const trail: string[] = [];
+  let noTrail = ""; // the passage a chapter step or Back is going to
+  const back = button("Back", () => {
+    const to = trail.pop();
+    if (!to) return;
+    noTrail = to;
+    showBack();
+    void go(to);
+  }, { class: "link small passage-back", hidden: true });
+  function showBack() {
+    const to = trail[trail.length - 1];
+    back.hidden = !to;
+    if (!to) return;
+    back.title = `Back to ${to}`;
+    back.setAttribute("aria-label", `Back to ${to}`);
+  }
+  const placeBox = h("form", { class: "passage-box" }, back, prev, input, next);
   placeBox.addEventListener("submit", (e) => {
     e.preventDefault();
     void go(input.value);
@@ -146,6 +163,12 @@ export function bibleDoc(host: DocHost): DocView {
     if (!ref) return void (scrolling = false, chunksEl = null, clear(text, h("p", { class: "empty" }, "Type a passage in the box above.")));
     const p = await msg.attempt(() => run<Ref>("verse.parse", { ref }));
     if (!p || n !== seq || !alive) return;
+    if (parsed && parsed.display !== p.display && p.display !== noTrail) {
+      trail.push(parsed.display);
+      trail.splice(0, trail.length - 20);
+      showBack();
+    }
+    noTrail = "";
     parsed = p;
     input.value = p.display;
     if (p.display !== expandedFor) expanded = false;
@@ -269,16 +292,20 @@ export function bibleDoc(host: DocHost): DocView {
       return { id: hl.id, style: hl.style, el: v, text: hl.text || undefined };
     },
   });
-  // With "Show tagged words" on, a click on a tagged word looks it up too.
+  // A click on a tagged word looks it up (Alt+click is marking.ts's). The look-up waits a moment, so that a
+  // double click, which selects the word, does not also open it.
+  let click = 0;
+  text.addEventListener("mousedown", () => clearTimeout(click));
   text.addEventListener("click", (e) => {
     const w = (e.target as Element).closest(".w");
-    if (!w || !document.getSelection()?.isCollapsed) return;
+    if (!w || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || e.detail > 1 || !document.getSelection()?.isCollapsed) return;
     // A stack of the interlinear opens the word study; it needs no setting.
     if (w.classList.contains("il-stack")) return openStack(w);
     // With the interlinear pane, a word of the text is found in the pane.
     if (ilPaneOn()) return pickWord(w);
-    if (!prefs.reading.taggedWords) return;
-    lookUp(w.textContent ?? "", w, w.getBoundingClientRect());
+    click = window.setTimeout(() => {
+      if (alive && w.isConnected && document.getSelection()?.isCollapsed) lookUp(w.textContent ?? "", w, w.getBoundingClientRect());
+    }, 300);
   });
   // Right-click (or the menu key) on a word stack: look it up, search for it, list it, copy it.
   text.addEventListener("contextmenu", (e) => {
@@ -1283,7 +1310,8 @@ export function bibleDoc(host: DocHost): DocView {
 
   function step(dir: "prev" | "next") {
     const ref = neighbours[dir];
-    if (ref) void go(ref);
+    if (!ref) return;
+    void run<Ref>("verse.parse", { ref }).then((p) => { noTrail = p.display; return go(p.display); }).catch((e) => msg.error(e));
   }
 
   el.addEventListener("keydown", (e) => {

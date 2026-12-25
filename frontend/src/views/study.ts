@@ -92,7 +92,7 @@ export function wordPanel(go: (ref: string) => void) {
     h("a", { href: "#", class: "ref", onclick: (e: Event) => { e.preventDefault(); go(ref); } }, label);
   const handlers = { onRef: (osis: string) => go(osis) };
   const empty = () => clear(wordBox, h("p", { class: "empty" }, "No word chosen."),
-    h("p", { class: "hint" }, "Alt+click a word in a Bible tagged with Strong's numbers to look it up here, or turn on Show tagged words in Settings and click it."));
+    h("p", { class: "hint" }, "Click a word in a Bible tagged with Strong's numbers to look it up here."));
   empty();
 
   // showWord looks a clicked word up in the lexicons and finds where else it occurs.

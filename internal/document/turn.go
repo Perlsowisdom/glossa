@@ -14,9 +14,8 @@ type TurnParams struct {
 	Kind string `json:"kind" required:"true" enum:"sermon,lesson,study" desc:"What to turn it into"`
 }
 
-// turnInto makes a document from a note and deletes the note, in one logged change set. The note's
-// verses become the document's passage, its tags and folder come along, and the note stays in the
-// bin (note.restore brings it back; its history is untouched).
+// turnInto makes a document from a note, in one logged change. The note's verses become the
+// document's passage, its tags and folder come along, and the note itself stays as it is.
 func (s *service) turnInto(ctx context.Context, env *command.Env, p TurnParams) (Document, error) {
 	kind, err := cleanKind(p.Kind)
 	if err != nil {
@@ -66,11 +65,8 @@ func (s *service) turnInto(ctx context.Context, env *command.Env, p TurnParams) 
 		if folder.Valid {
 			f = folder.String
 		}
-		if err := tx.Create("documents", store.Row{"id": id, "kind": kind, "title": title, "body_md": body,
-			"outline_json": ol, "created_at": created, "updated_at": t, "folder_id": f}); err != nil {
-			return err
-		}
-		return tx.Delete("notes", store.ByID(p.ID))
+		return tx.Create("documents", store.Row{"id": id, "kind": kind, "title": title, "body_md": body,
+			"outline_json": ol, "created_at": created, "updated_at": t, "folder_id": f})
 	})
 	if err != nil {
 		return Document{}, err
