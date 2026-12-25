@@ -20,7 +20,9 @@ try {
   await app.shot("check-2-person.png");
 
   await page.locator(".rail a.rail-item", { hasText: /^Reader$/ }).click();
-  await page.locator(".rail-tools button").last().click();
+  await page.locator(".rail-tools button").first().waitFor();
+  say("notice", `rail tools: ${await page.locator(".rail-tools button").evaluateAll((b) => b.map((x) => x.textContent.trim() || x.getAttribute("aria-label")).join(" | "))}`);
+  await page.locator(".rail-tools").getByRole("button", { name: /^More/ }).click();
   await page.getByRole("button", { name: "Listen to a recording" }).click();
   await page.getByRole("button", { name: "Turn on recordings" }).click();
   const audio = page.locator(".audio-bar audio");
@@ -52,6 +54,7 @@ try {
   say("notice", `audio: another reader plays, ${await state()}`);
 } catch (e) {
   failed = true;
+  say("warning", (await page.evaluate(() => [...document.querySelectorAll("button")].filter((b) => b.offsetParent).map((b) => b.textContent.trim() || b.getAttribute("aria-label")).join(" | "))).slice(0, 900));
   say("error", String(e.message ?? e).replace(/\r?\n/g, " ").slice(0, 900));
   await app.shot("check-stopped.png").catch(() => {});
 } finally {
