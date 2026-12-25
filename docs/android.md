@@ -7,7 +7,8 @@ view, and a thin Kotlin shell in `android/`. It is for trying out, not for relea
 
 `scripts/build-android.sh` writes `build/bin/Glossa-android-trial.apk` (arm64, Android 8 or later). It needs the
 Android SDK and an NDK. CI builds the same APK on every change (the `android` job's artifact) and starts an emulator
-build to check that the page reaches the core.
+build to check that the page reaches the core. That emulator build is x86_64 and runs with Android's system call
+filter off (`scripts/check-android.sh` says why), so only a real phone tries the arm64 APK as it is.
 
 ## Install on a phone
 

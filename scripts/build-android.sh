@@ -18,9 +18,10 @@ trap 'rm -rf "$tools"' EXIT
 version="$(go list -m -f '{{.Version}}' golang.org/x/mobile)"
 GOBIN="$tools" go install "golang.org/x/mobile/cmd/gomobile@$version"
 GOBIN="$tools" go install "golang.org/x/mobile/cmd/gobind@$version"
-# Phones are arm64. Do not build amd64: the SQLite driver makes system calls there that Android forbids.
+# Phones are arm64. An amd64 build is only for the CI emulator check: the SQLite driver makes system calls
+# there that Android forbids to apps (scripts/check-android.sh).
 # The store tag leaves out the desktop's updater.
-PATH="$tools:$PATH" gomobile bind -target=android/arm64 -androidapi 26 -tags store -trimpath -ldflags="-s -w" \
+PATH="$tools:$PATH" gomobile bind -target="${ANDROID_TARGETS:-android/arm64}" -androidapi 26 -tags store -trimpath -ldflags="-s -w" \
   -javapkg io.github.perlsowisdom.glossa.core -o android/app/libs/glossa.aar ./mobile
 
 gradle -p android --no-daemon assembleDebug

@@ -2,6 +2,17 @@
 # Installs the APK on the running device or emulator, starts it, and waits until the page has reached the Go core.
 set -euo pipefail
 apk="$1"
+# On x86_64 the SQLite driver (modernc.org/libc) calls lstat and its like, which Android's system call filter
+# forbids to apps. arm64, the phones' build, has no such calls. So on an x86_64 emulator the filter is turned off:
+# Android leaves it off for apps started while SELinux is permissive. This check therefore does not try the
+# filter itself; a real phone does.
+if [ "$(adb shell getprop ro.product.cpu.abi | tr -d '\r')" = x86_64 ]; then
+  adb root
+  adb wait-for-device
+  adb shell 'setenforce 0; stop; setprop sys.boot_completed 0; start'
+  timeout 300 bash -c 'until [ "$(adb shell getprop sys.boot_completed | tr -d "\r")" = 1 ]; do sleep 2; done'
+  sleep 15
+fi
 adb install -r "$apk"
 adb logcat -c
 adb shell am start -W -n io.github.perlsowisdom.glossa/.MainActivity
