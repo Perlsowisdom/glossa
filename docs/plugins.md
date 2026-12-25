@@ -1,11 +1,15 @@
-| A reply from `net.fetch` | 8 MB, and 30 seconds |
-| A request body from handles (`bodyBytes`, `multipart`) | 96 MB, and the same 30 seconds for the whole request |
 # Writing a Glossa plugin
 
 This is the guide for people who write plugins (ADR 0017). A plugin adds a connection to another program or
 service, or a small tool, to Glossa. A plugin that only restyles Glossa is a theme: see `themes.md`.
 
 The types of everything a plugin can call are in `glossa.d.ts`, next to this file. Plugin API version: **1**.
+
+## Where to start
+
+New to plugins? Follow [the tutorial](plugin-tutorial.md). [The handbook](plugin-handbook.md) covers handlers, errors
+and troubleshooting, and [`examples/plugins`](examples/plugins) holds complete plugins that Glossa's tests run. This
+page is the reference for `plugin.json`, permissions and limits.
 
 ## What a plugin is
 
@@ -64,8 +68,7 @@ is.
 **Submitting a plugin or theme to the store.** Submit it by pull request to the store repository,
 <https://github.com/Perlsowisdom/glossa-plugins>. Its README says how: a release `.zip`, an entry in the index file with
 the file's SHA-256, and the pull request. A check runs on every pull request, and a maintainer reviews every submission.
-Nothing is listed without that review. Which licences the store accepts is still being decided, so read the README for
-the list in use.
+Nothing is listed without that review. The store accepts the licences in its `allowed-licences.json`.
 
 ## Plugins that ship with Glossa
 
@@ -129,6 +132,7 @@ Each is enforced inside Glossa. A call the plugin did not declare throws an erro
 | --- | --- |
 | `items.read` | Read notes, sermons (every kind of document) and highlights with the notes in the same place, and the titles and authors of the library's books (`items.books`; never a book's contents). |
 | `items.write` | Everything in `items.read`, and create and change notes and sermons. **Never delete.** An item in the bin is neither read nor changed. |
+| `highlights.edit` | Change a highlight's colour and note, and move one to the bin. Never erase one for good. |
 | `links` | Remember which Glossa item matches which outside item. Removing a link never removes an item. |
 | `net:<host>` | HTTPS to that exact host: no scheme, port or wildcard in the permission. |
 | `net:loopback:<port>` | Plain HTTP to `127.0.0.1` or `localhost` on that port, for programs on this computer. |
@@ -466,7 +470,7 @@ glossa.register({
       body: JSON.stringify({ title: note.title, text: note.body }),
     });
     if (!res.ok) throw new Error("The service said no (" + res.status + ")");
-    await glossa.links.set("note", note.id, { outsideId: JSON.parse(res.body).id, fingerprint: glossa.sync.hash(note.title, note.body) });
+    await glossa.links.set("note", note.id, { outsideId: JSON.parse(res.body).id, fingerprint: note.updatedAt + "" });
     glossa.ui.notice("Sent “" + (note.title || "your note") + "”");
   },
 

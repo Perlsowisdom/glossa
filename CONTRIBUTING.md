@@ -24,7 +24,7 @@ breaks it cannot be merged.
 ## Licences and the contributor agreement
 
 - Glossa is licensed AGPL-3.0-only (`LICENSE`), with an additional permission for plugins (`LICENSE-EXCEPTION.md`): a plugin that uses only the documented plugin interface may use any licence. The AGPL's network clause (section 13) applies if you run a modified Glossa as a service.
-- These parts are Apache-2.0, so plugin authors can copy them: `plugins/`, `docs/glossa.d.ts`, and the example plugins under `internal/assistant/authoring/`. A contribution to one of them is Apache-2.0; `NOTICE` has the list. Any other contribution is AGPL-3.0-only.
+- These parts are Apache-2.0, so plugin authors can copy them: `plugins/`, `docs/glossa.d.ts`, and the example plugins under `internal/assistant/authoring/` and `docs/examples/plugins/`. A contribution to one of them is Apache-2.0; `NOTICE` has the list. Any other contribution is AGPL-3.0-only.
 - **A signed CLA is required** (`CLA.md`). You keep your copyright and give the project owner a licence to use and relicense your contribution. Sign once: when you open a pull request, the CLA check asks you to comment `I have read the CLA Document and I hereby sign the CLA` on it. The pull request cannot be merged until you have.
 - Dependencies must stay permissive (MIT, Apache-2.0, BSD, ISC, zlib or similar). No GPL, LGPL, AGPL or "source available" code, even as a linked library. Add a new dependency to `THIRD-PARTY-NOTICES.md`.
 - Bundled Bibles and datasets must be public domain or openly licensed, with the licence recorded.

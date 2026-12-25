@@ -10,6 +10,7 @@ import { Message, Module, Note, Ref, paramEnum, run } from "../api";
 import { clear, field, h, select } from "../dom";
 import { markSegments } from "../helpers";
 import { navigate, setModules, setPassage, state } from "../state";
+import { grammarPanel } from "./grammarsearch";
 import { citingPanel, librarySearchPanel } from "./librarysearch";
 import { noteName, placeOf } from "../notes";
 import { firstLine } from "../workwords";
@@ -93,11 +94,15 @@ export function searchView() {
   const library = librarySearchPanel();
   const notes = notesPanel();
   const citing = citingPanel();
+  const grammar = grammarPanel(async (ref, module) => {
+    if (!(await openVerse(ref, module))) msg.error(`Could not open ${ref}.`);
+  });
   const tabs = searchTabs([
     { id: "bibles", label: "Bibles", el: bibleTab, focus: () => query.focus(), words: () => query.value, take: (w) => { query.value = w; void search(); } },
     { id: "library", label: "Books", el: library.el, focus: library.focus, show: library.show, words: library.words, take: (w) => void library.ask(w) },
     { id: "notes", label: "Notes", el: notes.el, focus: notes.focus, words: () => notes.words(), take: (w) => void notes.ask(w) },
     { id: "citing", label: "Books citing a passage", el: citing.el, focus: citing.focus, show: citing.show },
+    { id: "grammar", label: "Greek and Hebrew", el: grammar.el, focus: grammar.focus },
   ]);
   const el = h("div", { class: "view" }, h("h1", {}, "Search"), tabs.el);
 

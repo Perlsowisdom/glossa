@@ -9,7 +9,7 @@ import (
 // Index sizes of CrossWire modules in each numbering (2 + books + chapters + verses per
 // testament), as measured from the published files.
 var indexSizes = map[string][2]int{
-	"KJV": {24115, 8246}, "NRSV": {24115, 8248}, "MT": {24183, 2}, "Leningrad": {24183, 2},
+	"KJV": {24115, 8246}, "KJVA": {30028, 8246}, "NRSV": {24115, 8248}, "MT": {24183, 2}, "Leningrad": {24183, 2},
 	"Synodal": {30299, 8244}, "Vulg": {28985, 9714}, "Catholic": {28659, 8248},
 	"Catholic2": {28773, 8248}, "German": {24185, 8246}, "Luther": {28940, 8246}, "Calvin": {24183, 8246},
 }
