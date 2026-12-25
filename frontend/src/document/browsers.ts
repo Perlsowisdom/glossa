@@ -1,5 +1,5 @@
 // The compact browsers that sit in a pane: the Library browser (Bibles, commentaries and books) and
-// the My work browser (notes, sermons and lists). A row opens in the same pane when clicked, and
+// the Documents browser (notes, sermons and lists). A row opens in the same pane when clicked, and
 // drags into any pane, onto its middle or an edge.
 
 import { ItemSummary, Message, Module, Note, SavedList, run } from "../api";
@@ -96,7 +96,7 @@ export function workBrowser(host: DocHost): DocView {
       button("New note", () => host.open({ kind: "note" }))),
     msg.el,
     section("Notes", notes), section("Sermons and lessons", sermons), section("Lists", lists));
-  if (host.tab().title !== "My work") host.update({ title: "My work" });
+  if (host.tab().title !== "Documents") host.update({ title: "Documents" });
   void find("");
   return { el, destroy: () => { seq++; } };
 }

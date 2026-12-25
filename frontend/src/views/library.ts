@@ -841,7 +841,7 @@ function itemDetail(it: Item, summary: ItemSummary | undefined, folders: Folder[
   const later = !file && fromSync(it);
   const readBtn = h("button", { type: "button", class: "primary", disabled: !file && !later, title: file ? "Read it on its own page" : later ? "Downloads from your sync folder, then opens" : "No file of this book can be opened right now" }, icon("reader"), h("span", {}, "Read"));
   readBtn.addEventListener("click", () => (file || later) && readBook({ itemId: it.id, ...(file ? { fileId: file.id } : {}) }));
-  const studyBtn = h("button", { type: "button", disabled: !file && !later, title: "Open it in a tab of the Study grid, beside what is open" }, icon("grid"), h("span", {}, "Open in Study"));
+  const studyBtn = h("button", { type: "button", disabled: !file && !later, title: "Open it in a tab of the Study grid, beside what is open" }, icon("study"), h("span", {}, "Open in Study"));
   studyBtn.addEventListener("click", () => (file || later) && openInStudy({ kind: "book", itemId: it.id, ...(file ? { fileId: file.id } : {}), title: it.title || "Untitled" }));
   const facetLine = (label: string, f?: Facet) => [h("dt", {}, label), h("dd", {}, h("span", {}, facetValue(f?.value)),
     f ? h("small", { class: "hint" }, reasonText(by(f), f.reason)) : null)];

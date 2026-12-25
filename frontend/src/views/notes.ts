@@ -1,4 +1,4 @@
-// My work's notes view: every note, one folder (its notes and sermons together) or one tag, as
+// Documents' notes view: every note, one folder (its notes and sermons together) or one tag, as
 // cards with the title, first line, folder, tags and when it was edited. Double-click or Enter opens
 // an item in the Study grid; its ⋯ menu moves it to a folder (the keyboard way to do what dragging
 // onto a folder does), edits its details, shows its history or deletes it to the bin.
@@ -304,7 +304,7 @@ export function notesSectionView() {
   function openPage(id?: string, body?: string) {
     void closePage(false);
     const back = button("", () => void closePage(true), { class: "crumb crumb-back", title: "Back to the list" });
-    back.append(icon("prev"), h("span", {}, "My work"));
+    back.append(icon("prev"), h("span", {}, "Documents"));
     page = notePage({
       id, body,
       folderId: !id && scope.kind === "folder" ? scope.id : undefined,

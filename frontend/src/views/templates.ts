@@ -1,9 +1,10 @@
-// The Templates view of My work: the texts a new sermon or note can start from. Opening one shows it as a page, saved as it is
+// The Templates view of Documents: the texts a new sermon or note can start from. Opening one shows it as a page, saved as it is
 // typed; Delete can be undone.
 
 import { Message, pick, run, saveFile } from "../api";
 import { offerUndo } from "../deletenotice";
 import { saveIndicator, titleBox, verseRefPopover } from "../docpage";
+import { named, tip } from "../controls";
 import { button, clear, h } from "../dom";
 import type { RichEditor } from "../editor/types";
 import { icon } from "../icons";
@@ -14,9 +15,9 @@ const SAVE_AFTER = 900;
 export function templatesView() {
   const msg = new Message();
   const lists = h("div", { class: "template-lists" });
+  const [mark, line] = tip("Start a sermon or note from one with New, From a template.", "templates");
   const index = h("div", {},
-    h("div", { class: "work-head" }, h("div", { class: "work-heading" }, h("h1", { class: "work-h1" }, "Templates"),
-      h("p", { class: "hint work-sub" }, "Start a sermon or note from one with New, From a template.")),
+    h("div", { class: "work-head" }, h("div", { class: "work-heading" }, named(h("h1", { class: "work-h1" }, "Templates"), mark), line),
       h("span", { class: "spacer" }), button("Import a template…", () => void importFile())),
     msg.el, lists);
   const pageHost = h("section", { class: "doc-detail work-page", "aria-label": "Template", hidden: true });

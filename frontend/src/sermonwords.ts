@@ -17,7 +17,7 @@ export function untitled(kind: DocKind): string {
 }
 
 // sermonAddress reads #sermons/<id>, the address that opens one document. A document just made
-// elsewhere (My work → New → Sermon) is opened with ?new, so its title starts empty and takes the keyboard.
+// elsewhere (Documents → New → Sermon) is opened with ?new, so its title starts empty and takes the keyboard.
 export function sermonAddress(hash: string): { id: string; fresh: boolean } | null {
   const m = /^#sermons\/([^?]+)(\?new)?$/.exec(hash);
   return m ? { id: decodeURIComponent(m[1]), fresh: !!m[2] } : null;

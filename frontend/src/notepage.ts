@@ -1,5 +1,5 @@
 // A note as a page you write on: where it is filed, a large title, its details as chips (folder,
-// verses, tags), a slim toolbar and then the text. The same page is in My work, in a Study tab and,
+// verses, tags), a slim toolbar and then the text. The same page is in Documents, in a Study tab and,
 // smaller, in the right sidebar. A new note is made by its first change, so opening a page and
 // leaving it empty makes nothing. Changes save on their own after a pause.
 
@@ -38,7 +38,7 @@ export interface NotePageOptions {
   onSaved?(n: Note): void;
   // Called when the note goes to the bin.
   onDeleted?(): void;
-  // Called when the note was turned into a sermon, Bible study or lesson; the default opens it in My work.
+  // Called when the note was turned into a sermon, Bible study or lesson; the default opens it in Documents.
   onTurned?(d: { id: string; kind: string; title: string }): void;
   // More menu entries this place offers, such as "Open in a tab".
   more?: [string, () => void][];
@@ -85,13 +85,13 @@ export function notePage(o: NotePageOptions): NotePage {
   let tagsChanged = false; // changed here since the last save; otherwise the saved tags count (another place may tag this note)
 
 
-  // With a way back (My work, the sidebar), the crumbs are that link and the folder; elsewhere
+  // With a way back (Documents, the sidebar), the crumbs are that link and the folder; elsewhere
   // they say where the note is filed.
   function renderCrumbs() {
     const sep = () => h("span", { class: "crumb-sep", "aria-hidden": "true" }, "›");
     const where = folder ? h("span", { class: "crumb" }, folderName(folder) || "Folder") : null;
     if (o.home) clear(crumbs, o.home, where ? [sep(), where] : null);
-    else clear(crumbs, h("span", { class: "crumb" }, "My work"), sep(), where ?? h("span", { class: "crumb" }, "Notes"));
+    else clear(crumbs, h("span", { class: "crumb" }, "Documents"), sep(), where ?? h("span", { class: "crumb" }, "Notes"));
   }
 
   function renderChips() {

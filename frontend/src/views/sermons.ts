@@ -1,4 +1,4 @@
-// The Sermons view of My work: sermons, lessons and Bible studies in a table of Title, Passage, Date
+// The Sermons view of Documents: sermons, lessons and Bible studies in a table of Title, Passage, Date
 // preached and Theme, sorted by any column. Double-click or Enter opens one in the Study grid; "Edit
 // outline and text" opens it here as a page (sermonpage.ts).
 
@@ -180,7 +180,7 @@ export function sermonsView() {
     openId = id;
     selected = id;
     const back = button("", () => void closeBuilder(), { class: "crumb crumb-back", title: "Back to the list of sermons" });
-    back.append(icon("prev"), h("span", {}, "My work"));
+    back.append(icon("prev"), h("span", {}, "Documents"));
     page = sermonPage({
       id, fresh, home: back,
       onDeleted: () => void closeBuilder(),

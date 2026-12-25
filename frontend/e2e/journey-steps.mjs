@@ -568,7 +568,7 @@ export default [
         throw new Error(what);
       };
       const work = async (name) => {
-        await rail(page, "My work").click();
+        await rail(page, "Documents").click();
         await page.locator("a.work-link:visible", { hasText: new RegExp(`^${name}`) }).first().click();
       };
       const fromTemplate = async () => {

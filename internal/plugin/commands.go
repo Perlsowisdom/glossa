@@ -652,7 +652,7 @@ func (m *Manager) clearSecret(ctx context.Context, env *command.Env, p IDParams)
 
 // MenuParams asks for the entries of one place.
 type MenuParams struct {
-	Where  string `json:"where" required:"true" enum:"note,sermon,highlight,book,work" desc:"The menu: note, sermon, highlight, book or work (My work)"`
+	Where  string `json:"where" required:"true" enum:"note,sermon,highlight,book,work" desc:"The menu: note, sermon, highlight, book or work (Documents)"`
 	ItemID string `json:"item_id,omitempty" desc:"The note or sermon the menu was opened on, so an entry can say what applies to it (for example Update in Any)"`
 }
 

@@ -1,6 +1,6 @@
-// Pieces My work's views share: the folder list (folder.list, kept fresh), the "work changed" signal
+// Pieces Documents' views share: the folder list (folder.list, kept fresh), the "work changed" signal
 // that keeps the column's counts and the open view in step, moving an item to a folder by menu or by
-// drag and drop, and where My work meets the bin.
+// drag and drop, and where Documents meets the bin.
 
 import { Message, run } from "./api";
 import { button, h } from "./dom";
@@ -38,7 +38,7 @@ export function folderName(id?: string): string {
 
 const CHANGED = "glossa:work-changed";
 
-// workChanged tells My work's column and views that notes, sermons, lists or folders changed.
+// workChanged tells Documents' column and views that notes, sermons, lists or folders changed.
 export function workChanged(): void {
   document.dispatchEvent(new Event(CHANGED));
 }

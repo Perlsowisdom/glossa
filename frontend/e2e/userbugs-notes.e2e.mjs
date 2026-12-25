@@ -63,7 +63,7 @@ export default [
       }
       await app.run("note.delete", { id: outside.id });
 
-      // N3: the note is open in a Study tab and on its page in My work; taking it out of its folder updates both at once.
+      // N3: the note is open in a Study tab and on its page in Documents; taking it out of its folder updates both at once.
       await openNoteInStudy(t, n1.id, "N1 note");
       const studyChip = page.locator(".reader .note-page .chip-folder");
       t.assert.ok((await studyChip.first().textContent()).includes("N1 folder"));
@@ -123,7 +123,7 @@ export default [
       // Ctrl+T opens a New tab page (T77) in the pane, listing what the + menu offers
       await page.keyboard.press("Control+T");
       await page.locator(".grid-pane:visible .doc-newtab").waitFor({ timeout: 5000 });
-      t.assert.deepEqual(await page.locator(".doc-newtab:visible .newtab-link").allTextContents(), ["Bible", "Book from your library…", "Library browser", "My work browser", "New note"]);
+      t.assert.deepEqual(await page.locator(".doc-newtab:visible .newtab-link").allTextContents(), ["Bible", "Book from your library…", "Library browser", "Documents browser", "New note"]);
       await page.locator(".doc-newtab:visible .newtab-link", { hasText: "New note" }).click();
       await page.locator(".grid-pane:visible .doc-note").waitFor({ timeout: 5000 });
       t.assert.equal((await tabNames(page)).length, before.length + 1, "the page became the note, in the same tab");

@@ -11,7 +11,7 @@ export interface Place {
   id: PlaceId;
   label: string;
   // The views reached inside this place, the first being where it opens. The Library shows its views
-  // as tabs; My work shows them in its own column.
+  // as tabs; Documents shows them in its own column.
   views: { id: string; label: string }[];
   tabs: boolean;
 }
@@ -24,9 +24,9 @@ export const PLACES: Place[] = [
   // Study shows the whole grid (panes, tabs). Which one is showing is ReadingPrefs.mode, kept between runs.
   { id: "reader", label: "Reader", views: [{ id: "reader", label: "Reader" }], tabs: false },
   { id: "study", label: "Study", views: [{ id: "study", label: "Study" }], tabs: false },
-  // My work shows its own column of folders, tags and writing (views/work.ts) instead of tabs.
+  // Documents shows its own column of folders, tags and writing (views/work.ts) instead of tabs.
   {
-    id: "work", label: "My work", tabs: false,
+    id: "work", label: "Documents", tabs: false,
     views: [{ id: "notes", label: "Notes" }, { id: "sermons", label: "Sermons" }, { id: "highlights", label: "Highlights" }, { id: "lists", label: "Lists" },
       { id: "plans", label: "Reading plans" }, { id: "reports", label: "Reports" }, { id: "templates", label: "Templates" }, { id: "bin", label: "Bin" }],
   },

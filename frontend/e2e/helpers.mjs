@@ -54,7 +54,7 @@ export function helpers(app, shotName) {
       await t.settled();
       app.forget();
     },
-    // openNote makes a note through note.create and opens its page in My work.
+    // openNote makes a note through note.create and opens its page in Documents.
     async openNote(body = "", title = "E2E note") {
       const n = await app.run("note.create", { title, body });
       // A navigation the check before started (a link click, a view change) may still be drawing; a hash set over it can be undone by it.

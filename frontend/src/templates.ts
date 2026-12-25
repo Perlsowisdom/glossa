@@ -1,5 +1,5 @@
 // Templates: text a new sermon or note can start from (template.list, template.save). The New menus offer them, a sermon's or
-// note's ⋯ menu saves one, and the Templates view of My work (views/templates.ts) changes and deletes them.
+// note's ⋯ menu saves one, and the Templates view of Documents (views/templates.ts) changes and deletes them.
 
 import { Message, run } from "./api";
 import { button, clear, h } from "./dom";

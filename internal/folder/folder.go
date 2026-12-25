@@ -4,7 +4,7 @@
 // (bin.go) lists deleted notes, documents, lists and folders, and deletes them for good.
 //
 // Source: Phase 1 survey, rows "Notes organised in notebooks or folders" and "Sermon builder";
-// docs/ui-requirements.md, "Library and My work".
+// docs/ui-requirements.md, "Library and Documents".
 package folder
 
 import (

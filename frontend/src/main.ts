@@ -1,6 +1,6 @@
 // The interface shell: the left rail of places (shell/rail.ts), the main area, the right sidebar
 // of study tools (views/sidebar.ts) and the slim right rail with its one toggle (shell/rightrail.ts). Places hold the views: Library (your library, Get Bibles, From Logos),
-// Reader (reading, and its reading plans page), My work (notes, sermons, lists, reports), Search and
+// Reader (reading, and its reading plans page), Documents (notes, sermons, lists, reports), Search and
 // Settings (with Commands under Advanced). Every action in the views calls a registered command
 // (api.ts); the shell itself only switches views.
 
@@ -69,7 +69,7 @@ const LAST_KEY = "glossa.shell.views";
 const views = new Map<string, View>();
 const main = h("main", { id: "main", tabindex: "-1" });
 const placeNavs = new Map<PlaceId, { el: HTMLElement; links: Map<string, HTMLElement> }>();
-// The view each place last showed, so going back to My work returns to the same tab.
+// The view each place last showed, so going back to Documents returns to the same tab.
 const last: Partial<Record<PlaceId, string>> = loadPref(LAST_KEY, {});
 let current = "reader";
 let theRail: ReturnType<typeof rail>;
@@ -132,7 +132,7 @@ function show(target: string, focus = false) {
   const v = view(key);
   const again = current === id;
   current = id;
-  // My work comes back to the folder or tag it showed.
+  // Documents comes back to the folder or tag it showed.
   last[place.id] = (id === "notes" || id === "sermons") && sub ? `${id}/${sub}` : id;
   savePref(LAST_KEY, last);
   for (const [vid, x] of views) x.el.hidden = vid !== key;
@@ -140,7 +140,7 @@ function show(target: string, focus = false) {
   if (id !== "reader") document.querySelector(".shell")?.removeAttribute("data-focus");
   const nav = placeNav(place.id);
   for (const [p, n] of placeNavs) n.el.hidden = p !== place.id;
-  // My work keeps its column of folders, tags and writing beside every one of its views.
+  // Documents keeps its column of folders, tags and writing beside every one of its views.
   const inWork = place.id === "work";
   if (inWork && !workCol) {
     workCol = workSide((t) => show(t, true));

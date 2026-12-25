@@ -1,6 +1,6 @@
 // The study grid: up to 3 columns of up to 3 panes, each pane with its own tabs, + for a new tab,
 // a place box, a link button and a ⋯ menu. Tabs are dragged between panes (or onto an edge, to
-// split one), and rows from the Library browser, My work and the sidebar's Related cards drag in
+// split one), and rows from the Library browser, Documents and the sidebar's Related cards drag in
 // too. The layout model is document/grid.ts; this file only draws it and turns gestures into
 // changes. Only the current tab of each visible pane is mounted, so hidden PDFs are not kept drawn.
 // Read mode draws the selected pane alone.

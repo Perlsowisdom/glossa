@@ -156,7 +156,7 @@ export default [
     },
   },
   {
-    row: "Highlights in verses: the Highlights tool and My work → Highlights show the exact words",
+    row: "Highlights in verses: the Highlights tool and Documents → Highlights show the exact words",
     shot: "hl-06-sidebar.png",
     async run(t) {
       const { page } = t;
@@ -170,7 +170,7 @@ export default [
       await row.waitFor({ timeout: 8000 });
       t.assert.equal((await row.locator(".hl-text").textContent()).trim(), `“${phrase}”`);
       await t.shot();
-      await page.locator("#rightbar button", { hasText: "All highlights in My work" }).click();
+      await page.locator("#rightbar button", { hasText: "All highlights in Documents" }).click();
       const work = page.locator(".work-view .hl-row", { hasText: "Romans 12:7" }).first();
       await work.waitFor({ timeout: 8000 });
       t.assert.equal((await work.locator(".hl-text").textContent()).trim(), `“${phrase}”`);

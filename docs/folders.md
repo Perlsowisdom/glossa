@@ -1,7 +1,7 @@
 # Folders and the bin
 
 Source: Phase 1 survey, rows "Notes organised in notebooks or folders" and "Sermon or lesson builder";
-`docs/ui-requirements.md`, "Library and My work" (T34c). Code: `internal/folder`, interface
+`docs/ui-requirements.md`, "Library and Documents" (T34c). Code: `internal/folder`, interface
 `frontend/src/views/work.ts`.
 
 ## Folders
@@ -50,7 +50,7 @@ history either. The purge is logged as a `delete` whose field is `purge`. See AD
 
 ## Interface
 
-My work (`views/work.ts`) has a column beside each of its views: Folders ("All notes", then the folders, with a "+"
+Documents (`views/work.ts`) has a column beside each of its views: Folders ("All notes", then the folders, with a "+"
 button that makes one named inline, and a ⋯ menu to rename, nest, move or delete), Tags with their counts, and Writing
 (Sermons, Lists, Reading plans, Reports). Each section folds away and remembers it on the device; the Bin is
 pinned at the bottom. Notes and sermons show as cards (`views/notes.ts`); sermons also as a table of Title,

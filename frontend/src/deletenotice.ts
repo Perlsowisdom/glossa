@@ -9,7 +9,7 @@ import { workChanged } from "./work";
 const timers = new WeakMap<Message, number>();
 
 // binned shows the notice in msg. undo brings the thing back (it returns undefined when that failed).
-// Whatever was deleted, My work's Bin count changes, so the column hears of it here, once, for every kind.
+// Whatever was deleted, Documents' Bin count changes, so the column hears of it here, once, for every kind.
 export function binned(msg: Message, name: string, undo: () => Promise<unknown>, after: () => void, extra = ""): void {
   offerUndo(msg, binNotice(name, extra), async () => {
     if (await msg.attempt(undo) === undefined) return;
