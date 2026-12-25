@@ -40,7 +40,10 @@ export default [
         await page.evaluate(() => { location.hash = "#settings/storage"; });
         const row = (title) => page.locator(".storage-row", { has: page.locator("strong", { hasText: title }) });
         const free = (title) => row(title).getByRole("button", { name: "Free up space" });
-        await free("Shared book").waitFor({ timeout: 30000 });
+        await free("Shared book").waitFor({ timeout: 30000 }).catch(async (e) => {
+          const state = { overview: await b.run("storage.overview"), sync: await b.run("sync.status"), at: await page.evaluate(() => location.hash), page: await page.locator(".settings-page").innerText().catch(String) };
+          throw new Error(`${e.message.split("\n")[0]} STATE ${JSON.stringify(state)}`);
+        });
         t.assert.match(await row("Only copy").innerText(), /Only one copy/);
         t.assert.equal(await free("Only copy").count(), 0, "an only copy must offer no removal");
         const seen = await b.run("storage.overview");
