@@ -617,6 +617,8 @@ ins { color: var(--ok); text-decoration: none; }
 .results li { margin-bottom: 10px; }
 .results p { margin: 2px 0; font-family: var(--reading); }
 mark { background: var(--mark); color: inherit; }
+.grammar-books { flex-wrap: wrap; gap: 4px; }
+.grammar-books button.badge { border: 0; color: inherit; cursor: pointer; }
 
 /* Library */
 .filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 0 10px; align-items: end; margin-bottom: 8px; }

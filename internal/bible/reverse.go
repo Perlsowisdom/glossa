@@ -84,14 +84,19 @@ type markupWord struct {
 	text  string
 }
 
+var noteTags = []string{"<f", "<x", "<h"}
+
 // notes are the parts of a verse's markup that hold no words of the text: footnotes, cross-references and headings.
 var notes = []*regexp.Regexp{regexp.MustCompile(`(?s)<f(?: [^>]*)?>.*?</f>`), regexp.MustCompile(`(?s)<x(?: [^>]*)?>.*?</x>`), regexp.MustCompile(`(?s)<h(?: [^>]*)?>.*?</h>`)}
 
 // wordsOf lists the <w> words of a verse's markup, in order, leaving out those in notes and headings (the display counts the same way).
 func wordsOf(markup string) []markupWord {
 	var out []markupWord
-	for _, re := range notes {
-		markup = re.ReplaceAllString(markup, "")
+	for i, re := range notes {
+		// Most verses have no note or heading: looking for one first saves running the expression over every verse.
+		if strings.Contains(markup, noteTags[i]) {
+			markup = re.ReplaceAllString(markup, "")
+		}
 	}
 	for _, m := range wordOpen.FindAllStringSubmatch(markup, -1) {
 		w := markupWord{attrs: map[string]string{}, text: strings.TrimSpace(unescape(stripTags(m[2])))}

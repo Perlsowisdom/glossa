@@ -31,6 +31,7 @@ func RegisterLibrary(r *command.Registry, l *Library) {
 		command.Define("bible.parallel", "Read the same passage from several Bibles, matching verse numbering.", false, c.parallel),
 		command.Define("bible.search", "Search the text of one or more Bibles, best matches first.", false, c.search),
 	)
+	registerGrammar(r, c)
 	registerReference(r, c)
 	registerReverse(r, c)
 }
@@ -223,6 +224,14 @@ func parseRef(ref string) (verse.Range, error) {
 	if b, ok := verse.LookupBook(ref); ok {
 		start := verse.ID(b.Number * 1_000_000)
 		return verse.Range{Start: start, End: start + 999_999}, nil
+	}
+	// A run of whole books, such as "Rom–Gal".
+	if first, last, ok := strings.Cut(strings.ReplaceAll(ref, "–", "-"), "-"); ok {
+		a, aok := verse.LookupBook(strings.TrimSpace(first))
+		b, bok := verse.LookupBook(strings.TrimSpace(last))
+		if aok && bok && a.Number <= b.Number {
+			return verse.Range{Start: verse.ID(a.Number * 1_000_000), End: verse.ID(b.Number*1_000_000 + 999_999)}, nil
+		}
 	}
 	return r, command.Errorf("bad_params", "%v", err)
 }

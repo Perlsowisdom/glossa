@@ -125,6 +125,11 @@ get no entry. One query reads the originals for the whole passage.
 carry each Strong's number (letter suffixes dropped; a Hebrew word also counts for its prefix parts). The interlinear's Reader's Edition
 ("hide helps for words I know") uses it, and the frontend keeps the answer for each module and book.
 
+`bible.grammar` finds words by dictionary form (the `l` attribute, a Strong's number, or through a lexicon) and parsing
+(the `m` attribute: Robinson's Greek codes and the Open Scriptures Hebrew codes, read in `internal/bible/morph.go`). It reads
+the words of the verses in modules that are already installed, so it needs no new index; a whole testament takes about
+a second or two. With no modules named it searches one Hebrew and one Greek original text.
+
 `bible.modules` lists Bibles by default; `kind` lists another kind, or `all`. `bible.search` searches
 Bibles only unless given modules.
 
