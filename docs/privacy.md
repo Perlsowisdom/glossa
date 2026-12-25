@@ -43,6 +43,14 @@ for its files: STEPBible's from `https://raw.githubusercontent.com/STEPBible/STE
 `https://a.openbible.info/data/cross-references.zip`. Their entries appear
 only while the catalogues are on.
 
+## People, places and timeline
+
+**Off until you press Download** on Library → Timeline (or run `atlas.get`). It fetches three files, about 3 MB, from
+`https://raw.githubusercontent.com/robertrouse/theographic-bible-metadata/<fixed commit>/CSV/` (GitHub):
+`People.csv`, `Places.csv` and `Events.csv`, with the header `User-Agent: Glossa` and nothing about you or your library.
+Each is kept only if its size and SHA-256 match the ones built into Glossa. Browsing the timeline afterwards uses no network.
+The data is Theographic Bible Metadata, CC BY-SA 4.0.
+
 ## Free books from CCEL (ccel.org)
 
 Off until you turn it on: the switch "Christian Classics Ethereal Library (ccel.org)" in Settings → Free books, or

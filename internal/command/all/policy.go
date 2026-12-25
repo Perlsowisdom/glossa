@@ -25,6 +25,7 @@ func applyPolicy(r *command.Registry) {
 		"plugin.install", "plugin.invoke", "plugin.set_secret", "plugin.set_setting",
 		"problems.dismiss", "problems.log", "problems.save", "problems.settings",
 		"meaning.set_level",
+		"atlas.get", "atlas.remove",
 		"search.index", "search.rebuild",
 		"store.install",
 		"sync.automatic", "sync.books", "sync.compact", "sync.conflicts.dismiss", "sync.fetch",

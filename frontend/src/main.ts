@@ -43,6 +43,7 @@ import { openInGrid } from "./document/open";
 import { parseOpen, setWindowMode } from "./windowwords";
 import { flushOpenDocs, activeDoc, reloadOpenDocs } from "./activedoc";
 import { settingsView } from "./views/settings";
+import { timelineView } from "./views/timeline";
 import { sidebar } from "./views/sidebar";
 import { WorkSide, workSide } from "./views/work";
 
@@ -59,7 +60,7 @@ interface View {
 // "commands" is not a view of its own: it is the Commands page of Settings (#settings/commands).
 const makers: Record<string, () => View> = {
   reader: readerView, plans: plansView,
-  library: libraryView, bibles: biblesView, fromlogos: fromLogosView,
+  library: libraryView, bibles: biblesView, fromlogos: fromLogosView, timeline: timelineView,
   notes: notesSectionView, sermons: sermonsView, highlights: highlightsView, lists: listsView, reports: reportView, bin: binView,
   search: searchView, settings: settingsView,
 };

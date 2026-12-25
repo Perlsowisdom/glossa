@@ -19,7 +19,8 @@ export interface Place {
 // The places on the rail, top to bottom; Settings is reached from Rail settings, Help or Ctrl+,.
 export const PLACES: Place[] = [
   { id: "search", label: "Search", views: [{ id: "search", label: "Search" }], tabs: false },
-  { id: "library", label: "Library", views: [{ id: "library", label: "Your library" }, { id: "bibles", label: "Get Bibles" }, { id: "fromlogos", label: "From Logos" }], tabs: true },
+  { id: "library", label: "Library", views: [{ id: "library", label: "Your library" }, { id: "bibles", label: "Get Bibles" }, { id: "fromlogos", label: "From Logos" },
+    { id: "timeline", label: "Timeline" }], tabs: true },
   // Reader and Study are two places on the rail over one reading area: Reader shows the selected pane's book or Bible alone,
   // Study shows the whole grid (panes, tabs). Which one is showing is ReadingPrefs.mode, kept between runs.
   { id: "reader", label: "Reader", views: [{ id: "reader", label: "Reader" }], tabs: false },

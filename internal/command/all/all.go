@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 
 	"github.com/Perlsowisdom/glossa/internal/assistant"
+	"github.com/Perlsowisdom/glossa/internal/atlas"
 	"github.com/Perlsowisdom/glossa/internal/backup"
 	"github.com/Perlsowisdom/glossa/internal/bible"
 	"github.com/Perlsowisdom/glossa/internal/bible/repos"
@@ -68,6 +69,7 @@ func RegistryFull(dataDir string, s secrets.Store) (*command.Registry, *plugin.M
 	dbl.Register(r, s)
 	search.Register(r, dataDir)
 	meaning.Register(r, dataDir, bibles)
+	atlas.Register(r, dataDir)
 	backup.Register(r, dataDir)
 	reader.Register(r)
 	export.Register(r, dataDir, bibles)
