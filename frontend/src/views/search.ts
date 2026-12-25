@@ -94,9 +94,9 @@ export function searchView() {
   const notes = notesPanel();
   const citing = citingPanel();
   const tabs = searchTabs([
-    { id: "bibles", label: "Bibles", el: bibleTab, focus: () => query.focus() },
-    { id: "library", label: "Books", el: library.el, focus: library.focus, show: library.show },
-    { id: "notes", label: "Notes", el: notes.el, focus: notes.focus },
+    { id: "bibles", label: "Bibles", el: bibleTab, focus: () => query.focus(), words: () => query.value, take: (w) => { query.value = w; void search(); } },
+    { id: "library", label: "Books", el: library.el, focus: library.focus, show: library.show, words: library.words, take: (w) => void library.ask(w) },
+    { id: "notes", label: "Notes", el: notes.el, focus: notes.focus, words: () => notes.words(), take: (w) => void notes.ask(w) },
     { id: "citing", label: "Books citing a passage", el: citing.el, focus: citing.focus, show: citing.show },
   ]);
   const el = h("div", { class: "view" }, h("h1", {}, "Search"), tabs.el);
@@ -183,7 +183,7 @@ export function searchView() {
       said.textContent = "Searching…";
       const list = await nmsg.attempt(() => run<Note[]>("note.search", { query: words.value.trim(), limit: 100 }));
       if (!list) return void (said.textContent = "");
-      said.textContent = list.length === 0 ? "No matches." : `${list.length}${list.length === 100 ? "+" : ""} notes.`;
+      said.textContent = list.length === 0 ? "No matches." : `${list.length}${list.length === 100 ? "+" : ""} ${list.length === 1 ? "note" : "notes"}.`;
       clear(found, list.map((n) => {
         const open = h("button", { type: "button", class: "link" }, noteName(n));
         open.addEventListener("click", () => { location.hash = `#notes/note/${n.id}`; });
@@ -195,6 +195,7 @@ export function searchView() {
     return {
       el: h("div", {}, nform, nmsg.el, said, found),
       focus: () => words.focus(),
+      words: () => words.value,
       ask(q: string) {
         words.value = q;
         return find();
@@ -211,19 +212,30 @@ interface Tab {
   el: HTMLElement;
   focus(): void;
   show?(): void;
+  // A tab that searches by words gives them, and takes those of the tab the person comes from.
+  words?(): string;
+  take?(words: string): void;
 }
 
 // searchTabs is a tab list (arrow keys move between tabs) over one panel per tab.
 function searchTabs(tabs: Tab[]) {
   let current = 0;
+  let typed = ""; // the words last being searched for, carried from tab to tab
+  // choose is the person picking a tab: it opens with the words they were searching for.
+  const choose = (i: number, focus: boolean) => {
+    typed = tabs[current].words?.().trim() || typed;
+    select(i, focus);
+    const t = tabs[i];
+    if (typed && t.take && t.words!().trim() !== typed) t.take(typed);
+  };
   const buttons = tabs.map((t, i) => {
     const b = h("button", { type: "button", role: "tab", id: `search-tab-${t.id}`, "aria-controls": `search-panel-${t.id}` }, t.label);
-    b.addEventListener("click", () => select(i, true));
+    b.addEventListener("click", () => choose(i, true));
     b.addEventListener("keydown", (e) => {
       const d = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
       if (!d) return;
       e.preventDefault();
-      select((current + d + tabs.length) % tabs.length, false);
+      choose((current + d + tabs.length) % tabs.length, false);
       buttons[current].focus();
     });
     t.el.id = `search-panel-${t.id}`;

@@ -66,7 +66,7 @@ export function notePage(o: NotePageOptions): NotePage {
   const chips = h("div", { class: "page-chips", role: "group", "aria-label": "Details" });
   const edHost = h("div", { class: "page-text", "aria-busy": "true" });
   const tbox = titleBox({ value: "", placeholder: "Untitled", label: "Title", compact,
-    onInput: (v) => { title = v; changed(); }, onEnter: () => editor?.focus(), onTab: () => editor?.focus("start") });
+    onInput: (v) => { title = v; changed(); }, onEnter: () => toText(), onTab: () => toText("start") });
   const el = h("article", { class: `doc-page note-page${compact ? " compact" : ""}`, "aria-label": "Note" },
     pageHead({ crumbs: [crumbs], title: tbox.el, status: status.el, menu: (b) => menu(b), menuLabel: "Note actions" }),
     msg.el, chips, edHost, drawer.el);
@@ -81,11 +81,17 @@ export function notePage(o: NotePageOptions): NotePage {
   let dirty = false;
   let saving: Promise<void> | null = null;
   let alive = true;
-  let adding = false;
+  let titleTaken = false; // a new note's title box already had the keyboard
+  let wanted: { at?: "start" } | null = null; // the person left the title before the text was ready
   let tagsChanged = false; // changed here since the last save; otherwise the saved tags count (another place may tag this note)
 
 
-  // With a way back (Documents, the sidebar), the crumbs are that link and the folder; elsewhere
+  function toText(at?: "start") {
+    if (editor) editor.focus(at);
+    else wanted = { at };
+  }
+
+    // With a way back (Documents, the sidebar), the crumbs are that link and the folder; elsewhere
   // they say where the note is filed.
   function renderCrumbs() {
     const sep = () => h("span", { class: "crumb-sep", "aria-hidden": "true" }, "›");
@@ -117,8 +123,18 @@ export function notePage(o: NotePageOptions): NotePage {
     const plus = docChip({ kind: "add", label: "+ tag", title: "Add a tag", onClick: () => startTag(plus) });
     items.push(plus);
     if (note && !compact) items.push(h("span", { class: "page-edited" }, editedText(note.updated_at)));
+    // The tag box is opened again only while the keyboard is in it: a save that redraws the chips must not take
+    // the keyboard back from wherever the person has gone.
+    const open = chips.querySelector<HTMLElement>(".tag-adder");
+    const box = open?.contains(document.activeElement) ? open.querySelector<HTMLInputElement>(".tag-box") : null;
+    const typed = box?.value ?? "";
+    if (box) box.value = ""; // the old box goes with the redraw, and must not add its half-typed tag
     clear(chips, items);
-    if (adding) startTag(plus);
+    if (box) {
+      startTag(plus);
+      const next = chips.querySelector<HTMLInputElement>(".tag-box");
+      if (next) next.value = typed;
+    }
   }
 
   function setTags(to: string[]) {
@@ -161,12 +177,9 @@ export function notePage(o: NotePageOptions): NotePage {
   }
 
   function startTag(plus: HTMLElement) {
-    adding = true;
     tagAdder(plus, () => tags, (t) => {
       setTags([...tags, t]);
     });
-    const box = chips.querySelector<HTMLInputElement>(".tag-box");
-    box?.addEventListener("blur", () => setTimeout(() => { if (!chips.contains(document.activeElement)) adding = false; }, 0));
   }
 
   function editRef(b: HTMLElement) {
@@ -394,7 +407,9 @@ export function notePage(o: NotePageOptions): NotePage {
         quote: (anchor) => quotePopover(anchor, ref?.display ?? "", (md) => editor?.insertMarkdown(md)),
       }),
     });
-    if (!o.id) tbox.focus();
+    // Never take the keyboard back from wherever the person has gone since.
+    if (wanted && (document.activeElement === tbox.el || document.activeElement === document.body)) editor.focus(wanted.at);
+    else if (!o.id && !titleTaken) tbox.focus();
     unregister = registerDoc({ kind: "note", el, id: () => note?.id ?? null, title: () => title || noteName(note ?? ({} as Note)), insert: (md) => editor?.insertMarkdown(md), text: () => editor?.getMarkdown() ?? "", flush: save, reload: async () => { if (!dirty) await reload(); } });
   }
   let unregister = () => {};
@@ -412,6 +427,13 @@ export function notePage(o: NotePageOptions): NotePage {
   el.addEventListener("keydown", onKey);
   renderCrumbs();
   void start();
+  // A new note takes the keyboard as soon as the caller has put its page on screen, so nothing typed
+  // while the text is still loading goes elsewhere.
+  if (!o.id) queueMicrotask(() => {
+    if (!alive) return;
+    tbox.focus();
+    titleTaken = document.activeElement === tbox.el;
+  });
 
   return {
     el,

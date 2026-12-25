@@ -1,7 +1,7 @@
 import { defineConfig } from "vite";
 
-// The built files go to dist, which Go embeds (frontend/embed.go) and which is committed so the
-// desktop app builds without Node.
+// The built files go to dist, which Go embeds (frontend/embed.go). Only dist/.gitkeep is committed
+// (src/public puts it back after each build), so build the interface before the desktop app.
 export default defineConfig({
   root: "src",
   base: "./",

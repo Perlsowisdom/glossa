@@ -12,3 +12,7 @@
 
 # A stray `go build ./app` lands here.
 /app.exe
+
+# The interface is built (npm run build in frontend/), not committed; .gitkeep lets Go compile without it.
+/frontend/dist/*
+!/frontend/dist/.gitkeep
