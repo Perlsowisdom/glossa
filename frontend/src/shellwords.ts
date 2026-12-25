@@ -210,7 +210,7 @@ export interface ReadingPrefs {
   width: "narrow" | "wide";
   spacing: Spacing;
   theme: PageTheme; // the page colour in Read mode; "auto" follows the app
-  taggedWords: boolean; // mark words tagged with Strong's numbers, and look them up on a click
+  taggedWords: boolean; // underline words tagged with Strong's numbers and reach them with the keyboard
 }
 
 export type Spacing = "tight" | "normal" | "loose";

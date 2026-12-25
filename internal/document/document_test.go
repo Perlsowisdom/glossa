@@ -340,15 +340,8 @@ func TestTurnNoteInto(t *testing.T) {
 	}
 	var live []core.Note
 	e.must("note.list", map[string]any{}, &live)
-	if len(live) != 0 {
-		t.Fatalf("the note should be in the bin: %d left", len(live))
-	}
-	// Undo: bring the note back and the document goes away.
-	var back core.Note
-	e.must("note.restore", map[string]any{"id": n.ID}, &back)
-	e.must("document.delete", map[string]any{"id": d.ID}, nil)
-	if back.Body != n.Body || back.Title != "Grace" {
-		t.Fatalf("restored note = %+v", back)
+	if len(live) != 1 || live[0].ID != n.ID || live[0].Body != n.Body || live[0].Title != "Grace" {
+		t.Fatalf("the note should stay as it was: %+v", live)
 	}
 	if err := e.run("note.turn_into", map[string]any{"id": "nope", "kind": "sermon"}, nil); code(err) != "not_found" {
 		t.Fatalf("missing note: %v", err)

@@ -434,7 +434,9 @@ td.actions button { margin: 0 2px 2px 0; }
 .topbar > :not(.spacer) { flex: none; }
 .find input { width: 14rem; }
 .passage-box { display: flex; align-items: center; gap: 2px; flex: 0 1 20rem; min-width: 12rem; }
-.passage-box input { flex: 1; }
+.passage-box input { flex: 1; min-width: 0; }
+.passage-box .passage-back { flex: none; margin-right: 4px; }
+.passage-box .passage-back[hidden] { display: none; }
 .aa-btn { font-family: var(--reading); font-weight: 600; }
 .today-strip { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 4px 12px; margin: 0 0 10px; }
 .today-strip > summary { cursor: pointer; }
