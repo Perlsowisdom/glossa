@@ -32,6 +32,8 @@ const (
 	DefaultMaculaHebrew = "https://media.githubusercontent.com/media/Clear-Bible/macula-hebrew/" + maculaHebrewCommit
 	maculaGreekCommit   = "8423afe47b9e8f24b7772e808af45c7159a6fe7e" // tag 24.06.17 and later work on main
 	maculaHebrewCommit  = "47db250bd55d0d8577f2a94fba114ef16c35b23c" // tag 26.04.13 and later work on main
+	// DefaultOpenScriptures is the Open Scriptures Hebrew Lexicon repository at a fixed commit.
+	DefaultOpenScriptures = "https://raw.githubusercontent.com/openscriptures/HebrewLexicon/21c9add13bc727d3a951361778e97e3ff7afd1ce"
 )
 
 // dataset is one built-in item: its files (relative to the source URL) and how to install them.
@@ -87,6 +89,11 @@ const (
 		"© Biblica, Inc, CC BY 4.0. Morphology: Open Scriptures Hebrew Bible, CC BY 4.0. Glosses: Cherith Analytics (Andi Wu), CC BY 4.0"
 )
 
+// bdbRights quotes the Hebrew Lexicon repository's readme.
+const bdbRights = "OSHB Hebrew Lexicon (github.com/openscriptures/HebrewLexicon): \"These files are released under the " +
+	"Creative Commons Attribution 4.0 International license. The actual text of Brown, Driver, Briggs and Strong's Hebrew " +
+	"dictionary remain in the public domain. For attribution purposes, credit the Open Scriptures Hebrew Bible Project.\""
+
 const sblgntCopyright = "© Society of Biblical Literature and Logos Bible Software 2010"
 
 var datasets = []dataset{
@@ -129,6 +136,23 @@ var datasets = []dataset{
 		attribution: "Translators Brief lexicon of Extended Strongs for Hebrew (TBESH)" + stepAttribution,
 		files:       []string{"Lexicons/TBESH - Translators Brief lexicon of Extended Strongs for Hebrew - STEPBible.org CC BY.txt"},
 		size:        3288045, install: installSTEPLexicon(false)},
+	{source: "stepbible", id: "TFLSJ", name: "Full Greek lexicon (STEPBible, Liddell-Scott-Jones)", abbr: "LSJ",
+		lang: "en", kind: "dictionary",
+		about: "Liddell, Scott and Jones' full Greek-English lexicon for the words of the New Testament and the Greek " +
+			"Old Testament, from the Perseus text, formatted by Tyndale House and keyed to Strong's numbers. Much longer " +
+			"and more technical than the brief Abbott-Smith lexicon.",
+		rights: stepRights, attribution: "Translators Formatted full LSJ Bible lexicon (TFLSJ), from the Perseus Liddell-Scott-Jones" + stepAttribution,
+		files: []string{
+			"Lexicons/TFLSJ  0-5624 - Translators Formatted full LSJ Bible lexicon - STEPBible.org CC BY.txt",
+			"Lexicons/TFLSJ extra - Translators Formatted full LSJ Bible lexicon - STEPBible.org CC BY.txt",
+		}, size: 33000000, install: installSTEPLexicon(true)},
+	{source: "openscriptures", id: "BDB", name: "Full Hebrew lexicon (Brown-Driver-Briggs)", abbr: "BDB",
+		lang: "en", kind: "dictionary",
+		about: "Brown, Driver and Briggs' Hebrew and Aramaic lexicon, as transcribed by the Open Scriptures Hebrew Bible " +
+			"project and keyed to Strong's numbers. The transcription is still being worked on: some entries are short " +
+			"or lack references, and some words in other ancient languages are missing.",
+		rights: bdbRights, attribution: "Brown-Driver-Briggs Hebrew lexicon, Open Scriptures Hebrew Bible Project, CC BY 4.0, github.com/openscriptures/HebrewLexicon",
+		files: []string{"LexicalIndex.xml", "BrownDriverBriggs.xml"}, size: 4695503, install: installBDB},
 	{source: "sblgnt", id: "SBLGNT", name: "The Greek New Testament: SBL Edition (SBLGNT)", abbr: "SBLGNT",
 		lang: "grc", kind: "bible",
 		about: "The Greek New Testament edited by Michael W. Holmes (2010), with its own spelling, accents and punctuation, " +
@@ -188,6 +212,7 @@ func (s *Service) dataSources() []Source {
 	return []Source{
 		{ID: "stepbible", Name: "STEPBible", Kind: KindData, URL: s.stepbible},
 		{ID: "openbible", Name: "OpenBible.info", Kind: KindData, URL: s.openbible},
+		{ID: "openscriptures", Name: "Open Scriptures", Kind: KindData, URL: s.openscriptures},
 		{ID: "sblgnt", Name: "SBL Greek New Testament (Faithlife)", Kind: KindData, URL: s.sblgnt},
 		{ID: "berean", Name: "Berean Bible", Kind: KindData, URL: s.berean},
 		{ID: "macula-greek", Name: "MACULA Greek (Clear Bible)", Kind: KindData, URL: s.maculaGreek},
@@ -201,6 +226,8 @@ func (s *Service) dataItems(src Source) []Item {
 		src.URL = s.stepbible
 	case "openbible":
 		src.URL = s.openbible
+	case "openscriptures":
+		src.URL = s.openscriptures
 	case "sblgnt":
 		src.URL = s.sblgnt
 	case "berean":
@@ -353,19 +380,39 @@ func installMacula(hebrew bool) func(context.Context, *Service, bible.InstallOpt
 
 func installSTEPLexicon(meanings bool) func(context.Context, *Service, bible.InstallOptions, []string) (bible.Meta, []string, error) {
 	return func(ctx context.Context, s *Service, o bible.InstallOptions, paths []string) (bible.Meta, []string, error) {
-		f, err := os.Open(paths[0])
+		rs, done, err := openAll(paths)
 		if err != nil {
 			return bible.Meta{}, nil, err
 		}
-		defer f.Close()
-		heads, err := bible.ReadSTEPLexicon(f, meanings)
-		if err != nil {
-			return bible.Meta{}, nil, err
+		defer done()
+		var heads []bible.Headword
+		for _, r := range rs {
+			h, err := bible.ReadSTEPLexicon(r, meanings)
+			if err != nil {
+				return bible.Meta{}, nil, err
+			}
+			heads = append(heads, h...)
 		}
 		o.Kind = bible.KindLexicon
 		m, err := s.lib.InstallHeadwords(ctx, o, heads)
 		return m, nil, err
 	}
+}
+
+// installBDB takes the lexical index first and the lexicon second.
+func installBDB(ctx context.Context, s *Service, o bible.InstallOptions, paths []string) (bible.Meta, []string, error) {
+	rs, done, err := openAll(paths)
+	if err != nil {
+		return bible.Meta{}, nil, err
+	}
+	defer done()
+	heads, err := bible.ReadBDB(rs[0], rs[1])
+	if err != nil {
+		return bible.Meta{}, nil, err
+	}
+	o.Kind = bible.KindLexicon
+	m, err := s.lib.InstallHeadwords(ctx, o, heads)
+	return m, nil, err
 }
 
 func installOpenBible(ctx context.Context, s *Service, o bible.InstallOptions, paths []string) (bible.Meta, []string, error) {

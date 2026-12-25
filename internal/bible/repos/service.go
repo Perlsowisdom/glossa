@@ -47,6 +47,7 @@ type Service struct {
 	sblgnt                    string
 	berean                    string
 	maculaGreek, maculaHebrew string
+	openscriptures            string
 	now                       func() time.Time
 	mu                        sync.Mutex // guards the state file, memo and progress
 	memo                      map[string]memoEntry
@@ -82,6 +83,9 @@ func WithDataURLs(stepbible, openbible string) Option {
 	return func(s *Service) { s.stepbible, s.openbible = stepbible, openbible }
 }
 
+// WithOpenScripturesURL replaces the folder the Hebrew lexicon is downloaded from.
+func WithOpenScripturesURL(u string) Option { return func(s *Service) { s.openscriptures = u } }
+
 // WithSBLGNTURL replaces the folder the SBLGNT book files are downloaded from.
 func WithSBLGNTURL(u string) Option { return func(s *Service) { s.sblgnt = u } }
 
@@ -99,7 +103,8 @@ func New(dir string, lib *bible.Library, opts ...Option) *Service {
 		masterURL: DefaultMasterList, crosswire: DefaultCrossWire, ebible: DefaultEBible,
 		helloao: DefaultHelloAO, delays: []time.Duration{2 * time.Second, 6 * time.Second, 18 * time.Second},
 		stepbible: DefaultSTEPBible, openbible: DefaultOpenBible, sblgnt: DefaultSBLGNT, berean: DefaultBerean, maculaGreek: DefaultMaculaGreek, maculaHebrew: DefaultMaculaHebrew,
-		now: time.Now, memo: map[string]memoEntry{}, progress: map[string]*Progress{}}
+		openscriptures: DefaultOpenScriptures,
+		now:            time.Now, memo: map[string]memoEntry{}, progress: map[string]*Progress{}}
 	for _, o := range opts {
 		o(s)
 	}
