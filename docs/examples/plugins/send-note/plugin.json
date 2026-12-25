@@ -1,0 +1,23 @@
+{
+  "id": "send-note",
+  "name": "Send note",
+  "version": "1.0.0",
+  "author": "Glossa",
+  "licence": "Apache-2.0",
+  "minGlossa": "0.7.0",
+  "apiVersion": 1,
+  "kind": "connection",
+  "main": "main.js",
+  "description": "Sends a note to a small web service on this computer, and updates it there later.",
+  "sends": "The title and text of a note you choose, to the program on this computer whose address you typed.",
+  "permissions": ["items.read", "links", "secret", "settings", "net:loopback:ask"],
+  "links": "device",
+  "menus": [{ "id": "send", "label": "Send to my service", "linkedLabel": "Update in my service", "where": ["note"], "when": "ready" }],
+  "settings": {
+    "fields": [
+      { "id": "address", "type": "loopback", "label": "Address of the service", "help": "For example 127.0.0.1:8099" },
+      { "id": "token", "type": "secret", "label": "Token" }
+    ],
+    "buttons": [{ "id": "check", "label": "Check the connection", "when": "ready" }]
+  }
+}

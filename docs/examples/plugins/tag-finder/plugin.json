@@ -1,0 +1,21 @@
+{
+  "id": "tag-finder",
+  "name": "Tag finder",
+  "version": "1.0.0",
+  "author": "Glossa",
+  "licence": "Apache-2.0",
+  "minGlossa": "0.7.0",
+  "apiVersion": 1,
+  "kind": "tool",
+  "main": "main.js",
+  "description": "Says how many other notes share a tag with the open note.",
+  "permissions": ["items.read"],
+  "menus": [{ "id": "related", "label": "Count notes with the same tags", "where": ["note"] }],
+  "commands": [
+    {
+      "id": "find_by_tag",
+      "description": "List the titles of notes that have a tag.",
+      "args": { "tag": { "type": "string", "description": "The tag to look for", "required": true } }
+    }
+  ]
+}

@@ -14,6 +14,7 @@ can copy them freely. The full text is in plugins/LICENSE:
   plugins/                  the built-in plugins and their build script
   internal/plugin/builtin/  the built output of those plugins (copied from plugins/)
   docs/glossa.d.ts          the plugin API type declarations
+  docs/examples/plugins/    example plugins the plugin guides teach from
   internal/assistant/authoring/example-tool/   an example plugin (a tool)
   internal/assistant/authoring/example-theme/  an example plugin (a theme)
 
