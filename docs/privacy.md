@@ -600,3 +600,11 @@ are never sent to an AI provider: the assistant, the MCP server, the local API a
 ## Read aloud (T74)
 
 Speech is made on this computer by its own voices: nothing is sent anywhere or downloaded, and online voices are never used, so the licence gate does not apply.
+
+## Web browser
+
+**Nothing until you open a site or search** in it (the "Web browser" button; ADR 0033). The start page is built into Glossa.
+From then on it is an ordinary browser: sites see what any browser would send them, such as your IP address, and keep their own
+cookies in the `browser` folder of Glossa's data folder. Words typed in the address bar that are not an address go to
+DuckDuckGo. On Windows the pages are shown by Microsoft's WebView2, whose SmartScreen protection checks addresses with
+Microsoft. Nothing from your library, notes or searches in Glossa is sent. On macOS and Linux the button opens your usual browser.

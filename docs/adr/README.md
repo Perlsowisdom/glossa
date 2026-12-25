@@ -36,3 +36,4 @@ Each decision is final until a later record replaces it.
 | [0030](0030-meaning-search.md) | Meaning search on this computer: a graph over lexicon glosses, Strong's tags, cross-references and the person's notes and citing books, always on; and optional models in levels (Quick: Model2Vec potion-base-8M, about 8 MB; Better: plus all-MiniLM-L6-v2, about 23 MB more), downloaded as 8-bit copies from Glossa's own releases when chosen, run in Go, fingerprints kept in a local cache | Accepted |
 | [0031](0031-templates.md) | Templates are the person's own: Glossa ships none, and they are shared as `.glossa-template` files | Accepted |
 | [0032](0032-storage-view.md) | Storage view: each device publishes which shared files it holds; `storage.free` removes only copies sync downloaded, after reading the synced copy back | Proposed |
+| [0033](0033-web-browser.md) | A web browser in its own window (Windows first); no web page can reach Glossa's commands | Proposed |

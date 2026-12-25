@@ -5,6 +5,7 @@
 // Alt+0 or F6. Focus (a note or sermon in Read mode) hides the rail the same way, whatever the setting, and Esc puts it away. At phone width the same element becomes a dock at the bottom (style.css).
 
 import { chip, named, segmented, settingRow, tip, toggleSwitch } from "../controls";
+import { bound } from "../api";
 import { button, h } from "../dom";
 import { icon } from "../icons";
 import { closePopover, popoverOpen, togglePopover } from "../popover";
@@ -120,6 +121,14 @@ export function rail(shell: HTMLElement, hooks: RailHooks) {
   { label: "Rail settings", side: side(), onClose: afterPopover }));
   const helpBtn = item("button", "help", "Help", { type: "button", "aria-haspopup": "dialog", "aria-expanded": "false" });
   helpBtn.addEventListener("click", () => togglePopover(helpBtn, () => helpContent(hooks), { label: "Help", side: side(), onClose: afterPopover }));
+
+  // The web browser (ADR 0033), where the desktop app has it: its own window.
+  const webBtn = item("button", "globe", "Web browser", { type: "button", class: "rail-item rail-web", hidden: !bound()?.OpenWebBrowser });
+  webBtn.addEventListener("click", () => {
+    bound()?.OpenWebBrowser?.().catch((e) => togglePopover(webBtn,
+      () => h("div", { class: "pop-body" }, h("p", {}, `The web browser did not open. ${e}`)),
+      { label: "Web browser", side: side(), onClose: afterPopover }));
+  });
 
   // Phone width: the dock has no room for the tools or Help, so one button holds them (style.css shows it there only).
   // With tools it opens a menu of them and Help, with the same icons, labels and shortcuts; without, it is Help.
@@ -244,7 +253,7 @@ export function rail(shell: HTMLElement, hooks: RailHooks) {
 
   const nav = h("nav", { class: "rail", "aria-label": "Places" },
     h("div", { class: "rail-top" }, menuBtn, [...links.values()], moreBtn, toolsBox),
-    h("div", { class: "rail-bottom" }, updateBtn, syncBtn, settingsBtn, helpBtn));
+    h("div", { class: "rail-bottom" }, updateBtn, syncBtn, webBtn, settingsBtn, helpBtn));
   const edge = h("div", { class: "rail-edge", "aria-hidden": "true" });
   const reveal = h("button", { type: "button", class: "rail-reveal", "aria-label": "Show the rail", title: "Show the rail (Alt+0)" }, icon("rail"));
 
