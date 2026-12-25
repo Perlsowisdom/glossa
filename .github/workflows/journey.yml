@@ -24,10 +24,10 @@ jobs:
       # The runner's screen is 1024 x 768, too small for the large window step.
       - run: Set-DisplayResolution -Width 1920 -Height 1080 -Force
         shell: pwsh
-      - run: node e2e/storage-ci.mjs
+      - run: npm run journey
         working-directory: frontend
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: storage-screenshots
-          path: frontend/e2e/shots
+          name: journey-screenshots
+          path: frontend/e2e/shots/journey
