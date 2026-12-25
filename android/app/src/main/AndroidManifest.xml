@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Only for what the person turns on, such as downloading Bibles (docs/privacy.md). -->
+    <uses-permission android:name="android.permission.INTERNET" />
+
+    <!-- No cloud backup: notes and study stay on the phone (ADR 0009). -->
+    <application
+        android:name=".GlossaApp"
+        android:allowBackup="false"
+        android:icon="@drawable/icon"
+        android:label="Glossa"
+        android:theme="@style/Glossa">
+        <activity
+            android:name=".MainActivity"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|uiMode|keyboard|keyboardHidden|density|fontScale"
+            android:exported="true"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

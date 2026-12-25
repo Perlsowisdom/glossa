@@ -113,7 +113,16 @@ export function rail(shell: HTMLElement, hooks: RailHooks) {
     toolsBox.replaceChildren(...kids);
   }
   const settingsBtn = item("button", "sliders", "Rail settings", { type: "button", "aria-haspopup": "dialog", "aria-expanded": "false" });
-  settingsBtn.addEventListener("click", () => togglePopover(settingsBtn, () => h("div", { class: "pop-body" },
+  // At phone width the rail is a dock that cannot be condensed or hidden, so this entry is plain Settings.
+  const phone = typeof matchMedia === "function" ? matchMedia("(max-width: 700px)") : null;
+  const paintSettings = () => {
+    settingsBtn.querySelector(".rail-label")!.textContent = phone?.matches ? "Settings" : "Rail settings";
+    if (phone?.matches) settingsBtn.removeAttribute("aria-haspopup");
+    else settingsBtn.setAttribute("aria-haspopup", "dialog");
+  };
+  phone?.addEventListener("change", paintSettings);
+  paintSettings();
+  settingsBtn.addEventListener("click", () => phone?.matches ? hooks.settings() : togglePopover(settingsBtn, () => h("div", { class: "pop-body" },
     h("h2", { class: "pop-title" }, "Rail settings"),
     railControls(),
     button("All settings…", () => { closePopover(); hooks.settings(); }, { class: "link", "aria-keyshortcuts": "Control+," })),
