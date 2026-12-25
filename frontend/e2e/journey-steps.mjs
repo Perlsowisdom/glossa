@@ -554,4 +554,102 @@ export default [
       j.see("reopen-books", await page.locator(".book-tile:visible, .lib-table tbody tr:visible").count() === 2, "both books are in the library");
     },
   },
+  {
+    name: "10. Keep the sermon as a template, start another from it, rename and delete the template",
+    async run(j) {
+      const { page, app } = j;
+      const NAME = "Romans outline", RENAMED = "Assurance outline", ADDED = "A closing prayer for this week.";
+      const docs = () => app.run("document.list", {});
+      const body = async (id) => (await app.run("document.get", { id })).body;
+      const template = async (name) => (await app.run("template.list", { kind: "sermon" })).find((t) => t.name === name);
+      const shown = () => page.locator(".sermon-page:visible").first();
+      const until = async (fn, what) => {
+        for (let i = 0; i < 40; i++) { if (await fn()) return; await page.waitForTimeout(150); }
+        throw new Error(what);
+      };
+      const work = async (name) => {
+        await rail(page, "Documents").click();
+        await page.locator("a.work-link:visible", { hasText: new RegExp(`^${name}`) }).first().click();
+      };
+      const fromTemplate = async () => {
+        await work("Sermons");
+        await page.locator(".view:visible").getByRole("button", { name: "New", exact: true }).click();
+        await page.locator(".popover:visible").getByRole("menuitem", { name: "From a template…" }).click();
+        await page.locator(".template-menu").waitFor();
+      };
+
+      const original = (await docs()).find((d) => d.title === SERMON);
+      if (!original) throw new Error(`no sermon called ${SERMON}`);
+      const before = await body(original.id);
+      await work("Sermons");
+      await page.getByText(SERMON, { exact: true }).locator("visible=true").first().dblclick();
+      await shown().locator(".rich-text", { hasText: "Point 3 from the passage." }).waitFor();
+      await shown().getByRole("button", { name: "Sermon actions" }).click();
+      await page.locator(".popover:visible").getByRole("menuitem", { name: "Save as a template…" }).click();
+      const box = page.getByRole("textbox", { name: "Name of the template" });
+      await box.waitFor();
+      j.see("template-name-offered", await box.inputValue() === SERMON, "the sermon's title is offered as the template's name");
+      await box.press("Control+a");
+      await type(page, NAME);
+      await j.look("template-save");
+      await page.keyboard.press("Enter");
+      await until(() => template(NAME), "the template was not saved");
+      const kept = (await template(NAME)).body;
+      j.see("template-has-sermon", kept.trim() === before.trim(), "the template holds the sermon's whole text");
+
+      const ids = (await docs()).map((d) => d.id);
+      await fromTemplate();
+      await j.look("template-menu");
+      await page.locator(".template-menu").getByRole("menuitem", { name: NAME }).click();
+      const text = main(page);
+      await shown().locator(".rich-text", { hasText: "Point 3 from the passage." }).waitFor();
+      const made = (await docs()).filter((d) => !ids.includes(d.id));
+      if (made.length !== 1) throw new Error(`${made.length} sermons were made from the template`);
+      // The bibliography is filled in after the text, as in step 9.
+      await text.locator(".cite-bib-entry").waitFor({ timeout: 8000 }).catch(() => {});
+      const said = await text.innerText();
+      const wanted = ["Introduction", "Paul ends the chapter", "And we know that God works", QUOTE, "Whitfield, Anna.", "God works for our good", "God is for us", "Nothing can separate us", "Point 3 from the passage."];
+      const lost = wanted.filter((w) => !said.includes(w));
+      j.see("template-content-arrived", lost.length === 0, `the new sermon has the template's text (missing: ${lost.join(" | ")})`);
+      j.see("template-verse-and-cite", await text.locator(".verse-quote").count() === 1 && await text.locator(".cite-bib-entry", { hasText: "Whitfield" }).count() === 1, "the new sermon has the verse as a quotation and its bibliography");
+      j.see("template-markdown", (await body(made[0].id)).trim() === before.trim(), "the new sermon's stored text is the original's");
+      await j.look("from-template");
+      const word = await saveWord(j, "from-template");
+      j.see("template-word-footnote", /Anna Whitfield[\s\S]*A Short Commentary on Romans 8[\s\S]*12/.test(word.footnotes) && word.paragraphs.some((p) => p.text.includes("Whitfield, Anna.")), "the new sermon's Word file has the footnote and bibliography");
+
+      // Edit the new one.
+      const at = await spot(page, ".sermon-page .rich-text p", "Point 3 from the passage.");
+      await page.mouse.click(at.x2, at.y2);
+      await page.keyboard.press("End");
+      await page.keyboard.press("Enter");
+      await type(page, ADDED);
+      await saved(page);
+      await until(async () => (await body(made[0].id)).includes(ADDED), "what was typed was not saved in the new sermon");
+      await j.look("from-template-edited");
+      j.see("template-unchanged-by-edit", (await template(NAME)).body === kept, "editing the new sermon leaves the template as it was");
+      j.see("original-unchanged", await body(original.id) === before, "editing the new sermon leaves the first sermon as it was");
+
+      // Rename.
+      await work("Templates");
+      await page.locator(".view:visible").getByRole("button", { name: `Edit ${NAME}` }).click();
+      await page.getByRole("textbox", { name: "Text of the template" }).waitFor();
+      const title = page.locator(".view:visible").getByRole("textbox", { name: "Name of the template" });
+      await title.click();
+      await page.keyboard.press("Control+a");
+      await type(page, RENAMED);
+      await until(() => template(RENAMED), "the new name was not saved");
+      await page.locator(".view:visible .crumb-back").click();
+      await page.locator(".view:visible").getByRole("button", { name: `Edit ${RENAMED}` }).waitFor();
+      j.see("template-renamed", !(await template(NAME)) && (await template(RENAMED)).body === kept, "the template has its new name only, with the same text");
+      await j.look("templates-list");
+
+      // Delete.
+      await page.locator(".view:visible").getByRole("button", { name: `Delete ${RENAMED}` }).click();
+      await until(async () => !(await template(RENAMED)), "the template was not deleted");
+      await fromTemplate();
+      j.see("template-gone-from-menu", await page.locator(".template-menu").getByRole("menuitem", { name: RENAMED }).count() === 0, "a deleted template is not offered");
+      await page.keyboard.press("Escape");
+      j.see("sermons-survive-delete", await body(original.id) === before && (await body(made[0].id)).includes(ADDED), "deleting the template leaves both sermons");
+    },
+  },
 ];

@@ -103,7 +103,7 @@ export function librarySearchPanel() {
     h("p", { class: "hint" }, "Searches the text of the books in your library folders. Index a folder in the Library section first."),
     form, msg.el, count, results, more);
   return {
-    el, focus: () => query.focus(), show: where.reload,
+    el, focus: () => query.focus(), show: where.reload, words: () => query.value,
     ask(q: string) {
       query.value = q;
       return search(0);

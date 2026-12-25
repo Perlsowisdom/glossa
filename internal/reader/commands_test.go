@@ -373,3 +373,19 @@ func TestExcerptListUsesBookCopy(t *testing.T) {
 		t.Fatalf("entries = %d", len(items.Entries))
 	}
 }
+
+// Copying from a book whose licence asks for no credit still says where the words are from, when asked to.
+func TestCopyWithCreditNamesTheBook(t *testing.T) {
+	e := setup(t)
+	book := e.items["epub"]
+	e.must("library.set_licence", map[string]any{"item_ids": []string{book}, "type": "public_domain"}, nil)
+	var r CopyResult
+	e.must("book.copy", map[string]any{"item_id": book, "text": "abc"}, &r)
+	if r.Text != "abc" {
+		t.Fatalf("without credit %+v", r)
+	}
+	e.must("book.copy", map[string]any{"item_id": book, "text": "abc", "credit": true}, &r)
+	if r.Attribution == "" || r.Text != "abc\n\n"+r.Attribution {
+		t.Fatalf("with credit %+v", r)
+	}
+}

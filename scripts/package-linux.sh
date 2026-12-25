@@ -4,7 +4,7 @@
 #     build/bin/Glossa-0.6.1-alpha-linux-amd64.deb
 #     build/bin/Glossa-0.6.1-alpha-linux-amd64.tar.gz
 # With no version it uses the git tag, or 0.0.0-dev+<commit>.
-# The frontend must already be built (cd frontend; npm ci; npm run build); CI uses the committed build.
+# The frontend must already be built (cd frontend; npm ci; npm run build).
 #
 # The binary is built with cgo against GTK 3 and WebKitGTK 4.1 (apt: libgtk-3-dev libwebkit2gtk-4.1-dev,
 # build tags desktop,production,webkit2_41). Building on Ubuntu 22.04 keeps the glibc requirement low

@@ -9,7 +9,7 @@ import type { CiteData } from "./editor/citeformat";
 import { CITE_LABELS, isBibleKey } from "./editor/citeformat";
 import type { CiteHost, CiteRun } from "./editor/citenodes";
 import { citeWords } from "./citewords";
-import { closePopover, openPopover } from "./popover";
+import { closePopover, openPopover, refitPopover } from "./popover";
 
 export interface CiteSource {
   key: string;
@@ -139,6 +139,7 @@ async function citePicker(anchor: HTMLElement, existing: CiteData | null, done: 
     clear(root,
       h("p", { class: "pop-title" }, "Cite a source"), input, notes, list,
       h("div", { class: "cite-foot" }, button("Add a source by hand…", () => manual(), { class: "link small" })));
+    refitPopover();
     input.focus();
     void refresh();
   }
@@ -208,6 +209,7 @@ async function citePicker(anchor: HTMLElement, existing: CiteData | null, done: 
       await finish(c, (w) => (why.textContent = w));
     });
     clear(root, form);
+    refitPopover();
     loc.focus();
     if (bible && loc.value) void check();
   }
@@ -252,6 +254,7 @@ async function citePicker(anchor: HTMLElement, existing: CiteData | null, done: 
       }
     });
     clear(root, form);
+    refitPopover();
     title.focus();
   }
 

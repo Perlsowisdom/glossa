@@ -163,7 +163,7 @@ export function addExcerpt(c: BookCtx) {
 
 export async function copyText(c: BookCtx, selected: string) {
   if (!c.book || !selected.trim()) return;
-  const res = await c.copyMsg.attempt(() => run<CopyResult>("book.copy", { item_id: c.book!.item_id, file_id: c.book!.file_id, text: selected }));
+  const res = await c.copyMsg.attempt(() => run<CopyResult>("book.copy", { item_id: c.book!.item_id, file_id: c.book!.file_id, text: selected, credit: true }));
   if (!res) return;
   if (res.allowed && res.text) await writeClipboard(c, res.text);
   if (res.allowed) return c.copyMsg.ok(copyMessage(res));

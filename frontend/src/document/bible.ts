@@ -172,7 +172,7 @@ export function bibleDoc(host: DocHost): DocView {
       drawBar();
       clear(text, h("p", { class: "empty" }, modules.length
         ? "Choose a Bible to read this passage: click the Bible name on this tab."
-        : "No Bibles are installed yet. Get one in Library → Get Bibles."));
+        : ["No Bibles are installed yet. ", h("a", { href: "#bibles" }, "Get Bibles")]));
       return;
     }
     // One Bible, whole chapters: the chapter can be read on from (continuous scrolling).
