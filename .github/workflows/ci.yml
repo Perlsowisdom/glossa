@@ -126,8 +126,9 @@ jobs:
           done
 
   android:
-    # The Android trial (ADR 0008): builds the APK people can try, then starts an emulator build and checks
-    # that the page reaches the Go core.
+    # The Android trial (ADR 0008): builds the APK people can try, then starts that same arm64 APK on an
+    # emulator (which translates arm64) and checks that the page reaches the Go core. An x86_64 build would
+    # not do: the SQLite driver uses system calls there that Android forbids, and no phone has that build.
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -150,10 +151,6 @@ jobs:
         with:
           name: Glossa-android-trial
           path: build/bin/Glossa-android-trial.apk
-      - name: Build an emulator APK
-        run: |
-          mv build/bin/Glossa-android-trial.apk "$RUNNER_TEMP/phone.apk"
-          ANDROID_TARGETS=android/amd64 bash ./scripts/build-android.sh
       - name: Allow hardware acceleration for the emulator
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
