@@ -44,6 +44,7 @@ var numberings = []struct {
 	system     verse.System
 }{
 	{"KJV", "", verse.English},
+	{"KJVA", "kjva", verse.English},
 	{"NRSV", "nrsv", "nrsv"},
 	{"MT", "mt", verse.Hebrew},
 	{"Leningrad", "leningrad", verse.Hebrew},
