@@ -19,6 +19,11 @@ import (
 // folder or .zip the user chose). phase, when not nil, is told "converting" before the slow step.
 // A locked module (CipherKey) is refused; there is no way to unlock one.
 func (l *Library) InstallSWORD(ctx context.Context, dir string, c sword.Conf, o InstallOptions, phase func(string)) (Meta, []string, error) {
+	return l.installSWORD(ctx, dir, c, o, phase, nil)
+}
+
+// installSWORD is InstallSWORD with the translations a commentary of excerpts may include (labelExcerpts).
+func (l *Library) installSWORD(ctx context.Context, dir string, c sword.Conf, o InstallOptions, phase func(string), keep []bool) (Meta, []string, error) {
 	if c.Locked() {
 		return Meta{}, nil, sword.ErrLocked
 	}
@@ -42,6 +47,9 @@ func (l *Library) InstallSWORD(ctx context.Context, dir string, c sword.Conf, o 
 	o.Mappings = englishRows(text.Versification())
 	return l.InstallEntries(ctx, o, EntryMarkup(c.Get("SourceType")), func(emit func(Entry) error) error {
 		return text.Walk(func(id verse.ID, intro bool, markup string) error {
+			if markup = labelExcerpts(markup, keep); markup == "" {
+				return nil
+			}
 			return emit(Entry{ID: id, Intro: intro, Markup: markup})
 		})
 	})
@@ -213,4 +221,32 @@ func SwordInstalledLicence(c sword.Conf) licence.Licence {
 	l.RightsHolder = m.Licence.RightsHolder
 	l.Attribution = m.Licence.Attribution
 	return l
+}
+
+// InstallFathers installs the zipped Church Fathers commentary, the one module of a SWORD module folder, without the
+// translations newer than latestFreeYear. Its licence, name and the rest are the caller's.
+func (l *Library) InstallFathers(ctx context.Context, path string, o InstallOptions) (Meta, []string, error) {
+	dir, err := unzipTemp(path)
+	if err != nil {
+		return Meta{}, nil, err
+	}
+	defer os.RemoveAll(dir)
+	root := SWORDRoot(dir)
+	files, _ := filepath.Glob(filepath.Join(root, "mods.d", "*.conf"))
+	if root == "" || len(files) != 1 {
+		return Meta{}, nil, errors.New("bible: the download is not one SWORD module")
+	}
+	c, err := readConf(files[0])
+	if err != nil {
+		return Meta{}, nil, err
+	}
+	data := filepath.Join(root, filepath.FromSlash(c.DataPath()))
+	if !strings.HasPrefix(data, root) {
+		return Meta{}, nil, errors.New("bible: the module's data folder points outside the download")
+	}
+	keep, err := translators(data)
+	if err != nil {
+		return Meta{}, nil, err
+	}
+	return l.installSWORD(ctx, data, c, o, nil, keep)
 }
