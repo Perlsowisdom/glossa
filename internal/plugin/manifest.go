@@ -47,7 +47,7 @@ type Menu struct {
 	// Any" where Label is "Send to Any"). Glossa asks which label applies when a note's or sermon's menu opens.
 	LinkedLabel string `json:"linkedLabel,omitempty"`
 	// Action "sync" makes the entry run the plugin's sync (the same as Sync now) instead of its menu(), and show
-	// the summary. Only for My work, and only for a plugin that can sync.
+	// the summary. Only for Documents, and only for a plugin that can sync.
 	Action string `json:"action,omitempty"`
 }
 
@@ -513,7 +513,7 @@ func (m Manifest) validateInterface() []string {
 			case !perms.Has(PermSync):
 				bad("The menu entry %q syncs, so the plugin must ask for the sync permission.", e.Label)
 			case len(e.Where) != 1 || e.Where[0] != "work":
-				bad("The menu entry %q syncs, so it can only go in work (My work).", e.Label)
+				bad("The menu entry %q syncs, so it can only go in work (Documents).", e.Label)
 			}
 		}
 	}

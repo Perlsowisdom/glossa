@@ -11,7 +11,7 @@ export function sermonDoc(host: DocHost): DocView {
   const id = host.tab().target;
   const el = h("div", { class: "doc doc-sermon" });
   if (!id) {
-    el.append(h("p", { class: "empty" }, "No sermon chosen. Open one from the My work browser."));
+    el.append(h("p", { class: "empty" }, "No sermon chosen. Open one from the Documents browser."));
     return { el, destroy() {} };
   }
   const page = sermonPage({
@@ -22,7 +22,7 @@ export function sermonDoc(host: DocHost): DocView {
     },
     onDeleted: () => el.replaceChildren(h("p", { class: "empty doc-gone" }, "This sermon went to the bin. Close the tab, or ",
       button("open the bin", () => navigate("bin"), { class: "link" }), ".")),
-    more: [["Show in My work", () => navigate(`sermons/${id}`)]],
+    more: [["Show in Documents", () => navigate(`sermons/${id}`)]],
   });
   el.append(page.el);
   return { el, focus: () => page.focus(), menu: { print: () => page.print() }, speech: page.speech, destroy: () => page.destroy() };

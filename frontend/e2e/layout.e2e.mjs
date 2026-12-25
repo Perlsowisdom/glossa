@@ -3,12 +3,12 @@ import { addBooks, closeBooks, openFromLibrary } from "./book.e2e.mjs";
 
 const LONG = "A very long title that goes on and on about the whole counsel of God";
 
-// openNoteInStudy opens a note's card from My work in a Study tab.
+// openNoteInStudy opens a note's card from Documents in a Study tab.
 export async function openNoteInStudy(t, id, title) {
   const { page } = t;
   await page.evaluate(() => { location.hash = "#notes"; });
-  // an earlier check may have left a note open on its own page: go back to the My work list
-  const back = page.locator(".view:not(.reader) .note-page button", { hasText: "My work" }).first();
+  // an earlier check may have left a note open on its own page: go back to the Documents list
+  const back = page.locator(".view:not(.reader) .note-page button", { hasText: "Documents" }).first();
   if (await back.isVisible().catch(() => false)) await back.click();
   const card = page.locator(".work-card:visible", { hasText: title }).first();
   await card.waitFor({ timeout: 10000 });

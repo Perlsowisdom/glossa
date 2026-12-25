@@ -6,21 +6,21 @@
 import { ask } from "../ask";
 import { Message, RunError, onEvent, run } from "../api";
 import { AssistantConfig, CLIInfo, CLIStatus, LOCAL_CHOICES, ONLINE_CHOICES, SUBSCRIPTIONS, providerLine, subscriptionView } from "../assistantwords";
-import { segmented, settingRow, tick, toggleSwitch } from "../controls";
+import { segmented, settingRow, tick, toggleSwitch, named, tip } from "../controls";
 import { badge, button, clear, field, h } from "../dom";
 import { icon, nibMark } from "../icons";
 import { openLogFolder, reportProblem } from "../problems";
 import { railControls } from "../shell/rail";
 import { APP_THEMES, ToolId, moveTool, showTool, toolLabel } from "../shellwords";
 import { loadPref, prefs, savePref, setPrefs } from "../state";
-import { FOLD_KEY, NAV_GROUPS, NavGroup, isOpen, normalizeFold, opened, toggled } from "../settingsnav";
+import { FOLD_KEY, NAV_GROUPS, NavGroup, groupOf, isOpen, normalizeFold, opened, toggled } from "../settingsnav";
 import { commandsView } from "./commands";
 import { citationsSection } from "./citations";
 import { pageId } from "../pluginlist";
 import { formatTime } from "../helpers";
 import { Info, PluginList } from "../pluginstate";
 import { ManagerHost, browsePageSection, pluginsSection } from "./plugins";
-import { pluginPage } from "./pluginpage";
+import { backToPlugins, pluginPage } from "./pluginpage";
 import { applyInstalledThemes, chooseTheme, chosenThemeId } from "../themes";
 import { dataSection } from "./data";
 import { logosSection } from "./logos";
@@ -83,16 +83,17 @@ export function settingsView() {
       open(p.id, true);
     });
     links.set(p.id, a);
-    if (p.id === current) a.setAttribute("aria-current", "page");
+    if (p.id === navId(current)) a.setAttribute("aria-current", "page");
     return h("li", { hidden: p.id === "updates" && hideUpdates }, a);
   };
 
-  // One group of the page list: a heading that is a button (it folds the group) over the pages. Plugins' own pages
-  // follow Find new plugins; they are drawn again when the list of plugins changes.
+  // One group of the page list: a heading that is a button (it folds the group) over the pages.
   const groupEls = new Map<string, { box: HTMLElement; head: HTMLButtonElement; list: HTMLElement }>();
   const select = h("select", { class: "settings-select", "aria-label": "Settings page" }) as HTMLSelectElement;
   select.addEventListener("change", () => open(select.value, true));
-  const groupPages = (g: NavGroup): Page[] => [...g.pages.map(pageOf), ...(g.id === "plugins" ? pluginPages : [])];
+  // Plugins is one entry with no heading: the store and each plugin's own options are reached from that page.
+  const groupPages = (g: NavGroup): Page[] => g.id === "plugins" ? [pageOf("plugins")] : g.pages.map(pageOf);
+  const navId = (id: string) => (groupOf(id) === "plugins" ? "plugins" : id);
   const nav = h("nav", { class: "settings-nav", "aria-label": "Settings pages" }, NAV_GROUPS.map((g) => {
     const list = h("ul", { class: "plain", id: `settings-group-${g.id}` }, groupPages(g).map(link));
     const head = h("button", { type: "button", class: "settings-group-head", "aria-controls": list.id, "data-group": g.id },
@@ -102,7 +103,7 @@ export function settingsView() {
       savePref(FOLD_KEY, fold);
       paintFold();
     });
-    const box = h("div", { class: "settings-group", "data-settings-group": g.id }, h("h2", {}, head), list);
+    const box = h("div", { class: "settings-group", "data-settings-group": g.id }, g.id === "plugins" ? null : h("h2", {}, head), list);
     groupEls.set(g.id, { box, head, list });
     return box;
   }));
@@ -110,7 +111,7 @@ export function settingsView() {
   function paintFold() {
     for (const g of NAV_GROUPS) {
       const e = groupEls.get(g.id)!;
-      const on = isOpen(g, fold, current);
+      const on = g.id === "plugins" || isOpen(g, fold, current);
       e.head.setAttribute("aria-expanded", String(on));
       e.list.hidden = !on;
       e.box.classList.toggle("folded", !on);
@@ -119,8 +120,8 @@ export function settingsView() {
 
   function paintSelect() {
     clear(select, NAV_GROUPS.map((g) => h("optgroup", { label: g.label },
-      groupPages(g).filter((p) => !(p.id === "updates" && hideUpdates)).map((p) => h("option", { value: p.id, selected: p.id === current }, p.label)))));
-    select.value = current;
+      groupPages(g).filter((p) => !(p.id === "updates" && hideUpdates)).map((p) => h("option", { value: p.id, selected: p.id === navId(current) }, p.label)))));
+    select.value = navId(current);
   }
 
   const host: ManagerHost = {
@@ -135,10 +136,6 @@ export function settingsView() {
     if (next.map((p) => p.id + p.label).join("|") === pluginPages.map((p) => p.id + p.label).join("|")) return;
     pluginPages = next;
     for (const [id, pg] of made) if (id.startsWith("plugin-") && !next.some((p) => p.id === id)) { pg.el.remove(); made.delete(id); }
-    for (const id of [...links.keys()]) if (id.startsWith("plugin-")) links.delete(id);
-    const g = NAV_GROUPS.find((x) => x.id === "plugins")!;
-    clear(groupEls.get("plugins")!.list, groupPages(g).map(link));
-    paintSelect();
   }
 
   async function refreshPlugins() {
@@ -166,7 +163,7 @@ export function settingsView() {
     }
     for (const [pid, pg] of made) pg.el.hidden = pid !== p.id;
     for (const [lid, a] of links) {
-      if (lid === p.id) a.setAttribute("aria-current", "page");
+      if (lid === navId(p.id)) a.setAttribute("aria-current", "page");
       else a.removeAttribute("aria-current");
     }
     const kept = opened(fold, p.id);
@@ -192,7 +189,7 @@ export function settingsView() {
       if (want?.startsWith("plugin-") && !allPages().some((p) => p.id === want)) void refreshPlugins().then(go);
       else { go(); void refreshPlugins(); }
     },
-    focus: () => links.get(current)?.focus(),
+    focus: () => links.get(navId(current))?.focus(),
   };
 }
 
@@ -203,13 +200,14 @@ function pluginsPage(host: ManagerHost): PageView {
 
 function browsePage(host: ManagerHost): PageView {
   const sec = browsePageSection(host);
-  return { el: pageEl("Find new plugins", null, sec.el), show: sec.show, focus: sec.focus };
+  return { el: pageEl("Find new plugins", null, backToPlugins(host), sec.el), show: sec.show, focus: sec.focus };
 }
 
 function pageEl(title: string, intro: string | null, ...children: (Node | null)[]): HTMLElement {
+  const [mark, line] = intro ? tip(intro, title) : [undefined, null];
   return h("section", { class: "settings-section" },
-    h("h2", { tabindex: "-1" }, title),
-    intro ? h("p", { class: "hint" }, intro) : null,
+    named(h("h2", { tabindex: "-1" }, title), mark),
+    line,
     children);
 }
 
@@ -431,7 +429,7 @@ function privacyPage(host: ManagerHost): PageView {
     const aiOn = !!ai && ai.provider !== "off";
     const state = (on: boolean | undefined, label = "On") => (on ? badge(label, "ok") : badge("Off"));
     const row = (name: string, note: string, st: HTMLElement, page: string) =>
-      settingRow(name, note, h("div", { class: "row" }, st, changeLink(host, page, name)));
+      settingRow(name, note, h("div", { class: "row" }, st, changeLink(host, page, name)), undefined, true);
     // A plugin's own sentence about what it sends can run long. The row shows its first part on one line, and the whole
     // sentence opens under it, so nothing about what is sent or where is lost.
     const sendsRow = (name: string, full: string, st: HTMLElement, page: string) => {

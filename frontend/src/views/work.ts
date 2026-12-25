@@ -1,4 +1,4 @@
-// My work's left column, beside every My work view: Folders ("All notes" and the user's folders,
+// Documents' left column, beside every Documents view: Folders ("All notes" and the user's folders,
 // made, renamed, nested and deleted here), Tags with their counts, and Writing (sermons, lists,
 // reading plans and reports). Each section folds away (▾ and ▸, remembered on this device), and
 // the Bin stays pinned at the bottom. Notes and sermons dropped on a folder move into it.
@@ -59,8 +59,8 @@ export function workSide(go: (target: string) => void): WorkSide {
   };
   const bin = h("a", { href: "#bin", class: "work-link work-bin" }, icon("bin"), h("span", { class: "work-name" }, "Bin"), h("span", { class: "count" }));
   bin.addEventListener("click", (e) => { e.preventDefault(); go("bin"); });
-  const el = h("aside", { class: "work-side", "aria-label": "My work" },
-    h("div", { class: "work-scroll" }, h("p", { class: "work-title" }, "My work"), msg.el, sections.folders, sections.tags, sections.writing),
+  const el = h("aside", { class: "work-side", "aria-label": "Documents" },
+    h("div", { class: "work-scroll" }, h("p", { class: "work-title" }, "Documents"), msg.el, sections.folders, sections.tags, sections.writing),
     h("div", { class: "work-foot" }, bin));
 
   // The Folders heading takes a folder dropped on it back to the top.

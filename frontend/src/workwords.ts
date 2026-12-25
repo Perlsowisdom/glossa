@@ -1,4 +1,4 @@
-// Pure logic for My work: the folder tree, where an address points, the order of sermons and notes,
+// Pure logic for Documents: the folder tree, where an address points, the order of sermons and notes,
 // and the words the bin and the + New menu use. No DOM here, so it is unit-tested (workwords.test.ts).
 
 export interface FolderRow {

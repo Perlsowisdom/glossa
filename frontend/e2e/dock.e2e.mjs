@@ -16,7 +16,7 @@ export default [
       await page.reload();
       await page.waitForSelector(".rail-menu", { timeout: 15000 });
       const names = await page.evaluate(() => [...document.querySelectorAll(".rail-top > .rail-item")].filter((e) => !e.hidden).map((e) => e.textContent.trim()));
-      t.assert.deepEqual(names, ["Search", "Library", "Reader", "Study", "My work"], "the places list is unchanged");
+      t.assert.deepEqual(names, ["Search", "Library", "Reader", "Study", "Documents"], "the places list is unchanged");
       await page.locator(".rail-menu").click();
       await page.locator(".app-menu").waitFor();
       for (const name of ["Dock to side", "Keep on top", "Rail expanded", "Hide the rail automatically", "Print or save", "Passage report", "Settings", "Commands", "Help"]) {

@@ -326,7 +326,7 @@ the window, so it follows the theme and works with touch.
   `menu({ id, where, itemId })` handler. `"linkedLabel"` is the label for a note or sermon the plugin already has a
   link to: `"Send to Any"` with `"linkedLabel": "Update in Any"` shows "Update in Any" once the item is linked.
   Glossa asks `plugin.menu` for the item's labels when its menu opens. `"action": "sync"` (for `work` only, and the plugin needs `sync`) makes
-  the entry run the plugin's sync, the same as "Sync now", and show its summary, so My work can offer "Sync with Any now".
+  the entry run the plugin's sync, the same as "Sync now", and show its summary, so Documents can offer "Sync with Any now".
 - **Settings card** (`settings`): fields of type `text`, `secret`, `select`, `checkbox`, `folder` or `loopback` (with a `scope`
   of `device` or `library`; add `"hidden": true` for a value kept for the plugin and not drawn), buttons, and the
   status lines your `status()` returns (`[{ text, tone }]`). A button can say `"when": "ready"` or

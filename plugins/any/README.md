@@ -23,7 +23,7 @@ fails when the two differ.
   sermon); both changed, nothing is changed and it goes to the list that needs the person (keep Glossa's, keep Any's, or keep
   both). Deletes are never synced: a page removed in Any is listed with *Send again* and *Unlink*, and an item in Glossa's bin is
   skipped. A page whose change time has not moved since the last sync is not read at all. It runs from *Sync with Any now* (the
-  card and My work) and once when Glossa opens (a switch on the card turns that off), and skips quietly when Any is not open.
+  card and Documents) and once when Glossa opens (a switch on the card turns that off), and skips quietly when Any is not open.
 
 ## What it never does
 

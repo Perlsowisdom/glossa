@@ -1,5 +1,5 @@
 // T63a, the plugin manager in the real app. A fixture plugin (internal/plugin/testdata/fixture-connection) is installed, then
-// turned on from the Installed list; it gets its own page under "Plugins" in the Settings list, with its fields. One switch at
+// turned on from the Installed list; its own page, with its fields, is reached from that list; the Settings list has one "Plugins" entry. One switch at
 // the top turns every plugin off (nothing of theirs runs; their own switches stay) and back on as they were. Nothing here
 // reaches the network. Screenshots at 1536 x 816 and 800 px wide: Installed (t63a-installed-*) and a plugin's page
 // (t63a-plugin-page-*); Find new plugins and its details view are in store.e2e.mjs.
@@ -43,10 +43,9 @@ export default [
         const row = page.locator(`[data-plugin-row=${ID}]`);
         await row.waitFor({ timeout: 15000 });
         t.assert.ok((await row.innerText()).includes("Not reviewed"), "a plugin from a file says Not reviewed");
-        // It has a page already, in the Settings list under Plugins, and the page says it is off.
-        const navLink = page.locator(`nav.settings-nav a[href="#settings/plugin-${ID}"]`);
-        await navLink.waitFor();
-        t.assert.ok(await page.locator("nav.settings-nav [data-settings-group=plugins]").isVisible());
+        // The Settings list has one Plugins entry: no plugin adds its own.
+        const entry = page.locator("nav.settings-nav [data-settings-group=plugins] a");
+        t.assert.deepEqual(await entry.allTextContents(), ["Plugins"]);
 
         // Search keeps what matches.
         await page.getByRole("searchbox", { name: "Search installed plugins and themes" }).fill("zzzz");
@@ -89,16 +88,17 @@ export default [
         await page.evaluate(() => { location.hash = "#settings/appearance"; });
         await head("books").waitFor();
         t.assert.equal(await head("books").getAttribute("aria-expanded"), "true", "Books starts open");
-        await head("plugins").click(); // it was kept open when its pages were visited above
-        t.assert.equal(await head("plugins").getAttribute("aria-expanded"), "false");
         await head("books").click();
         t.assert.equal(await head("books").getAttribute("aria-expanded"), "false");
         await page.reload();
         await head("books").waitFor();
         t.assert.equal(await head("books").getAttribute("aria-expanded"), "false", "the fold was not kept after a reload");
+        // A plugin's page keeps Plugins marked in the list, and leads back to it.
         await page.evaluate((h) => { location.hash = h; }, `#settings/plugin-${ID}`);
-        await page.locator(`nav.settings-nav a[href="#settings/plugin-${ID}"]`).waitFor({ state: "visible" });
-        t.assert.equal(await head("plugins").getAttribute("aria-expanded"), "true", "a link to a plugin page did not open Plugins");
+        await page.locator(`nav.settings-nav a[href="#settings/plugins"][aria-current=page]`).waitFor();
+        await own.getByRole("button", { name: "← All plugins" }).click();
+        await row.waitFor();
+        await page.evaluate(() => { location.hash = "#settings/appearance"; });
         await head("books").click();
       } finally {
         await app.run("plugin.all_off", { off: false }).catch(() => {});

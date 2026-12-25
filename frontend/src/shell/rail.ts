@@ -1,10 +1,10 @@
-// The left rail: the places (Search, Library, Reader, Study, My work), the Reader's tools under them
+// The left rail: the places (Search, Library, Reader, Study, Documents), the Reader's tools under them
 // (Find, Bibles, Reading settings, Grid presets, More: views/reader.ts sets them), and Rail settings and Help at the bottom. Condensed shows icons with a tooltip on hover and
 // on keyboard focus; Expanded adds labels. With "Hide automatically" the rail slides away and comes
 // back over the page when the pointer reaches the left edge, from the "show rail" button, or from
 // Alt+0 or F6. Focus (a note or sermon in Read mode) hides the rail the same way, whatever the setting, and Esc puts it away. At phone width the same element becomes a dock at the bottom (style.css).
 
-import { chip, segmented, settingRow, toggleSwitch } from "../controls";
+import { chip, named, segmented, settingRow, tip, toggleSwitch } from "../controls";
 import { button, h } from "../dom";
 import { icon } from "../icons";
 import { closePopover, popoverOpen, togglePopover } from "../popover";
@@ -362,6 +362,7 @@ export function rail(shell: HTMLElement, hooks: RailHooks) {
 export function railControls(): HTMLElement {
   const r = prefs.rail;
   const set = (patch: Partial<typeof r>) => setPrefs({ rail: { ...prefs.rail, ...patch } });
+  const [showMark, showLine] = tip("The Reader and Study are always there.", "Show on the rail");
   return h("div", { class: "rail-controls" },
     settingRow("Width", "Icons only, or icons with their names.", segmented({
       label: "Rail width", value: r.width, small: true,
@@ -369,8 +370,7 @@ export function railControls(): HTMLElement {
       onChange: (width) => set({ width }),
     })),
     h("div", { class: "setting stacked" },
-      h("div", { class: "setting-text" }, h("span", { class: "setting-label", id: "rail-show" }, "Show on the rail"),
-        h("small", { class: "hint" }, "The Reader and Study are always there.")),
+      h("div", { class: "setting-text" }, named(h("span", { class: "setting-label", id: "rail-show" }, "Show on the rail"), showMark), showLine),
       h("div", { class: "chips-row", role: "group", "aria-labelledby": "rail-show" },
         HIDEABLE.map((p) => chip({ label: placeLabel(p), checked: !r.hidden.includes(p), onChange: (on) => setPrefs({ rail: toggleHidden(prefs.rail, p, !on) }) })))),
     toggleSwitch({ label: "Hide automatically", checked: r.autoHide, onChange: (autoHide) => set({ autoHide }),
@@ -381,7 +381,7 @@ export function railControls(): HTMLElement {
 
 function helpContent(hooks: RailHooks): HTMLElement {
   const keys: [string, string][] = [
-    ["Alt+1 to Alt+5", "Search, Library, Reader, Study, My work"],
+    ["Alt+1 to Alt+5", "Search, Library, Reader, Study, Documents"],
     ["Alt+0 or F6", "Go to the rail (it slides in over a note or sermon in Focus)"],
     ["Ctrl+L", "Type a passage"],
     ["Alt+← and Alt+→", "Previous and next chapter"],

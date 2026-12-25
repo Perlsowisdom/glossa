@@ -13,7 +13,7 @@ Select words in a book or a Bible. A small toolbar appears above the selection, 
 
 Pick a colour to mark the words. Marking words that are already highlighted replaces the old highlight there.
 
-The highlights of the book or Bible you are reading are listed in the right sidebar's **Highlights** tool. My work
+The highlights of the book or Bible you are reading are listed in the right sidebar's **Highlights** tool. Documents
 → **Highlights** lists all of them, with a search. Choose one to go to it.
 
 ## Export highlights

@@ -180,7 +180,7 @@ kbd { font-family: inherit; font-size: .8rem; border: 1px solid var(--line); bor
 .find-results { max-width: 380px; }
 .find-results .results { padding-left: 18px; }
 
-/* Places with tabs: Library and My work */
+/* Places with tabs: Library and Documents */
 .place-tabs { padding: 10px 24px 0; border-bottom: 1px solid var(--line); }
 .place-tabs ul { list-style: none; display: flex; gap: 4px; margin: 0; padding: 0; flex-wrap: wrap; }
 .place-tabs a { display: block; padding: 6px 12px; color: var(--muted); text-decoration: none; border-bottom: 2px solid transparent; }
@@ -392,6 +392,13 @@ input.switch:hover:not(:disabled) { filter: brightness(1.06); }
 .setting:last-child { border-bottom: 0; }
 .setting-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .setting-label { font-weight: 500; }
+.setting-name { display: flex; align-items: center; gap: 4px; min-width: 0; }
+.setting-name > h2, .setting-name > h3 { margin-right: 2px; }
+button.tip { flex: none; display: inline-flex; padding: 2px; border: 0; background: none; border-radius: 999px; color: var(--faint); cursor: help; }
+button.tip:hover, button.tip[aria-expanded=true] { color: var(--fg); background: none; }
+button.tip .icon { width: 15px; height: 15px; }
+.tip-text[hidden] { display: none; }
+button.plugin-back { display: block; margin-bottom: 8px; }
 label.setting-label { cursor: pointer; }
 .setting-text .hint { margin: 0; max-width: 34rem; }
 .setting-control { flex: none; display: flex; align-items: center; }
@@ -993,6 +1000,7 @@ details.more summary { cursor: pointer; color: var(--accent); }
 /* A row’s control drops below its text when the two do not fit side by side. */
 .settings-section .setting { flex-wrap: wrap; gap: 8px 24px; }
 .settings-section .setting-text { flex: 1 1 16rem; }
+.settings-section .setting.stacked .setting-text { flex: none; }
 .settings-section .setting-control { max-width: 100%; flex-wrap: wrap; }
 .settings-section .setting-control select { max-width: 100%; min-width: 0; }
 .settings-nav { position: sticky; top: 0; }
@@ -1078,7 +1086,7 @@ details.more summary { cursor: pointer; color: var(--accent); }
 .browse-list li:hover { background: var(--panel); }
 .drags-tab { cursor: grab; }
 
-/* My work (views/work.ts, notes.ts, sermons.ts, bin.ts): a column of folders, tags and writing with
+/* Documents (views/work.ts, notes.ts, sermons.ts, bin.ts): a column of folders, tags and writing with
    the bin pinned at its foot, beside cards of notes and sermons, the sermon table and the bin. */
 main.with-work { display: flex; align-items: flex-start; }
 main.with-work > .view { flex: 1; min-width: 0; }
@@ -1768,7 +1776,7 @@ button.danger-link { color: var(--bad); margin-top: 8px; display: block; }
 .card-link { border: 0; background: none; padding: 2px 4px; margin-right: -4px; border-radius: 6px; color: var(--accent); font-size: .8rem; white-space: nowrap; }
 .card-link:hover:not(:disabled) { background: var(--ghost-hover); border: 0; }
 
-/* Lists of highlights: the Highlights tool and My work → Highlights (highlightspanel.ts). */
+/* Lists of highlights: the Highlights tool and Documents → Highlights (highlightspanel.ts). */
 .hl-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 2px 0 10px; }
 .hl-panel.page .hl-tools { margin-bottom: 16px; }
 .hl-filters { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -2123,12 +2131,12 @@ dialog.sync-conflicts .plugin-conflicts { border: 0; padding: 0; }
 .plugin-toolbar { gap: 8px; margin: 12px 0 4px; align-items: center; }
 .plugin-search { flex: 1 1 14rem; min-width: 0; max-width: 28rem; }
 .plugin-master { margin-bottom: 12px; }
-.plugin-master .setting { border-bottom: 0; padding: 0; }
+.plugin-master .setting { border-bottom: 0; padding: 8px 0; }
+.plugin-row .connection-head h4 { margin: 0; }
 .plugin-row { padding-top: 12px; padding-bottom: 12px; }
 .plugin-row .connection-head { padding-top: 0; }
 .plugin-row.paused { opacity: .7; }
 .plugin-row-main { min-width: 0; flex: 1 1 auto; }
-.plugin-row-main .plugin-desc { margin: 4px 0 6px; }
 .plugin-row-links { gap: 12px; align-items: center; font-size: .9rem; }
 .plugin-row-switch { flex: none; margin-left: auto; align-self: center; }
 button.link.danger-link { color: var(--bad); }
