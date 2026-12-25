@@ -61,6 +61,7 @@ stood in for, and Word itself is not opened (the .docx is read directly, and by 
 | Store | `store` (T54a, T63a; fake store on 127.0.0.1): Find new plugins (opened from Settings → Plugins) fetches nothing until it is opened; it lists the fake store's plugin, searches, and opens a details view; Install shows the install screen without "Not reviewed", and approving installs it turned off |
 | Plugin manager | `manager` (T63a): a plugin is turned on from the Installed list and opens its own page under Plugins in the Settings list; the one switch turns every plugin off (nothing runs, each switch kept) and back on |
 | Sync | `sync` (T52a, T52b): two apps on one test folder sync a note both ways through the folder-sync plugin; Settings → Sync names the plugin that keeps the files |
+| Storage | `storage`: two fresh apps on one test folder; a downloaded book can be freed and kept again, and an only copy or an added file cannot be removed |
 | Updates | `updates` (3): the Settings section; a newer version shows the notice with Install and Later; the Help popover says which version runs and checks only when pressed |
 | Other apps | `localapi` (T66a): the Settings switch starts the local API; a fake app on 127.0.0.1 asks, the window asks and Allow gives a token that opens a search; Settings lists the app, Remove ends its token, off removes the port file |
 | Report a problem | `problems`: Help, Report a problem shows version, log lines and no paths, and follows the edits |
