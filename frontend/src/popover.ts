@@ -73,7 +73,8 @@ export function openPopover(anchor0: HTMLElement, content: Node, o: PopoverOptio
     } else {
       left = Math.min(r.left, vw - w - 8);
       top = r.bottom + 4;
-      if (top + ht > vh - 8 && r.top - ht - 4 > 8) top = r.top - ht - 4;
+      // Above the anchor when there is no room under it; with no room either way, as low as it fits.
+      if (top + ht > vh - 8) top = r.top - ht - 4 > 8 ? r.top - ht - 4 : vh - ht - 8;
     }
     el.style.left = `${Math.max(8, left)}px`;
     el.style.top = `${Math.max(8, top)}px`;

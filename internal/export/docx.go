@@ -233,6 +233,13 @@ func docxBody(d Doc, links *relList) string {
 	if d.Title != "" {
 		b.WriteString(para("Title", isRTL(d.Title), run(d.Title, runStyle{})))
 	}
+	// "#" in a text is level 2, below the title of its piece. Where no piece shows one, it is Word's largest heading.
+	up := 1
+	for _, p := range d.Pieces {
+		if d.showTitle(p) {
+			up = 0
+		}
+	}
 	for _, p := range d.Pieces {
 		if d.showTitle(p) {
 			b.WriteString(para("Heading1", isRTL(p.Title), run(p.Title, runStyle{})))
@@ -240,7 +247,7 @@ func docxBody(d Doc, links *relList) string {
 		if p.Subtitle != "" {
 			b.WriteString(para("Subtitle", isRTL(p.Subtitle), run(p.Subtitle, runStyle{})))
 		}
-		docxBlocks(&b, p.Blocks, d.Opt, links)
+		docxBlocks(&b, p.Blocks, d.Opt, links, up)
 		if !d.creditsAtEnd() {
 			for _, c := range p.Credits {
 				b.WriteString(para("Credit", isRTL(c), run(c, runStyle{})))
@@ -264,14 +271,19 @@ func docxBody(d Doc, links *relList) string {
 func twips(mm float64) int { return int(mm/25.4*1440 + 0.5) }
 
 // itemStyle is a list item's paragraph style: a list paragraph, or its heading style (Word's navigation lists it).
-func itemStyle(b Block) string {
+func itemStyle(b Block, up int) string {
 	if b.Head > 0 {
-		return fmt.Sprintf("Heading%d", min(max(b.Head, 2), 3))
+		return headingStyle(b.Head, up)
 	}
 	return "ListItem"
 }
 
-func docxBlocks(b *strings.Builder, bs []Block, opt Options, links *relList) {
+// headingStyle is the style of a heading of level 2 or 3, raised by up levels.
+func headingStyle(level, up int) string {
+	return fmt.Sprintf("Heading%d", min(max(level, 2), 3)-up)
+}
+
+func docxBlocks(b *strings.Builder, bs []Block, opt Options, links *relList, up int) {
 	n := 0
 	for i := 0; i < len(bs); i++ {
 		bl := bs[i]
@@ -281,7 +293,7 @@ func docxBlocks(b *strings.Builder, bs []Block, opt Options, links *relList) {
 		}
 		switch bl.Kind {
 		case Heading:
-			b.WriteString(para(fmt.Sprintf("Heading%d", min(max(bl.Level, 2), 3)), rtl, runs(bl.Spans, links)))
+			b.WriteString(para(headingStyle(bl.Level, up), rtl, runs(bl.Spans, links)))
 		case Quote:
 			b.WriteString(para("Quote", rtl, runs(bl.Spans, links)))
 		case Bullet:
@@ -289,10 +301,10 @@ func docxBlocks(b *strings.Builder, bs []Block, opt Options, links *relList) {
 			if bl.Check != "" {
 				mark = checkMark(bl.Check, "☐ ", "☑ ")
 			}
-			b.WriteString(para(itemStyle(bl), rtl, run(mark, runStyle{})+runs(bl.Spans, links)))
+			b.WriteString(para(itemStyle(bl, up), rtl, run(mark, runStyle{})+runs(bl.Spans, links)))
 		case Numbered:
 			n++
-			b.WriteString(para(itemStyle(bl), rtl, run(fmt.Sprintf("%d. ", n), runStyle{})+runs(bl.Spans, links)))
+			b.WriteString(para(itemStyle(bl, up), rtl, run(fmt.Sprintf("%d. ", n), runStyle{})+runs(bl.Spans, links)))
 		case Notice:
 			b.WriteString(para("Notice", false, runs(bl.Spans, links)))
 		case Verse:

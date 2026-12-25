@@ -345,10 +345,10 @@ func TestListItemsWithHeadingFormat(t *testing.T) {
 	if h := HTML(d); !strings.Contains(h, `<li dir="auto" class="xd-lh"><h4>First</h4></li>`) || !strings.Contains(h, `<li dir="auto">second</li>`) {
 		t.Errorf("html %s", h)
 	}
-	if got := itemStyle(bs[0]); got != "Heading3" {
+	if got := itemStyle(bs[0], 0); got != "Heading3" {
 		t.Errorf("Word style %q", got)
 	}
-	if got := itemStyle(bs[1]); got != "ListItem" {
+	if got := itemStyle(bs[1], 0); got != "ListItem" {
 		t.Errorf("Word style %q", got)
 	}
 }
@@ -367,5 +367,15 @@ func TestFileName(t *testing.T) {
 		if got := fileName(title, "fallback"); got != want {
 			t.Errorf("fileName(%q) = %q, want %q", title, got, want)
 		}
+	}
+}
+
+// "#" in a lone text is Word's Heading 1; under a shown title it stays below it.
+func TestWordHeadingLevels(t *testing.T) {
+	head := []Block{{Kind: Heading, Level: 2, Spans: plain("Point")}}
+	one := docxBody(Doc{Title: "Paper", Pieces: []Piece{{Blocks: head}}}, &relList{})
+	two := docxBody(Doc{Title: "Both", Pieces: []Piece{{Title: "A", Blocks: head}, {Title: "B"}}}, &relList{})
+	if !strings.Contains(one, "Heading1") || strings.Contains(one, "Heading2") || !strings.Contains(two, "Heading2") {
+		t.Fatalf("one: %s\ntwo: %s", one, two)
 	}
 }

@@ -1,6 +1,7 @@
 // Reports (views/report.ts): the result's types, the app addresses a report and its saved note link
 // to, and the small decisions the view makes. No DOM here, so it is tested on its own.
 
+import { plainMorph } from "./morphwords";
 export type ReportKind = "passage" | "word" | "topic";
 
 export interface ReportSource { module?: string; name: string; attribution?: string; licence?: string; spdx?: string }
@@ -126,7 +127,7 @@ export function barWidths(chart: Bar[]): number[] {
 
 // wordFacts is the line under a word: lemma, transliteration, gloss, number and morphology.
 export function wordFacts(e: ReportEntry): string {
-  return [e.lemma && e.lemma !== e.heading ? e.lemma : "", e.transliteration, e.gloss, e.strong, e.morphology]
+  return [e.lemma && e.lemma !== e.heading ? e.lemma : "", e.transliteration, e.gloss, e.strong, plainMorph(e.morphology)]
     .filter(Boolean).join(" · ");
 }
 

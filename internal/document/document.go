@@ -30,6 +30,7 @@ var Kinds = []string{"sermon", "lesson", "study"}
 
 // Register adds the document commands to r. Quoting calls bible.modules and bible.read through r.
 func Register(r *command.Registry) {
+	r.Add(templateCommands()...)
 	s := &service{reg: r}
 	r.Add(
 		command.Define("document.create", "Start a new sermon, lesson or Bible study.", true, s.create),
