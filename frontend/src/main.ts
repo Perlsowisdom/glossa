@@ -14,6 +14,7 @@ import { applyInstalledThemes } from "./themes";
 import { button, h } from "./dom";
 import { closePopover } from "./popover";
 import { flash } from "./listpicker";
+import { onPhone } from "./phone";
 import { closeMarking } from "./marking";
 import { keepNativeMenuForWriting } from "./spellcheck";
 import { helpContent, rail } from "./shell/rail";
@@ -77,6 +78,7 @@ const last: Partial<Record<PlaceId, string>> = loadPref(LAST_KEY, {});
 let current = "reader";
 let theRail: ReturnType<typeof rail>;
 let thePhoneBar: ReturnType<typeof phoneBar>;
+let theSide: ReturnType<typeof sidebar> | undefined;
 let workCol: WorkSide | null = null;
 
 function view(id: string): View {
@@ -119,7 +121,8 @@ function show(target: string, focus = false) {
   if (!makers[viewKey(id)]) [id, sub] = ["reader", ""];
   // Reader and Study are two places over one reading area. A route that only says "reader" goes to the one used last; "study"
   // and the Reader and Study icons name theirs, and showing one keeps it as the mode for the next time (and the next start).
-  id = readingRoute(id, prefs.reading.mode);
+  // A phone has room for one page at a time, so there the reading area is always the Reader.
+  id = onPhone() && viewKey(id) === "reader" ? "reader" : readingRoute(id, prefs.reading.mode);
   const mode = modeOfRoute(id);
   if (mode) setReadingMode(mode);
   // An address inside a view (#sermons/<id>, #settings/model) is kept for the view to open.
@@ -142,6 +145,8 @@ function show(target: string, focus = false) {
   for (const [vid, x] of views) x.el.hidden = vid !== key;
   // Focus (reader.ts) hides the rail and sidebar only while the Reader is shown.
   if (id !== "reader") document.querySelector(".shell")?.removeAttribute("data-focus");
+  // At phone width the study tools are a sheet over the page they were opened from, so another view puts them away.
+  if (onPhone() && again === false && theSide?.isOpen()) theSide.toggle();
   const nav = placeNav(place.id);
   for (const [p, n] of placeNavs) n.el.hidden = p !== place.id;
   // Documents keeps its column of folders, tags and writing beside every one of its views.
@@ -158,7 +163,11 @@ function show(target: string, focus = false) {
     if (inWork) workCol.setCurrent(id);
   }
   if (nav) for (const [lid, a] of nav.links) {
-    if (lid === id) a.setAttribute("aria-current", "page");
+    if (lid === id) {
+      a.setAttribute("aria-current", "page");
+      const row = a.closest("ul");
+      if (row && onPhone()) row.scrollLeft = a.offsetLeft - 16;
+    }
     else a.removeAttribute("aria-current");
   }
   theRail.setContext(place.id, prefs.reading.mode);
@@ -226,7 +235,7 @@ function bootMain(app: HTMLElement) {
       help: () => theRail.openHelp(),
     }),
   });
-  const side = sidebar();
+  const side = theSide = sidebar();
   const settings = (page?: string) => show(page ? `settings/${page}` : "settings", true);
   thePhoneBar = phoneBar({ go: (p) => goPlace(p, p === "search"), // elsewhere the focus would open the keyboard
     settings, studyTools: () => side.open(),
@@ -363,7 +372,7 @@ function bootMain(app: HTMLElement) {
       e.preventDefault();
       side.toggle();
       if (side.isOpen()) side.el.querySelector<HTMLElement>("[role=tab][aria-selected=true]")?.focus();
-    } else if (e.key === "Escape" && side.isOpen() && side.el.contains(document.activeElement) && matchMedia("(max-width: 700px)").matches) {
+    } else if (e.key === "Escape" && side.isOpen() && side.el.contains(document.activeElement) && onPhone()) {
       // At phone width the sidebar is a sheet over the page, so Escape closes it.
       side.toggle();
       main.focus();

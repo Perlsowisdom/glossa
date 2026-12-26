@@ -3,6 +3,7 @@
 // Plugins (Plugins, Find new plugins, each plugin's own page) and Advanced (Other apps, Updates, Commands, About). Pages are
 // addressed as #settings/<page>, so Help and the sidebar can link straight to one.
 
+import { onPhone } from "../phone";
 import { ask } from "../ask";
 import { Message, RunError, onEvent, run } from "../api";
 import { AssistantConfig, CLIInfo, CLIStatus, LOCAL_CHOICES, ONLINE_CHOICES, SUBSCRIPTIONS, providerLine, subscriptionView } from "../assistantwords";
@@ -146,7 +147,14 @@ export function settingsView() {
     } catch { /* the pages are drawn again at the next visit */ }
   }
 
-  const el = h("div", { class: "view settings" }, h("h1", {}, "Settings"), select, h("div", { class: "settings-body" }, nav, body));
+  // On a phone Settings is the list of pages, then one page with the way back to the list (phone.css shows one of the two).
+  const toList = h("button", { type: "button", class: "phone-only settings-back", onclick: () => list() }, icon("prev"), h("span", {}, "Settings"));
+  const el = h("div", { class: "view settings" }, toList, h("h1", {}, "Settings"), select, h("div", { class: "settings-body" }, nav, body));
+  function list() {
+    el.dataset.at = "list";
+    history.replaceState(null, "", "#settings");
+    el.closest("main")?.scrollTo(0, 0);
+  }
   // The Microsoft Store build has no updater, so the page is not offered there.
   void run("update.settings.get").catch(() => {
     hideUpdates = true;
@@ -157,6 +165,8 @@ export function settingsView() {
   function open(id: string, focus = false) {
     const p = allPages().find((x) => x.id === id) ?? staticPages[0];
     current = p.id;
+    if (el.dataset.at === "list") el.closest("main")?.scrollTo(0, 0);
+    el.dataset.at = "page";
     let page = made.get(p.id);
     if (!page) {
       page = p.make(host);
@@ -184,6 +194,7 @@ export function settingsView() {
     el,
     show: () => {
       const asked = /^#settings\/([\w-]+)/.exec(location.hash)?.[1];
+      if (onPhone() && !asked) { list(); void refreshPlugins(); return; }
       // The Connections page is gone: its links go to Plugins.
       const want = asked === "connections" ? "plugins" : asked;
       const go = () => open(want && allPages().some((p) => p.id === want) ? want : current);

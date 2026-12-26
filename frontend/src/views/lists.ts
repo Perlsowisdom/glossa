@@ -31,7 +31,7 @@ export function listsView() {
     renderIndex();
     if (open && !lists.some((l) => l.id === open)) open = null;
     if (open) await showList(open);
-    else clear(detail, h("p", { class: "empty" }, lists.length ? "Choose a list to see what is in it." : "You have no lists yet. Make one on the left."));
+    else clear(detail, h("p", { class: "empty" }, lists.length ? "Choose a list to see what is in it." : "You have no lists yet. Make one with New list."));
   }
 
   function renderIndex() {

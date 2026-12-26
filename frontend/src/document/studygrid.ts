@@ -30,9 +30,9 @@ import { DocHost, DocView, followsPassage, tabLabel } from "./view";
 import { paneMenu as paneMenuGroups } from "../docwords";
 import { speechControls, watchSelected } from "../readaloud";
 import { flash } from "../listpicker";
+import { onPhone } from "../phone";
 
 const GRID_KEY = "glossa.grid";
-const PHONE = "(max-width: 700px)"; // as in style.css, where shell/phonebar.ts lists the tabs
 const STEP = 0.05;
 
 // zoneAt picks where a drop lands from the pointer's place in the pane: near an edge splits it,
@@ -91,7 +91,7 @@ export function studyGrid(o: StudyGridOptions) {
   // mounts) is drawn straight after.
   function setGrid(n: Grid | null) {
     if (!n || n === g) return;
-    if (matchMedia(PHONE).matches) n = keepPlaces(g, n);
+    if (onPhone()) n = keepPlaces(g, n);
     // Every way a tab goes away (its ×, Delete, a middle click, closing the pane) passes here, so Ctrl+Shift+T knows them all.
     closed = remember(closed, closedBetween(g, n));
     g = n;
@@ -641,6 +641,8 @@ export function studyGrid(o: StudyGridOptions) {
       move: later(() => moveDialog(paneId, anchor)),
       close: () => setGrid(closePane(g, paneId)),
     };
+    // A phone shows one pane, so nothing about arranging panes is offered there.
+    if (onPhone()) for (const gr of groups) gr.items = gr.items.filter((it) => !["split-right", "split-down", "move", "close"].includes(it.id));
     return h("div", { class: "menu-list grouped-menu" }, groups.map((gr) => [
       h("div", { class: "menu-head", role: "presentation" }, gr.head),
       gr.items.map((it) => h("button", { type: "button", class: `menu-item${it.danger ? " danger" : ""}`, disabled: !!it.disabled, onclick: run[it.id],
