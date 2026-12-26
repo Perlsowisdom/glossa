@@ -8,9 +8,9 @@ import (
 )
 
 func TestLabelExcerpts(t *testing.T) {
-	got := labelExcerpts("\x1e{\"a\":\"Bede\",\"y\":735,\"src\":\"On Luke\",\"mt\":true,\"v2\":4} Text <i>one</i>\x1e{\"p\":[1,2,0]}\x1e{\"a\":\"Jerome\",\"q\":1} late\x1e{\"a\":\"Origen\",\"q\":0} two",
+	got := labelExcerpts("\x1e{\"a\":\"Bede\",\"y\":735,\"src\":\"On Luke\",\"v2\":4} Text <i>one</i>\x1e{\"a\":\"Aquinas\",\"mt\":true} machine\x1e{\"p\":[1,2,0]}\x1e{\"a\":\"Jerome\",\"q\":1} late\x1e{\"a\":\"Origen\",\"q\":0} two",
 		[]bool{true, false})
-	want := "<p><b>Bede, AD 735, On Luke (to verse 4) [AI translation]</b></p><p> Text <i>one</i></p><p><b>Origen</b></p><p> two</p>"
+	want := "<p><b>Bede, AD 735, On Luke (to verse 4)</b></p><p> Text <i>one</i></p><p><b>Origen</b></p><p> two</p>"
 	if got != want {
 		t.Errorf("%q", got)
 	}
