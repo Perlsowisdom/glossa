@@ -8,6 +8,7 @@ import { installedBibles } from "../bibles";
 import { chip } from "../controls";
 import { Message, Module, Ref, run } from "../api";
 import { button, clear, h } from "../dom";
+import { icon } from "../icons";
 import { Column, alignColumns, verseParts } from "../helpers";
 import { WordInfo } from "../markup";
 import { openInStudy } from "../document/open";
@@ -164,7 +165,9 @@ function makeSidebar() {
     if (!menu.hidden && !menu.contains(e.target as Node) && !moreBtn.contains(e.target as Node)) closeMenu(false);
   });
 
-  const head = h("div", { class: "rightbar-head" }, tablist, moreBtn, menu);
+  const head = h("div", { class: "rightbar-head" }, tablist, moreBtn, menu,
+    // At phone width the tools are a sheet over the page, with no rail button beside it to close it.
+    h("button", { type: "button", class: "icon-btn phone-only phone-close", "aria-label": "Close the study tools", onclick: () => setOpen(false) }, icon("close")));
   const el = h("aside", { class: "rightbar", "aria-label": "Study tools", id: "rightbar" }, head, panels);
 
   // layoutTabs shows as many tabs as fit and puts the rest in the overflow menu.

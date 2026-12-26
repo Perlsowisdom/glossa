@@ -116,11 +116,6 @@ main { grid-column: 2; grid-row: 1; overflow: auto; min-width: 0; min-height: 0;
 .rail-cap { display: none; font-size: .68rem; text-transform: uppercase; letter-spacing: .06em; color: var(--faint); padding: 2px 12px 0; }
 .shell[data-rail="expanded"] .rail-cap { display: block; }
 .rail-tool { min-height: 34px; }
-/* The overflow button for phone width (shell/rail.ts): there only, in the dock. */
-.rail-more { display: none; }
-.rail-more-item { text-align: left; }
-.rail-more-item .rail-aa { width: 16px; font-size: .95rem; }
-.rail-more-item .rail-more-label { flex: 1; }
 .rail-tool .icon { width: 19px; height: 19px; }
 .rail-aa { width: 20px; text-align: center; font-family: var(--reading); font-weight: 700; font-size: 1.02rem; flex: none; }
 .rail-label { white-space: nowrap; }
@@ -749,43 +744,45 @@ mark.hl { color: inherit; border-radius: 2px; }
   .grid-gutter { display: none; }
   .pane.detail { position: static; max-height: none; }
 }
-/* Phone width: the rail becomes a dock at the bottom and the right sidebar a sheet over the page. */
+/* Phone width: the rails give way to a bar at the bottom (shell/phonebar.ts), and the right sidebar is a sheet over the page. */
+body { --phone-bar: 68px; }
+.phone-bar, button.phone-only { display: none; }
 @media (max-width: 700px) {
-  .shell, .shell.autohide { grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: minmax(0, 1fr) auto; }
-  .shell.autohide::before { display: none; }
-  main { grid-row: 1; grid-column: 1 / -1; }
-  /* The right rail is the dock's last cell, so the study tools toggle stays in the dock. */
-  .right-rail { grid-row: 2; grid-column: 2; width: auto; flex-direction: row; align-items: center; padding: 4px 8px; border-left: 0; border-top: 1px solid var(--line); }
-  .rrail-toggle { display: flex; align-items: center; justify-content: center; width: auto; min-width: 56px; height: auto; min-height: 48px; padding: 2px 8px; flex-direction: column; gap: 0; font-size: .72rem; }
-  .rrail-label { position: static; width: auto; height: auto; overflow: visible; clip: auto; }
-  .rail, .shell.autohide .rail { grid-row: 2; grid-column: 1; position: static; transform: none; width: auto; flex-direction: row; justify-content: center;
-    padding: 4px 8px; border-right: 0; border-top: 1px solid var(--line); box-shadow: none; }
-  .rail-top { flex-direction: row; flex: 1; justify-content: space-around; }
-  .rail-top .rail-item[hidden]:not(.rail-grid):not(.rail-more) { display: flex !important; }
-  .rail .rail-more { display: flex; }
-  .rail .rail-more[hidden] { display: none; }
-  .rail-bottom { flex-direction: row; }
-  .rail-bottom .rail-item:last-child, .rail-grid, .rail-tools { display: none !important; }
-  .rail .rail-item, .shell[data-rail] .rail-item { flex-direction: column; justify-content: center; gap: 0; min-height: 48px; padding: 2px 8px; width: auto; font-size: .72rem; }
-  .shell[data-rail] .rail-label { position: static; transform: none; opacity: 1; background: none; color: inherit; padding: 0; font-size: .72rem; }
-  .rail-item[aria-current="page"]::before { display: none; }
-  .rail-edge, .rail-reveal, .shell.autohide .rail-edge, .shell.autohide .rail-reveal { display: none; }
-  .rightbar { position: fixed; left: 0; right: 0; bottom: 64px; width: auto; height: min(70vh, calc(100vh - 120px)); z-index: 30; border-left: 0; border-top: 1px solid var(--line);
+  .shell, .shell.autohide, .shell[data-focus], .shell.autohide[data-focus] { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; }
+  .shell > .rail, .shell > .right-rail, .shell > .rail-edge, .shell > .rail-reveal, .shell.autohide::before { display: none; }
+  main { grid-row: 1; grid-column: 1; }
+  .phone-bar { grid-row: 2; grid-column: 1; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); height: var(--phone-bar); padding: 0 4px;
+    background: var(--rail-bg); border-top: 1px solid var(--line); z-index: 20; }
+  .phone-tab { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-width: 0; padding: 0;
+    border: 0; border-radius: 0; background: none; color: var(--muted); font-size: .8rem; line-height: 1.2; }
+  .phone-tab:hover { background: none; border: 0; }
+  .phone-tab .icon { width: 26px; height: 26px; }
+  .phone-tab[aria-current="page"], .phone-tab[aria-expanded="true"] { color: var(--accent); font-weight: 600; }
+  .sheet-scrim { position: fixed; inset: 0; z-index: 59; background: rgb(0 0 0 / .45); }
+  .popover.sheet { left: 0 !important; right: 0; top: auto !important; bottom: 0; width: auto; max-width: none; max-height: 85vh; border-width: 1px 0 0;
+    border-radius: 18px 18px 0 0; padding-bottom: 8px; }
+  .popover.sheet .reading-controls { width: auto; }
+  .phone-more .menu-list { padding: 10px 8px; }
+  .phone-more .menu-cap { padding: 10px 14px 4px; }
+  .menu-list button.phone-row { display: flex; align-items: center; gap: 18px; min-height: 50px; padding: 0 14px; border-radius: 10px; font-size: 1.05rem; }
+  .menu-list button.phone-row > .icon, .phone-row > .rail-aa { width: 24px; height: 24px; color: var(--muted); }
+  .sheet .menu-list button { min-height: 48px; }
+  button.phone-only { display: inline-grid; place-items: center; }
+  .phone-close { margin-left: auto; width: 42px; height: 42px; }
+  .settings-section .wide-only { display: none; }
+  .topbar { position: relative; padding-right: 48px; }
+  .phone-study { position: absolute; right: 0; top: -4px; width: 42px; height: 42px; }
+  .rightbar { position: fixed; left: 0; right: 0; bottom: var(--phone-bar); width: auto; height: min(70vh, calc(100vh - 120px)); z-index: 30; border-left: 0; border-top: 1px solid var(--line);
     border-radius: 14px 14px 0 0; box-shadow: 0 -8px 28px rgb(0 0 0 / .25); }
+  body .flash, body .sync-toast { bottom: calc(var(--phone-bar) + 12px); }
+  /* The books come first and the collections under them, each at the full width. */
+  .library-view.library-view .lib-body { grid-template-columns: minmax(0, 1fr); }
+  .library-view .collections { order: 1; }
+  /* No keyboard on a phone. */
+  :root[data-phone] .help .pop-title, :root[data-phone] .help .keys { display: none; }
   .view { padding: 12px 14px 32px; }
   .place-tabs { padding: 8px 14px 0; }
   .find input { width: 10rem; }
-}
-/* A phone, or a docked window of about 360 to 420 px: the dock's entries share the width, and a name that still does not fit is cut short. */
-@media (max-width: 480px) {
-  .rail, .shell.autohide .rail { min-width: 0; padding: 4px 2px; gap: 0; }
-  .rail-top, .rail-bottom { min-width: 0; }
-  .rail-top { justify-content: stretch; }
-  /* Each entry is as wide as its name needs, and they share what is left, so no name is cut at 360 px or wider. */
-  .rail .rail-item, .shell[data-rail] .rail-item { flex: 1 1 auto; min-width: 0; padding: 2px 1px; }
-  .rail .rail-item .rail-label { max-width: 100%; overflow: hidden; text-overflow: ellipsis; font-size: .66rem; }
-  .right-rail { padding: 4px 2px; }
-  .rrail-toggle { min-width: 0; padding: 2px 3px; }
 }
 @media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
 
@@ -816,7 +813,7 @@ details.more > summary { cursor: pointer; color: var(--accent); }
 .audio-bar .hint, .audio-bar .msg { flex-basis: 100%; margin: 0; }
 .audio-bar .msg:empty { display: none; }
 .audio-bar > button { align-self: flex-start; }
-@media (max-width: 600px) { .audio-bar { bottom: 64px; width: calc(100vw - 24px); } }
+@media (max-width: 600px) { .audio-bar { bottom: calc(var(--phone-bar) + 8px); width: calc(100vw - 24px); } }
 
 /* Timeline */
 .timeline-list { list-style: none; padding: 0; margin: 0; }
@@ -2351,7 +2348,6 @@ button.link.danger-link { color: var(--bad); }
 .shell[data-rail="condensed"] .rail-menu:hover .rail-label,
 .shell[data-rail="condensed"] .rail-menu:focus-visible .rail-label { opacity: 1; }
 .shell[data-rail="condensed"] .rail-menu[aria-expanded="true"] .rail-label { opacity: 0; }
-@media (max-width: 700px) { .rail-menu { display: none; } }
 
 .app-menu { min-width: 250px; }
 .app-menu .menu-entry { display: flex; align-items: center; gap: 9px; width: 100%; }
