@@ -4,6 +4,7 @@
 // looked up on Alt+click (lookup.ts). Words look like plain text unless Settings → Reading →
 // "Show tagged words" is on.
 
+import { onPhone } from "../phone";
 import { Highlight, ListEntry, Message, Module, Ref, ReverseOriginal, ReverseResult, SavedList, run } from "../api";
 import { biblesChanged, onBibles } from "../bibles";
 import { bibleBooks as bibleTypedBooks, bookRows, openAt } from "../biblebooks";
@@ -74,6 +75,12 @@ export function bibleDoc(host: DocHost): DocView {
     back.setAttribute("aria-label", `Back to ${to}`);
   }
   const placeBox = h("form", { class: "passage-box" }, back, prev, input, next);
+  // On a phone the passage is chosen from the books and chapters, with a box to type in there, so the keyboard stays away.
+  if (onPhone()) {
+    input.readOnly = true;
+    input.setAttribute("aria-haspopup", "dialog");
+    input.addEventListener("click", () => openPassage(input));
+  }
   placeBox.addEventListener("submit", (e) => {
     e.preventDefault();
     void go(input.value);

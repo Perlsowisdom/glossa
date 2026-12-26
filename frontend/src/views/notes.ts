@@ -3,6 +3,7 @@
 // an item in the Study grid; its ⋯ menu moves it to a folder (the keyboard way to do what dragging
 // onto a folder does), edits its details, shows its history or deletes it to the bin.
 
+import { onPhone } from "../phone";
 import { Message, Note, run } from "../api";
 import { binned, offerUndo } from "../deletenotice";
 import { docChip, tagAdder } from "../docpage";
@@ -208,6 +209,8 @@ export function notesSectionView() {
       h("span", { class: "card-tools" }, item.kind === "note" ? tickBox(item) : null, moreButton(`Actions for ${item.title}`, menu))),
     ...body);
     li.addEventListener("click", (e) => {
+      // There is no double-click on a phone: a tap opens it.
+      if (onPhone()) return open();
       pick(item.id, li);
       if (item.kind === "note" && (e.ctrlKey || e.metaKey || e.shiftKey)) tick(item.id, e.shiftKey || !picked.has(item.id), e.shiftKey);
     });

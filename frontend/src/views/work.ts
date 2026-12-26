@@ -60,7 +60,26 @@ export function workSide(go: (target: string) => void): WorkSide {
   };
   const bin = h("a", { href: "#bin", class: "work-link work-bin" }, icon("bin"), h("span", { class: "work-name" }, "Bin"), h("span", { class: "count" }));
   bin.addEventListener("click", (e) => { e.preventDefault(); go("bin"); });
-  const el = h("aside", { class: "work-side", "aria-label": "Documents" },
+  // On a phone the column is a strip of places to swipe along, and Folders opens the rest under it (phone.css).
+  const strip = h("div", { class: "phone-only phone-strip" });
+  const unfold = h("button", { type: "button", class: "phone-chip", "aria-expanded": "false" }, icon("folder"), h("span", {}, "Folders"));
+  const fold = (on: boolean) => {
+    unfold.setAttribute("aria-expanded", String(on));
+    el.toggleAttribute("data-unfolded", on);
+  };
+  unfold.addEventListener("click", () => fold(!el.hasAttribute("data-unfolded")));
+  const chipLink = (target: string, label: string, iconName: string, current: boolean) => {
+    const a = h("a", { href: `#${target}`, class: "phone-chip", "aria-current": current ? "page" : null }, icon(iconName), h("span", {}, label));
+    a.addEventListener("click", (e) => { e.preventDefault(); go(target); });
+    return a;
+  };
+  function paintStrip() {
+    clear(strip, [chipLink("notes", "Notes", "notes", view === "notes"), unfold,
+      ...WRITING.map((w) => chipLink(w.view, w.label, w.icon, view === w.view)), chipLink("bin", "Bin", "bin", view === "bin")]);
+    const on = strip.querySelector<HTMLElement>("[aria-current]");
+    if (on) strip.scrollLeft = on.offsetLeft - 16;
+  }
+  const el = h("aside", { class: "work-side", "aria-label": "Documents" }, strip,
     h("div", { class: "work-scroll" }, h("p", { class: "work-title" }, "Documents"), msg.el, sections.folders, sections.tags, sections.writing),
     h("div", { class: "work-foot" }, bin));
 
@@ -115,6 +134,7 @@ export function workSide(go: (target: string) => void): WorkSide {
       savePref(TAGS_KEY, allTags);
       render();
     }, { class: "work-more" })) : null);
+    paintStrip();
     clear(writingList, WRITING.map((w) => h("li", {}, link(w.view, w.label, w.icon, null, view === w.view))));
     if (view === "bin") bin.setAttribute("aria-current", "page");
     else bin.removeAttribute("aria-current");

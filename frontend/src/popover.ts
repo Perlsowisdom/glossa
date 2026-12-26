@@ -1,6 +1,7 @@
 // A small popover anchored to a button: rail settings, help, search, the Reader's menus. One is open
 // at a time. Escape or a click outside closes it, and focus goes back to the button that opened it.
 
+import { onPhone } from "./phone";
 import { h } from "./dom";
 
 export interface PopoverOptions {
@@ -56,8 +57,9 @@ export function openPopover(anchor0: HTMLElement, content: Node, o: PopoverOptio
     class: `popover ${o.className ?? ""}`, role: o.menu ? "menu" : "dialog", "aria-label": o.label, tabindex: "-1",
   }, content);
   if (o.menu) for (const b of el.querySelectorAll("button")) b.setAttribute("role", "menuitem");
-  // Opened from the phone's bar it is a sheet that rises from the bottom (style.css), over a scrim that closes it.
-  const scrim = anchor.closest(".phone-bar") ? h("div", { class: "sheet-scrim", onclick: () => close(false) }) : null;
+  // Opened from a button on a phone it is a sheet that rises from the bottom (phone.css), over a scrim that closes it. One opened
+  // from the text (a verse, the writing caret) stays beside it.
+  const scrim = anchor.closest(".phone-bar") || (onPhone() && anchor.closest("button, .place-input")) ? h("div", { class: "sheet-scrim", onclick: () => close(false) }) : null;
   if (scrim) {
     el.classList.add("sheet");
     document.body.append(scrim);
@@ -140,6 +142,9 @@ export function openPopover(anchor0: HTMLElement, content: Node, o: PopoverOptio
   if (o.menu) el.addEventListener("click", (e) => { if ((e.target as Element).closest("button")) close(true); });
 
   const first = el.querySelector<HTMLElement>("input, select, textarea, button, a[href], [tabindex]:not([tabindex='-1'])");
-  (first ?? el).focus();
+  // A sheet that marks where the reader is (the passage chooser's book) starts there, so a phone's keyboard does not come up over the choices.
+  const here = scrim && first instanceof HTMLInputElement ? el.querySelector<HTMLElement>("button[aria-current='true']") : null;
+  (here ?? first ?? el).focus();
+  here?.scrollIntoView({ block: "center" });
   return el;
 }

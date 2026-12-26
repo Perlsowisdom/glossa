@@ -2,6 +2,7 @@
 // preached and Theme, sorted by any column. Double-click or Enter opens one in the Study grid; "Edit
 // outline and text" opens it here as a page (sermonpage.ts).
 
+import { onPhone } from "../phone";
 import { segmented } from "../controls";
 import { openInStudy } from "../document/open";
 import { openExport } from "../printexport";
@@ -125,7 +126,7 @@ export function sermonsView() {
       tr.classList.add("on");
       tr.setAttribute("aria-selected", "true");
     };
-    tr.addEventListener("click", pick);
+    tr.addEventListener("click", (e) => (onPhone() && !(e.target as Element).closest("button") ? open() : pick()));
     tr.addEventListener("focus", pick);
     tr.addEventListener("dblclick", open);
     tr.addEventListener("keydown", (e) => {

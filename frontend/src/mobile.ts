@@ -52,12 +52,25 @@ function back(): boolean {
   }
   const popover = document.querySelector(".popover");
   if (popover) {
-    popover.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    // Sent from where the focus is, so a popover with steps (books, then chapters) goes back one step.
+    const from = popover.contains(document.activeElement) ? document.activeElement! : popover;
+    from.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+    return true;
+  }
+  const detail = document.querySelector<HTMLElement>(".library-view:not([hidden]) .lib-detail:not([hidden]) .lib-detail-top button");
+  if (detail) {
+    detail.click();
     return true;
   }
   const sidebar = document.getElementById("rightbar");
   if (sidebar && !sidebar.hidden) {
     document.querySelector<HTMLElement>(".rrail-toggle")?.click();
+    return true;
+  }
+  // A place's own way back: Settings' list of pages, and the passage a jump in the Reader came from.
+  const step = [...document.querySelectorAll<HTMLElement>(".settings-back, .topbar .passage-back:not([hidden])")].find((b) => !b.closest("[hidden]") && (b.matches(".passage-back") || b.checkVisibility()));
+  if (step) {
+    step.click();
     return true;
   }
   if (location.hash && !/^#reader(\/|$)/.test(location.hash)) {

@@ -4,6 +4,7 @@
 // Clear all, a count, covers in a grid or rows in a list, and a detail pane with Read, Open in Study
 // and the licence folded away. Every action is a library.* or facet.* command.
 
+import { onPhone } from "../phone";
 import { ask } from "../ask";
 import { AddResult, CollectionNode, Facet, Folder, Item, ItemSummary, Message, Vocabulary, bound, checkCloud, pick, pickFiles, run, runQuiet } from "../api";
 import { inLibraryWindow } from "../windowwords";
@@ -303,7 +304,7 @@ function catalogue(getFolders: () => Folder[], getSide: () => ReturnType<typeof 
     results.dataset.mode = mode;
     if (list.length === 0) {
       clear(results, all.length === 0
-        ? emptyLib(since || folder || collection ? "No books here" : "No books yet", since || folder || collection ? "Nothing in this part of your library." : "Choose Add books, or drop files on the window.")
+        ? emptyLib(since || folder || collection ? "No books here" : "No books yet", since || folder || collection ? "Nothing in this part of your library." : onPhone() ? "Add a book to read and search it here." : "Choose Add books, or drop files on the window.")
         : emptyLib("No books match", "Try fewer filters, or other words.", button("Clear all filters", () => clearAll(), { class: "primary" })));
       clear(more);
       updateSelection();
