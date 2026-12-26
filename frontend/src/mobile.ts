@@ -50,8 +50,9 @@ function back(): boolean {
     if (dialog.dispatchEvent(new Event("cancel", { cancelable: true }))) dialog.close();
     return true;
   }
-  if (document.querySelector(".popover")) {
-    document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+  const popover = document.querySelector(".popover");
+  if (popover) {
+    popover.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
     return true;
   }
   const sidebar = document.getElementById("rightbar");
@@ -59,7 +60,7 @@ function back(): boolean {
     document.querySelector<HTMLElement>(".rrail-toggle")?.click();
     return true;
   }
-  if (location.hash && location.hash !== "#reader") {
+  if (location.hash && !/^#reader(\/|$)/.test(location.hash)) {
     location.hash = "#reader";
     return true;
   }

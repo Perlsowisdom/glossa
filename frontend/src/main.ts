@@ -16,7 +16,8 @@ import { closePopover } from "./popover";
 import { flash } from "./listpicker";
 import { closeMarking } from "./marking";
 import { keepNativeMenuForWriting } from "./spellcheck";
-import { rail } from "./shell/rail";
+import { helpContent, rail } from "./shell/rail";
+import { phoneBar } from "./shell/phonebar";
 import { DockSide, FULL_SCREEN_WHILE_DOCKED, dockFailText, otherSide } from "./shell/dockwords";
 import { DockStrip, dockStrip } from "./shell/dockstrip";
 import { openMenu } from "./shell/menu";
@@ -75,6 +76,7 @@ const placeNavs = new Map<PlaceId, { el: HTMLElement; links: Map<string, HTMLEle
 const last: Partial<Record<PlaceId, string>> = loadPref(LAST_KEY, {});
 let current = "reader";
 let theRail: ReturnType<typeof rail>;
+let thePhoneBar: ReturnType<typeof phoneBar>;
 let workCol: WorkSide | null = null;
 
 function view(id: string): View {
@@ -160,6 +162,7 @@ function show(target: string, focus = false) {
     else a.removeAttribute("aria-current");
   }
   theRail.setContext(place.id, prefs.reading.mode);
+  thePhoneBar.setContext(place.id);
   document.title = `${viewLabel(id)} · Glossa`;
   main.scrollTop = 0;
   void v.show(again);
@@ -224,7 +227,11 @@ function bootMain(app: HTMLElement) {
     }),
   });
   const side = sidebar();
-  shell.append(theRail.edge, theRail.reveal, theRail.el, main, side.el, rightRail(() => side.toggle()));
+  const settings = (page?: string) => show(page ? `settings/${page}` : "settings", true);
+  thePhoneBar = phoneBar({ go: (p) => goPlace(p, p === "search"), // elsewhere the focus would open the keyboard
+    settings, studyTools: () => side.open(), help: () => helpContent({ settings }) });
+  document.addEventListener("glossa:study-tools", () => side.toggle());
+  shell.append(theRail.edge, theRail.reveal, theRail.el, main, side.el, rightRail(() => side.toggle()), thePhoneBar.el);
   app.replaceChildren(shell);
   setNavigator((id) => show(id));
   onPrefs(() => theRail.setContext(placeOf(current).id, prefs.reading.mode));

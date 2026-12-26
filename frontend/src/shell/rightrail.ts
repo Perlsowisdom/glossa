@@ -1,8 +1,7 @@
 // The right rail: a slim column at the window's right edge on every page, with the one button that
 // shows and hides the study tools (the right sidebar, views/sidebar.ts). The button never moves: the
 // sidebar opens to its left. The left rail's settings (width, hide automatically) do not touch it.
-// At phone width the left rail is a dock at the bottom and this column becomes the dock's last cell
-// (style.css), so the button is still in one place.
+// At phone width it is hidden: the Reader's top bar and the More sheet (shell/phonebar.ts) open the study tools.
 
 import { h } from "../dom";
 import { icon } from "../icons";

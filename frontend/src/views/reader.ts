@@ -8,6 +8,7 @@ import { showTimelineFor } from "./timeline";
 import { Message } from "../api";
 import { segmented, settingRow } from "../controls";
 import { button, h } from "../dom";
+import { icon } from "../icons";
 import { studyGrid } from "../document/studygrid";
 import { setOpener } from "../document/open";
 import { openGridPresets, setGridPresets } from "../gridhook";
@@ -123,7 +124,9 @@ export function readerView() {
     else msg.info(NOTHING_TO_PRINT);
   }
 
-  const bar = h("div", { class: "topbar", role: "group", "aria-label": "Reader", hidden: true }, controls);
+  const bar = h("div", { class: "topbar", role: "group", "aria-label": "Reader", hidden: true }, controls,
+    // Phone width only: the study tools are one tap away while reading.
+    h("button", { type: "button", class: "icon-btn phone-only phone-study", "aria-label": "Study tools", onclick: () => document.dispatchEvent(new CustomEvent("glossa:study-tools")) }, icon("panel")));
   // The bar is there in Read mode only, and only while the selected pane has controls to put in it.
   function syncBar() {
     bar.hidden = prefs.reading.mode !== "read" || isFocus() || controls.hidden;

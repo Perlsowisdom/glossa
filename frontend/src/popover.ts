@@ -56,6 +56,12 @@ export function openPopover(anchor0: HTMLElement, content: Node, o: PopoverOptio
     class: `popover ${o.className ?? ""}`, role: o.menu ? "menu" : "dialog", "aria-label": o.label, tabindex: "-1",
   }, content);
   if (o.menu) for (const b of el.querySelectorAll("button")) b.setAttribute("role", "menuitem");
+  // Opened from the phone's bar it is a sheet that rises from the bottom (style.css), over a scrim that closes it.
+  const scrim = anchor.closest(".phone-bar") ? h("div", { class: "sheet-scrim", onclick: () => close(false) }) : null;
+  if (scrim) {
+    el.classList.add("sheet");
+    document.body.append(scrim);
+  }
   document.body.append(el);
   anchor.setAttribute("aria-expanded", "true");
 
@@ -100,9 +106,11 @@ export function openPopover(anchor0: HTMLElement, content: Node, o: PopoverOptio
   };
   const onDown = (e: PointerEvent) => {
     const t = e.target as Node;
-    if (!el.contains(t) && !anchor.contains(t)) close(false);
+    if (!el.contains(t) && !anchor.contains(t) && t !== scrim) close(false);
   };
-  const onResize = () => close(false);
+  // A phone's keyboard changes only the height, and it opens for the popover's own field.
+  const width = window.innerWidth;
+  const onResize = () => (window.innerWidth === width ? place() : close(false));
   el.addEventListener("keydown", onKey);
   document.addEventListener("pointerdown", onDown, true);
   window.addEventListener("resize", onResize);
@@ -111,6 +119,7 @@ export function openPopover(anchor0: HTMLElement, content: Node, o: PopoverOptio
     if (current?.el !== el) return;
     current = null;
     el.remove();
+    scrim?.remove();
     anchor.setAttribute("aria-expanded", "false");
     document.removeEventListener("pointerdown", onDown, true);
     window.removeEventListener("resize", onResize);

@@ -237,8 +237,8 @@ function appearancePage(): PageView {
       settingRow("Colours", "Light, dark, or the same as your computer. Kept on this device.", theme)),
     h("h3", {}, "Look"),
     h("div", { class: "settings-card", "data-appearance": "themes" }, looks),
-    h("h3", {}, "Rail"),
-    h("div", { class: "settings-card" }, rail),
+    h("h3", { class: "wide-only" }, "Rail"),
+    h("div", { class: "settings-card wide-only" }, rail),
     h("h3", {}, "Reading"),
     h("p", { class: "hint" }, "How Bible text looks in Read mode. The Aa button in the Reader changes the same settings."),
     h("div", { class: "settings-card" }, reading));
