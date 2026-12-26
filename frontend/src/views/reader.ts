@@ -89,7 +89,7 @@ export function readerView() {
     if (isFocus() || el.hidden) return [];
     const study = prefs.reading.mode === "study";
     const list: RailTool[] = [
-      { id: "find", group: "find", icon: "search", label: "Find in this pane", popup: "dialog", keys: "Control+F", run: (a) => findIn(a) },
+      { id: "find", group: "find", icon: "findpage", label: "Find in this pane", popup: "dialog", keys: "Control+F", run: (a) => findIn(a) },
     ];
     if (study && grid.selectedView()?.menu?.bibles) {
       list.push({ id: "bibles", group: "find", icon: "book-plus", label: "Bibles", popup: "dialog", run: (a) => grid.selectedView()?.menu?.bibles?.(a) });

@@ -37,6 +37,7 @@ const PATHS: Record<string, string> = {
   sermon: '<rect x="9" y="3.5" width="6" height="9" rx="3"/><path d="M6.5 11a5.5 5.5 0 0 0 11 0M12 16.5v4M8.5 20.5h7"/>',
   list: '<path d="M9 6.5h11M9 12h11M9 17.5h11"/><path d="M4.5 6.5h.01M4.5 12h.01M4.5 17.5h.01" stroke-width="2.6"/>',
   plan: '<rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 9.5h17M8 3v4M16 3v4"/><path d="M8.5 14.5l2 2 4-4"/>',
+  findpage: '<path d="M19 9.5V8l-5-5H6.5A1.5 1.5 0 0 0 5 4.5v15A1.5 1.5 0 0 0 6.5 21H10"/><circle cx="15" cy="15" r="3.6"/><path d="M17.7 17.7l3 3"/>',
   report: '<path d="M5 20.5V10M10 20.5V4M15 20.5v-7M20 20.5H3"/>',
   filter: '<path d="M4 5.5h16l-6 7.5v5.5l-4 1.5v-7z"/>',
   covers: '<rect x="4" y="4" width="6.5" height="7" rx="1"/><rect x="13.5" y="4" width="6.5" height="7" rx="1"/><rect x="4" y="13.5" width="6.5" height="7" rx="1"/><rect x="13.5" y="13.5" width="6.5" height="7" rx="1"/>',

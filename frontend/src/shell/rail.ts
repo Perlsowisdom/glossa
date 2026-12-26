@@ -54,9 +54,14 @@ function placeLabel(p: PlaceId): string {
   return PLACES.find((x) => x.id === p)?.label ?? p;
 }
 
-// item is one rail entry: an icon and a label, which Condensed shows as a tooltip.
+// SHORT are the words under a condensed rail's icons, where the whole label is too long. desktop.css draws them from the
+// attribute, so an item's text is its label alone.
+const SHORT: Record<string, string> = { "Find in this pane": "Find", "Reading settings": "Text", "Grid presets": "Layout", "Rail settings": "Settings", "Web browser": "Web", Documents: "Docs" };
+const short = (label: string) => h("span", { class: "rail-short", "aria-hidden": "true", "data-short": SHORT[label] ?? label });
+
+// item is one rail entry: an icon and a label. Condensed shows a short word under the icon, and the label as a tooltip.
 function item(tag: "a" | "button", name: string, label: string, attrs: Record<string, unknown>): HTMLElement {
-  return h(tag as "a", { class: "rail-item", ...attrs }, icon(name), h("span", { class: "rail-label" }, label));
+  return h(tag as "a", { class: "rail-item", ...attrs }, icon(name), h("span", { class: "rail-label" }, label), short(label));
 }
 
 export function rail(shell: HTMLElement, hooks: RailHooks) {
@@ -100,7 +105,7 @@ export function rail(shell: HTMLElement, hooks: RailHooks) {
           if (t.popup) { attrs["aria-haspopup"] = t.popup; attrs["aria-expanded"] = "false"; }
           if (t.keys) attrs["aria-keyshortcuts"] = t.keys;
           const el = t.icon ? item("button", t.icon, t.label, attrs)
-            : h("button", attrs as never, h("span", { class: "rail-aa", "aria-hidden": "true" }, t.glyph ?? ""), h("span", { class: "rail-label" }, t.label));
+            : h("button", attrs as never, h("span", { class: "rail-aa", "aria-hidden": "true" }, t.glyph ?? ""), h("span", { class: "rail-label" }, t.label), short(t.label));
           e = { el, tool: t };
           const entry = e;
           el.addEventListener("click", () => entry.tool.run(el, afterPopover));
