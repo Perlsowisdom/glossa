@@ -68,6 +68,11 @@ const firstVerse = (page) => page.evaluate(() => {
   };
 });
 
+// moreOptions opens the bar's folded options, where the choice of Greek words is, if they are not open already.
+async function moreOptions(page) {
+  await page.locator(".il-bar:visible .il-more[aria-expanded=false]").click({ timeout: 2000 }).catch(() => {});
+}
+
 export default [
   // T107: this check runs first on purpose: the Hebrew and Greek test modules are written into the library copy by the next
   // one, and until then the copy holds only the ordinary Bibles.
@@ -343,6 +348,7 @@ export default [
       await page.evaluate(() => localStorage.removeItem("glossa.interlinear.edition"));
       await open(t, "tagnt", "#passage/John.1", "Study");
       await turnOn(t);
+      await moreOptions(page);
       const radios = page.locator(".il-bar:visible input[name=il-edition]");
       t.assert.equal(await radios.count(), 2);
       t.assert.deepEqual((await origs()).slice(0, 6), ["Ἐν", "ἀρχῇ", "ἦν", "ὁ", "Λόγος", "θεὸν"], "Nestle-Aland words by default");
@@ -364,6 +370,7 @@ export default [
       await page.locator(".doc-bible .il-verse:visible").first().waitFor({ timeout: 10000 });
       await t.settled();
       t.assert.equal((await origs()).includes("καὶ"), true, "the Reader uses the reading chosen in Study");
+      await moreOptions(page);
       await page.locator(".il-bar:visible input[data-edition=na]").check();
       await page.waitForFunction(() => ![...document.querySelectorAll(".doc-bible .il-verse")].find((e) => e.offsetParent)?.textContent.includes("καὶ"));
       t.assert.equal((await origs()).includes("ἦν"), true);

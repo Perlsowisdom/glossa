@@ -1,0 +1,174 @@
+/* The look of the app in a window wider than a phone. It comes after style.css, uses its colour tokens, and follows the same rules
+   as phone.css, at sizes for a mouse:
+   - the page is one rounded sheet on the frame that holds the rails; what is on it is grouped by surface and space, not by lines;
+   - one rounding for each kind of thing: sheets and cards 16, fields and rows 10, buttons and chips fully round;
+   - whatever is clicked is at least 32 px high, 36 for a main action;
+   - every place in the rail is named, not only drawn. */
+@media (min-width: 701px) {
+  /* The frame and the page */
+  .shell { background: var(--rail-bg); }
+  .shell > main { margin: 8px 0; border-radius: 16px; background: var(--bg); box-shadow: 0 1px 3px rgb(0 0 0 / .06); }
+  .rail { border-right: 0; padding: 10px 8px; overflow: visible; }
+  .right-rail { border-left: 0; }
+  .rrail-toggle { width: 36px; height: 36px; border-radius: 10px; }
+  .shell.autohide::before { border-right: 0; }
+  .shell[data-focus] > main { margin: 0; border-radius: 0; }
+  .view { padding: 24px 32px 48px; }
+  .view > h1, .work-h1, .settings > h1 { font-size: 1.6rem; line-height: 1.25; letter-spacing: -.01em; }
+  h4 { letter-spacing: 0; text-transform: none; }
+  .pop-title { font-size: 1rem; letter-spacing: 0; text-transform: none; color: var(--fg); }
+
+  /* The rail */
+  .rail-item { border-radius: 12px; }
+  .rail-item[aria-current="page"]::before { display: none; }
+  .rail-item[aria-current="page"], .rail-item[aria-expanded="true"] { background: var(--fill-soft); color: var(--fill-soft-fg); }
+  .rail-sep { background: none; margin: 4px 0; }
+  .rail-cap { letter-spacing: 0; text-transform: none; font-size: .78rem; }
+  .rail-short, .aa-btn .rail-label { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; font-weight: 400; }
+
+  /* Controls */
+  button { border-color: transparent; border-radius: 999px; background: var(--well); padding: 6px 14px; }
+  button.primary { padding: 7px 18px; font-weight: 600; }
+  .icon-btn { border-radius: 10px; }
+  input[type=text], input[type=search], input[type=url], input[type=password], input[type=number], input[type=date], select { min-height: 38px; border-color: transparent; border-radius: 10px; background-color: var(--panel); }
+  textarea { border-radius: 10px; }
+  .card :is(input[type=text], input[type=search], input[type=url], input[type=password], input[type=number], input[type=date], select),
+  .settings-card :is(input[type=text], input[type=search], input[type=url], input[type=password], input[type=number], input[type=date], select) { background-color: var(--bg); }
+  .chip-toggle { padding: 5px 14px; border-radius: 999px; }
+  .card { border: 0; border-radius: 16px; padding: 18px 20px; }
+  .module-picker { flex-flow: row wrap; gap: 8px; min-width: 0; max-height: none; }
+  .module-picker > .hint { flex-basis: 100%; margin: 0; }
+  .popover .module-picker { flex-flow: column; min-width: 16rem; }
+  .popover { border: 0; border-radius: 16px; box-shadow: var(--pop-shadow), 0 0 0 1px var(--pop-line); }
+  .menu-list { padding: 6px; }
+  .menu-list button:not(.swatch-btn) { min-height: 34px; border-radius: 10px; }
+  .menu { border: 0; border-radius: 16px; padding: 6px; background: var(--pop-bg); box-shadow: var(--pop-shadow); }
+  .menu button { border: 0; border-radius: 10px; background: none; }
+  .menu button:hover { background: var(--ghost-hover); }
+  dialog.confirm { border: 0; border-radius: 20px; padding: 24px; }
+
+  /* Tabs of a place are pills */
+  .place-tabs { padding: 16px 32px 0; border: 0; }
+  .tabs { border: 0; gap: 6px; margin-bottom: 16px; }
+  .place-tabs ul { gap: 6px; }
+  .place-tabs a, .tabs [role="tab"] { margin: 0; padding: 6px 16px; border: 0; border-radius: 999px; background: none; color: var(--muted); font-weight: 500; }
+  .place-tabs a:hover, .tabs [role="tab"]:hover:not(:disabled) { background: var(--panel); color: var(--fg); }
+  .place-tabs a[aria-current="page"], .tabs [role="tab"][aria-selected="true"] { background: var(--fill-soft); color: var(--fill-soft-fg); font-weight: 600; }
+
+  /* The Reader */
+  .view.reader { padding: 8px 12px; }
+  .topbar { gap: 8px; margin: 0; padding: 4px 4px 8px; border: 0; }
+  .topbar .passage-box { padding: 0 4px; border-radius: 999px; background: var(--panel); }
+  .topbar .passage-box input { width: 10rem; height: 36px; min-height: 36px; border: 0; background: none; font-weight: 600; text-align: center; }
+  .topbar .passage-box input:focus-visible { box-shadow: none; }
+  .topbar .icon-btn { display: inline-grid; place-items: center; width: 34px; height: 34px; padding: 0; }
+  .topbar .icon-btn[hidden], .topbar[data-fit] .grid-contents { display: none; }
+  .topbar .phone-study { display: none; }
+  .topbar :is(.grid-tab-ver, .grid-tab-il).in-bar { height: 36px; border: 0; border-radius: 999px; background: var(--panel); }
+  .topbar .grid-tab-ver.in-bar { padding: 0 14px; font-weight: 600; }
+  .topbar .grid-tab-il.in-bar { width: 36px; padding: 0; display: inline-grid; place-items: center; }
+  .topbar .grid-tab-il.in-bar[aria-pressed="true"] { background: var(--fill-soft); }
+  .grid-tools { display: flex; gap: 8px; }
+  .grid-pane, .grid-pane.selected { border-color: transparent; border-radius: 14px; }
+  .study-grid:has(.grid-pane ~ .grid-pane, .grid-split) .grid-pane { border-color: var(--line); }
+  .study-grid:has(.grid-pane ~ .grid-pane, .grid-split) .grid-pane.selected { border-color: var(--accent); }
+  .grid-bar { height: 44px; padding: 4px 6px; gap: 4px; border-bottom: 0; border-radius: 14px; }
+  .study-grid:has(.grid-pane ~ .grid-pane, .grid-split) .grid-bar { border-radius: 0; }
+  .grid-tabs { gap: 4px; }
+  .grid-tab { min-height: 34px; padding: 0 4px; border-radius: 10px; }
+  .grid-tab:not(.on):hover { background: var(--hover); }
+  .grid-bar .icon-btn { width: 32px; height: 32px; display: inline-grid; place-items: center; }
+  .grid-bar .icon-btn[hidden] { display: none; }
+  /* A narrow pane keeps its room for the passage it names */
+  @container pane (max-width: 360px) {
+    .grid-bar .icon-btn { width: 26px; }
+    .grid-bar, .grid-tabs, .grid-tab { gap: 1px; padding-inline: 0; }
+  }
+
+  .newtab-page { max-width: 40rem; padding: 10vh 24px 40px; }
+  .newtab-page h1 { font-size: 1.6rem; }
+  .newtab-group h2 { margin-bottom: 10px; font-size: .9rem; letter-spacing: 0; text-transform: none; color: var(--muted); }
+  .newtab-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr)); gap: 12px; }
+  .newtab-link { flex-direction: column; align-items: flex-start; justify-content: space-between; min-height: 104px; padding: 16px; border-radius: 16px; background: var(--panel); font-weight: 500; white-space: normal; line-height: 1.3; }
+  .newtab-link:hover { background: var(--well); }
+  .newtab-link .icon { width: 24px; height: 24px; color: var(--accent); }
+
+  .passage-pop { width: 100%; }
+  .popover:has(> .passage-pop) { width: 420px; max-width: calc(100vw - 16px); }
+  .passage-body { max-height: min(56vh, 520px); }
+  .book-list, .book-matches { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+  .book-btn { min-height: 34px; padding: 0 12px; border-radius: 10px; font-size: .88rem; text-align: left; overflow: hidden; text-overflow: ellipsis; }
+  .passage-pop .chapter-grid { gap: 6px; max-height: none; }
+  .passage-pop .chapter-btn { height: 38px; border-radius: 10px; font-size: .92rem; }
+
+  .il-bar { gap: 4px 14px; padding: 4px 6px 4px 14px; border: 0; border-radius: 14px; box-shadow: 0 -16px 0 var(--bg), var(--shadow-sm); }
+  .il-bar .il-known-opts select { min-height: 30px; padding: 2px 30px 2px 12px; background-color: var(--bg); }
+
+  /* Study tools */
+  .rightbar { margin: 8px 0 8px 8px; border: 0; border-radius: 16px; background: var(--bg); box-shadow: 0 1px 3px rgb(0 0 0 / .06); overflow: hidden; }
+  .rightbar-head { align-items: center; padding: 10px; border: 0; }
+  .tool-tabs { gap: 2px; }
+  .tool-tabs [role="tab"], .tool-more { padding: 6px 11px; border: 0; border-radius: 999px; font-weight: 500; }
+  .tool-tabs [role="tab"]:hover { background: var(--panel); }
+  .tool-tabs [role="tab"][aria-selected="true"] { background: var(--fill-soft); color: var(--fill-soft-fg); }
+  .tool-panels { padding: 6px 18px 24px; }
+  .tool-more-menu { border: 0; border-radius: 14px; background: var(--pop-bg); box-shadow: var(--pop-shadow), 0 0 0 1px var(--pop-line); }
+  .rightbar:has(.tool-more-menu:not([hidden])) { overflow: visible; }
+
+  /* Search */
+  .search-main { display: flex; gap: 10px; margin-bottom: 16px; }
+  .search-main input { flex: 1; min-height: 44px; padding: 0 18px; border-radius: 999px; font-size: 1.05rem; }
+  .search-main button { padding: 0 24px; }
+  .search-tries { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+  .search-tries button { background: var(--fill-soft); color: var(--fill-soft-fg); }
+  ol.results { max-width: 60rem; margin: 0; padding: 0; list-style: none; }
+  ol.results > li { margin: 0 -14px; padding: 10px 14px; border-radius: 12px; }
+  ol.results > li:hover { background: var(--panel); }
+  ol.results > li .link { font-weight: 600; text-decoration: none; }
+  ol.results > li .link:hover { text-decoration: underline; }
+  ol.results > li p { margin: 3px 0 0; }
+
+  /* Library and Documents */
+  .library-view { padding: 20px 32px 48px; }
+  .empty { font-style: normal; }
+  .empty-state { padding: 48px 24px; border-radius: 16px; background: var(--panel); }
+  .empty-icon { background: var(--fill-soft); color: var(--fill-soft-fg); }
+  .filter-btn { justify-content: center; min-width: 38px; min-height: 38px; }
+  .lib-detail { border: 0; border-radius: 16px; }
+  .view .row.wrap > select { flex: 0 1 13rem; width: auto; }
+  .view .row.wrap > .grow:has(> input) { flex: 1 1 14rem; }
+  table.list tbody tr:hover { background: var(--panel); }
+  table.list th, table.list td { padding: 10px 12px; border-bottom-color: color-mix(in srgb, var(--line) 60%, transparent); }
+  .sermon-table-wrap, .bin-list { border: 0; }
+  .work-side { top: 0; height: calc(100vh - 16px); border: 0; border-radius: 16px 0 0 16px; background: var(--panel); }
+  .work-foot { border: 0; }
+  .work-sec-toggle, .settings-group-head { font-size: .82rem; font-weight: 600; letter-spacing: 0; text-transform: none; }
+  .work-link { min-height: 36px; border-radius: 10px; }
+  .work-link[aria-current="page"] { background: var(--fill-soft); color: var(--fill-soft-fg); }
+  .work-card { border: 0; border-radius: 16px; padding: 16px 18px; background: var(--panel); }
+  .work-card:hover { background: var(--well); box-shadow: none; }
+  .rich-toolbar { border-color: transparent; border-radius: 12px; background: var(--panel); }
+
+  /* Headings inside a page are written as sentences, not in capitals */
+  .collections h3, .side-group-title, .menu-head, .facet-head, .facet-group legend { letter-spacing: 0; text-transform: none; font-size: .82rem; }
+  /* A button repeated down a table is quiet, so the list reads first */
+  table.list button.primary { background: var(--fill-soft); border-color: transparent; color: var(--fill-soft-fg); padding: 5px 16px; }
+
+  /* Settings */
+  .settings-group h2 { font-size: .82rem; }
+  .settings-nav a { padding: 7px 12px; border-radius: 10px; }
+  .settings-nav a[aria-current="page"] { background: var(--fill-soft); color: var(--fill-soft-fg); }
+  .settings-card { border: 0; border-radius: 16px; padding: 4px 20px; }
+  .settings-section .plugin-row { margin: 0; padding: 14px 20px; }
+  .plugin-row .connection-head h4 { font-size: 1rem; color: var(--fg); }
+}
+/* A condensed rail names its icons where the window is tall enough for the words; a shorter one keeps the tooltips. */
+@media (min-width: 701px) and (min-height: 700px) {
+  .shell[data-rail="condensed"] { --rail-w: 76px; }
+  .shell[data-rail="condensed"] .rail-item { flex-direction: column; gap: 2px; min-height: 48px; padding: 5px 0 4px; }
+  .shell[data-rail="condensed"] .rail-tool, .shell[data-rail="condensed"] .rail-bottom .rail-item { min-height: 44px; }
+  .shell[data-rail="condensed"] .rail-short { display: block; font-size: .72rem; line-height: 1.2; }
+  .rail-short::before { content: attr(data-short); }
+  .shell[data-rail="condensed"] .rail-item:is(:hover, :focus-visible) .rail-label { opacity: 0; }
+  .shell[data-rail="condensed"] .rail-tool:is(:hover, :focus-visible):not([aria-expanded="true"]) .rail-label { opacity: 1; }
+}

@@ -78,9 +78,8 @@ export function searchView() {
   let books: BibleBook[] = [];
 
   const submit = h("button", { type: "submit", class: "primary" }, "Search");
-  // A phone shows the box alone; how to match and where to look are folded under it.
-  const form = h("form", { class: "card", role: "search", "aria-label": "Search the Bibles" }, onPhone() ? [
-    h("div", { class: "phone-search" }, query, submit),
+  // The box and its button come first; how to match and where to look are under them, folded away on a phone.
+  const form = h("form", { class: "card", role: "search", "aria-label": "Search the Bibles" }, h("div", { class: "search-main" }, query, submit), onPhone() ? [
     h("details", { class: "phone-filters" }, h("summary", {}, icon("sliders"), "Filters"),
       field("Match", mode),
       field("Only in", within, "Optional reference range"),
@@ -88,25 +87,23 @@ export function searchView() {
       modules),
   ] : [
     h("div", { class: "grid3" },
-      field("Words", query),
       field("Match", mode),
-      field("Only in", within, "Optional reference range")),
-    h("div", { class: "grid3" }, field("Strong's number", strong, "Optional; for Bibles tagged with Strong's numbers")),
+      field("Only in", within, "Optional reference range"),
+      field("Strong's number", strong, "Optional; for Bibles tagged with Strong's numbers")),
     modules,
-    h("div", { class: "row" }, submit),
   ]);
-  if (onPhone()) query.setAttribute("aria-label", "Words");
+  query.setAttribute("aria-label", "Words");
   form.addEventListener("submit", (e) => {
     e.preventDefault();
     if (onPhone()) query.blur(); // puts the keyboard away, so the results show
     search();
   });
 
-  // Before the first search a phone offers a few to tap, rather than an empty page.
-  const start = onPhone() ? h("div", { class: "empty-state" }, h("span", { class: "empty-icon" }, icon("search")),
+  // Before the first search there are a few to try, rather than an empty page.
+  const start = h("div", { class: "empty-state" }, h("span", { class: "empty-icon" }, icon("search")),
     h("p", { class: "empty-title" }, "Search your Bibles"), h("p", { class: "hint" }, "Type a word or a phrase, or try one of these."),
-    h("div", { class: "phone-tries" }, ["love one another", "light of the world", "born again"].map((w) =>
-      h("button", { type: "button", onclick: () => { query.value = w; void search(); } }, w)))) : null;
+    h("div", { class: "search-tries" }, ["love one another", "light of the world", "born again"].map((w) =>
+      h("button", { type: "button", onclick: () => { query.value = w; void search(); } }, w))));
   const bibleTab = h("div", {},
     h("p", { class: "hint" }, "Searches the text of your installed Bibles, and of library books typed Bible."),
     form, msg.el, count, results, start);
@@ -134,7 +131,7 @@ export function searchView() {
     const bookIds = chosen.filter((v) => v.startsWith(BOOK)).map((v) => v.slice(BOOK.length));
     const mods = chosen.filter((v) => !v.startsWith(BOOK));
     if (mods.length) p.modules = mods;
-    start?.remove();
+    start.remove();
     count.textContent = "Searching…";
     // Books are searched by their words only: a verse range or Strong's number applies to Bibles.
     const inBooks = bookIds.length > 0 && !!query.value.trim() && !strong.value.trim() && !within.value.trim();

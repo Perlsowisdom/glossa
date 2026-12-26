@@ -614,6 +614,7 @@ export function bibleDoc(host: DocHost): DocView {
   // drawBar fills the interlinear bar: a switch for each line, and for a STEPBible text installed before the
   // transliteration and lemma were kept, the offer to install it again.
   let reinstalling = false;
+  let ilMore = false; // the options used less often are folded away, so the bar takes one line of the text's room
   function drawBar() {
     const m = ilModules()[0];
     ilBar.hidden = !ilActive();
@@ -653,10 +654,9 @@ export function bibleDoc(host: DocHost): DocView {
     clear(ilBar,
       h("span", { class: "il-title" }, "Interlinear"),
       h("span", { class: "il-opts" }, opts),
-      known,
-      inlineOriginals,
+      button("More options", () => { ilMore = !ilMore; drawBar(); }, { class: "il-more", "aria-expanded": String(ilMore) }),
       button("Turn off", () => setInterlinear(false), { class: "il-off" }),
-      readings,
+      ilMore ? [known, inlineOriginals, readings] : null,
       re ? h("p", { class: "il-old", role: "status" },
         m.interlinear === "old"
           ? "This copy of the text was installed before transliteration and lemma were kept, so those lines are empty. "
