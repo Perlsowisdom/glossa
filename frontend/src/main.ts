@@ -229,7 +229,8 @@ function bootMain(app: HTMLElement) {
   const side = sidebar();
   const settings = (page?: string) => show(page ? `settings/${page}` : "settings", true);
   thePhoneBar = phoneBar({ go: (p) => goPlace(p, p === "search"), // elsewhere the focus would open the keyboard
-    settings, studyTools: () => side.open(), help: () => helpContent({ settings }) });
+    settings, studyTools: () => side.open(),
+    makeReader: () => { if (!views.has("reader")) view("reader").el.hidden = true; }, help: () => helpContent({ settings }) });
   document.addEventListener("glossa:study-tools", () => side.toggle());
   shell.append(theRail.edge, theRail.reveal, theRail.el, main, side.el, rightRail(() => side.toggle()), thePhoneBar.el);
   app.replaceChildren(shell);

@@ -12,7 +12,7 @@
 // The same request is also sent as a "glossa:grid-presets" event on window, with the anchor as its
 // detail, for code that would rather listen than replace the handler.
 
-import type { Tab } from "./document/grid";
+import type { Tab, TabKind } from "./document/grid";
 import { h } from "./dom";
 import { togglePopover } from "./popover";
 
@@ -58,4 +58,26 @@ export function selectedTab(): { tab: Tab; ref: string } | null {
 export function openGridPresets(anchor: HTMLElement): void {
   window.dispatchEvent(new CustomEvent("glossa:grid-presets", { detail: anchor }));
   handler(anchor);
+}
+
+// The open tabs, for the phone's Tabs sheet (shell/phonebar.ts), which stands in for the tab strips a phone has no room for.
+// "glossa:pane-changed" says when they may have changed.
+export interface TabList {
+  tabs(): { id: string; kind: TabKind; label: string; current: boolean }[];
+  select(id: string): void;
+  close(id: string): void;
+  add(): void;
+  canReopen(): boolean;
+  reopen(): void;
+}
+
+let tabs: TabList | null = null;
+
+export function setTabList(t: TabList): void {
+  tabs = t;
+}
+
+// tabList is null until the Reader has been made.
+export function tabList(): TabList | null {
+  return tabs;
 }

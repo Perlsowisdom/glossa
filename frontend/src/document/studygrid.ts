@@ -15,13 +15,13 @@ import { passageLabel, splitBibleTitle, versionLabel } from "../bibletabwords";
 import { loadPref, navigate, onPassage, savePref, setPassage, state } from "../state";
 import {
   Grid, MAX_PANES, MoveTarget, GridNode, PRESET_COLUMNS, PRESET_ROWS, MAX_SIBLINGS, Split, isSplit, Pane, Tab, TabSpec, Zone, activeTab, applyPreset, closePane, closeTab, dropTab,
-  equalise, findPane, findSplit, findTab, insertTab, moveTab, openBookTab, openTab, paneRef, panes, resizeSplit, restore,
+  equalise, findPane, keepPlaces, findSplit, findTab, insertTab, moveTab, openBookTab, openTab, paneRef, panes, resizeSplit, restore,
   selectPane, selectTab, setLinked, setRef, shape, updateTab,
 } from "./grid";
 import { DRAG_TYPE, dragging, setDragging } from "./drag";
 import { duplicateBlock, duplicateTab } from "./duplicatetab";
 import { ClosedTab, closedBetween, remember, reopen } from "./closedtabs";
-import { setSelectedTab, setSelectedView } from "../gridhook";
+import { setSelectedTab, setSelectedView, setTabList } from "../gridhook";
 import { mountDoc } from "./mount";
 import { newTabItems } from "./newtabwords";
 import { popMenuAt } from "./contextmenu";
@@ -32,6 +32,7 @@ import { speechControls, watchSelected } from "../readaloud";
 import { flash } from "../listpicker";
 
 const GRID_KEY = "glossa.grid";
+const PHONE = "(max-width: 700px)"; // as in style.css, where shell/phonebar.ts lists the tabs
 const STEP = 0.05;
 
 // zoneAt picks where a drop lands from the pointer's place in the pane: near an edge splits it,
@@ -90,6 +91,7 @@ export function studyGrid(o: StudyGridOptions) {
   // mounts) is drawn straight after.
   function setGrid(n: Grid | null) {
     if (!n || n === g) return;
+    if (matchMedia(PHONE).matches) n = keepPlaces(g, n);
     // Every way a tab goes away (its ×, Delete, a middle click, closing the pane) passes here, so Ctrl+Shift+T knows them all.
     closed = remember(closed, closedBetween(g, n));
     g = n;
@@ -886,6 +888,21 @@ export function studyGrid(o: StudyGridOptions) {
     const tab = p && activeTab(p);
     return p && tab ? { tab, ref: paneRef(g, p) } : null;
   });
+
+  setTabList({
+    tabs: () => panes(g).flatMap((p) => p.tabs.map((t) => ({ id: t.id, kind: t.kind, label: tabLabel(t), current: p.id === g.selected && t.id === activeTab(p)?.id }))),
+    select: (id) => setGrid(selectTab(g, id)),
+    close: (id) => setGrid(closeTab(g, id)),
+    add: () => setGrid(openTab(g, { kind: "new" })),
+    canReopen: () => closed.length > 0,
+    reopen: () => {
+      const back = reopen(g, closed);
+      if (!back) return;
+      closed = back.list;
+      setGrid(back.grid);
+    },
+  });
+  document.dispatchEvent(new Event("glossa:pane-changed"));
 
   return {
     el,

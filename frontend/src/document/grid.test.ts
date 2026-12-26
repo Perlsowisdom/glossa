@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { Grid, GridNode, MAX_PANES, MAX_SIBLINGS, MIN_SIZE, Pane, TabSpec, activeTab, applyPreset, canDrop, closeTab, dropTab, emptyGrid, findPane, findTab, insertTab, openBookTab, openTab, paneRef, panes, resizeBetween, restore, selectTab, serialise, isSplit, setLinked, setRef, updateTab } from "./grid";
+import { Grid, GridNode, MAX_PANES, MAX_SIBLINGS, MIN_SIZE, Pane, TabSpec, activeTab, applyPreset, canDrop, closeTab, dropTab, emptyGrid, findPane, findTab, insertTab, openBookTab, openTab, paneRef, panes, resizeBetween, restore, selectTab, serialise, isSplit, keepPlaces, setLinked, setRef, updateTab } from "./grid";
 
 const bible: TabSpec = { kind: "bible", modules: ["KJV"] };
 const book = (n: number): TabSpec => ({ kind: "book", itemId: `b${n}`, title: `Book ${n}` });
@@ -195,5 +195,30 @@ describe("saving", () => {
     for (let i = 0; i < 50; i++) deep = { dir: i % 2 ? "h" : "v", kids: [deep, leaf(i)] };
     expect(() => restore({ root: deep })).not.toThrow();
     expect(panes(restore({ root: deep })).length).toBeLessThanOrEqual(MAX_PANES);
+  });
+});
+
+describe("a phone's tabs", () => {
+  it("each keep their own passage, also when the grid is saved and opened again", () => {
+    let g = openTab({ ...emptyGrid("John 3") }, bible);
+    const john = panes(g)[0].tabs[0].id;
+    g = keepPlaces(g, openTab(g, bible));
+    const romans = panes(g)[0].tabs[1].id;
+    g = setRef(g, g.selected, "Romans 8");
+    g = keepPlaces(g, selectTab(g, john));
+    expect(g.passage).toBe("John 3");
+    g = restore(serialise(g));
+    g = keepPlaces(g, selectTab(g, romans));
+    expect(g.passage).toBe("Romans 8");
+    // Closing the tab shown goes back to the other one's place.
+    g = keepPlaces(g, closeTab(g, romans));
+    expect(g.passage).toBe("John 3");
+  });
+  it("go to a passage that was asked for with the change of tab", () => {
+    let g = openTab({ ...emptyGrid("John 3") }, bible);
+    const john = panes(g)[0].tabs[0].id;
+    g = keepPlaces(g, openTab(g, book(1)));
+    g = keepPlaces(g, selectTab(setRef(g, g.selected, "Acts 2"), john));
+    expect(g.passage).toBe("Acts 2");
   });
 });
