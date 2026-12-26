@@ -11,7 +11,7 @@
 @font-face { font-family: "Glossa Greek"; font-weight: 700; font-style: italic; unicode-range: U+0370-03FF, U+1F00-1FFF;
   src: local("Palatino Linotype Bold Italic"), local("Times New Roman Bold Italic"), local("TimesNewRomanPS-BoldItalicMT"), local("Cambria Bold Italic"), local("Segoe UI Bold Italic"), local("Palatino-BoldItalic"), local("Palatino Bold Italic"), local("Times-BoldItalic"); }
 
-:root { --phone-bar: 68px;
+:root {
   --bg: #fbfaf7; --panel: #f3f0ea; --fg: #1f1d1a; --muted: #625d55; --line: #ddd7cb;
   --accent: #7a4b1e; --accent-fg: #fff; --focus: #2563eb;
   --ok: #2f6b3a; --ok-bg: #e3f1e5; --warn: #7a5a00; --warn-bg: #f8edc9; --bad: #a12a2a; --bad-bg: #f8e1e1;
@@ -745,6 +745,7 @@ mark.hl { color: inherit; border-radius: 2px; }
   .pane.detail { position: static; max-height: none; }
 }
 /* Phone width: the rails give way to a bar at the bottom (shell/phonebar.ts), and the right sidebar is a sheet over the page. */
+body { --phone-bar: 68px; }
 .phone-bar, button.phone-only { display: none; }
 @media (max-width: 700px) {
   .shell, .shell.autohide, .shell[data-focus], .shell.autohide[data-focus] { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; }
