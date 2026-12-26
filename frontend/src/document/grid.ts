@@ -28,6 +28,7 @@ export interface Tab {
   section?: number; // the book's section or PDF page
   para?: number;
   target?: string; // the note, sermon or list shown
+  at?: string; // the passage this tab was left at, on a phone, where each tab keeps its own (keepPlaces)
   locator?: Record<string, unknown>; // where a book opens, used once and not saved
   anchor?: string; // the element a book opens at, used once and not saved
   offset?: number; // with anchor: characters into that paragraph, used once and not saved
@@ -355,6 +356,21 @@ export function moveTab(g: Grid, tabId: string, targetId: string, where: MoveTar
   return dropTab(g, tabId, targetId, zone);
 }
 
+// keepPlaces makes each tab keep its own passage, for a phone: it shows one tab at a time, so going to another tab must not
+// carry the passage along as linked panes do. after is before with a change made. When that change went to another tab, the
+// tab left behind notes its passage and the one arrived at goes back to its own, unless the change itself chose a passage.
+export function keepPlaces(before: Grid, after: Grid): Grid {
+  const was = selectedPane(before);
+  const now = selectedPane(after);
+  const left = was && activeTab(was);
+  const here = now && activeTab(now);
+  if (!was || !now || !left || !here || left.id === here.id) return after;
+  const from = paneRef(before, was);
+  let n = findTab(after, left.id) ? updateTab(after, left.id, { at: from }) : after;
+  if (here.at && paneRef(after, now) === paneRef(before, now)) n = setRef(n, now.id, here.at);
+  return n;
+}
+
 // Presets --------------------------------------------------------------------------------------------
 
 // applyPreset lays the grid out as cols columns of rows panes. Open tabs are spread out: panes with
@@ -561,7 +577,7 @@ function tidyTab(t: Partial<Tab>): TabSpec {
     if (typeof t.iloriginal.nt === "string" && t.iloriginal.nt) o.nt = t.iloriginal.nt;
     if (o.ot || o.nt) out.iloriginal = o;
   }
-  for (const k of ["itemId", "fileId", "target"] as const) if (typeof t[k] === "string") out[k] = t[k];
+  for (const k of ["itemId", "fileId", "target", "at"] as const) if (typeof t[k] === "string") out[k] = t[k];
   for (const k of ["section", "para"] as const) if (typeof t[k] === "number" && Number.isFinite(t[k])) out[k] = t[k];
   return out;
 }

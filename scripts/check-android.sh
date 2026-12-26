@@ -7,7 +7,13 @@ apk="$1"
 # Android leaves it off for apps started while SELinux is permissive. This check therefore does not try the
 # filter itself; a real phone does.
 if [ "$(adb shell getprop ro.product.cpu.abi | tr -d '\r')" = x86_64 ]; then
-  adb root
+  # Just after start-up the emulator can drop this connection ("unable to connect for root: closed").
+  for try in 1 2 3 4 5; do
+    adb wait-for-device
+    if adb root; then break; fi
+    if [ "$try" = 5 ]; then echo "::error::the emulator did not give root access"; exit 1; fi
+    sleep 3
+  done
   adb wait-for-device
   adb shell 'setenforce 0; stop; setprop sys.boot_completed 0; start'
   timeout 300 bash -c 'until [ "$(adb shell getprop sys.boot_completed | tr -d "\r")" = 1 ]; do sleep 2; done'
