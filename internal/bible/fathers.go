@@ -12,8 +12,8 @@ import (
 
 // The Church Fathers commentary (github.com/narski00/bible-commentaries, from the Historical Christian Faith
 // database) is a SWORD commentary whose entries hold several excerpts, each a record separator, a JSON header and the
-// excerpt. The header is turned into a readable line, so each excerpt says who wrote it, where, and whether it is a
-// machine translation.
+// excerpt. The header is turned into a readable line, so each excerpt says who wrote it and where. Machine
+// translations are left out, because a reader cannot cite them.
 
 const excerptMark = "\x1e"
 
@@ -61,8 +61,9 @@ func translators(dir string) ([]bool, error) {
 	return keep, nil
 }
 
-// labelExcerpts rewrites an entry's excerpt records as ThML, leaving out translations that keep does not allow; an
-// entry without records is returned as it is, and one with nothing left is empty. keep nil allows every excerpt.
+// labelExcerpts rewrites an entry's excerpt records as ThML, leaving out machine translations and those that keep does
+// not allow; an entry without records is returned as it is, and one with nothing left is empty. keep nil allows every
+// translation by a person.
 func labelExcerpts(entry string, keep []bool) string {
 	if !strings.Contains(entry, excerptMark) {
 		return entry
@@ -73,10 +74,10 @@ func labelExcerpts(entry string, keep []bool) string {
 	for _, p := range parts[1:] {
 		var head excerptHead
 		d := json.NewDecoder(strings.NewReader(p))
-		if err := d.Decode(&head); err != nil || head.Pointer != nil {
+		if err := d.Decode(&head); err != nil || head.Pointer != nil || head.AI {
 			continue
 		}
-		if q := head.Translation; keep != nil && !head.AI && q != nil && (*q < 0 || *q >= len(keep) || !keep[*q]) {
+		if q := head.Translation; keep != nil && q != nil && (*q < 0 || *q >= len(keep) || !keep[*q]) {
 			continue
 		}
 		line := []string{head.Author}
@@ -95,9 +96,6 @@ func labelExcerpts(entry string, keep []bool) string {
 			said += fmt.Sprintf(" (to %d:%d)", head.EndChapter, head.EndVerse)
 		case head.EndVerse > 0:
 			said += fmt.Sprintf(" (to verse %d)", head.EndVerse)
-		}
-		if head.AI {
-			said += " [AI translation]"
 		}
 		b.WriteString("<p><b>" + html.EscapeString(said) + "</b></p><p>" + p[d.InputOffset():] + "</p>")
 	}

@@ -101,7 +101,7 @@ const bdbRights = "OSHB Hebrew Lexicon (github.com/openscriptures/HebrewLexicon)
 const fathersRights = "Fathers.zip (github.com/narski00/bible-commentaries): \"Public Domain. Old printed translations whose " +
 	"copyright has expired, and translations by AI (marked) that the Historical Christian Faith project has given to the " +
 	"public domain. Selected and arranged by verse from its Commentaries Database and Writings Database.\" Excerpts whose " +
-	"source or rights were unclear were left out by the packager. Glossa also leaves out translations dated after 1930."
+	"source or rights were unclear were left out by the packager. Glossa leaves out the AI translations and those dated after 1930."
 
 const sblgntCopyright = "© Society of Biblical Literature and Logos Bible Software 2010"
 
@@ -165,9 +165,9 @@ var datasets = []dataset{
 	{source: "fathers", id: "Fathers", name: "Church Fathers and later writers, verse by verse", abbr: "Fathers",
 		lang: "en", kind: "commentary",
 		about: "What early Church writers and some later ones said about each verse, with the author, date and work on every " +
-			"passage, from the Historical Christian Faith database. About a third of the passages are translations made by " +
-			"AI from the original languages; each of those is marked \"AI translation\", so check it before quoting it. The " +
-			"rest are translations published up to 1930 (newer ones in the download are left out). A large download that takes about a minute to set up.",
+			"passage, from the Historical Christian Faith database. Translations published up to 1930 only: the newer ones " +
+			"in the download, and those made by AI, are left out, so that what you read can be cited. A large download that " +
+			"takes about a minute to set up.",
 		rights: fathersRights, attribution: "Historical Christian Faith Commentaries Database, arranged by verse by narski00/bible-commentaries. Public domain",
 		public: true, licenceURL: "https://github.com/HistoricalChristianFaith/Commentaries-Database/blob/master/LICENSE",
 		files: []string{"Fathers.zip"}, size: 54227894, install: installFathers},
